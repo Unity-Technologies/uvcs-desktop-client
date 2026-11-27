@@ -20,8 +20,16 @@ describe('shelveCreateArgs', () => {
 
   // `cm shelveset create` refuses a partial workspace. `cm partial shelveset create` has no `--all` or `--dependencies`:
   // it takes every change under the paths given, and `--applychanged` adds the files changed but not checked out.
+  // Without `--machinereadable` it prints only "Created", not the shelve it made.
   it('shelves a partial workspace with cm partial shelveset create', () => {
-    expect(shelveCreateArgs([], '/tmp/comment.txt', 'partial')).toEqual(['partial', 'shelveset', 'create', '--applychanged', '-commentsfile=/tmp/comment.txt']);
+    expect(shelveCreateArgs([], '/tmp/comment.txt', 'partial')).toEqual([
+      'partial',
+      'shelveset',
+      'create',
+      '--applychanged',
+      '--machinereadable',
+      '-commentsfile=/tmp/comment.txt',
+    ]);
   });
 
   it('shelves some paths of a partial workspace', () => {
@@ -31,6 +39,7 @@ describe('shelveCreateArgs', () => {
       'create',
       '/wk/a.cs',
       '--applychanged',
+      '--machinereadable',
       '-commentsfile=/tmp/comment.txt',
     ]);
   });
