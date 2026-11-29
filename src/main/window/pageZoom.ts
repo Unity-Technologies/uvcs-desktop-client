@@ -28,7 +28,7 @@ export function savedZoomFactor(settings: Pick<SettingsStore, 'get'>): number {
 }
 
 /**
- * Zooms every window from the zoom of the one the menu was used in, fits each one's controls to it and tells its page
+ * Zooms every window from the zoom of the one that asked, fits each one's controls to it and tells its page
  * (`pageZoomChanged`), and saves it for the windows that open next and the next launch.
  */
 export function zoomPage(window: BaseWindow | undefined, change: PageZoomChange, chrome: WindowChrome, settings: Pick<SettingsStore, 'update'>): void {
@@ -46,8 +46,9 @@ export function zoomPage(window: BaseWindow | undefined, change: PageZoomChange,
 /**
  * Fits the window's controls to the zoom its page loads at, and tells the page, again on each reload: the page's
  * address names the zoom the window opened at (`startingZoomIn`), which a reload may find stale. `createMainWindow`
- * also fits the controls before it shows the window. The menu's zoom (`zoomPage`) is the only other way the zoom
- * changes: Electron leaves Ctrl+wheel to the app (`zoom-changed`, unhandled) and pinching zooms no page.
+ * also fits the controls before it shows the window. A page asking to zoom (`windows.zoom`: the View menu, its keys,
+ * the status bar) is the only other way the zoom changes: Electron leaves Ctrl+wheel to the app (`zoom-changed`,
+ * unhandled) and pinching zooms no page.
  */
 export function followPageZoom(window: BrowserWindow, chrome: WindowChrome): void {
   window.webContents.on('dom-ready', () => showPageZoom(window, chrome));
