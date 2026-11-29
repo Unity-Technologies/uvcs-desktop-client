@@ -270,7 +270,8 @@ module beside it, and the `.tsx` only maps the result to JSX (CLAUDE.md "Tests a
   the caption buttons as tall as it (`fitCaptionButtons`). The page starts at the zoom its address names
   (`startingZoomIn`; the preload's `webFrame.getZoomFactor` may not have it yet as the page loads) and hears it again
   as it loads and at each change (`pageZoomChanged`): `--window-zoom` keeps 84 window points of the top bar free for
-  the traffic lights at any zoom. The menus
+  the traffic lights at any zoom. The status bar shows the zoom while it isn't 100% (`zoomItem`, `useWindowZoom`),
+  and a click on it does what Actual Size does (`windows.resetZoom`). The menus
   (`main/window/appMenuTemplate`) have an app menu on macOS only; elsewhere File ends with Settings and Exit (Windows)
   or Quit (Linux), Help with Check for Updates and About, and `&` marks each item's Alt letter. The menus hold what
   a person looks for there: windows and workspaces (File), the branch work (Branch: switch, new, merges), the palette,
