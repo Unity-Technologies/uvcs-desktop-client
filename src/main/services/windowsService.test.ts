@@ -4,6 +4,7 @@ vi.mock('electron', async () => (await import('../window/testing/fakeElectron'))
 
 import { fakeElectron } from '../window/testing/fakeElectron';
 import { runForCaller } from '../ipc/caller';
+import { memorySettings } from '../settings/testing/memorySettings';
 import type { ServiceContext } from './ServiceContext';
 import { createWindowsService } from './windowsService';
 
@@ -31,5 +32,28 @@ describe('pasteClipboard', () => {
     const window = fakeElectron.newWindow();
     await expect(createWindowsService({} as ServiceContext).pasteClipboard()).rejects.toThrow('only be asked from a window');
     expect(window.webContents.pastes).toBe(0);
+  });
+});
+
+describe('resetZoom', () => {
+  it('takes every window back to 100% from the window that asked, and keeps it for the next launch', async () => {
+    const asking = fakeElectron.newWindow();
+    const other = fakeElectron.newWindow();
+    asking.webContents.zoomLevel = 1;
+    other.webContents.zoomLevel = 1;
+    const settings = memorySettings({ zoomLevel: 1 });
+    const windows = createWindowsService({ settings } as unknown as ServiceContext);
+
+    await runForCaller(asking.webContents as never, () => windows.resetZoom());
+
+    expect([asking.webContents.zoomLevel, other.webContents.zoomLevel]).toEqual([0, 0]);
+    expect(settings.get().zoomLevel).toBe(0);
+  });
+
+  it('zooms nothing when asked from outside a window', async () => {
+    const window = fakeElectron.newWindow();
+    window.webContents.zoomLevel = 1;
+    await expect(createWindowsService({ settings: memorySettings() } as unknown as ServiceContext).resetZoom()).rejects.toThrow('only be asked from a window');
+    expect(window.webContents.zoomLevel).toBe(1);
   });
 });
