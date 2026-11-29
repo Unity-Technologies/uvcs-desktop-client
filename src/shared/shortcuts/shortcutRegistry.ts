@@ -88,6 +88,9 @@ export const SHORTCUTS = {
   toggleSidebar: { area: 'General', label: 'Collapse or expand the sidebar', keys: ['mod+\\'], commandId: 'app.sidebar', customizable: true },
   toggleDetails: { area: 'General', label: "Hide or show the view's details panel", keys: ['mod+i'], commandId: 'view.details', customizable: true },
   appMenu: { area: 'General', label: 'Open the menu', keys: ['f10'], offMacOnly: true, fixed: 'shared' },
+  zoomIn: { area: 'General', label: 'Zoom in', keys: ['mod+plus', 'mod+='], commandId: 'app.zoomIn', fixed: 'shared' },
+  zoomOut: { area: 'General', label: 'Zoom out', keys: ['mod+-'], commandId: 'app.zoomOut', fixed: 'shared' },
+  actualSize: { area: 'General', label: 'Zoom to 100%', keys: ['mod+0'], commandId: 'app.actualSize', fixed: 'shared' },
   saveComment: { area: 'Comments', label: 'Save an edited comment', keys: ['mod+enter'], fixed: 'shared' },
 
   listFilter: { area: 'Lists', label: "Filter the view's list (/ from outside a text field)", keys: ['mod+f', '/'], fixed: 'shared' },

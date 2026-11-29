@@ -160,6 +160,14 @@ describe('shortcut registry', () => {
     expect(shortcutKeys(SHORTCUTS.fileHistory, true)).toEqual(['mod+y']);
   });
 
+  it('zooms with the browser keys on every OS: ⌘+ or ⌘= in, ⌘− out, ⌘0 back to 100%', () => {
+    for (const mac of [true, false]) {
+      expect(shortcutKeys(SHORTCUTS.zoomIn, mac)).toEqual(['mod+plus', 'mod+=']);
+      expect(shortcutKeys(SHORTCUTS.zoomOut, mac)).toEqual(['mod+-']);
+      expect(shortcutKeys(SHORTCUTS.actualSize, mac)).toEqual(['mod+0']);
+    }
+  });
+
   it('cuts and pastes files with the clipboard keys of each OS, and cancels with Esc', () => {
     for (const mac of [true, false]) {
       expect(shortcutKeys(SHORTCUTS.cutItems, mac)).toEqual(['mod+x']);

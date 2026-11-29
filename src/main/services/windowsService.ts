@@ -1,12 +1,14 @@
 import { BrowserWindow, webContents } from 'electron';
 import type { WindowsApi } from '@shared/api/windows';
+import { windowChrome } from '@shared/windowChrome';
 import { callerId } from '../ipc/caller';
 import { popUpAppMenu } from '../window/appMenu';
 import { continueLeaving } from '../window/leaveRequests';
+import { zoomPage } from '../window/pageZoom';
 import { focusWindow } from '../window/WorkspaceWindows';
 import type { ServiceContext } from './ServiceContext';
 
-export function createWindowsService({ windows, handedOverDiffs }: ServiceContext): WindowsApi {
+export function createWindowsService({ windows, handedOverDiffs, settings }: ServiceContext): WindowsApi {
   return {
     openPlace: async (place) => windows.showPlace(place),
     focusPlace: async (place) => {
@@ -27,6 +29,10 @@ export function createWindowsService({ windows, handedOverDiffs }: ServiceContex
       const contents = webContents.fromId(callerId());
       if (options?.plainText) contents?.pasteAndMatchStyle();
       else contents?.paste();
+    },
+    zoom: async (change) => {
+      const caller = webContents.fromId(callerId());
+      zoomPage((caller && BrowserWindow.fromWebContents(caller)) ?? undefined, change, windowChrome(process.platform), settings);
     },
     openPage: async ({ place, page, diff, seed }) => {
       if (diff) handedOverDiffs.hand(place, diff.target, diff.entries);

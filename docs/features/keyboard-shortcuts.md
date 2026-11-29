@@ -11,7 +11,8 @@ Only the ones marked `customizable` in the registry: the shortcuts that run a co
 change, Mark reviewed, Rename, Merge, the Branch Explorer's moves and zoom, the image and model viewers' zoom, framing
 and comments). The others stay as they are:
 
-- the keys every app shares: Esc, Enter, the arrows, Home and End, Space, and the clipboard's;
+- the keys every app shares: Esc, Enter, the arrows, Home and End, Space, the clipboard's, and the window's zoom
+  (⌘+, ⌘− and ⌘0);
 - the text's own keys (the Text area), which its editor keeps, and a comment's formatting;
 - keys that move through, or act on, what has the focus: a list's selection, the palette's, the graph's walk, a 3D
   model's flight, a permission's choice;

@@ -157,7 +157,8 @@ It styles every control as if the keyboard had focused it, all at once, through 
 clipping it. Focusing them for real would run the app's focus handlers (a row selected, a thread picked). A control
 whose look doesn't change on focus, one cut by the box itself (scrolled partly away, an ellipsis), what screen readers
 alone read (`.visually-hidden`) and a text field's own text, which shows focus with its border, are left alone. Along
-an axis a box scrolls, it clips where its content ends.
+an axis a box scrolls, it clips where its content ends, and a control it has scrolled out of view is measured by it
+alone: where that control lies now, past the box, isn't where it shows.
 
 A control whose ring is cut draws it inside (`--focus-ring-inset`, rows and header cells), or the box clipping it
 leaves `--focus-ring-reach` around it, a padding given back by a negative margin (a meta row, a text cut short). It

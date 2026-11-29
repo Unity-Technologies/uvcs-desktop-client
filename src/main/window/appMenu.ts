@@ -3,12 +3,10 @@ import { dirname } from 'node:path';
 import { app, BrowserWindow, Menu, shell, type MenuItemConstructorOptions } from 'electron';
 import type { CmRuntime } from '../cmRuntime/CmRuntime';
 import { keymapOf } from '@shared/shortcuts/keymap';
-import { windowChrome } from '@shared/windowChrome';
 import { sendEventTo } from '../ipc/sendEvent';
 import { coalesced } from '../system/coalesced';
 import { BUG_REPORT_URL, DOCUMENTATION_URL, FEATURE_REQUEST_URL } from './appInfo';
 import { appMenuTemplate } from './appMenuTemplate';
-import { zoomPage } from './pageZoom';
 import { isMenuCommandEnabled } from './workspaceMenuCommands';
 import type { SettingsStore } from '../settings/SettingsStore';
 import type { AppUpdates } from '../update/AppUpdates';
@@ -54,7 +52,7 @@ function windowItems(windows: WorkspaceWindows): MenuItemConstructorOptions[] {
  * The menu bar's installer: it lists the windows, so it installs it again when they open, close, get focus or change
  * title, once for each burst of such changes (opening a window focuses it and sets its title: a build takes 3-5 ms).
  * The first window opening installs it first; a shortcut a person changes (Settings ▸ Keyboard) installs it again, as
- * its items show their command's keys. `settings` keeps the zoom its View menu sets (`zoomPage`).
+ * its items show their command's keys.
  */
 export function appMenuInstaller(windows: WorkspaceWindows, updates: AppUpdates, logFile: string, cmRuntime: Pick<CmRuntime, 'revealCm'>, settings: MenuSettings): () => void {
   const install = coalesced(() => installAppMenu(windows, updates, logFile, cmRuntime, settings));
@@ -62,7 +60,7 @@ export function appMenuInstaller(windows: WorkspaceWindows, updates: AppUpdates,
   return install;
 }
 
-type MenuSettings = Pick<SettingsStore, 'get' | 'update' | 'onChanged'>;
+type MenuSettings = Pick<SettingsStore, 'get' | 'onChanged'>;
 
 /** `logFile` is the log file Help ▸ Show Log Files shows (`appLog`); `cmRuntime` the `cm` Show Command Line Client shows. */
 function installAppMenu(windows: WorkspaceWindows, updates: AppUpdates, logFile: string, cmRuntime: Pick<CmRuntime, 'revealCm'>, settings: MenuSettings): void {
@@ -80,7 +78,6 @@ function installAppMenu(windows: WorkspaceWindows, updates: AppUpdates, logFile:
     requestFeature: () => void shell.openExternal(FEATURE_REQUEST_URL),
     showAboutPanel: () => app.showAboutPanel(),
     checkForUpdates: () => void updates.check(),
-    zoomPage: (window, change) => zoomPage(window, change, windowChrome(process.platform), settings),
   });
 
   const menu = Menu.buildFromTemplate(template);

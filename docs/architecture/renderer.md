@@ -263,15 +263,19 @@ module beside it, and the `.tsx` only maps the result to JSX (CLAUDE.md "Tests a
   `--caption-buttons-width` free), with a menu button at the bar's start (and Alt or F10) popping up the menu bar's menus;
   Linux keeps the desktop's frame and menu bar. Native parts follow the app's theme (`followAppTheme`) and the page's
   zoom (View > Zoom In, Zoom Out). The app keeps one zoom, saved (`zoomLevel`): every window opens at it and keeps it
-  as its own (`WINDOW_ZOOM_MODE`, `isolated`), and the menu's own items (`zoomPage`, not Electron's zoom roles, which
-  tell nobody) set it on every window. Not Chromium's default mode, which keys a zoom by the page's whole `file://`
+  as its own (`WINDOW_ZOOM_MODE`, `isolated`). The page's zoom commands (`app.zoomIn`, `app.zoomOut`,
+  `app.actualSize`) set it on every window through `windows.zoom` (`zoomPage`). The View menu runs them and the page
+  binds their keys, like every window shortcut: one press, one step, none behind a modal dialog. Not Electron's zoom
+  roles, which tell nobody, nor menu accelerators, which Electron doesn't register in a window without a frame
+  (Windows'). Not Chromium's default mode, which keys a zoom by the page's whole `file://`
   address, query included: dropping the query (`openPlaceFromAddress`) would change a window's zoom without telling
-  anyone, and a zoom would come back at a launch only at the same address. The menu's items, each page load (`followPageZoom`) and showing a window
+  anyone, and a zoom would come back at a launch only at the same address. Each zoom, each page load (`followPageZoom`) and showing a window
   (`fitWindowControls`, before `show()`) center the traffic lights in the scaled top bar (`trafficLightsAt`) and make
   the caption buttons as tall as it (`fitCaptionButtons`). The page starts at the zoom its address names
   (`startingZoomIn`; the preload's `webFrame.getZoomFactor` may not have it yet as the page loads) and hears it again
   as it loads and at each change (`pageZoomChanged`): `--window-zoom` keeps 84 window points of the top bar free for
-  the traffic lights at any zoom. The menus
+  the traffic lights at any zoom. The status bar shows the zoom while it isn't 100% (`zoomItem`, `useWindowZoom`),
+  and a click on it goes back to 100%. The menus
   (`main/window/appMenuTemplate`) have an app menu on macOS only; elsewhere File ends with Settings and Exit (Windows)
   or Quit (Linux), Help with Check for Updates and About, and `&` marks each item's Alt letter. The menus hold what
   a person looks for there: windows and workspaces (File), the branch work (Branch: switch, new, merges), the palette,

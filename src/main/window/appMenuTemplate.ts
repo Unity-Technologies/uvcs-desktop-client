@@ -1,8 +1,7 @@
-import type { BaseWindow, MenuItemConstructorOptions } from 'electron';
+import type { MenuItemConstructorOptions } from 'electron';
 import { openInFileManagerLabel } from '@shared/revealLabel';
 import type { Keymap } from '@shared/shortcuts/keymap';
 import { menuAccelerator } from '@shared/shortcuts/menuAccelerator';
-import type { PageZoomChange } from './pageZoom';
 
 export interface AppMenuContext {
   platform: NodeJS.Platform;
@@ -29,8 +28,6 @@ export interface AppMenuContext {
   showAboutPanel: () => void;
   /** Checks for updates with no window to hear the answer in: an update found shows in the next window. */
   checkForUpdates: () => void;
-  /** Zooms the page of the window the item was chosen in (`zoomPage`), the window's controls following it. */
-  zoomPage: (window: BaseWindow | undefined, change: PageZoomChange) => void;
 }
 
 /**
@@ -48,7 +45,7 @@ export function shownAccelerator(accelerator: string, isMac: boolean): string | 
  * Alt opens an item with (the menu bar shows it underlined); macOS has no such letters, so they're dropped there.
  */
 export function appMenuTemplate(context: AppMenuContext): MenuItemConstructorOptions[] {
-  const { platform, isPackaged, windowItems, newWindow, openDocumentation, reportIssue, showLogFiles, showCmClient, requestFeature, showAboutPanel, checkForUpdates, zoomPage } = context;
+  const { platform, isPackaged, windowItems, newWindow, openDocumentation, reportIssue, showLogFiles, showCmClient, requestFeature, showAboutPanel, checkForUpdates } = context;
   const isMac = platform === 'darwin';
   const label = (text: string): string => (isMac ? text.replaceAll('&', '') : text);
   const commandItem = (text: string, commandId: string, withoutWindow?: () => void): MenuItemConstructorOptions => {
@@ -58,12 +55,6 @@ export function appMenuTemplate(context: AppMenuContext): MenuItemConstructorOpt
   const separator: MenuItemConstructorOptions = { type: 'separator' };
   const aboutItem = commandItem('&About Unity Version Control', 'app.about', showAboutPanel);
   const checkForUpdatesItem = commandItem('Check for &Updates…', 'app.checkForUpdates', checkForUpdates);
-  // Not Electron's zoom roles: the window's controls follow the zoom, which the roles change without telling.
-  const zoomItem = (text: string, change: PageZoomChange, accelerator: string): MenuItemConstructorOptions => ({
-    label: label(text),
-    accelerator,
-    click: (_item, window) => zoomPage(window, change),
-  });
 
   const template: MenuItemConstructorOptions[] = [
     {
@@ -98,11 +89,10 @@ export function appMenuTemplate(context: AppMenuContext): MenuItemConstructorOpt
         commandItem('Branch Explorer &Timeline', 'branchExplorer.timeline'),
         commandItem('&Refresh', 'workspace.refresh'),
         separator,
-        zoomItem('&Actual Size', 'reset', 'CmdOrCtrl+0'),
-        zoomItem('Zoom &In', 'in', 'CmdOrCtrl+Plus'),
-        // Ctrl+Plus needs Shift on most keyboards; Windows and Linux browsers zoom in with Ctrl+= too.
-        ...(isMac ? [] : [{ ...zoomItem('Zoom &In', 'in', 'Ctrl+='), visible: false }]),
-        zoomItem('Zoom &Out', 'out', 'CmdOrCtrl+-'),
+        // Not Electron's zoom roles: the window's controls follow the zoom, which the roles change without telling.
+        commandItem('&Actual Size', 'app.actualSize'),
+        commandItem('Zoom &In', 'app.zoomIn'),
+        commandItem('Zoom &Out', 'app.zoomOut'),
         separator,
         { role: 'togglefullscreen' },
         ...(isPackaged ? [] : [separator, { role: 'reload' as const }, { role: 'toggleDevTools' as const }]),

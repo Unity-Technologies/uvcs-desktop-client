@@ -80,6 +80,9 @@ export class FakeWindow extends EventEmitter {
   static getFocusedWindow(): FakeWindow | null {
     return state.focused;
   }
+  static fromWebContents(contents: FakeWebContents): FakeWindow | null {
+    return state.windows.find((window) => window.webContents === contents) ?? null;
+  }
   static fromId(id: number): FakeWindow | null {
     return state.windows.find((window) => window.id === id) ?? null;
   }

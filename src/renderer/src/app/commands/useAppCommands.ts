@@ -1,4 +1,4 @@
-import { AppWindow, Command as CommandIcon, Info, Keyboard, Link, PanelLeft, RefreshCw, Settings } from 'lucide-react';
+import { AppWindow, Command as CommandIcon, Info, Keyboard, Link, PanelLeft, Percent, RefreshCw, Settings, ZoomIn, ZoomOut } from 'lucide-react';
 import { useMemo } from 'react';
 import { api } from '../../api/client';
 import { openAboutDialog } from '../about/AboutDialog';
@@ -67,6 +67,18 @@ export function useAppCommands(): void {
         keywords: ['uvcs', 'plastic', 'url', 'paste'],
         run: () => void askAndOpenLink(),
       },
+      // The page binds the zoom keys: Electron registers no menu accelerator in a window without a frame (Windows').
+      { id: 'app.zoomIn', group: 'App', label: 'Zoom in', icon: ZoomIn, keywords: ['bigger', 'larger'], shortcut: hotkey('zoomIn'), run: zoomIn },
+      { id: 'app.zoomOut', group: 'App', label: 'Zoom out', icon: ZoomOut, keywords: ['smaller'], shortcut: hotkey('zoomOut'), run: zoomOut },
+      {
+        id: 'app.actualSize',
+        group: 'App',
+        label: 'Zoom to 100%',
+        icon: Percent,
+        keywords: ['actual size', 'reset zoom'],
+        shortcut: hotkey('actualSize'),
+        run: zoomToActualSize,
+      },
       { id: 'app.about', group: 'App', label: 'About Unity Version Control', icon: Info, keywords: ['version'], run: openAboutDialog },
       {
         id: 'app.checkForUpdates',
@@ -81,6 +93,19 @@ export function useAppCommands(): void {
     [keymap, rail, fileListView],
   );
   useCommands(commands);
-  // The sheet's other key (⌘/): a command runs from one key.
+  // The other keys of the sheet (⌘/) and of zooming in (⌘=, no Shift): a command runs from one key.
   useShortcut(hotkeys('shortcuts')[1], openShortcutsDialog);
+  useShortcut(hotkeys('zoomIn')[1], zoomIn);
+}
+
+function zoomIn(): void {
+  void api.windows.zoom('in');
+}
+
+function zoomOut(): void {
+  void api.windows.zoom('out');
+}
+
+function zoomToActualSize(): void {
+  void api.windows.zoom('reset');
 }
