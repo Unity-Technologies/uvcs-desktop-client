@@ -71,6 +71,8 @@ export const SHORTCUTS = {
   toggleSidebar: { area: 'General', label: 'Collapse or expand the sidebar', keys: ['mod+\\'], commandId: 'app.sidebar' },
   toggleDetails: { area: 'General', label: "Hide or show the view's details panel", keys: ['mod+i'], commandId: 'view.details' },
   appMenu: { area: 'General', label: 'Open the menu', keys: ['f10'], offMacOnly: true },
+  // View ▸ Actual Size binds it (`appMenuTemplate`'s `zoomItem`), as it does Zoom In and Zoom Out.
+  actualSize: { area: 'General', label: 'Zoom to 100%', keys: ['mod+0'] },
   saveComment: { area: 'General', label: 'Save an edited comment', keys: ['mod+enter'] },
 
   listFilter: { area: 'Lists', label: "Filter the view's list (/ from outside a text field)", keys: ['mod+f', '/'] },
