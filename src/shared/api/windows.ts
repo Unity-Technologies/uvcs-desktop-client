@@ -1,6 +1,9 @@
 import type { PageSeed, PageWindowOpening, PageWindowPage } from '../domain/pageWindow';
 import type { Place } from '../domain/place';
 
+/** What View ▸ Actual Size, Zoom In and Zoom Out do to the page. */
+export type PageZoomChange = 'reset' | 'in' | 'out';
+
 /**
  * One window per place (a workspace, or a repository explored without one), and the page windows it opened (a diff,
  * a history… in a window of its own: `openPage`), which belong to it.
@@ -30,8 +33,8 @@ export interface WindowsApi {
    * `plainText`: as Paste and Match Style does (`webContents.pasteAndMatchStyle`), a comment's ⇧⌘V.
    */
   pasteClipboard(options?: { plainText?: boolean }): Promise<void>;
-  /** Takes every window back to 100% zoom, as View ▸ Actual Size does from this window. */
-  resetZoom(): Promise<void>;
+  /** Zooms every window from this window's zoom: in or out a step, or back to 100% (`reset`). */
+  zoom(change: PageZoomChange): Promise<void>;
   /** Opens a page of the place in a window of its own, belonging to this window: it closes with it. */
   openPage(opening: PageWindowOpening): Promise<void>;
   /**

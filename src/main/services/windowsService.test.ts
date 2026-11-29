@@ -35,8 +35,21 @@ describe('pasteClipboard', () => {
   });
 });
 
-describe('resetZoom', () => {
-  it('takes every window back to 100% from the window that asked, and keeps it for the next launch', async () => {
+describe('zoom', () => {
+  it('zooms every window a step from the zoom of the window that asked, and keeps it for the next launch', async () => {
+    const asking = fakeElectron.newWindow();
+    const other = fakeElectron.newWindow();
+    asking.webContents.zoomLevel = 1;
+    const settings = memorySettings();
+    const windows = createWindowsService({ settings } as unknown as ServiceContext);
+
+    await runForCaller(asking.webContents as never, () => windows.zoom('in'));
+
+    expect([asking.webContents.zoomLevel, other.webContents.zoomLevel]).toEqual([1.5, 1.5]);
+    expect(settings.get().zoomLevel).toBe(1.5);
+  });
+
+  it('takes every window back to 100%', async () => {
     const asking = fakeElectron.newWindow();
     const other = fakeElectron.newWindow();
     asking.webContents.zoomLevel = 1;
@@ -44,7 +57,7 @@ describe('resetZoom', () => {
     const settings = memorySettings({ zoomLevel: 1 });
     const windows = createWindowsService({ settings } as unknown as ServiceContext);
 
-    await runForCaller(asking.webContents as never, () => windows.resetZoom());
+    await runForCaller(asking.webContents as never, () => windows.zoom('reset'));
 
     expect([asking.webContents.zoomLevel, other.webContents.zoomLevel]).toEqual([0, 0]);
     expect(settings.get().zoomLevel).toBe(0);
@@ -53,7 +66,7 @@ describe('resetZoom', () => {
   it('zooms nothing when asked from outside a window', async () => {
     const window = fakeElectron.newWindow();
     window.webContents.zoomLevel = 1;
-    await expect(createWindowsService({ settings: memorySettings() } as unknown as ServiceContext).resetZoom()).rejects.toThrow('only be asked from a window');
+    await expect(createWindowsService({ settings: memorySettings() } as unknown as ServiceContext).zoom('reset')).rejects.toThrow('only be asked from a window');
     expect(window.webContents.zoomLevel).toBe(1);
   });
 });

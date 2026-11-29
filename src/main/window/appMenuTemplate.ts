@@ -1,6 +1,6 @@
 import type { BaseWindow, MenuItemConstructorOptions } from 'electron';
 import { openInFileManagerLabel } from '@shared/revealLabel';
-import type { PageZoomChange } from './pageZoom';
+import type { PageZoomChange } from '@shared/api/windows';
 
 export interface AppMenuContext {
   platform: NodeJS.Platform;

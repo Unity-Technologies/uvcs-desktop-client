@@ -1,11 +1,9 @@
 import { BrowserWindow, nativeTheme, type BaseWindow } from 'electron';
+import type { PageZoomChange } from '@shared/api/windows';
 import type { WindowChrome } from '@shared/windowChrome';
 import { sendEventTo } from '../ipc/sendEvent';
 import type { SettingsStore } from '../settings/SettingsStore';
 import { captionButtons, trafficLightsAt } from './titleBar';
-
-/** What the View menu's Actual Size, Zoom In and Zoom Out do to the page. */
-export type PageZoomChange = 'reset' | 'in' | 'out';
 
 /** Half a zoom level a step (about 10%), as Electron's own zoom roles take. */
 const ZOOM_LEVEL_STEP = 0.5;

@@ -30,9 +30,9 @@ export function createWindowsService({ windows, handedOverDiffs, settings }: Ser
       if (options?.plainText) contents?.pasteAndMatchStyle();
       else contents?.paste();
     },
-    resetZoom: async () => {
+    zoom: async (change) => {
       const caller = webContents.fromId(callerId());
-      zoomPage((caller && BrowserWindow.fromWebContents(caller)) ?? undefined, 'reset', windowChrome(process.platform), settings);
+      zoomPage((caller && BrowserWindow.fromWebContents(caller)) ?? undefined, change, windowChrome(process.platform), settings);
     },
     openPage: async ({ place, page, diff, seed }) => {
       if (diff) handedOverDiffs.hand(place, diff.target, diff.entries);

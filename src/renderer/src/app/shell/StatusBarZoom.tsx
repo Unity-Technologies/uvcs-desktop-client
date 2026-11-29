@@ -10,7 +10,7 @@ export function StatusBarZoom() {
   if (!item) return null;
 
   return (
-    <button className={`${styles.item} ${styles.zoom}`} onClick={() => void api.windows.resetZoom()} data-tip={item.tip} data-tip-shortcut={hotkey('actualSize')}>
+    <button className={`${styles.item} ${styles.zoom}`} onClick={() => void api.windows.zoom('reset')} data-tip={item.tip} data-tip-shortcut={hotkey('actualSize')}>
       {item.label}
     </button>
   );
