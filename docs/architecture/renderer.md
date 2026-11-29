@@ -262,10 +262,11 @@ module beside it, and the `.tsx` only maps the result to JSX (CLAUDE.md "Tests a
   `--caption-buttons-width` free), with a menu button at the bar's start (and Alt or F10) popping up the menu bar's menus;
   Linux keeps the desktop's frame and menu bar. Native parts follow the app's theme (`followAppTheme`) and the page's
   zoom (View > Zoom In, Zoom Out). The app keeps one zoom, saved (`zoomLevel`): every window opens at it and keeps it
-  as its own (`WINDOW_ZOOM_MODE`, `isolated`), and the page's zoom commands (`app.zoomIn`, `app.zoomOut`,
-  `app.actualSize`: the View menu runs them, the page binds their keys) set it on every window through
-  `windows.zoom` (`zoomPage`; not Electron's zoom roles, which tell nobody, nor menu accelerators, which Electron
-  doesn't register in a window without a frame: Windows'). Not Chromium's default mode, which keys a zoom by the page's whole `file://`
+  as its own (`WINDOW_ZOOM_MODE`, `isolated`). The page's zoom commands (`app.zoomIn`, `app.zoomOut`,
+  `app.actualSize`) set it on every window through `windows.zoom` (`zoomPage`). The View menu runs them and the page
+  binds their keys, like every window shortcut: one press, one step, none behind a modal dialog. Not Electron's zoom
+  roles, which tell nobody, nor menu accelerators, which Electron doesn't register in a window without a frame
+  (Windows'). Not Chromium's default mode, which keys a zoom by the page's whole `file://`
   address, query included: dropping the query (`openPlaceFromAddress`) would change a window's zoom without telling
   anyone, and a zoom would come back at a launch only at the same address. Each zoom, each page load (`followPageZoom`) and showing a window
   (`fitWindowControls`, before `show()`) center the traffic lights in the scaled top bar (`trafficLightsAt`) and make
