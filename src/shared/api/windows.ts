@@ -30,6 +30,8 @@ export interface WindowsApi {
    * `plainText`: as Paste and Match Style does (`webContents.pasteAndMatchStyle`), a comment's ⇧⌘V.
    */
   pasteClipboard(options?: { plainText?: boolean }): Promise<void>;
+  /** Takes every window back to 100% zoom, as View ▸ Actual Size does from this window. */
+  resetZoom(): Promise<void>;
   /** Opens a page of the place in a window of its own, belonging to this window: it closes with it. */
   openPage(opening: PageWindowOpening): Promise<void>;
   /**
