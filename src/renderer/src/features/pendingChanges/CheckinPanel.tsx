@@ -1,4 +1,4 @@
-import { ArrowDownToLine, GitMerge } from 'lucide-react';
+import { ArrowDownToLine, Filter, GitMerge } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { WorkspaceSelector } from '@shared/domain/workspace';
 import type { RecentCommentsOffer } from '@shared/domain/recentComments';
@@ -13,7 +13,7 @@ import { useShortcut } from '../../lib/useShortcut';
 import { Button } from '../../ui/Button';
 import { Checkbox } from '../../ui/Checkbox';
 import { ResizeHandle } from '../../ui/ResizeHandle';
-import { canChangeCheckinMode, checkinButtonLabel, checkinDisabledReason, type CheckinMode } from './checkinButton';
+import { canChangeCheckinMode, checkinButtonLabel, checkinButtonTipSub, checkinDisabledReason, type CheckinMode } from './checkinButton';
 import { CheckinButtonWording } from './CheckinButtonWording';
 import { CheckinModeMenu, describeMode } from './CheckinModeMenu';
 import { DescriptionFooter } from './DescriptionFooter';
@@ -122,6 +122,7 @@ export function CheckinPanel({
     behindCount,
     allReviewed,
     keepShelved,
+    hiddenIncludedCount,
   });
   const updatesFirst = mode === 'checkin' && includedCount > 0 && behindCount > 0 && !merging;
 
@@ -209,12 +210,13 @@ export function CheckinPanel({
           icon={merging && mode === 'checkin' ? <GitMerge size={14} /> : updatesFirst ? <ArrowDownToLine size={14} /> : <ModeIcon size={14} />}
           aria-disabled={!canAct}
           data-tip={disabledReason ?? label.tip}
-          data-tip-sub={canAct ? (describeUpload(uploaded) ?? undefined) : undefined}
+          data-tip-sub={canAct ? checkinButtonTipSub(label.hiddenNote, describeUpload(uploaded)) : undefined}
           data-tip-shortcut={canAct ? hotkey('checkin') : undefined}
           loading={busy}
           onClick={() => void act()}
         >
           <CheckinButtonWording forms={label.forms} />
+          {label.hiddenNote !== null && <Filter size={12} className={styles.hiddenByFilter} aria-hidden />}
         </Button>
         <CheckinModeMenu mode={mode} disabled={!canChangeCheckinMode(listedCount, busy)} onChange={setMode} />
       </div>
