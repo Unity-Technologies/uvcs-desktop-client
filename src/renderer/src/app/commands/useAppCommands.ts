@@ -1,4 +1,4 @@
-import { AppWindow, Command as CommandIcon, Info, Keyboard, Link, PanelLeft, RefreshCw, Search, Settings, ZoomIn, ZoomOut } from 'lucide-react';
+import { AppWindow, Command as CommandIcon, Info, Keyboard, Link, PanelLeft, Percent, RefreshCw, Settings, ZoomIn, ZoomOut } from 'lucide-react';
 import { useMemo } from 'react';
 import { api } from '../../api/client';
 import { openAboutDialog } from '../about/AboutDialog';
@@ -67,15 +67,15 @@ export function useAppCommands(): void {
       },
       // The page binds the zoom keys: Electron registers no menu accelerator in a window without a frame (Windows').
       { id: 'app.zoomIn', group: 'App', label: 'Zoom in', icon: ZoomIn, keywords: ['bigger', 'larger'], shortcut: hotkey('zoomIn'), run: zoomIn },
-      { id: 'app.zoomOut', group: 'App', label: 'Zoom out', icon: ZoomOut, keywords: ['smaller'], shortcut: hotkey('zoomOut'), run: () => void api.windows.zoom('out') },
+      { id: 'app.zoomOut', group: 'App', label: 'Zoom out', icon: ZoomOut, keywords: ['smaller'], shortcut: hotkey('zoomOut'), run: zoomOut },
       {
         id: 'app.actualSize',
         group: 'App',
         label: 'Zoom to 100%',
-        icon: Search,
+        icon: Percent,
         keywords: ['actual size', 'reset zoom'],
         shortcut: hotkey('actualSize'),
-        run: () => void api.windows.zoom('reset'),
+        run: zoomToActualSize,
       },
       { id: 'app.about', group: 'App', label: 'About Unity Version Control', icon: Info, keywords: ['version'], run: openAboutDialog },
       {
@@ -98,4 +98,12 @@ export function useAppCommands(): void {
 
 function zoomIn(): void {
   void api.windows.zoom('in');
+}
+
+function zoomOut(): void {
+  void api.windows.zoom('out');
+}
+
+function zoomToActualSize(): void {
+  void api.windows.zoom('reset');
 }
