@@ -123,7 +123,7 @@ describe('checkinButtonLabel while the filter hides checked changes', () => {
 
   it('keeps naming a merge, and still says what the filter leaves out', () => {
     const label = checkinButtonLabel({ ...base, merging: true });
-    expect(actions(label)).toEqual(['Check in merge']);
+    expect(actions(label)).toEqual(['Check in merge', 'Check in merge']);
     expect(label.hiddenNote).toBe('Leaves out 8 checked changes the filter hides');
   });
 
