@@ -167,7 +167,7 @@ describe('viewShortcut', () => {
 });
 
 function toAccelerator(shortcut: string): string {
-  const names: Record<string, string> = { mod: 'CmdOrCtrl', shift: 'Shift', alt: 'Alt', ctrl: 'Ctrl' };
+  const names: Record<string, string> = { mod: 'CmdOrCtrl', shift: 'Shift', alt: 'Alt', ctrl: 'Ctrl', plus: 'Plus' };
   return shortcut
     .split('+')
     .map((key) => names[key] ?? key.toUpperCase())
