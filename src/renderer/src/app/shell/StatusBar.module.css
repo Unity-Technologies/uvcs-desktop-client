@@ -99,7 +99,8 @@ button.version[data-update-ready='true']:hover {
   color: var(--accent-text);
 }
 
-.changeset {
+.changeset,
+.zoom {
   font-variant-numeric: tabular-nums;
 }
 
