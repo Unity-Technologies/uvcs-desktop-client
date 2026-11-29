@@ -121,6 +121,12 @@ describe('checkinButtonLabel while the filter hides checked changes', () => {
     expect(actions(checkinButtonLabel({ ...base, allReviewed: true }))[0]).toBe('Check in 1 of 9 changes');
   });
 
+  it('keeps naming a merge, and still says what the filter leaves out', () => {
+    const label = checkinButtonLabel({ ...base, merging: true });
+    expect(actions(label)).toEqual(['Check in merge']);
+    expect(label.hiddenNote).toBe('Leaves out 8 checked changes the filter hides');
+  });
+
   it('says nothing more when the filter hides no checked change, or every one of them', () => {
     expect(checkinButtonLabel({ ...base, hiddenIncludedCount: 0 }).hiddenNote).toBeNull();
     expect(actions(checkinButtonLabel({ ...base, hiddenIncludedCount: 0 }))[0]).toBe('Check in 1 change');
