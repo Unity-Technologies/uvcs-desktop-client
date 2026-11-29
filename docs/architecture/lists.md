@@ -74,7 +74,10 @@ item rows, lists of changed files and file icons. The summary every change respe
   - **What shows is what goes in**: Changes checks in and shelves only the checked changes its text and status filters
     show (`checkinSelectionOf` over `ListedChanges`, given `useChangeFilter`'s `visible`); a file under a collapsed
     folder or changelist still goes in. Those the filters hide keep their check for when they show again, and the button
-    counts what goes in; while the filters hide every checked change, its tooltip says so (`checkinDisabledReason`).
+    counts what goes in out of every checked change ("Check in 1 of 9 changes"), with a funnel and a tooltip line
+    saying how many stay out (`checkinButtonLabel`'s `hiddenNote`). Filtering to check in only some files is meant, so
+    this is said, never asked: no confirmation, no setting to refuse it. While the filters hide every checked change,
+    its tooltip says so (`checkinDisabledReason`).
     The one exception: what a shown change needs to go in goes with it, hidden or not (a private file's private folder
     while filtering by Changed: `neededWith`, cm-output.md "Parsing `cm` output"), and the button counts it.
     Review mode's "Unreviewed" filter doesn't narrow it: it hides each file as it's reviewed, and those are the ones to
