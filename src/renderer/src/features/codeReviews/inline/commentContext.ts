@@ -162,6 +162,9 @@ export function contextMissingText(thread: LineThread, view: ContextView): strin
   return view === 'since' && appliedIn !== undefined ? `Changeset ${appliedIn} didn't change this file` : "Couldn't find the diff it was written on";
 }
 
+/** What "Since then" says above the thread when the file hasn't changed since (`unchangedSince`). */
+export const UNCHANGED_SINCE_TEXT = "This file hasn't changed since then";
+
 /** The dialog's title: the file's name and the lines the thread is on. */
 export function contextTitle(thread: LineThread): string {
   return `${locationText(thread.root.anchor).file}, ${rangeWordsInline(thread.root.anchor)}`;

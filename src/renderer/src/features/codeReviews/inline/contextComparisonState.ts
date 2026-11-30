@@ -1,4 +1,4 @@
-import { settlingChangeset, comparisonOf, contextMissingText, entryOfThread, type ContextComparison, type ContextEntry, type ContextView, type OnScreen, type ShownEntry } from './commentContext';
+import { UNCHANGED_SINCE_TEXT, settlingChangeset, comparisonOf, contextMissingText, entryOfThread, type ContextComparison, type ContextEntry, type ContextView, type OnScreen, type ShownEntry } from './commentContext';
 import type { LineThread } from './fileThreads';
 
 /** What a view of "See in context" shows: its comparison, once the diff it needs is read, or why there's none yet. */
@@ -45,14 +45,12 @@ export function contextComparisonState({ thread, view, repository, onScreen, sou
   const history = replacedHistory.read.error ? null : replacedHistory;
   if (history?.source.kind === 'read' && !history.read.data) return { kind: 'reading' };
   const entry = entryOf(source, onScreen, read, thread);
-  if (view === 'since' && settlingChangeset(thread) === undefined && entry?.revisionId === thread.root.anchor.revisionId) return { kind: 'unchangedSince', text: UNCHANGED_SINCE };
+  if (view === 'since' && settlingChangeset(thread) === undefined && entry?.revisionId === thread.root.anchor.revisionId) return { kind: 'unchangedSince', text: UNCHANGED_SINCE_TEXT };
   const comparison = comparisonOf(thread, view, repository, entry, history && entryOf(history.source, onScreen, history.read, thread));
   if (comparison) return { kind: 'comparison', comparison };
   const appliedIn = settlingChangeset(thread);
   return view === 'since' && appliedIn !== undefined ? { kind: 'notInChangeset', changesetId: appliedIn, text: contextMissingText(thread, view) } : { kind: 'missing', text: contextMissingText(thread, view) };
 }
-
-const UNCHANGED_SINCE = "This file hasn't changed since then";
 
 const NO_HISTORY = { source: { kind: 'none' }, read: {} } as const;
 
