@@ -2,11 +2,11 @@ import { Check, SlidersHorizontal } from 'lucide-react';
 import { SEPARATOR, type MenuEntry } from '../../lib/actions';
 import { hotkey } from '../../lib/shortcutRegistry';
 import { PeopleFilter } from '../../components/people/PeopleFilter';
-import { SincePicker } from '../../components/SincePicker';
 import { FilterBar } from '../../ui/FilterBar';
 import { ActionDropdownMenu } from '../../ui/menu/ActionDropdownMenu';
 import { MenuChip } from '../../ui/ToggleChip';
 import { BranchFilterPopover } from './BranchFilterPopover';
+import { DateRangePicker } from './DateRangePicker';
 import { openBranchExplorerOptionsDialog } from './BranchExplorerOptionsDialog';
 import { FocusChip } from './FocusChip';
 import { timelineToggle } from './timeline/timelineToggle';
@@ -65,7 +65,7 @@ export function GraphFilterBar({ branches, authors, onZoom, onFit, onGoHome, foc
   return (
     <FilterBar
       people={<PeopleFilter value={preferences.people} onChange={(people) => set({ people })} people={authors} mineTip="Make your changesets stand out" />}
-      time={<SincePicker value={preferences.dateRange} onChange={(dateRange) => set({ dateRange })} />}
+      time={<DateRangePicker value={preferences.dateRange} onChange={(dateRange) => set({ dateRange })} />}
       kinds={<BranchFilterPopover branches={branches} />}
       view={
         <>

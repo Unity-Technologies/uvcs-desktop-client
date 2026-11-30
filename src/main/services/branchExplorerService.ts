@@ -30,7 +30,7 @@ export function createBranchExplorerService({ cm }: ServiceContext, { branchName
     branchNames.remember(place, [...visible, ...hidden], { complete: true, readSince });
     const branches = query.includeHidden ? [...visible, ...hidden] : visible;
 
-    return { branches: relevantBranches(branches, changesets, query.sinceDate), changesets, mergeLinks, labels };
+    return { branches: relevantBranches(branches, changesets, query), changesets, mergeLinks, labels };
   }
 
   /**

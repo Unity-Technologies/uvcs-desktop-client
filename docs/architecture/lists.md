@@ -27,8 +27,8 @@ item rows, lists of changed files and file icons. The summary every change respe
     penalties to hundredths).
   - **One filter bar**: every view lays its filters out with `FilterBar`, whose slots fix the order: the text
     (`FilterField`, "Filter <things>", 240px), people, time (`SincePicker`, the presets of `lib/sincePresets`, any time
-    last), kinds and statuses (`ToggleChip`, `ChoiceChip`, the Branch Explorer's Branches picker, Changesets'
-    `BranchScopeFilter`; a picker's options above its list are `FilterOptions`), then the view's own
+    last; the Branch Explorer's `DateRangePicker` adds picked days), kinds and statuses (`ToggleChip`, `ChoiceChip`,
+    the Branch Explorer's Branches picker, Changesets' `BranchScopeFilter`; a picker's options above its list are `FilterOptions`), then the view's own
     options at the end (layout, the graph's View). The text field is where ⌘F (and / from outside a text field) goes
     while it shows (`listFilter`, in its tooltip and the shortcuts sheet); ↓ goes on to the list and Esc empties it,
     then goes back to the list. Changes' and a diff's file filters take it too (`useChangeFilter(..., true)`); a list
@@ -180,7 +180,7 @@ item rows, lists of changed files and file icons. The summary every change respe
   added tinted as a diff tints them (`pathChangeSegments`); a line too wide is cut where nothing changed, folders first
   (`trimFolderToFit`), never wrapped (`fitPathParts`). Wrapping the two whole paths was tried and rejected: a long path
   broke inside what the move added, and the shared folder, said twice, hid what changed. `ItemPathRow` is an item named
-  by its path, the folders dimmed. Extras go in one order: tags (`ItemTag`: a merge), where a conflict stands (the merge
+  by its path, the folders dimmed. Extras go in one order: tags (`ItemTag`: a merge, Changes' "No edits", `NoEditsTag`), where a conflict stands (the merge
   page's icons, `ConflictStatusChip`, in Incoming too), the review mark, then `ItemMark`s by the letter, a quiet icon
   whose words are in its tooltip (`LockMark`: "Locked by ana in art-wk", someone else's in the alert tone). A mark that
   leads somewhere is a button, its tooltip saying where, that keeps the row's click and selection out of it; the row's
