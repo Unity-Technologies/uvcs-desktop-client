@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChangeKind, PendingChange } from '@shared/domain/pendingChanges';
-import { categoryOf, hasRevisions, isShelvable, matchesBranch } from './changeCategories';
+import { canBeDeleted, categoryOf, hasRevisions, isShelvable, matchesBranch } from './changeCategories';
 
 const change = (...kinds: ChangeKind[]): PendingChange => ({ path: 'a.txt', kinds, itemType: 'file', size: 1, lastModified: '' });
 
@@ -48,5 +48,18 @@ describe('hasRevisions', () => {
     expect(hasRevisions(change('added'))).toBe(false);
     expect(hasRevisions(change('copied'))).toBe(false);
     expect(hasRevisions(change('private'))).toBe(false);
+  });
+});
+
+describe('canBeDeleted', () => {
+  it('holds for items whose delete a checkin can take: added, edited, deleted from disk, moved', () => {
+    const deletable: ChangeKind[][] = [['added'], ['copied'], ['checkedOut'], ['checkedOut', 'changed'], ['changed'], ['locallyDeleted'], ['moved'], ['moved', 'changed']];
+    for (const kinds of deletable) expect(canBeDeleted(change(...kinds)), kinds.join()).toBe(true);
+  });
+
+  it('fails for items already deleted, moved where only the disk knows it, or not under version control', () => {
+    // `cm remove` refuses a locally moved item's new path, and at its old path leaves the file on disk as private.
+    const kept: ChangeKind[][] = [['deleted'], ['moved', 'deleted'], ['locallyMoved'], ['locallyMoved', 'changed'], ['private'], ['ignored'], ['cloaked'], ['hiddenChanged']];
+    for (const kinds of kept) expect(canBeDeleted(change(...kinds)), kinds.join()).toBe(false);
   });
 });

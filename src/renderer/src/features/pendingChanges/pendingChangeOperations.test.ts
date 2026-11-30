@@ -128,7 +128,7 @@ describe('deleteChanges', () => {
     fakeApi.answer('pendingChanges.remove', () => undefined);
     const refreshed = watchRefreshes(ws);
 
-    await deleteChanges(ws, [{ path: 'src/new.ts' }, { path: 'assets' }]);
+    await deleteChanges(ws, [change('src/new.ts', ['added']), change('assets', ['added'], 'directory')]);
 
     expect(fakeApi.argsOf('pendingChanges.remove')).toEqual([[ws, ['src/new.ts', 'assets']]]);
     expect(refreshed()).toEqual(['explorer', 'info', 'locks', 'pendingChanges', 'review']);
@@ -136,9 +136,9 @@ describe('deleteChanges', () => {
 
   it('asks about the rows selected, while it removes their .meta files too', async () => {
     fakeApi.answer('pendingChanges.remove', () => undefined);
-    const asset = { path: 'Assets/New.png' };
+    const asset = change('Assets/New.png', ['added']);
 
-    await deleteChanges(ws, [asset, { path: 'Assets/New.png.meta' }], [asset]);
+    await deleteChanges(ws, [asset, change('Assets/New.png.meta', ['added'])], [asset]);
 
     expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Delete New.png?']);
     expect(fakeApi.argsOf('pendingChanges.remove')).toEqual([[ws, ['Assets/New.png', 'Assets/New.png.meta']]]);
@@ -147,7 +147,7 @@ describe('deleteChanges', () => {
   it('deletes nothing unless confirmed', async () => {
     answerConfirms(false);
 
-    await deleteChanges(ws, [{ path: 'src/new.ts' }]);
+    await deleteChanges(ws, [change('src/new.ts', ['added'])]);
 
     expect(fakeApi.methods()).toEqual([]);
   });
@@ -158,23 +158,41 @@ describe('changesToDelete', () => {
   const meta = change('Assets/New.png.meta', ['added']);
   const metaOf = (item: PendingChange) => (item === asset ? meta : undefined);
 
-  it('takes the added changes selected with their .meta, and counts only the rows selected', () => {
-    const picked = changesToDelete([asset, change('src/a.ts', ['checkedOut', 'changed']), change('notes.txt', ['private'])], metaOf);
-    expect(picked).toEqual({ changes: [asset, meta], rows: [asset] });
+  it('takes the changes a checkin can delete, with their .meta, and counts only the rows selected', () => {
+    const edited = change('src/a.ts', ['checkedOut', 'changed']);
+    const picked = changesToDelete([asset, edited, change('notes.txt', ['private']), change('src/b.ts', ['locallyMoved'])], metaOf);
+    expect(picked).toEqual({ changes: [asset, meta, edited], rows: [asset, edited] });
   });
 
-  it('takes nothing from a selection with no added change', () => {
-    expect(changesToDelete([change('src/a.ts', ['changed'])])).toEqual({ changes: [], rows: [] });
+  it('takes nothing from a selection with nothing to delete', () => {
+    expect(changesToDelete([change('src/a.ts', ['deleted']), change('notes.txt', ['private'])])).toEqual({ changes: [], rows: [] });
   });
 });
 
 describe('deleteQuestion', () => {
-  it('names one item and counts several', () => {
-    expect(deleteQuestion([{ path: 'src/new.ts' }])).toEqual({ title: 'Delete new.ts?', message: "It was never checked in, so it can't be restored." });
-    expect(deleteQuestion([{ path: 'a.ts' }, { path: 'b.ts' }])).toEqual({
+  const added = change('src/new.ts', ['added']);
+  const edited = change('src/map.ts', ['checkedOut', 'changed']);
+  const gone = change('src/old.ts', ['locallyDeleted']);
+
+  it('says an item never checked in is gone for good, naming one and counting several', () => {
+    expect(deleteQuestion([added])).toEqual({ title: 'Delete new.ts?', message: "It was never checked in, so it can't be restored." });
+    expect(deleteQuestion([added, change('b.ts', ['added'])])).toEqual({
       title: 'Delete 2 items?',
       message: "They were never checked in, so they can't be restored.",
     });
+  });
+
+  it('says undo brings back a checked-in item, without its edits', () => {
+    expect(deleteQuestion([gone]).message).toBe('Undo the delete to get it back.');
+    expect(deleteQuestion([gone, change('src/moved.ts', ['moved'])]).message).toBe('Undo the delete to get them back.');
+    expect(deleteQuestion([edited]).message).toBe('Your edits are lost. Undo the delete to get it back, as last checked in.');
+  });
+
+  it('says what comes back and what does not when the selection mixes them', () => {
+    expect(deleteQuestion([added, gone]).message).toBe("Items never checked in can't be restored. Undo the delete to get the others back.");
+    expect(deleteQuestion([added, edited]).message).toBe(
+      "Items never checked in can't be restored. Your edits are lost. Undo the delete to get the others back, as last checked in.",
+    );
   });
 });
 

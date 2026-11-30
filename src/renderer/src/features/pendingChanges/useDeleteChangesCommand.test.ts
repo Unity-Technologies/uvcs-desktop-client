@@ -14,16 +14,16 @@ describe('deleteChangesCommand', () => {
     expect(deleteChangesCommand('/ws', [change('src/New.cs', ['added'])]).shortcut).toBe(hotkey('deleteFile'));
   });
 
-  it('is disabled, so the key does nothing, with no added file selected', () => {
+  it('is disabled, so the key does nothing, with nothing to delete selected', () => {
     expect(deleteChangesCommand('/ws', []).disabled).toBe(true);
-    expect(deleteChangesCommand('/ws', [change('src/Map.cs', ['checkedOut', 'changed']), change('Draft.cs', ['private'])]).disabled).toBe(true);
+    expect(deleteChangesCommand('/ws', [change('src/Map.cs', ['locallyMoved']), change('Draft.cs', ['private'])]).disabled).toBe(true);
   });
 
-  it('deletes only the added files selected', async () => {
+  it('deletes the files selected that a checkin can delete, leaving private ones', async () => {
     const removed = new Promise<unknown[]>((resolve) => fakeApi.answer('pendingChanges.remove', (...args: unknown[]) => resolve(args)));
-    const command = deleteChangesCommand('/ws', [change('src/New.cs', ['added']), change('src/Map.cs', ['changed'])]);
+    const command = deleteChangesCommand('/ws', [change('src/New.cs', ['added']), change('src/Map.cs', ['changed']), change('Draft.cs', ['private'])]);
     expect(command.disabled).toBe(false);
     command.run();
-    expect(await removed).toEqual(['/ws', ['src/New.cs']]);
+    expect(await removed).toEqual(['/ws', ['src/New.cs', 'src/Map.cs']]);
   });
 });

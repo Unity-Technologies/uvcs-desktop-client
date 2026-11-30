@@ -58,14 +58,18 @@ describe('Delete', () => {
   const deleteEntry = (menu: MenuEntry[]) =>
     menu.find((entry): entry is Action => entry !== SEPARATOR && 'run' in entry && entry.id === 'delete');
 
-  it('is offered on added items, counting them when there are several', () => {
+  it('is offered on items a checkin can delete, counting them when there are several', () => {
     expect(deleteEntry(pendingChangeMenu('/ws', [added], []))?.label).toBe('Delete…');
     expect(deleteEntry(pendingChangeMenu('/ws', [added], []))?.shortcut).toBe(hotkey('deleteFile'));
-    expect(deleteEntry(pendingChangeMenu('/ws', [added, otherAdded, edited], []))?.label).toBe('Delete 2 items…');
+    expect(deleteEntry(pendingChangeMenu('/ws', [edited], []))?.label).toBe('Delete…');
+    expect(deleteEntry(pendingChangeMenu('/ws', [change('src/Old.cs', ['locallyDeleted'])], []))?.label).toBe('Delete…');
+    expect(deleteEntry(pendingChangeMenu('/ws', [change('src/Gun.cs', ['moved'])], []))?.label).toBe('Delete…');
+    expect(deleteEntry(pendingChangeMenu('/ws', [added, otherAdded, edited], []))?.label).toBe('Delete 3 items…');
   });
 
-  it('is not offered on items that were checked in, or private ones', () => {
-    expect(deleteEntry(pendingChangeMenu('/ws', [edited], []))).toBeUndefined();
+  it('is not offered on items already deleted, moved only on disk, or private', () => {
+    expect(deleteEntry(pendingChangeMenu('/ws', [change('src/Old.cs', ['deleted'])], []))).toBeUndefined();
+    expect(deleteEntry(pendingChangeMenu('/ws', [change('src/Gun.cs', ['locallyMoved'])], []))).toBeUndefined();
     expect(deleteEntry(pendingChangeMenu('/ws', [change('src/Draft.cs', ['private'])], []))).toBeUndefined();
   });
 
@@ -79,14 +83,14 @@ describe('Delete', () => {
     expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Delete New.cs?']);
   });
 
-  it('deletes only the added items of a mixed selection, leaving the others to Undo and Move to Trash', async () => {
+  it('leaves the private items of a mixed selection to Move to Trash', async () => {
     const draft = change('src/Draft.cs', ['private']);
     const menu = pendingChangeMenu('/ws', [added, edited, draft], []);
     expect(ids(menu)).toEqual(expect.arrayContaining(['undo', 'trash', 'delete']));
 
     const removed = new Promise<unknown[]>((resolve) => fakeApi.answer('pendingChanges.remove', (...args: unknown[]) => resolve(args)));
     deleteEntry(menu)!.run();
-    expect(await removed).toEqual(['/ws', ['src/New.cs']]);
+    expect(await removed).toEqual(['/ws', ['src/New.cs', 'src/Map.cs']]);
   });
 });
 
