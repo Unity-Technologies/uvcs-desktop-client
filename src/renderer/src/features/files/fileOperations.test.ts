@@ -84,10 +84,11 @@ describe('deleting items', () => {
 
     it('is said to go to the trash', () => {
       const gun = item('src/Gun.cs', { isPrivate: true });
+      const map = item('src/Map.cs', { isPrivate: true });
       const intro = 'They are removed from disk and marked as deleted. Undo the change before checking in to get them back.';
       expect(deleteQuestion([item('src/a.ts')], []).message).toBe(intro);
       expect(deleteQuestion([item('src/a.ts'), gun], [gun]).message).toBe(`${intro} Gun.cs goes to the trash.`);
-      expect(deleteQuestion([gun, item('src/Map.cs', { isPrivate: true })], [gun, item('src/Map.cs', { isPrivate: true })]).message).toBe(
+      expect(deleteQuestion([gun, map], [gun, map]).message).toBe(
         `${intro} The files renamed outside the app go to the trash.`,
       );
     });
@@ -95,6 +96,16 @@ describe('deleting items', () => {
     it('is deleted once when both its names are selected', async () => {
       await deleteItems(ws, [item('src/Weapon.cs'), item('src/Gun.cs', { isPrivate: true })], renamed);
       expect(fakeApi.argsOf('pendingChanges.remove')).toEqual([[ws, ['src/Weapon.cs']]]);
+    });
+
+    it('is asked about with the controlled items, after the private ones go to the trash', async () => {
+      await deleteItems(ws, [item('notes.txt', { isPrivate: true }), item('src/Gun.cs', { isPrivate: true })], renamed);
+      expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Move notes.txt to the trash?', 'Delete Gun.cs?']);
+      expect(fakeApi.calls()).toEqual([
+        { method: 'system.moveToTrash', args: [['/ws/notes.txt']] },
+        { method: 'pendingChanges.remove', args: [ws, ['src/Weapon.cs']] },
+        { method: 'system.moveToTrash', args: [['/ws/src/Gun.cs']] },
+      ]);
     });
 
     it('stays on disk when the delete fails', async () => {
