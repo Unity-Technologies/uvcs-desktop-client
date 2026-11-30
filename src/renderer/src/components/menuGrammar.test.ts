@@ -687,8 +687,8 @@ describe("A branch's issue", () => {
 
   it('copies the issue’s key after the branch’s link', () => {
     const copy = topEntries(menuOf([issueBranch])).find((entry) => isSubmenu(entry) && entry.id === 'copy') as Submenu;
-    expect(copy.entries.map((entry) => entry.id)).toEqual(['copy.name', 'copy.link', 'copy.issue', 'copy.spec', 'copy.fullSpec', 'copy.comment']);
-    expect(copy.entries.find((entry) => entry.id === 'copy.issue')).toMatchObject({ label: 'Issue', detail: 'VCS-1009636' });
+    expect((copy.entries as Action[]).map((entry) => entry.id)).toEqual(['copy.name', 'copy.link', 'copy.issue', 'copy.spec', 'copy.fullSpec', 'copy.comment']);
+    expect((copy.entries as Action[]).find((entry) => entry.id === 'copy.issue')).toMatchObject({ label: 'Issue', detail: 'VCS-1009636' });
   });
 });
 
