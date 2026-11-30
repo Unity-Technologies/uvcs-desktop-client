@@ -64,6 +64,13 @@ describe('contextComparisonState', () => {
     expect(state).toEqual({ kind: 'unchangedSince', text: "This file hasn't changed since then" });
   });
 
+  it('shows how a change request was applied by the changeset that made the version commented on, never that nothing changed', () => {
+    const appliedThere = threadOn(30, { appliedInChangeset: 40 });
+    const state = contextComparisonState({ thread: appliedThere, view: 'since', repository: REPOSITORY, onScreen: null, source: READ, read: { data: [PLAYER] } });
+
+    expect(state).toMatchObject({ kind: 'comparison', comparison: { side: 'additions' } });
+  });
+
   it('compares a file changed since with its newest version', () => {
     const discarded = threadOn(20, {}, [{ kind: 'discard' }]);
     const state = contextComparisonState({ thread: discarded, view: 'since', repository: REPOSITORY, onScreen: ON_SCREEN, source: { kind: 'onScreen' }, read: {} });
