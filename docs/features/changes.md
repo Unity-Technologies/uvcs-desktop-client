@@ -68,6 +68,13 @@ rules) isn't in it: the header's checkbox includes or excludes them all, and the
 files selected or a folder right-clicked. Opening the files' menu on the default changelist's header was dropped: the
 same kind of row offered two different menus.
 
+## Deleting a file
+
+A private file's menu offers "Move to Trash…" (the OS's name for it: `TRASH_NAME`; `deletePrivateFiles`), and an added one's "Delete…"
+(`deleteAddedItems`, one `cm remove` of every path, an added asset's `.meta` with it). `cm remove` takes an added
+item off the disk and out of the changes for good: it was never checked in, so no undo brings it back, and the
+question says so. A file already checked in offers neither: "Undo changes…" is how it goes back.
+
 ## Ignore, cloak or hide
 
 "Ignore, cloak or hide ▸" (`filterRulesSubmenu`, in Changes and Files) adds rules to the workspace's `ignore.conf`,
