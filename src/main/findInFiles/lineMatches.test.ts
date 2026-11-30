@@ -88,6 +88,10 @@ describe('lineMatches of both versions', () => {
     expect(lineMatches([{ side: 'after', text: 'speed\nspeed', onlyVersion: true }], 'speed', ANY_CASE).lines.map(({ only }) => only)).toEqual([true, true]);
   });
 
+  it('tells every line of a file whose two sides are one revision (a move alone) as in both, at its number', () => {
+    expect(lineMatches([{ side: 'after', text: 'a\nspeed', bothSides: true }], 'speed', ANY_CASE).lines.map(({ inBoth, beforeLine, line }) => [inBoth, beforeLine, line])).toEqual([[true, 2, 2]]);
+  });
+
   it("tells nothing as only in a version when the other couldn't be read", () => {
     expect(lineMatches([{ side: 'after', text: AFTER }], 'speed', ANY_CASE).lines.every((line) => line.only === undefined && line.inBoth === undefined)).toBe(true);
   });

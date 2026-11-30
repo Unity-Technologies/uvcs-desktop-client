@@ -2,6 +2,21 @@ import type { DiffEntry } from '@shared/domain/diff';
 import type { FileMatches, LineMatch } from '@shared/domain/findInFiles';
 import type { FocusedLines } from '../../app/navigation/pages';
 
+/** Which versions' lines the results show: Both · Before · After, a filter of what was found, never of what's read. */
+export type ShownVersions = 'both' | 'before' | 'after';
+
+/**
+ * The files found with the lines of the versions shown: Before, the lines in the version before (removed, or in both);
+ * After, those in the version after (added, or in both). A file with none shown goes.
+ */
+export function filesShown(files: readonly FileMatches[], shown: ShownVersions): FileMatches[] {
+  if (shown === 'both') return [...files];
+  return files.flatMap((file) => {
+    const lines = file.lines.filter((line) => line.side === shown || line.inBoth === true);
+    return lines.length === 0 ? [] : [{ ...file, lines }];
+  });
+}
+
 /** A row of Find in files' results: a file, as the diff's list shows it, or one of its lines under it. */
 export type FindResultRow =
   | { kind: 'file'; key: string; path: string; entry: DiffEntry | undefined; count: number; folded: boolean }

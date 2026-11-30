@@ -13,7 +13,7 @@ function changed(path: string, baseRevisionId: number, revisionId: number): Diff
 }
 
 function request(entries: DiffEntry[], overrides: Partial<FindInFilesRequest> = {}): FindInFilesRequest {
-  return { query: 'speed', options: { matchCase: false, wholeWord: false, regex: false }, sides: 'both', fileTypes: '', entries, ...overrides };
+  return { query: 'speed', options: { matchCase: false, wholeWord: false, regex: false }, fileTypes: '', entries, ...overrides };
 }
 
 /**

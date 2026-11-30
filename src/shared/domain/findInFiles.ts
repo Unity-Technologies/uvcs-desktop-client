@@ -1,9 +1,6 @@
 import type { FindOptions } from '../textSearch';
 import type { DiffEntry } from './diff';
 
-/** The versions of each file a search looks in: both, the one before the change, or the one after. */
-export type SearchedSides = 'both' | 'before' | 'after';
-
 /** One version of a diff's file: the one before the change, or after it. */
 export type MatchSide = 'before' | 'after';
 
@@ -11,7 +8,6 @@ export type MatchSide = 'before' | 'after';
 export interface FindInFilesRequest {
   query: string;
   options: FindOptions;
-  sides: SearchedSides;
   /** The file types looked in, as the person typed them (`.cs, html`); empty for every file. */
   fileTypes: string;
   /** The diff's files to look in, in the order the list shows them: all of them, or those its filter shows. */
@@ -57,15 +53,14 @@ export interface FileMatches {
   path: string;
   lines: LineMatch[];
   /**
-   * Both its versions were read, so its lines have a number in each: an added or deleted file, or one searched in one
-   * version, has its lines' numbers in that version alone.
+   * Its lines have a number in each version: an added or deleted file's have them in its one version alone.
    */
   bothVersions: boolean;
 }
 
 /** How far a search went. */
 export interface FindInFilesProgress {
-  /** The versions it looks in: those of the files asked that hold text to search, on the sides asked. */
+  /** The versions it reads: both of each file asked that holds text, where it has them. */
   total: number;
   /** The versions read and searched so far. */
   searched: number;

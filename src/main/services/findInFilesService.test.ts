@@ -28,7 +28,7 @@ const ENTRIES: DiffEntry[] = [
   { status: 'changed', path: 'Assets/Enemy.cs', itemType: 'file', baseRevisionId: 20, revisionId: 21, repository: 'game@local' },
 ];
 
-const REQUEST: FindInFilesRequest = { query: 'speed', options: { matchCase: false, wholeWord: false, regex: false }, sides: 'both', fileTypes: '', entries: ENTRIES };
+const REQUEST: FindInFilesRequest = { query: 'speed', options: { matchCase: false, wholeWord: false, regex: false }, fileTypes: '', entries: ENTRIES };
 
 /**
  * A workspace holding Player.cs at its revision after (11) unchanged, and Enemy.cs at its revision before (20), edited

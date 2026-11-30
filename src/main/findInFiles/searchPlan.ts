@@ -2,7 +2,7 @@
 // command from what `cm diff` already told of each file: only text files, only the versions asked, each revision once.
 
 import type { DiffEntry } from '@shared/domain/diff';
-import type { MatchSide, SearchedSides } from '@shared/domain/findInFiles';
+import type { MatchSide } from '@shared/domain/findInFiles';
 import type { RevisionRef } from '@shared/domain/revision';
 
 /** One revision a search reads, and where its matches are told. */
@@ -19,28 +19,32 @@ export interface SearchedRevision {
    * the whole file green or red.
    */
   onlyVersion?: true;
+  /** Its two sides are this one revision (a move alone, a change of its permissions alone): every line is in both. */
+  bothSides?: true;
 }
 
 /**
  * The revisions a search of `entries` reads, in the entries' order, the version before first. Only text files: `cm
- * diff` tells binaries, folders, links and xlinks apart (`DiffEntry.itemType`), which hold no lines to find. Only the
- * sides asked, where the file is (an added file has no version before). A file whose two sides are one revision (a
- * move alone, a change of its permissions alone) is read once, and its matches told on the side after: the text is
- * the same, so telling both would list each line twice.
+ * diff` tells binaries, folders, links and xlinks apart (`DiffEntry.itemType`), which hold no lines to find. Both
+ * versions, where the file has them (an added file has no version before): a line is marked removed, added or in both
+ * only by comparing them, and Before and After filter the results (`linesShown`), they don't narrow the search. A
+ * file whose two sides are one revision (a move alone, a change of its permissions alone) is read once, its lines in
+ * both (`bothSides`).
  */
-export function searchPlan(entries: readonly DiffEntry[], sides: SearchedSides, fileTypes: readonly string[]): SearchedRevision[] {
-  return entries.filter((entry) => entry.itemType === 'file' && hasFileType(entry.path, fileTypes)).flatMap((entry) => revisionsOf(entry, sides));
+export function searchPlan(entries: readonly DiffEntry[], fileTypes: readonly string[]): SearchedRevision[] {
+  return entries.filter((entry) => entry.itemType === 'file' && hasFileType(entry.path, fileTypes)).flatMap(revisionsOf);
 }
 
-function revisionsOf(entry: DiffEntry, sides: SearchedSides): SearchedRevision[] {
+function revisionsOf(entry: DiffEntry): SearchedRevision[] {
   const before = entry.status !== 'added' && entry.baseRevisionId > 0 ? entry.baseRevisionId : null;
   const after = entry.status !== 'deleted' && entry.revisionId > 0 ? entry.revisionId : null;
   const read: SearchedRevision[] = [];
   const onlyVersion = before === null || after === null ? ({ onlyVersion: true } as const) : {};
-  if (before !== null && sides !== 'after' && !(before === after && sides === 'both')) {
+  const sameRevision = before === after ? ({ bothSides: true } as const) : {};
+  if (before !== null && before !== after) {
     read.push({ path: entry.path, diskPath: entry.oldPath ?? entry.path, revision: { revisionId: before, repository: entry.repository }, side: 'before', ...onlyVersion });
   }
-  if (after !== null && sides !== 'before') read.push({ path: entry.path, diskPath: entry.path, revision: { revisionId: after, repository: entry.repository }, side: 'after', ...onlyVersion });
+  if (after !== null) read.push({ path: entry.path, diskPath: entry.path, revision: { revisionId: after, repository: entry.repository }, side: 'after', ...onlyVersion, ...sameRevision });
   return read;
 }
 

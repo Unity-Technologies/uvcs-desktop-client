@@ -39,7 +39,7 @@ export interface FindInFilesRun {
  * unread and the search goes on. Resolves with how it ended; never rejects for a file.
  */
 export async function findInFiles(place: Place, request: FindInFilesRequest, readers: FindInFilesReaders, run: FindInFilesRun): Promise<FindInFilesOutcome> {
-  const plan = request.query === '' ? [] : searchPlan(request.entries, request.sides, fileTypesOf(request.fileTypes));
+  const plan = request.query === '' ? [] : searchPlan(request.entries, fileTypesOf(request.fileTypes));
   const progress: FindInFilesProgress = { total: plan.length, searched: 0, unread: 0, lines: 0 };
   const maxLines = run.maxLines ?? MAX_FOUND_LINES;
   const ended = (stopped: boolean, capped = false): FindInFilesOutcome => ({ progress: { ...progress }, stopped, capped });
@@ -64,10 +64,10 @@ export async function findInFiles(place: Place, request: FindInFilesRequest, rea
         progress.searched++;
         const text = bytes === null ? null : textOf(bytes);
         if (text === null) progress.unread++;
-        else versions.push({ side: revision.side, text, ...(revision.onlyVersion && { onlyVersion: true as const }) });
+        else versions.push({ side: revision.side, text, ...(revision.onlyVersion && { onlyVersion: true as const }), ...(revision.bothSides && { bothSides: true as const }) });
       }
       const matched = lineMatches(versions, request.query, request.options, maxLines - progress.lines);
-      if (matched.lines.length > 0) found.push({ path: file[0]!.path, lines: matched.lines, bothVersions: versions.length === 2 });
+      if (matched.lines.length > 0) found.push({ path: file[0]!.path, lines: matched.lines, bothVersions: versions.length === 2 || file[0]!.bothSides === true });
       progress.lines += matched.lines.length;
       // Past the most lines, or past the most matches a version is read for: it shows the first ones and says so.
       if (matched.capped || progress.lines >= maxLines) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DiffEntry } from '@shared/domain/diff';
 import type { FileMatches, LineMatch } from '@shared/domain/findInFiles';
-import { CUT_PAST, findResultRows, lineNumberDigits, firstResultKey, lineNumbersOf, searchTextOfSelection, focusedLinesOf, lineMarker, lineParts, LEAD_BEFORE_MATCH, resultKeyAction, type FindResultRow } from './findResultRows';
+import { CUT_PAST, filesShown, findResultRows, lineNumberDigits, firstResultKey, lineNumbersOf, searchTextOfSelection, focusedLinesOf, lineMarker, lineParts, LEAD_BEFORE_MATCH, resultKeyAction, type FindResultRow } from './findResultRows';
 
 const match = (overrides: Partial<LineMatch> = {}): LineMatch => ({ side: 'after', line: 1, text: 'speed', cutBefore: false, cutAfter: false, ranges: [{ start: 0, end: 5 }], ...overrides });
 const PLAYER: DiffEntry = { status: 'changed', path: 'src/Player.cs', itemType: 'file', baseRevisionId: 1, revisionId: 2, repository: 'game@local' };
@@ -157,5 +157,25 @@ describe('followsAbove', () => {
     expect(rowsOf(match({ side: 'before', line: 30, only: true }), match({ side: 'after', line: 31, only: true }))).toEqual([false, false]);
     expect(rowsOf(match({ line: 5, only: true }), match({ line: 6, inBoth: true, beforeLine: 9 }))).toEqual([false, false]);
     expect(rowsOf(match({ line: 5, inBoth: true, beforeLine: 7 }), match({ line: 6, inBoth: true, beforeLine: 20 }))).toEqual([false, false]);
+  });
+});
+
+describe('filesShown', () => {
+  const files: FileMatches[] = [
+    { path: 'changed.cs', lines: [match({ side: 'before', line: 3, only: true }), match({ side: 'after', line: 4, inBoth: true, beforeLine: 5 }), match({ side: 'after', line: 9, only: true })], bothVersions: true },
+    { path: 'added.cs', lines: [match({ side: 'after', line: 1, only: true })], bothVersions: false },
+  ];
+  const shape = (shown: FileMatches[]) => shown.map(({ path, lines }) => `${path}: ${lines.map(({ side, line }) => `${side} ${line}`).join(', ')}`);
+
+  it('shows every line found for both versions', () => {
+    expect(filesShown(files, 'both')).toEqual(files);
+  });
+
+  it('shows the lines in the version before: removed, or in both; a file with none goes', () => {
+    expect(shape(filesShown(files, 'before'))).toEqual(['changed.cs: before 3, after 4']);
+  });
+
+  it('shows the lines in the version after: added, or in both', () => {
+    expect(shape(filesShown(files, 'after'))).toEqual(['changed.cs: after 4, after 9', 'added.cs: after 1']);
   });
 });

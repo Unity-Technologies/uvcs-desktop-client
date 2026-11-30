@@ -57,14 +57,15 @@ export function searchedShare(search: FindInFilesSearch): number {
 }
 
 /**
- * What the search's status line says: what it found ("32 lines in 3 files"), after "Searching…" while it runs or
+ * What the search's status line says: what it found, of the versions shown (`shown`, `filesShown`: "32 lines in 3
+ * files"), after "Searching…" while it runs or
  * "Stopped" once stopped; that some files couldn't be read; nothing before a search, and "No lines match" once a
  * search found none.
  */
-export function findInFilesStatus(search: FindInFilesSearch): { text: string; note: string | null } | null {
+export function findInFilesStatus(search: FindInFilesSearch, shown: readonly FileMatches[] = search.kind === 'idle' ? [] : search.files): { text: string; note: string | null } | null {
   if (search.kind === 'idle' || search.kind === 'failed') return null;
-  const lines = search.files.reduce((sum, file) => sum + file.lines.length, 0);
-  const found = lines === 0 ? null : `${pluralizeAtLeast(lines, search.capped, 'line')} in ${pluralize(search.files.length, 'file')}`;
+  const lines = shown.reduce((sum, file) => sum + file.lines.length, 0);
+  const found = lines === 0 ? null : `${pluralizeAtLeast(lines, search.capped, 'line')} in ${pluralize(shown.length, 'file')}`;
   const note = search.progress.unread > 0 ? "Some files couldn't be read" : search.capped ? 'Showing the first lines found' : null;
   if (search.kind === 'searching') return { text: found ? `Searching… ${found}` : 'Searching…', note };
   if (search.kind === 'stopped') return { text: found ? `Stopped · ${found}` : 'Stopped', note };
@@ -72,7 +73,7 @@ export function findInFilesStatus(search: FindInFilesSearch): { text: string; no
 }
 
 /**
- * Whether changing how the search matches, or which versions it reads, searches again: once a search ran, with the
+ * Whether changing how the search matches searches again: once a search ran, with the
  * text in the field; a click on an option is deliberate, where typing never searches.
  */
 export function searchesAgain(search: FindInFilesSearch, query: string): boolean {

@@ -19,6 +19,8 @@ export interface ReadVersion {
   text: string;
   /** The file is only in this version (added or deleted): every line of it is `only` in it. */
   onlyVersion?: true;
+  /** It is both versions (a move alone): every line of it is in both, at the same number. */
+  bothSides?: true;
 }
 
 /**
@@ -42,7 +44,7 @@ export function lineMatches(versions: readonly ReadVersion[], query: string, opt
       const index = onLine[0]!.line - 1;
       const excerpt = lineExcerpt(lines[i]![index]!, onLine, side);
       if (!pairs) {
-        found.push({ match: versions[i]!.onlyVersion ? { ...excerpt, only: true } : excerpt, order: [i, index] });
+        found.push({ match: aloneMatch(excerpt, versions[i]!), order: [i, index] });
         continue;
       }
       const paired = side === 'before' ? pairs.afterOf[index]! : pairs.beforeOf[index]!;
@@ -108,6 +110,13 @@ function compareOrders(a: readonly number[], b: readonly number[]): number {
     if (difference !== 0) return difference;
   }
   return 0;
+}
+
+/** A line of a version read alone: in it only (an added or deleted file), in both (a move alone), or not known. */
+function aloneMatch(excerpt: LineMatch, { onlyVersion, bothSides }: ReadVersion): LineMatch {
+  if (onlyVersion) return { ...excerpt, only: true };
+  if (bothSides) return { ...excerpt, inBoth: true, beforeLine: excerpt.line };
+  return excerpt;
 }
 
 /** The matches, grouped by their line, in order. */

@@ -41,10 +41,10 @@ however many matches it holds (`lineMatches`). With both versions of a file read
 the other version's (`pairedLines`, a repeated line with as many repeats, in order): a line in both is told once, as
 the version after's with its number before (`LineMatch.inBoth`, `beforeLine`), and the others are in one version only
 (`LineMatch.only`). A file in one version only (added, deleted) is `only` in it, every line, as the diff paints it
-whole (`SearchedRevision.onlyVersion`). A changed file searched in one version (Before or After) has its lines unmarked: telling a line
-removed or added needs the other version, which the search was asked not to read. Reading it anyway, or marking only
-where the other version happens to be on disk or downloaded, were weighed and dropped: the first undoes what choosing
-a version saves the server, the second marks the same search differently from one time to the next. The lines come in a unified diff's order (`diffOrder`): a removed line just past the last line in
+whole (`SearchedRevision.onlyVersion`). Both versions of a changed file are always read: Before and After filter the
+lines found (`filesShown`), at once and with no command, and every line is marked. Reading only the version asked,
+tried, left a changed file's lines unmarked (telling a line removed needs the other version), and people search both
+and narrow later. The lines come in a unified diff's order (`diffOrder`): a removed line just past the last line in
 both before it, ahead of the lines added there. A count, not a diff, so a line that moved reads as in both, which it
 is, and the main process needs no diff library. Each line is shown without its indentation, a long one cut to
 `MAX_EXCERPT` characters around its first match (`lineExcerpt`). A search keeps at most `MAX_FOUND_LINES` lines; past
@@ -71,10 +71,11 @@ and the results: opening it again shows them as they were. It searches the files
 `shown`: the filter and review mode narrow it), a Unity asset's `.meta` riding on its row aside.
 
 - **The form**: the text, with the diff's Find options in it (`FindOptionToggles`: match case, whole words, regular
-  expression), the versions to read (Both · Before · After) and the file types. Enter searches, always; typing never
+  expression), the lines to show (Both · Before · After, a filter of what was found: Before, the lines in the version
+  before, removed or in both; After, those after, added or in both) and the file types. Enter searches, always; typing never
   does. Searching as one types, tried, either downloads for half-typed words or works one way for the first search
-  and another after it, with nothing on screen saying which. Once a search ran, changing an option or the versions,
-  a deliberate click, runs it again.
+  and another after it, with nothing on screen saying which. Once a search ran, changing an option, a deliberate
+  click, runs it again.
 - **The status**: what was found as it comes ("Searching… 32 lines in 3 files", a thin bar for how far it went, Stop),
   then the count, "Stopped · …" or "No lines match"; and "Some files couldn't be read" (`findInFilesStatus`).
 - **The results** (`findResultRows`): each file as the diff's list shows it (its icon, path and status, `ItemPathRow`)

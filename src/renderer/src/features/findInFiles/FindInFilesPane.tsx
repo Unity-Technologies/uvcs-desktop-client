@@ -1,6 +1,5 @@
 import { ChevronRight, FileSearchCorner, X } from 'lucide-react';
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from 'react';
-import type { SearchedSides } from '@shared/domain/findInFiles';
 import { FileTreeCell, RowGuidesContext, type RowGuides } from '../../components/FileTreeCell';
 import { FindOptionToggles } from '../../components/FindOptionToggles';
 import { ItemPathRow } from '../../components/ItemPathRow';
@@ -19,7 +18,7 @@ import type { Column } from '../../ui/table/column';
 import { DataTable } from '../../ui/table/DataTable';
 import { diffEntryStatus } from '../diff/diffEntrySources';
 import { findInFilesStatus, searchedShare } from './findInFilesSearch';
-import { firstResultKey, lineNumberDigits, lineParts, MARKER_TIPS, type FindResultRow } from './findResultRows';
+import { type ShownVersions, firstResultKey, lineNumberDigits, lineParts, MARKER_TIPS, type FindResultRow } from './findResultRows';
 import type { FindInFilesPanel } from './useFindInFilesPanel';
 import styles from './FindInFilesPane.module.css';
 
@@ -31,10 +30,10 @@ const ROW_HEIGHT = 24;
 
 const ROW_GUIDES: RowGuides = { chevronColumn: false };
 
-const SIDES: { value: SearchedSides; label: string; title: string }[] = [
-  { value: 'both', label: 'Both', title: 'Both versions of each file' },
-  { value: 'before', label: 'Before', title: 'The version before the change' },
-  { value: 'after', label: 'After', title: 'The version after the change' },
+const SIDES: { value: ShownVersions; label: string; title: string }[] = [
+  { value: 'both', label: 'Both', title: 'Lines in either version of each file' },
+  { value: 'before', label: 'Before', title: 'Lines in the version before the change' },
+  { value: 'after', label: 'After', title: 'Lines in the version after the change' },
 ];
 
 /**
@@ -44,7 +43,7 @@ const SIDES: { value: SearchedSides; label: string; title: string }[] = [
  */
 export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
   const queryRef = useRef<HTMLInputElement>(null);
-  const status = findInFilesStatus(panel.search);
+  const status = findInFilesStatus(panel.search, panel.files);
   const searching = panel.search.kind === 'searching';
 
   // The text searched for takes the keyboard as the pane opens, selected to type another.
@@ -114,7 +113,7 @@ export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
             <FindOptionToggles className={styles.toggles} options={panel.options} onChange={panel.setOptions} />
           </div>
           <div className={styles.scope}>
-            <SegmentedControl value={panel.sides} segments={SIDES} onChange={panel.setSides} small label="Versions to search" />
+            <SegmentedControl value={panel.shown} segments={SIDES} onChange={panel.setShown} small label="Lines to show" />
             <input
               className={`${styles.input} ${styles.fileTypes}`}
               value={panel.fileTypes}

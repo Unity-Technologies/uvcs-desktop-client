@@ -1,12 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import type { DiffEntry } from '@shared/domain/diff';
-import type { LineMatch, SearchedSides } from '@shared/domain/findInFiles';
+import type { FileMatches, LineMatch } from '@shared/domain/findInFiles';
 import type { Place } from '@shared/domain/place';
 import type { FindOptions } from '@shared/textSearch';
 import { EMPTY_SELECTION, singleSelection, type SelectionState } from '../../lib/selection';
 import type { FindText } from '../diff/viewer/codeFind';
 import { searchableFileCount, searchesAgain, type FindInFilesSearch } from './findInFilesSearch';
-import { findResultRows, resultKeyAction, searchTextOfSelection, type FindResultRow } from './findResultRows';
+import { filesShown, findResultRows, resultKeyAction, searchTextOfSelection, type FindResultRow, type ShownVersions } from './findResultRows';
 import { useFindInFiles } from './useFindInFiles';
 
 interface FindInFilesPanelOptions {
@@ -28,8 +28,11 @@ export interface FindInFilesPanel {
   setQuery: (query: string) => void;
   options: FindOptions;
   setOptions: (options: FindOptions) => void;
-  sides: SearchedSides;
-  setSides: (sides: SearchedSides) => void;
+  /** Which versions' lines show (`filesShown`): a filter of what was found, switched with no search. */
+  shown: ShownVersions;
+  setShown: (shown: ShownVersions) => void;
+  /** The files found, with the lines of the versions shown. */
+  files: FileMatches[];
   fileTypes: string;
   setFileTypes: (fileTypes: string) => void;
   /** Searches what the fields say. */
@@ -53,16 +56,18 @@ export interface FindInFilesPanel {
 }
 
 const NO_OPTIONS: FindOptions = { matchCase: false, wholeWord: false, regex: false };
+const NO_FILES: FileMatches[] = [];
 
 /**
  * Find in files over a diff's files (docs/features/find-in-files.md): its fields, its search and its results. Closing
- * it keeps them all, so opening it again shows them as they were. Once a search ran, changing how it matches or which
- * versions it reads runs it again; typing never does (each search may download what wasn't read yet).
+ * it keeps them all, so opening it again shows them as they were. Once a search ran, changing how it matches runs it
+ * again, and which versions' lines show filters what it found; typing never searches (each search may download what
+ * wasn't read yet).
  */
 export function useFindInFilesPanel({ place, entries, open, setOpen, show }: FindInFilesPanelOptions): FindInFilesPanel {
   const [query, setQuery] = useState('');
   const [options, setOptionsState] = useState<FindOptions>(NO_OPTIONS);
-  const [sides, setSidesState] = useState<SearchedSides>('both');
+  const [shown, setShown] = useState<ShownVersions>('both');
   const [fileTypes, setFileTypes] = useState('');
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [selection, setSelection] = useState<SelectionState>(EMPTY_SELECTION);
@@ -71,16 +76,17 @@ export function useFindInFilesPanel({ place, entries, open, setOpen, show }: Fin
   const searched = useRef<FindText | null>(null);
 
   const entryByPath = useMemo(() => new Map(entries.map((entry) => [entry.path, entry])), [entries]);
-  const files = finder.search.kind === 'idle' ? [] : finder.search.files;
+  const found = finder.search.kind === 'idle' ? NO_FILES : finder.search.files;
+  const files = useMemo(() => filesShown(found, shown), [found, shown]);
   const rows = useMemo(() => findResultRows(files, folded, (path) => entryByPath.get(path)), [files, folded, entryByPath]);
 
-  const run = (changed: { query?: string; options?: FindOptions; sides?: SearchedSides } = {}): void => {
+  const run = (changed: { query?: string; options?: FindOptions } = {}): void => {
     const text = { query: changed.query ?? query, options: changed.options ?? options };
     if (text.query === '') return;
     searched.current = text;
     setFolded(new Set());
     setSelection(EMPTY_SELECTION);
-    finder.find({ ...text, sides: changed.sides ?? sides, fileTypes, entries: [...entries] });
+    finder.find({ ...text, fileTypes, entries: [...entries] });
   };
 
   const select = (next: SelectionState): void => {
@@ -109,11 +115,9 @@ export function useFindInFilesPanel({ place, entries, open, setOpen, show }: Fin
       setOptionsState(picked);
       if (searchesAgain(finder.search, query)) run({ options: picked });
     },
-    sides,
-    setSides: (picked) => {
-      setSidesState(picked);
-      if (searchesAgain(finder.search, query)) run({ sides: picked });
-    },
+    shown,
+    setShown,
+    files,
     fileTypes,
     setFileTypes,
     find: () => run(),
