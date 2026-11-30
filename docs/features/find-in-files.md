@@ -73,13 +73,16 @@ Changes, sharing a revision never delete each other's file.
   took, and only those. The read deletes them as a side effect, without waiting for it: it's the one place every
   change to the pending changes passes through, and it already holds the list they're checked against, so no
   operation needs to know about downloads. A change whose loaded revision changed while it stayed pending (a switch bringing it along)
-  holds the new one once the next search reads it, and lets go of the old one then. Changes' scope is the place's,
-  a new one each time the window opens it (`changesDownloadsScope`, provided by `PendingChangesView`): leaving the
-  workspace (another place, the home screen) lets go of them all.
+  holds the new one once the next search reads it, and lets go of the old one then. Changes' scope is the place's
+  (below): leaving the workspace (another place, the home screen) lets go of them all.
 - **A 3D model's diff** (docs/features/model-diff.md, "Materials") holds what it downloads (its textures, its
   materials, the `.meta` files a repository's tree read to find them) for the page that shows the model, as its
-  search's are; in Changes, for Changes. In a view's details panel (Changesets, Branches…), for the window: a
-  scope per item shown would end on an effect's clean-up, which a kept view runs while its panel stays open.
+  search's are; in a view (Changes, a details panel in Changesets or Branches), for the place.
+- **The place's views** share one scope for each visit of the place (`placeDownloadsScope`, from the session's
+  `placeVisit`, provided around every view by `KeptView`): a new visit when the window opens another place or comes
+  back from the home screen, the same one when it opens the place it shows again (start-up, recents, the switcher).
+  A scope per item a details panel shows, tried, would end on an effect's clean-up, which a kept view runs while its
+  panel stays open. On the home screen, what's read is the window's.
 - **A window closing**, or loading its page again (Reload, a main frame's navigation to another document), lets go of
   everything its pages and views held (`WindowDownloads`, on its web contents' `destroyed` and
   `did-start-navigation`).

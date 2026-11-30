@@ -26,5 +26,5 @@ export function releaseDownloadsOfClosedPages(): () => void {
 }
 
 function openNow(): Set<string> {
-  return openDownloadsScopes(useNavigation.getState(), useSession.getState().place);
+  return openDownloadsScopes(useNavigation.getState(), useSession.getState().placeVisit ?? null);
 }
