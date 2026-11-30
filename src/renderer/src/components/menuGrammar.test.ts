@@ -670,12 +670,11 @@ describe("A branch's issue", () => {
   const issueBranch = { ...branch, name: '/main/SCM1009636' };
   const menuOf = (branches: Branch[], issues = tracker) => branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main', issues }, branches);
 
-  it('opens the issue a branch’s name says it is for, in the browser, among what opens elsewhere', async () => {
+  it('opens the issue a branch’s name says it is for, in the browser, among what opens elsewhere', () => {
     const open = topEntries(menuOf([issueBranch])).find((entry) => entry.id === 'openIssue') as Action;
     expect(open.label).toBe('Open VCS-1009636 in Jira');
     fakeApi.answer('system.openExternal', async () => undefined);
     open.run();
-    await new Promise((resolve) => setTimeout(resolve));
     expect(fakeApi.calls()).toContainEqual({ method: 'system.openExternal', args: ['https://acme.atlassian.net/browse/VCS-1009636'] });
   });
 

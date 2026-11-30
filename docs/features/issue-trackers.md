@@ -194,8 +194,8 @@ way, every window reads its issues again (`connectionsToReread`).
 
 ### Binding: which repositories use it
 
-`RepositoryTrackerBinding`: the repository, the `connectionId`, and its `projects` (Jira project keys `VCS`, GitHub
-`owner/repo` in lower case). One tracker per repository; "Add a project" adds another of the same tracker.
+`RepositoryTrackerBinding`: the repository, the `connectionId`, its `projects` (Jira project keys `VCS`, GitHub
+`owner/repo` in lower case), and the branch rule when one is kept (`branchNames`: "A branch's issue"). One tracker per repository; "Add a project" adds another of the same tracker.
 
 A repository is identified by its GUID (ARCHITECTURE.md "Settings survive renames"), so its binding stays through a
 rename made anywhere: in the app, another client or `cm`. The window reads it once (`useRepositoryGuid`), and only when
@@ -356,7 +356,7 @@ like a comment (`IssueReferenceReader.issueOfBranch`, built once per binding by 
 - **Only the name's last part** is read (`/main/scm12/VCS-30-fix` is VCS-30's): a parent names its own issue.
 - **A key the name writes**: a bound Jira project's key, in any case, at the start or after `-`, `_` or `.`
   (`VCS-12`, `vcs-12-fix-login`, `fix_VCS-12`). Nothing to set up. GitHub has no key a name writes.
-- **A word and a number, by the repository's rule**: teams that name branches `scm1234` for `VCS-1234` keep one
+- **A word and a number, by the repository's rule**: teams that name branches `scm1234` (or `task-1234`) for `VCS-1234` keep one
   `BranchNameRule` on the binding (`branchNames`: the word, matched in any case, and one of its projects). The number
   alone could be any project's, so the rule is never guessed: Settings offers it, and a click keeps it.
 - A key the name writes wins over the rule.
@@ -365,15 +365,17 @@ Where it shows, all from the name, so lists of thousands of branches ask no trac
 
 | Place | What |
 | --- | --- |
-| Branch details (Branches, Branch Explorer), merge request and code review details, the review page's headline | The issue's chip in the meta row (`useBranchIssue`, `BranchIssueChip`): its key, its status's color once read on a settled selection (`useIssueReads`), its title left to its card (`keyOnly`), as the branch's comment above already says what it's about. A click opens it |
+| Branch details (Branches, Branch Explorer), merge request and code review details | A line of its own under the meta row (`DetailsPanel`'s `subject`, `BranchIssueLine`), so it never wraps there by chance: the issue's chip, then its status in the tracker's words once read on a settled selection (`useBranchIssue`). The chip shows the key and its status's color, its title left to its card (`keyOnly`), as the branch's comment above already says what it's about. A click opens it |
+| The review page's headline | The chip at the headline's end (`BranchIssueChip`): the headline is wide |
 | Every branch menu (`branchMenu`: the list, the Branch Explorer, the switcher, the top bar, the palette) | "Open VCS-12 in Jira" (`openIssueAction`, in the `open` group), and Copy ▸ Issue, the key. Only for one branch |
 | The palette | "Open VCS-12 in Jira" for the branch the workspace is on (`workspace.openIssue`) |
 
 **Settings** (the Projects section, `projectRows`' `branchNames`): the project row grows a second, quiet line only when
 there's something to say. While the repository keeps no rule and the branch names the window already read
-(`useBranchNaming`, no command) show a habit (`suggestedBranchNaming`: one word before a number in at least three
-names and a quarter of them), the first project's row offers it: "Branches like scm1009636 are VCS-1009636" with Use
-it. A rule kept shows on its project's row, "Branches scm1234 → VCS-1234", removable on hover as a project is. Adding
+(`useBranchNaming`, no command) show a habit (`suggestedBranchNaming`: one word of two letters or more, maybe with a
+`-` or `_`, before a number, in at least three names and a quarter of them; names whose key the tracker reads already
+count for none), every project's row offers it, as the numbers may be any project's: "Branches like SCM1009636 are
+VCS-1009636", the sample as the name writes it, with Use it. A rule kept shows on its project's row, "Branches scm1234 → VCS-1234", removable on hover as a project is. Adding
 a project keeps the rule; removing its project removes it (`IssueTrackers.setBranchNames`, `removeProject`).
 
 ## Suggesting issues: `#` in the editor
@@ -637,6 +639,10 @@ The registries' `Record`s fail to compile until 2 and 3 exist.
   app doesn't read (ARCHITECTURE.md "`cm` owns its files"); the suggestion from the branch names makes it unneeded.
 - **Taking `scm1234` as `VCS-1234` without asking**: a number alone could be any project's, and some teams number
   branches for other reasons. Offered, and kept only on a click.
+- **GitHub's own branch names (`12-fix-login`)**: a number alone starts many names that aren't issues (`2024-release`,
+  `3d-models`); a team that names branches so can keep a rule with a word (`issue-12`).
+- **A suggestion to dismiss**: it shows only while the names hold a habit, in one quiet line; a word of one letter (`v1`)
+  is never offered.
 - **A branch's issue as a column, or its name as a link**: a column mostly repeats the name's number and would read
   issues for every row in view; a name that leaves the app on click breaks selecting it everywhere else. The details'
   chip and the menus.

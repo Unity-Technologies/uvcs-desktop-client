@@ -286,6 +286,28 @@ describe('IssueTrackers', () => {
     expect(engine.setup().bindings[0]).toEqual({ repository: REPOSITORY, connectionId: 'id1', projects: ['acme/tools'] });
   });
 
+  it('keeps the branch rule as the repository signs in again to the same connection, and drops it for another', async () => {
+    const { engine, tracker } = trackers(SIGNED_IN);
+    await engine.signInWithToken({ repository: REPOSITORY, link: LINK, token: TOKEN });
+    engine.setBranchNames(REPOSITORY, { prefix: 'issue-', project: 'acme/game' });
+    tracker.answer(SIGNED_IN);
+    await engine.signInWithToken({ repository: REPOSITORY, link: LINK, token: TOKEN });
+    expect(engine.setup().bindings[0]!.branchNames).toEqual({ prefix: 'issue-', project: 'acme/game' });
+    tracker.answer(SIGNED_IN);
+    // A fine-grained token is a connection of its own: its numbers may name another tracker's issues.
+    await engine.signInWithToken({ repository: REPOSITORY, link: LINK, token: FINE_GRAINED });
+    expect(engine.setup().bindings[0]).not.toHaveProperty('branchNames');
+  });
+
+  it('drops the branch rule when the repository binds again without its project', async () => {
+    const { engine, tracker } = trackers(SIGNED_IN);
+    await engine.signInWithToken({ repository: REPOSITORY, link: LINK, token: TOKEN });
+    engine.setBranchNames(REPOSITORY, { prefix: 'issue-', project: 'acme/game' });
+    tracker.answer({ [GRAPHQL]: SIGNED_IN[GRAPHQL]! });
+    await engine.useConnection({ repository: REPOSITORY, link: 'https://github.com/acme/tools/issues/1', connectionId: 'id1' });
+    expect(engine.setup().bindings[0]).toEqual({ repository: REPOSITORY, connectionId: 'id1', projects: ['acme/tools'] });
+  });
+
   it('searches a repository’s bound projects in one request, of its connection', async () => {
     const { engine, tracker } = trackers(SIGNED_IN);
     await engine.signInWithToken({ repository: REPOSITORY, link: LINK, token: TOKEN });

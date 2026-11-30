@@ -142,6 +142,8 @@ A merge request's page is a code review's (`CodeReviewPage`, code-reviews.md "Th
   /main/task into /main"; "asked to merge … into" once merged (whoever merged it, the Merged badge says it is),
   "wanted to merge … into" once closed. Both badges stay: they say
   different things (where the request stands, where its review stands), and side by side they read as two, not noise.
+  When the branch's name says which issue it's for, the issue's chip ends the headline (issue-trackers.md "A branch's
+  issue").
 - **The destination** changes in place while Draft or Open and its source branch is named (`DestinationPicker`;
   `changeableDestinationOf` decides, for the headline, the list's menu and the details panel): it reads as the headline's other
   branch with a small chevron, a quiet tint under the pointer; it opens the branch list (`BranchSearchList`) with the
