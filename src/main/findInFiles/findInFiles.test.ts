@@ -3,6 +3,7 @@ import type { DiffEntry } from '@shared/domain/diff';
 import type { FileMatches, FindInFilesProgress, FindInFilesRequest } from '@shared/domain/findInFiles';
 import { repositoryPlace, workspacePlace, type Place } from '@shared/domain/place';
 import type { RevisionFile } from '../files/WorkspaceCopies';
+import { MAX_MATCHES } from '@shared/textSearch';
 import { findInFiles, READS_PER_BATCH, type FindInFilesReaders } from './findInFiles';
 
 const WORKSPACE = workspacePlace('/work/game');
@@ -137,6 +138,26 @@ describe('findInFiles', () => {
 
     expect(sent.flatMap(({ found }) => found.flatMap(({ lines }) => lines))).toHaveLength(2);
     expect(outcome).toMatchObject({ capped: true, stopped: false, progress: { lines: 2 } });
+  });
+
+  it('stops at a file with more matches than are read, saying it shows the first lines', async () => {
+    const { fake } = readers({ 1: 'e'.repeat(MAX_MATCHES + 1), 2: 'e' });
+    const entries = [changed('min.js', -1, 1), changed('b.cs', -1, 2)].map((entry) => ({ ...entry, status: 'added' as const }));
+
+    const outcome = await findInFiles(WORKSPACE, request(entries, { query: 'e' }), fake, { signal: new AbortController().signal, onFound: () => undefined });
+
+    expect(outcome).toMatchObject({ capped: true, progress: { searched: 1 } });
+  });
+
+  it('downloads nothing when stopped while the workspace is asked what it holds', async () => {
+    const { fake, read } = readers({ 2: 'speed' });
+    const stop = new AbortController();
+    fake.copies.learnHeld = async () => stop.abort();
+
+    const outcome = await findInFiles(WORKSPACE, request([changed('a.cs', -1, 2)]), fake, { signal: stop.signal, onFound: () => undefined });
+
+    expect(read).toEqual([]);
+    expect(outcome.stopped).toBe(true);
   });
 
   it('reads nothing for an empty query, or files with no text to search', async () => {

@@ -46,6 +46,8 @@ export async function findInFiles(place: Place, request: FindInFilesRequest, rea
   if (plan.length === 0) return ended(false);
 
   if (place.kind === 'workspace') await readers.copies.learnHeld(place.workspacePath, plan.map((read) => read.diskPath));
+  // Stopped while the workspace was asked: no batch is downloaded for it.
+  if (run.signal.aborted) return ended(true);
   const batches = batchesOf(plan);
   let next: Promise<Buffer | null>[] | null = askBatch(place, batches[0]!.flat(), readers);
   for (let i = 0; i < batches.length; i++) {
@@ -67,7 +69,8 @@ export async function findInFiles(place: Place, request: FindInFilesRequest, rea
       const matched = lineMatches(versions, request.query, request.options, maxLines - progress.lines);
       if (matched.lines.length > 0) found.push({ path: file[0]!.path, lines: matched.lines });
       progress.lines += matched.lines.length;
-      if (progress.lines >= maxLines) {
+      // Past the most lines, or past the most matches a version is read for: it shows the first ones and says so.
+      if (matched.capped || progress.lines >= maxLines) {
         run.onFound(found, { ...progress });
         return ended(false, true);
       }

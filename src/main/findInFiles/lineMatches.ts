@@ -24,17 +24,19 @@ export interface ReadVersion {
  * diff's own Find matches (`findInText`), on the lines Pierre shows (LF, CRLF or a lone CR break them), so the line and
  * characters a row names are where the diff marks them. With both versions, a line whose text is in both
  * (`pairedLines`) is told once, as the version after's with its number before, and the others are `only` in theirs,
- * in the order a unified diff shows them (`diffOrder`). At most `limit` matches are read.
+ * in the order a unified diff shows them (`diffOrder`). At most `maxLines` lines are told, and at most `MAX_MATCHES`
+ * matches read in each version; `capped` says either cut what was found.
  */
-export function lineMatches(versions: readonly ReadVersion[], query: string, options: FindOptions, limit = MAX_MATCHES): { lines: LineMatch[]; capped: boolean } {
+export function lineMatches(versions: readonly ReadVersion[], query: string, options: FindOptions, maxLines = Infinity): { lines: LineMatch[]; capped: boolean } {
+  const searched = versions.map(({ text }) => findInText(text, query, options, MAX_MATCHES));
+  let capped = searched.some((one) => one.capped);
+  if (searched.every((one) => one.matches.length === 0)) return { lines: [], capped };
   const lines = versions.map(({ text }) => text.split(/\r\n|\n|\r/));
+  // Only a file with matches is paired: most files of a search have none.
   const pairs = versions.length === 2 ? pairedLines(lines[0]!, lines[1]!) : null;
   const found: { match: LineMatch; order: number[] }[] = [];
-  let capped = false;
-  for (const [i, { side, text }] of versions.entries()) {
-    const searched = findInText(text, query, options, limit - found.length);
-    capped ||= searched.capped;
-    for (const onLine of byLine(searched.matches)) {
+  for (const [i, { side }] of versions.entries()) {
+    for (const onLine of byLine(searched[i]!.matches)) {
       const index = onLine[0]!.line - 1;
       const excerpt = lineExcerpt(lines[i]![index]!, onLine, side);
       if (!pairs) {
@@ -47,9 +49,10 @@ export function lineMatches(versions: readonly ReadVersion[], query: string, opt
       const match: LineMatch = paired === null ? { ...excerpt, only: true } : { ...excerpt, inBoth: true, beforeLine: paired + 1 };
       found.push({ match, order: diffOrder(pairs, side, index) });
     }
-    if (capped) break;
   }
-  return { lines: found.sort((a, b) => compareOrders(a.order, b.order)).map(({ match }) => match), capped };
+  const ordered = found.sort((a, b) => compareOrders(a.order, b.order)).map(({ match }) => match);
+  if (ordered.length > maxLines) capped = true;
+  return { lines: ordered.slice(0, maxLines), capped };
 }
 
 /**

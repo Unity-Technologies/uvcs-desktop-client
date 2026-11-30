@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FindOptions } from '@shared/textSearch';
+import { MAX_MATCHES, type FindOptions } from '@shared/textSearch';
 import { lineExcerpt, lineMatches, MAX_EXCERPT, pairedLines } from './lineMatches';
 
 const ANY_CASE: FindOptions = { matchCase: false, wholeWord: false, regex: false };
@@ -21,8 +21,24 @@ describe('lineMatches', () => {
     expect(lineMatches([{ side: 'after', text: 'nothing here' }], 'speed', ANY_CASE)).toEqual({ lines: [], capped: false });
   });
 
-  it('says when it stopped at its limit of matches', () => {
-    expect(lineMatches([{ side: 'after', text: 'a a a' }], 'a', ANY_CASE, 2)).toEqual({ lines: [{ side: 'after', line: 1, text: 'a a a', cutBefore: false, cutAfter: false, ranges: [{ start: 0, end: 1 }, { start: 2, end: 3 }] }], capped: true });
+  it('tells at most its most lines, saying there were more', () => {
+    const { lines, capped } = lineMatches([{ side: 'after', text: 'a\na\na' }], 'a', ANY_CASE, 2);
+    expect([lines.map(({ line }) => line), capped]).toEqual([[1, 2], true]);
+    expect(lineMatches([{ side: 'after', text: 'a\na' }], 'a', ANY_CASE, 2).capped).toBe(false);
+  });
+
+  it('reads both versions when one holds more matches than are read (a minified line), saying some were left', () => {
+    const minified = 'e'.repeat(MAX_MATCHES + 1);
+    const { lines, capped } = lineMatches(
+      [
+        { side: 'before', text: minified },
+        { side: 'after', text: `new e\n${minified}` },
+      ],
+      'e',
+      ANY_CASE,
+    );
+    expect(lines.map(({ side, line }) => `${side} ${line}`)).toEqual(['after 1', 'after 2']);
+    expect(capped).toBe(true);
   });
 });
 
