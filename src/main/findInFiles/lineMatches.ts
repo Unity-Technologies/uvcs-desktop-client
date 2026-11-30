@@ -17,6 +17,8 @@ const CONTEXT_BEFORE = 40;
 export interface ReadVersion {
   side: MatchSide;
   text: string;
+  /** The file is only in this version (added or deleted): every line of it is `only` in it. */
+  onlyVersion?: true;
 }
 
 /**
@@ -40,7 +42,7 @@ export function lineMatches(versions: readonly ReadVersion[], query: string, opt
       const index = onLine[0]!.line - 1;
       const excerpt = lineExcerpt(lines[i]![index]!, onLine, side);
       if (!pairs) {
-        found.push({ match: excerpt, order: [i, index] });
+        found.push({ match: versions[i]!.onlyVersion ? { ...excerpt, only: true } : excerpt, order: [i, index] });
         continue;
       }
       const paired = side === 'before' ? pairs.afterOf[index]! : pairs.beforeOf[index]!;

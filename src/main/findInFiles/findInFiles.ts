@@ -64,7 +64,7 @@ export async function findInFiles(place: Place, request: FindInFilesRequest, rea
         progress.searched++;
         const text = bytes === null ? null : textOf(bytes);
         if (text === null) progress.unread++;
-        else versions.push({ side: revision.side, text });
+        else versions.push({ side: revision.side, text, ...(revision.onlyVersion && { onlyVersion: true as const }) });
       }
       const matched = lineMatches(versions, request.query, request.options, maxLines - progress.lines);
       if (matched.lines.length > 0) found.push({ path: file[0]!.path, lines: matched.lines });

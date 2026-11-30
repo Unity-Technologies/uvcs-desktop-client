@@ -14,6 +14,11 @@ export interface SearchedRevision {
   revision: RevisionRef;
   /** The side its matches are told on: a revision on both sides (a move alone) is told as the one after. */
   side: MatchSide;
+  /**
+   * The file is only in this version: added (after) or deleted (before), so every line of it is, as the diff paints
+   * the whole file green or red.
+   */
+  onlyVersion?: true;
 }
 
 /**
@@ -31,10 +36,11 @@ function revisionsOf(entry: DiffEntry, sides: SearchedSides): SearchedRevision[]
   const before = entry.status !== 'added' && entry.baseRevisionId > 0 ? entry.baseRevisionId : null;
   const after = entry.status !== 'deleted' && entry.revisionId > 0 ? entry.revisionId : null;
   const read: SearchedRevision[] = [];
+  const onlyVersion = before === null || after === null ? ({ onlyVersion: true } as const) : {};
   if (before !== null && sides !== 'after' && !(before === after && sides === 'both')) {
-    read.push({ path: entry.path, diskPath: entry.oldPath ?? entry.path, revision: { revisionId: before, repository: entry.repository }, side: 'before' });
+    read.push({ path: entry.path, diskPath: entry.oldPath ?? entry.path, revision: { revisionId: before, repository: entry.repository }, side: 'before', ...onlyVersion });
   }
-  if (after !== null && sides !== 'before') read.push({ path: entry.path, diskPath: entry.path, revision: { revisionId: after, repository: entry.repository }, side: 'after' });
+  if (after !== null && sides !== 'before') read.push({ path: entry.path, diskPath: entry.path, revision: { revisionId: after, repository: entry.repository }, side: 'after', ...onlyVersion });
   return read;
 }
 

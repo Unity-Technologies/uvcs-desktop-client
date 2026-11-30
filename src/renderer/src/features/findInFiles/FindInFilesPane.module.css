@@ -166,9 +166,12 @@
 .lineRow {
   position: relative;
   display: flex;
+  flex: 1;
   align-items: center;
   align-self: stretch;
   min-width: 0;
+  /* Room for the change bar beside the numbers, as the diff's gutter leaves it. */
+  padding-left: 6px;
   font-family: var(--font-mono);
   font-size: var(--text-sm);
 }

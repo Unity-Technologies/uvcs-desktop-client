@@ -84,6 +84,10 @@ describe('lineMatches of both versions', () => {
     expect(tell2('keep x\ngone x', 'keep x', 'x')).toEqual(['after 1 both, 1 before', 'before 2 only']);
   });
 
+  it('tells every line of a file only in one version (added, deleted) as only in it, as the diff paints it whole', () => {
+    expect(lineMatches([{ side: 'after', text: 'speed\nspeed', onlyVersion: true }], 'speed', ANY_CASE).lines.map(({ only }) => only)).toEqual([true, true]);
+  });
+
   it("tells nothing as only in a version when the other couldn't be read", () => {
     expect(lineMatches([{ side: 'after', text: AFTER }], 'speed', ANY_CASE).lines.every((line) => line.only === undefined && line.inBoth === undefined)).toBe(true);
   });

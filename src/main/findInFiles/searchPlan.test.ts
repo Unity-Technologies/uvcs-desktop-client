@@ -25,6 +25,8 @@ describe('searchPlan', () => {
     const added = entry({ status: 'added', path: 'a.cs', baseRevisionId: -1, revisionId: 5 });
     const deleted = entry({ status: 'deleted', path: 'd.cs', baseRevisionId: 6, revisionId: -1 });
     expect(revisions(searchPlan([added, deleted], 'both', []))).toEqual(['after a.cs 5', 'before d.cs 6']);
+    expect(searchPlan([added, deleted], 'both', []).map((read) => read.onlyVersion)).toEqual([true, true]);
+    expect(searchPlan([entry({})], 'after', [])[0]!.onlyVersion).toBeUndefined();
     expect(searchPlan([added], 'before', [])).toEqual([]);
     expect(searchPlan([deleted], 'after', [])).toEqual([]);
   });

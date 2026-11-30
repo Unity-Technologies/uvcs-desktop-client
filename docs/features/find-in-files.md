@@ -40,7 +40,8 @@ lone CR), so the line and characters a result names are the ones the diff marks.
 however many matches it holds (`lineMatches`). With both versions of a file read, each line is paired by its text with
 the other version's (`pairedLines`, a repeated line with as many repeats, in order): a line in both is told once, as
 the version after's with its number before (`LineMatch.inBoth`, `beforeLine`), and the others are in one version only
-(`LineMatch.only`). The lines come in a unified diff's order (`diffOrder`): a removed line just past the last line in
+(`LineMatch.only`). A file in one version only (added, deleted) is `only` in it, every line, as the diff paints it
+whole (`SearchedRevision.onlyVersion`). The lines come in a unified diff's order (`diffOrder`): a removed line just past the last line in
 both before it, ahead of the lines added there. A count, not a diff, so a line that moved reads as in both, which it
 is, and the main process needs no diff library. Each line is shown without its indentation, a long one cut to
 `MAX_EXCERPT` characters around its first match (`lineExcerpt`). A search keeps at most `MAX_FOUND_LINES` lines; past
