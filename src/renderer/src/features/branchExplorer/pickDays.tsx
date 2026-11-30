@@ -18,7 +18,7 @@ function PickDaysDialog({ kind, current, finish }: { kind: PickedDaysKind; curre
   const bounds = dateBoundsOf(current);
   const [from, setFrom] = useState(bounds.sinceDate ?? '');
   const [to, setTo] = useState(bounds.untilDate ?? today);
-  const { days, error } = pickedDaysOf(kind, from, to, today);
+  const { days, fromError, toError } = pickedDaysOf(kind, from, to, today);
 
   return (
     <Dialog
@@ -35,8 +35,8 @@ function PickDaysDialog({ kind, current, finish }: { kind: PickedDaysKind; curre
         </>
       }
     >
-      <TextField type="date" label="From" value={from} max={today} error={kind === 'since' ? error : undefined} onChange={(event) => setFrom(event.target.value)} autoFocus />
-      {kind === 'between' && <TextField type="date" label="To" value={to} max={today} error={error} onChange={(event) => setTo(event.target.value)} />}
+      <TextField type="date" label="From" value={from} max={today} error={fromError} onChange={(event) => setFrom(event.target.value)} autoFocus />
+      {kind === 'between' && <TextField type="date" label="To" value={to} max={today} error={toError} onChange={(event) => setTo(event.target.value)} />}
     </Dialog>
   );
 }

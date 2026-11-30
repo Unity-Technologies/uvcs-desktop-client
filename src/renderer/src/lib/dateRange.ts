@@ -1,4 +1,4 @@
-import { sinceDateFor, sincePresetLabel, type SincePreset } from './sincePresets';
+import { SINCE_PRESETS, sinceDateFor, sincePresetLabel, type SincePreset } from './sincePresets';
 
 /** Days picked on a calendar (`YYYY-MM-DD`): from `from` up to today, or through `to`, both days included. */
 export interface PickedDays {
@@ -39,14 +39,42 @@ export function dateRangeLabel(range: DateRange, today: string, locale?: string)
   return range.to ? `${from} – ${dayLabel(range.to, today, locale)}` : `Since ${from}`;
 }
 
-/** The days the dates dialog can apply, or why it can't; neither while a day is still empty. */
-export function pickedDaysOf(kind: PickedDaysKind, from: string, to: string, today: string): { days?: PickedDays; error?: string } {
+/** The days the dates dialog can apply, or why a field can't be used; none of these while a day is still empty. */
+export interface PickedDaysAnswer {
+  days?: PickedDays;
+  fromError?: string;
+  toError?: string;
+}
+
+const NOT_AFTER_TODAY = 'Pick today or an earlier day.';
+
+export function pickedDaysOf(kind: PickedDaysKind, from: string, to: string, today: string): PickedDaysAnswer {
+  if (from > today) return { fromError: NOT_AFTER_TODAY };
+  if (kind === 'between' && to > today) return { toError: NOT_AFTER_TODAY };
   if (!from) return {};
-  if (from > today) return { error: 'Pick today or an earlier day.' };
   if (kind === 'since') return { days: { from } };
   if (!to) return {};
-  if (to < from) return { error: 'The end date comes before the start date.' };
+  if (to < from) return { toError: 'The end date comes before the start date.' };
   return { days: { from, to } };
+}
+
+/** One entry of the date chip's menu: what choosing it does, and whether it is the range shown. */
+export interface DateRangeChoice<Pick> {
+  pick: Pick;
+  label: string;
+  checked: boolean;
+}
+
+/** The date chip's menu: every preset, then the ways to pick days, the range shown checked. */
+export function dateRangeChoices(range: DateRange): { presets: DateRangeChoice<SincePreset>[]; picked: DateRangeChoice<PickedDaysKind>[] } {
+  const kind = pickedDaysKind(range);
+  return {
+    presets: SINCE_PRESETS.map((preset) => ({ pick: preset.value, label: preset.label, checked: preset.value === range })),
+    picked: [
+      { pick: 'since', label: 'Since a date…', checked: kind === 'since' },
+      { pick: 'between', label: 'Between dates…', checked: kind === 'between' },
+    ],
+  };
 }
 
 // A day is read and written in UTC, so it names the same day in every time zone.
