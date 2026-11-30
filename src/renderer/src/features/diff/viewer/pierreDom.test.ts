@@ -171,6 +171,21 @@ describe('pageTextSelection', () => {
     expect(pageTextSelection(container)?.place).toBeNull();
   });
 
+  it("reads text selected in a review comment, which Pierre shows among its rows but the page holds outside its shadow root", () => {
+    const comment = new FakeElement('P', {}, ['Rename the two folders']);
+    const container = diffWith([new FakeElement('DIV', { 'data-additions': '' }, [row(2, 'context', 'abc')])], [comment.children[0]!, 0], [comment.children[0]!, 6], 'Rename');
+    container.querySelector('diffs-container')!.append(comment as never);
+    vi.stubGlobal('document', { createRange: fakeRange, getSelection: () => (container.querySelector('diffs-container')!.shadowRoot as FakeShadowRoot).selection });
+    expect(pageTextSelection(container)).toEqual({ text: 'Rename', place: null });
+  });
+
+  it('is none for text selected outside the diff', () => {
+    const elsewhere = new FakeElement('P', {}, ['Branches']);
+    const container = diffWith([new FakeElement('DIV', { 'data-additions': '' }, [row(2, 'context', 'abc')])], [elsewhere.children[0]!, 0], [elsewhere.children[0]!, 6], 'Branch');
+    vi.stubGlobal('document', { createRange: fakeRange, getSelection: () => (container.querySelector('diffs-container')!.shadowRoot as FakeShadowRoot).selection });
+    expect(pageTextSelection(container)).toBeNull();
+  });
+
   it('is none when nothing is selected', () => {
     const line = row(2, 'context', 'abc');
     const container = diffWith([new FakeElement('DIV', { 'data-additions': '' }, [line])], [tokenText(line, 0), 1], [tokenText(line, 0), 1], '');
