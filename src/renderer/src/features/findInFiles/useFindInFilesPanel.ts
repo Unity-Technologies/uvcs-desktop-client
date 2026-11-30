@@ -75,7 +75,7 @@ export function useFindInFilesPanel<T>({ place, files: searched, open, setOpen, 
   const [fileTypes, setFileTypesState] = useState('');
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [selection, setSelection] = useState<SelectionState>(EMPTY_SELECTION);
-  // What it downloads is kept for the page around, or Changes (`DownloadsScopeContext`).
+  // What it downloads is kept for the page, or the place's views (this visit) (`DownloadsScopeContext`).
   const finder = useFindInFiles(place, useDownloadsScope());
 
   // The search typing asks once it pauses (`SEARCH_PAUSE_MS`); Enter, an option or the next key cancels it.

@@ -17,8 +17,8 @@ export interface FindInFiles {
 
 /**
  * A search of a diff's files or the pending changes (`findInFiles.find`), its matches shown as they come
- * (`filesFound`). A new search stops the one before, whose downloads still land in what the page or Changes keeps
- * (`scope`), where the new one reads them. Leaving them stops it.
+ * (`filesFound`). A new search stops the one before, whose downloads still land in what the page, or the place's views
+ * (this visit), keep (`scope`), where the new one reads them. Leaving them stops it.
  */
 export function useFindInFiles(place: Place, scope: string): FindInFiles {
   const [search, dispatch] = useReducer(nextFindInFilesSearch, { kind: 'idle' });

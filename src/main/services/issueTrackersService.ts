@@ -33,8 +33,9 @@ export function createIssueTrackersService({ issueTrackers }: ServiceContext): I
 }
 
 /**
- * The device flows a window started end with it: when it closes, and when its page reloads or leaves (a main frame's
- * navigation to another document), as nothing there waits for them any more. Each window is watched once; one gone
+ * The device flows a window started end with it: when it closes, and once its page reloaded or left (`did-navigate`,
+ * the main frame's navigation to another document, done), as nothing there waits for them any more. Not as it starts:
+ * the page may cancel it (unsaved edits asked about) and stay, still waiting. Each window is watched once; one gone
  * while its flow started ends it at once.
  */
 function flowsEndWithTheirWindow(issueTrackers: Pick<IssueTrackers, 'windowClosed'>): (window: WebContents) => void {
@@ -45,8 +46,6 @@ function flowsEndWithTheirWindow(issueTrackers: Pick<IssueTrackers, 'windowClose
     if (watched.has(window)) return;
     watched.add(window);
     window.once('destroyed', () => issueTrackers.windowClosed(id));
-    window.on('did-start-navigation', (details) => {
-      if (details.isMainFrame && !details.isSameDocument) issueTrackers.windowClosed(id);
-    });
+    window.on('did-navigate', () => issueTrackers.windowClosed(id));
   };
 }

@@ -275,10 +275,14 @@ describe("Find in files' downloads, kept while their page is open", () => {
     const window = fakeWindow(1);
     await runForCaller(window, () => service.find(workspacePlace(workspace), REQUEST, 'search-1', 'diff'));
 
+    // A navigation that starts may be cancelled (unsaved edits asked about): only one done lets go.
     window.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false });
     await runForCaller(window, () => service.find(workspacePlace(workspace), REQUEST, 'search-2', 'diff'));
-    window.emit('did-start-navigation', { isMainFrame: true, isSameDocument: true });
+    expect(catsOf(fake)).toHaveLength(1);
+    window.emit('did-navigate');
     await runForCaller(window, () => service.find(workspacePlace(workspace), REQUEST, 'search-3', 'diff'));
+    window.emit('did-navigate-in-page');
+    await runForCaller(window, () => service.find(workspacePlace(workspace), REQUEST, 'search-4', 'diff'));
 
     expect(catsOf(fake)).toHaveLength(2);
   });

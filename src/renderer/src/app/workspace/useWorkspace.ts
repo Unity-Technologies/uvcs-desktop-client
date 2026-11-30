@@ -23,6 +23,16 @@ export function usePlace(): Place {
   return place;
 }
 
+/**
+ * This visit of the place (`placeVisit`): what its views' downloads are kept for (`placeDownloadsScope`). Only use it
+ * inside the place's screen, where a place is always open.
+ */
+export function usePlaceVisit(): string {
+  const placeVisit = useSession((state) => state.placeVisit);
+  if (!placeVisit) throw new Error('No place is open.');
+  return placeVisit;
+}
+
 /** The info of the place's workspace: none for a repository explored without one (the query never runs). */
 export function useWorkspaceInfo() {
   return useWorkspaceInfoOf(workspacePathOf(usePlace()));

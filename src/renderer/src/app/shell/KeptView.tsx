@@ -1,14 +1,14 @@
 import { memo } from 'react';
+import { DownloadsScopeContext, placeDownloadsScope } from '../navigation/downloadsScopes';
 import type { Page } from '../navigation/pages';
 import { viewDefinition } from '../navigation/viewRegistry';
 import type { ViewId } from '../navigation/views';
+import { usePlaceVisit } from '../workspace/useWorkspace';
 import { useKeymap } from '../../lib/keymapStore';
 import { ViewShownContext } from '../../lib/viewShown';
 import { PageFrame } from './PageFrame';
 import { viewLayerShown } from './viewLayer';
 import styles from './PlaceLayout.module.css';
-import { DownloadsScopeContext, placeDownloadsScope, WINDOW_DOWNLOADS_SCOPE } from '../navigation/downloadsScopes';
-import { useSession } from '../workspace/sessionStore';
 
 interface KeptViewProps {
   view: ViewId;
@@ -27,8 +27,7 @@ interface KeptViewProps {
 export const KeptView = memo(function KeptView({ view, pages, drawsTop }: KeptViewProps) {
   useKeymap();
   const View = viewDefinition(view).component;
-  const placeVisit = useSession((state) => state.placeVisit);
-  const placeScope = placeVisit ? placeDownloadsScope(placeVisit) : WINDOW_DOWNLOADS_SCOPE;
+  const placeScope = placeDownloadsScope(usePlaceVisit());
   const top = pages.at(-1);
   const listShown = viewLayerShown(top);
 

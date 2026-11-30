@@ -518,8 +518,9 @@ A flow lives as long as the window that started it waits for it:
 - Its outcome waits until the window takes it (`finishDeviceSignIn`), even when it ended first.
 - Leaving the step cancels it (`cancelDeviceSignIn`); a flow that started after its step unmounted (Settings closed
   while the code was asked for) is cancelled as it starts.
-- Closing the window, or reloading it (a main frame's navigation to another document), ends its flows
-  (`windowClosed`, watched once per window in `issueTrackersService`), and they're forgotten once ended.
+- Closing the window, or reloading it (once the main frame's navigation to another document is done: `did-navigate`;
+  one that starts may be cancelled, the page staying), ends its flows (`windowClosed`, watched once per window in
+  `issueTrackersService`), and they're forgotten once ended.
 
 ### The token
 
