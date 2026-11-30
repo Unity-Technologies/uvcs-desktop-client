@@ -83,9 +83,9 @@ Changes, sharing a revision never delete each other's file.
   back from the home screen, the same one when it opens the place it shows again (start-up, recents, the switcher).
   A scope per item a details panel shows, tried, would end on an effect's clean-up, which a kept view runs while its
   panel stays open. On the home screen, what's read is the window's.
-- **A window closing**, or loading its page again (Reload, a main frame's navigation to another document), lets go of
-  everything its pages and views held (`WindowDownloads`, on its web contents' `destroyed` and
-  `did-start-navigation`).
+- **A window closing**, or loading its page again (Reload, once the main frame's navigation to another document is
+  done), lets go of everything its pages and views held (`WindowDownloads`, on its web contents' `destroyed` and
+  `did-navigate`; not as the navigation starts, as the page may cancel it and stay).
 
 The window tells the main process which scope ended (`api.downloads.release`), from its navigation and session stores
 (`releaseDownloadsOfClosedPages`, `openDownloadsScopes`), never from a component's clean-up: a view kept hidden runs its
@@ -94,7 +94,7 @@ that stays. A scope ended is never named again, and the main process remembers i
 or the window closes (`DownloadClaims`: the scopes each window ended, its generation, whether it closed). Whether a
 holder may claim is decided as it claims, whenever it was made: a page's search goes on until its pane unmounts and
 stops it, and a model's lookup until it ends, so what they ask for after the page closed (the next batch, a `.meta`
-read, a texture queued) is read and never kept. Each main-frame navigation to another document starts a new
+read, a texture queued) is read and never kept. Each main-frame navigation to another document, once done, starts a new
 generation (`WindowDownloads`), whose holders are the only ones that claim from then on. A download in flight that
 every holder let go of meanwhile is deleted once it lands and its reads read it.
 

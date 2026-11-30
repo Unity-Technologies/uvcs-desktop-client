@@ -38,8 +38,10 @@ export class WindowDownloads {
   }
 
   /**
-   * Lets go of everything a window held as it closes, and as its page loads again or leaves (a main frame's navigation
-   * to another document: Reload), which starts its pages and scopes anew as the next generation.
+   * Lets go of everything a window held as it closes, and once its page loaded again or left (Reload: `did-navigate`,
+   * the main frame's navigation to another document, done), which starts its pages and scopes anew as the next
+   * generation. Not as it starts (`did-start-navigation`): the page may cancel it (unsaved edits asked about) and stay,
+   * its holders then unable to claim. What the page asks for between the start and the end is let go of at the end.
    */
   private watch(window: WebContents): void {
     const windowId = window.id;
@@ -48,8 +50,7 @@ export class WindowDownloads {
       this.generations.delete(windowId);
       void this.downloads.closeWindow(windowId);
     });
-    window.on('did-start-navigation', (details) => {
-      if (!details.isMainFrame || details.isSameDocument) return;
+    window.on('did-navigate', () => {
       const generation = (this.generations.get(windowId) ?? 0) + 1;
       this.generations.set(windowId, generation);
       void this.downloads.startGeneration(windowId, generation);
