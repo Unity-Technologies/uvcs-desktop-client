@@ -5,7 +5,16 @@ import type { FocusedLines } from '../../app/navigation/pages';
 /** A row of Find in files' results: a file, as the diff's list shows it, or one of its lines under it. */
 export type FindResultRow =
   | { kind: 'file'; key: string; path: string; entry: DiffEntry | undefined; count: number; folded: boolean }
-  | { kind: 'line'; key: string; path: string; match: LineMatch; marker: LineMarker; numbers: LineNumbers };
+  | {
+      kind: 'line';
+      key: string;
+      path: string;
+      match: LineMatch;
+      marker: LineMarker;
+      numbers: LineNumbers;
+      /** It's the line right after the one above it, in the same version, marked alike: the two read as one block. */
+      followsAbove: boolean;
+    };
 
 /**
  * How a line is marked, as the diff marks it: removed (only in the version before), added (only after), unchanged (in
@@ -22,8 +31,30 @@ export function findResultRows(files: readonly FileMatches[], folded: ReadonlySe
     const isFolded = folded.has(file.path);
     const header: FindResultRow = { kind: 'file', key: fileKey(file.path), path: file.path, entry: entryOf(file.path), count: file.lines.length, folded: isFolded };
     if (isFolded) return [header];
-    return [header, ...file.lines.map((match): FindResultRow => ({ kind: 'line', key: lineKey(file.path, match), path: file.path, match, marker: lineMarker(match), numbers: lineNumbersOf(match, file.bothVersions) }))];
+    return [
+      header,
+      ...file.lines.map(
+        (match, i): FindResultRow => ({
+          kind: 'line',
+          key: lineKey(file.path, match),
+          path: file.path,
+          match,
+          marker: lineMarker(match),
+          numbers: lineNumbersOf(match, file.bothVersions),
+          followsAbove: i > 0 && follows(file.lines[i - 1]!, match),
+        }),
+      ),
+    ];
   });
+}
+
+/**
+ * Whether `line` is the line right after `above` in the file, marked alike: one of the version after that comes next in
+ * it (and next in the version before, for lines in both), or one only before right after another only before.
+ */
+function follows(above: LineMatch, line: LineMatch): boolean {
+  if (lineMarker(above) !== lineMarker(line) || above.side !== line.side || line.line !== above.line + 1) return false;
+  return above.beforeLine === undefined || line.beforeLine === above.beforeLine + 1;
 }
 
 function fileKey(path: string): string {

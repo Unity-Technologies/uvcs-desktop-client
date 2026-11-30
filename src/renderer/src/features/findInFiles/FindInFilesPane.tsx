@@ -187,7 +187,7 @@ function FileResult({ row }: { row: Extract<FindResultRow, { kind: 'file' }> }) 
 function LineResult({ row }: { row: Extract<FindResultRow, { kind: 'line' }> }) {
   const { numbers } = row;
   return (
-    <div className={styles.lineRow} data-marker={row.marker ?? undefined} data-tip={row.marker ? MARKER_TIPS[row.marker] : undefined}>
+    <div className={styles.lineRow} data-marker={row.marker ?? undefined} data-follows={row.followsAbove || undefined} data-tip={row.marker ? MARKER_TIPS[row.marker] : undefined}>
       {numbers.columns === 2 ? (
         <>
           <span className={styles.number} data-side="before">

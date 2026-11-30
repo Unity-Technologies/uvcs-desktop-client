@@ -143,3 +143,19 @@ describe('lineNumberDigits', () => {
     expect(lineNumberDigits([])).toBe(1);
   });
 });
+
+describe('followsAbove', () => {
+  const rowsOf = (...lines: LineMatch[]) => findResultRows([{ path: 'a.cs', lines, bothVersions: true }], new Set(), () => undefined).flatMap((row) => (row.kind === 'line' ? [row.followsAbove] : []));
+
+  it('joins a line to the one above when it comes right after it, in the same version, marked alike', () => {
+    expect(rowsOf(match({ side: 'before', line: 27, only: true }), match({ side: 'before', line: 28, only: true }))).toEqual([false, true]);
+    expect(rowsOf(match({ line: 5, inBoth: true, beforeLine: 7 }), match({ line: 6, inBoth: true, beforeLine: 8 }))).toEqual([false, true]);
+  });
+
+  it('keeps apart lines far apart, of other versions, marked otherwise, or apart in the version before', () => {
+    expect(rowsOf(match({ line: 22, only: true }), match({ line: 42, only: true }))).toEqual([false, false]);
+    expect(rowsOf(match({ side: 'before', line: 30, only: true }), match({ side: 'after', line: 31, only: true }))).toEqual([false, false]);
+    expect(rowsOf(match({ line: 5, only: true }), match({ line: 6, inBoth: true, beforeLine: 9 }))).toEqual([false, false]);
+    expect(rowsOf(match({ line: 5, inBoth: true, beforeLine: 7 }), match({ line: 6, inBoth: true, beforeLine: 20 }))).toEqual([false, false]);
+  });
+});

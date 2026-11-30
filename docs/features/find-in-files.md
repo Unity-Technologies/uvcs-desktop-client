@@ -81,7 +81,10 @@ and the results: opening it again shows them as they were. It searches the files
   added file has one column, in columns as wide as the widest number found (`lineNumberDigits`), grey for a line in both
   versions; for a line only before, a dotted red bar, red numbers and the red tint; only after, a solid green bar,
   green numbers and the green tint; and says which on hover ("In both versions", "Removed by this change", "Added by
-  this change": `lineMarker`, `MARKER_TIPS`). Then its text in the code's font, from its start unless its first match
+  this change": `lineMarker`, `MARKER_TIPS`). A line right after the line above it, marked alike, touches it, so lines next to each other in the file
+  read as one block, as the diff's do (`followsAbove`); any other line keeps a 2px gap over it, a place of its own in
+  the file. Joining every line, tried, read as one hunk of lines that aren't next to each other. Then its text in the
+  code's font, from its start unless its first match
   is far into it (`lineParts`), the matches marked. Tried and dropped, in a mockup and in the app: the words "Before"
   and "After" on each row, which left a row in both unexplained; a `−` or `+` beside one number; numbers in a small
   box; `=`, `−`, `+` signs and "Bef." and "Aft." headings, which took the narrow column's room from the text.
