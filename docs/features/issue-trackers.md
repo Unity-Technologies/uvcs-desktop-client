@@ -366,7 +366,7 @@ Where it shows, all from the name, so lists of thousands of branches ask no trac
 | Place | What |
 | --- | --- |
 | Branch details (Branches, Branch Explorer), merge request and code review details | An **Issue** section above the merge request (`IssueDetailsSection`, `branchIssueSectionOf`), read on a settled selection (`useBranchIssue`): the issue's type as a mark (`issueTypeMark`), its key as the link that opens it, where it lives ("Jira · Bug"), its status as a pill in its category's tone; its title; who has it. Unread, its key and why ("No issue VCS-99", "Sign in to Jira again to see it"). A section, as the merge request's: on a line of the meta row, its key and status read as loose words |
-| The review page's headline | The chip at the headline's end, after a dot (`BranchIssueChip`): its mark in its status's color, its card the rest. A chip with the status in words was dropped: the headline is a sentence already |
+| The review page | The same glance (`IssueGlance`) first in the column beside the conversation (`IssueRailSection`), framed as the column's sections are. A chip in the headline was tried and dropped: the headline is a sentence already, and the column has room for the status in words and who has it |
 | Every branch menu (`branchMenu`: the list, the Branch Explorer, the switcher, the top bar, the palette) | "Open VCS-12 in Jira" (`openIssueAction`, in the `open` group), and Copy ▸ Issue, the key. Only for one branch |
 | The palette | "Open VCS-12 in Jira" for the branch the workspace is on (`workspace.openIssue`) |
 

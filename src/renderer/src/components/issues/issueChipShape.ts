@@ -24,17 +24,16 @@ export type IssueChipShape =
 
 /**
  * Whether a reference is a chip (docs/features/issue-trackers.md, "A missing issue"): a key or `owner/repo#12` always,
- * a missing one too, as `cs:` is; a bare `#12` only once read as found, never in a row, where nothing reads it. Its title
- * shows beside its key in a full comment, unless `keyOnly` (a branch's issue, under the branch's own comment).
+ * a missing one too, as `cs:` is; a bare `#12` only once read as found, never in a row, where nothing reads it.
  */
-export function issueChipShape(reference: IssueReference, source: string, kind: IssueTrackerKind, read: IssueRead | undefined, compact: boolean, keyOnly = false): IssueChipShape {
+export function issueChipShape(reference: IssueReference, source: string, kind: IssueTrackerKind, read: IssueRead | undefined, compact: boolean): IssueChipShape {
   if (reference.bare && (compact || read?.kind !== 'found')) return { kind: 'text' };
   const found = read?.kind === 'found' ? read.issue : undefined;
   return {
     kind: 'chip',
     label: chipLabel(reference, source, kind),
     title: `${issueNoun(kind, found?.type)} ${reference.key}`,
-    ...(found && !compact && !keyOnly && { summary: found.title }),
+    ...(found && !compact && { summary: found.title }),
     ...(found && { category: found.statusCategory }),
   };
 }

@@ -15,10 +15,6 @@ describe('issueChipShape', () => {
     expect(issueChipShape({ key: 'VCS-12', bare: false }, 'VCS-12', 'jiraCloud', found, true)).toEqual({ kind: 'chip', label: 'VCS-12', title: 'Jira issue VCS-12', category: 'inProgress' });
   });
 
-  it('leaves the title to the card of a chip shown by its key alone (a branch’s issue)', () => {
-    expect(issueChipShape({ key: 'VCS-12', bare: false }, 'VCS-12', 'jiraCloud', found, false, true)).toEqual({ kind: 'chip', label: 'VCS-12', title: 'Jira issue VCS-12', category: 'inProgress' });
-  });
-
   it('shows an issue written as its address by its key', () => {
     expect(issueChipShape({ key: 'VCS-12', bare: false }, 'https://x.atlassian.net/browse/VCS-12', 'jiraCloud', undefined, true)).toMatchObject({ label: 'VCS-12' });
     // Its `#` is how it was typed, as `@` and `cs:` are: the chip shows the issue, as theirs show the object.

@@ -9,12 +9,21 @@ import styles from './IssueDetailsSection.module.css';
 
 const TYPE_ICONS: Record<IssueTypeMark, LucideIcon> = { bug: Bug, story: BookOpen, epic: Zap, task: SquareCheck, pullRequest: GitPullRequest, issue: CircleDot };
 
-/**
- * A branch's issue as a section of its details, above its merge request (`branchIssueSectionOf` decides what it says):
- * its type's mark, its key as the link that opens it, where it lives, its status; its title; who has it. Or its key and
- * why there's nothing more.
- */
+/** A branch's issue as a section of its details, above its merge request. */
 export function IssueDetailsSection({ issue }: { issue: BranchIssue }) {
+  return (
+    <DetailsSection title="Issue">
+      <IssueGlance issue={issue} />
+    </DetailsSection>
+  );
+}
+
+/**
+ * A branch's issue at a glance, wherever a section shows it (a details panel, a review's side column):
+ * `branchIssueSectionOf` decides what it says: its type's mark, its key as the link that opens it, where it lives, its
+ * status; its title; who has it. Or its key and why there's nothing more.
+ */
+export function IssueGlance({ issue }: { issue: BranchIssue }) {
   const section = branchIssueSectionOf(issue.key, issue.read, issue.tracker.connection);
   const open = (): void => void api.system.openExternal(issueUrlToOpen(issue.read, issue.key, issue.tracker.reader.issueUrl));
   const keyLink = (key: string, label: string) => (
@@ -23,28 +32,20 @@ export function IssueDetailsSection({ issue }: { issue: BranchIssue }) {
       <ExternalLink size={12} aria-hidden />
     </button>
   );
-  if (section.body === 'reading') {
-    return (
-      <DetailsSection title="Issue">
-        <DetailsSkeleton rows={2} />
-      </DetailsSection>
-    );
-  }
+  if (section.body === 'reading') return <DetailsSkeleton rows={2} />;
   if (section.body === 'unread') {
     return (
-      <DetailsSection title="Issue">
-        <div className={styles.head}>
-          <div className={styles.identity}>
-            {keyLink(section.key, section.openLabel)}
-            <span className={styles.source}>{section.why}</span>
-          </div>
+      <div className={styles.head}>
+        <div className={styles.identity}>
+          {keyLink(section.key, section.openLabel)}
+          <span className={styles.source}>{section.why}</span>
         </div>
-      </DetailsSection>
+      </div>
     );
   }
   const TypeIcon = TYPE_ICONS[section.mark];
   return (
-    <DetailsSection title="Issue">
+    <div className={styles.glance}>
       <div className={styles.head}>
         <span className={styles.typeMark} data-mark={section.mark}>
           <TypeIcon size={15} aria-hidden />
@@ -69,6 +70,6 @@ export function IssueDetailsSection({ issue }: { issue: BranchIssue }) {
           <span>Unassigned</span>
         )}
       </p>
-    </DetailsSection>
+    </div>
   );
 }

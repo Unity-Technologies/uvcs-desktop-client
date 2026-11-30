@@ -171,7 +171,7 @@ The list is the **Merge requests** view, merge requests and code reviews togethe
   (`reviewPageMenu`: a new window, Copy, Delete, and a merge request's moves; what the page shows already has its own
   control, and deleting stays out of the way); then the status, who wants a review of what and when (a merge request's
   headline: docs/features/merge-requests.md "The page"). The reviewers are beside the conversation, not in
-  the header. In a narrow window the title keeps a readable width (280 px) and the actions wrap to a row of their own
+  the header, under the issue the branch is for when its name says one (issue-trackers.md "A branch's issue"). In a narrow window the title keeps a readable width (280 px) and the actions wrap to a row of their own
   under it, the switch's words cut first; what's reviewed, the dot and when wrap together (`CodeReviewPage.module.css`).
   Then two tabs (`ui/Tabs`): **Conversation**, with the number of comments, and **Changes**, the reviewed diff. The page names the tab it shows (`PageOf<'codeReview'>.tab`, `openingTab`): the conversation, unless it names a
   file (`focusPath`, a link's `/-/files/<path>`), which the changes show. Picking a tab shows the page with it in place

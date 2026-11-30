@@ -1,4 +1,11 @@
 /* A branch's issue at a glance (`IssueDetailsSection`): its type, key, where it lives and status; its title; who has it. */
+.glance {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  min-width: 0;
+}
+
 .head {
   display: flex;
   align-items: center;

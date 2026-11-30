@@ -15,8 +15,6 @@ interface IssueChipProps {
   tracker: PlaceTracker;
   compact: boolean;
   interactive: boolean;
-  /** Its key alone, its title left to its card, where a heading above already says what it's about (a branch's details). */
-  keyOnly?: boolean;
 }
 
 /**
@@ -24,10 +22,10 @@ interface IssueChipProps {
  * its card names its status, type and assignee; a click opens it in the browser. It reads its issue only while its
  * card is open: a comment shown in full reads them all at once (`ResolvedIssues`), and the chip shows what was read.
  */
-export function IssueChip({ reference, source, tracker, compact, interactive, keyOnly = false }: IssueChipProps) {
+export function IssueChip({ reference, source, tracker, compact, interactive }: IssueChipProps) {
   const [cardOpen, setCardOpen] = useState(false);
   const { data: read } = useQuery({ ...issueQuery(tracker.connection.id, reference.key), enabled: cardOpen });
-  const shape = issueChipShape(reference, source, tracker.connection.kind, read, compact, keyOnly);
+  const shape = issueChipShape(reference, source, tracker.connection.kind, read, compact);
   const card = useMemo(() => issueCard(reference, tracker.connection, read), [reference, tracker.connection, read]);
   if (shape.kind === 'text') return <>{source}</>;
   const open = (event: MouseEvent): void => {

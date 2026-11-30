@@ -93,14 +93,6 @@
   color: var(--text-tertiary);
 }
 
-/* The issue the branch is for, after the date: its dot goes with it, so a wrap never leaves one alone at a line's end. */
-.issue {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-}
-
 /* In a narrow window the switch's words give way first, cut with an ellipsis: the user's review stays in view. */
 .reviewedCode {
   min-width: 0;
