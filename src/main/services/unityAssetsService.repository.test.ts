@@ -303,14 +303,14 @@ describe('unityAssets.download', () => {
 });
 
 describe("a model's downloads, kept while the page showing it is open", () => {
-  async function setUpDownloads() {
+  async function setUpDownloads({ maxMetaDownloads }: { maxMetaDownloads?: number } = {}) {
     const workspace = await mkdtemp(join(tmpdir(), 'assets-at-point-'));
     await mkdir(join(workspace, 'Game', 'ProjectSettings'), { recursive: true });
     const sessions = await mkdtemp(join(tmpdir(), 'assets-session-'));
     const fake = fakeCmClient({ ls: listing(PROJECT), cat: fakeCat((spec) => METAS[Number(/^revid:(\d+)@/.exec(spec)?.[1])] ?? 'png') });
     const downloads = new RevisionDownloads({ cm: fake.cm, tempFolder: sessions, pid: 1, isRunning: () => false });
     const windowDownloads = new WindowDownloads(downloads);
-    const unityAssets = createUnityAssetsService({ trees: new RepositoryTrees({ cm: fake.cm, downloads }), downloads, windowDownloads, watchers: { listen: () => () => undefined, coverageOf: () => 'full' } });
+    const unityAssets = createUnityAssetsService({ trees: new RepositoryTrees({ cm: fake.cm, downloads, maxMetaDownloads }), downloads, windowDownloads, watchers: { listen: () => () => undefined, coverageOf: () => 'full' } });
     /** The files in the session's downloads folder. */
     const files = async (): Promise<string[]> => {
       const [folder] = await readdir(sessions);
@@ -348,6 +348,15 @@ describe("a model's downloads, kept while the page showing it is open", () => {
     await unityAssets.read(workspace, texture(7), 'changeset 12');
 
     expect(await files()).toEqual([]);
+  });
+
+  it(".meta files a page downloads count against its own budget: a page opened after another closed finds its materials too", async () => {
+    // The material's GUID is read through the project's two `.meta` files: a budget of two, each page's.
+    const { windowDownloads, findMaterial } = await setUpDownloads({ maxMetaDownloads: 2 });
+    expect(paths((await findMaterial('changeset 12')).guids)).toEqual(['Game/Assets/Art/Materials/Bark.mat']);
+    await windowDownloads.release('changeset 12');
+
+    expect(paths((await findMaterial('changeset 12 again')).guids)).toEqual(['Game/Assets/Art/Materials/Bark.mat']);
   });
 
   it("downloads a model's files again once its page is opened again", async () => {
