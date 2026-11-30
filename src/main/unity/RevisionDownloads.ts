@@ -56,6 +56,8 @@ interface RevisionDownloadsOptions {
   isRunning?: (pid: number) => boolean;
   /** Deletes the session's folder as the app quits; tests pass one that fails, as Windows may (a file held). */
   removeFolder?: (folder: string) => void;
+  /** Deletes a download no one holds; tests pass one that takes its time. */
+  deleteFile?: (file: string) => Promise<void>;
 }
 
 /** What a download reads: its file's path (for errors), size and hash where known, and its `cm cat` spec. */
@@ -91,6 +93,7 @@ export class RevisionDownloads {
   private downloads = 0;
   private readonly maxKeptBytes: number;
   private readonly schedule: (run: () => void) => void;
+  private readonly deleteFile: (file: string) => Promise<void>;
   /** Every deletion asked so far: what a release resolves with. */
   private deleting: Promise<void> = Promise.resolve();
   /** Who needs each download kept: one no one holds is deleted. */
@@ -107,7 +110,18 @@ export class RevisionDownloads {
   private checking = 0;
   private scheduled = false;
 
-  constructor({ cm, copies = new WorkspaceCopies(), tempFolder, maxKeptBytes = MAX_KEPT_BYTES, schedule = (run) => void setImmediate(run), pid, isRunning, removeFolder }: RevisionDownloadsOptions) {
+  constructor({
+    cm,
+    copies = new WorkspaceCopies(),
+    tempFolder,
+    maxKeptBytes = MAX_KEPT_BYTES,
+    schedule = (run) => void setImmediate(run),
+    pid,
+    isRunning,
+    removeFolder,
+    deleteFile = (file) => rm(file, { force: true }),
+  }: RevisionDownloadsOptions) {
+    this.deleteFile = deleteFile;
     this.sessionFolder = new SessionFolder({ prefix: FOLDER_PREFIX, tempFolder, pid, isRunning, removeFolder });
     this.cm = cm;
     this.copies = copies;
@@ -379,7 +393,7 @@ export class RevisionDownloads {
     if (!kept) return;
     this.kept.delete(key);
     this.keptBytes -= kept.size;
-    if (deleteFile) await rm(kept.target, { force: true }).catch(() => undefined);
+    if (deleteFile) await this.deleteFile(kept.target).catch(() => undefined);
   }
 }
 
