@@ -41,7 +41,10 @@ however many matches it holds (`lineMatches`). With both versions of a file read
 the other version's (`pairedLines`, a repeated line with as many repeats, in order): a line in both is told once, as
 the version after's with its number before (`LineMatch.inBoth`, `beforeLine`), and the others are in one version only
 (`LineMatch.only`). A file in one version only (added, deleted) is `only` in it, every line, as the diff paints it
-whole (`SearchedRevision.onlyVersion`). The lines come in a unified diff's order (`diffOrder`): a removed line just past the last line in
+whole (`SearchedRevision.onlyVersion`). A changed file searched in one version (Before or After) has its lines unmarked: telling a line
+removed or added needs the other version, which the search was asked not to read. Reading it anyway, or marking only
+where the other version happens to be on disk or downloaded, were weighed and dropped: the first undoes what choosing
+a version saves the server, the second marks the same search differently from one time to the next. The lines come in a unified diff's order (`diffOrder`): a removed line just past the last line in
 both before it, ahead of the lines added there. A count, not a diff, so a line that moved reads as in both, which it
 is, and the main process needs no diff library. Each line is shown without its indentation, a long one cut to
 `MAX_EXCERPT` characters around its first match (`lineExcerpt`). A search keeps at most `MAX_FOUND_LINES` lines; past
