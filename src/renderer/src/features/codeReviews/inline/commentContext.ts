@@ -191,9 +191,9 @@ export function contextDescription(thread: LineThread, view: ContextView, { file
 
 /**
  * Which view a settled thread's pill opens the dialog on: how a changeset settled it, when one did (How it was applied,
- * How it was answered); the code a question asked about, when it was answered in words, where its answer shows ("Since
- * then" compared that code with the newest version, nothing at all when the file hadn't changed); what was done since
- * for anything else (a discarded change request, beside the reply that discarded it).
+ * How it was answered); the code a question asked about, as it was, beside its answer, when it was answered in words:
+ * the answer is about that code, not what became of it; what was done since for anything else (a discarded change
+ * request, beside the reply that discarded it).
  */
 export function pillContextView(thread: Pick<ReviewThread, 'state'>): ContextView {
   if (settlingChangeset(thread) !== undefined) return 'since';

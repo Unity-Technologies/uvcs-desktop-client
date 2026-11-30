@@ -188,7 +188,7 @@ describe('contextViewLabels and contextDescription', () => {
 
 describe('pillContextView', () => {
   it('opens a question answered in words on the code it asked about, where its answer shows', () => {
-    // "Since then" compared the code with the newest version: identical when nothing changed, the answer nowhere.
+    // The answer is about the code as it was asked, not what became of it.
     const answered = threadOn(20, { kind: 'question' }, [{ text: 'Yes, on purpose' }]);
     expect(pillContextView(answered)).toBe('commented');
   });

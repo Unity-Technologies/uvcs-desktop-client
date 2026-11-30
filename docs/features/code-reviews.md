@@ -757,8 +757,8 @@ read (`useReviewConversation`): no other `cm` read, but the earlier versions of 
   that read fails, and why it has nothing to compare otherwise (`contextComparisonState`). Every **Applied** pill (the
   code, the Comments panel, the conversation) opens it on How it was applied, and every **Discarded** pill on Since then, the request against the newest version beside the reply that discarded it
   (`HeaderPill`'s `context`, `pillContextView`). **Answered** in the Comments panel, whose cards show no replies, opens on
-  How it was answered when its answer names a changeset, else on When commented: the code the question asked about, with
-  its answer (Since then showed nothing there when the file hadn't changed). The tag
+  How it was answered when its answer names a changeset, else on When commented: the code the question asked about, as
+  it was, beside its answer. The tag
   opens it on When commented. No
   separate "See in context" button: beside the tag and the pill, a third control opening the same dialog read as
   something else. Its one button leads to the code (`contextFooterAction`): **Open changeset N**, for a request applied on a branch,
