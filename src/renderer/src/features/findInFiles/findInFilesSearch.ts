@@ -1,4 +1,4 @@
-import type { FileMatches, FindInFilesOutcome, FindInFilesProgress } from '@shared/domain/findInFiles';
+import type { FileMatches, FindInFilesOutcome, FindInFilesProgress, FindInFilesRequest } from '@shared/domain/findInFiles';
 import { matchPattern, type FindOptions } from '@shared/textSearch';
 import { pluralize, pluralizeAtLeast } from '../../lib/text';
 import type { FindText } from '../diff/viewer/codeFind';
@@ -181,6 +181,23 @@ export function asYouTypeStep(typed: TypedQuery, search: FindInFilesSearch): 'cl
   if (typed === 'empty') return 'clear';
   if (typed === 'invalid' || search.fitsInDownloads === false) return 'hold';
   return 'searchOnPause';
+}
+
+/**
+ * Whether a pause asks the search the last one asked already (a letter typed and erased): it asks nothing. The files
+ * are the same list (`FindInFilesScope`, as its owner keeps it), the text, options and file types alike.
+ */
+export function sameSearch(last: FindInFilesRequest | null, next: FindInFilesRequest): boolean {
+  if (last === null) return false;
+  const { matchCase, wholeWord, regex } = next.options;
+  return (
+    last.files === next.files &&
+    last.query === next.query &&
+    last.fileTypes === next.fileTypes &&
+    last.options.matchCase === matchCase &&
+    last.options.wholeWord === wholeWord &&
+    last.options.regex === regex
+  );
 }
 
 /** How long typing pauses before it searches: a word typed at speed asks one search, not one per letter. */

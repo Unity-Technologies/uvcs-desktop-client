@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { FileMatches, LineMatch } from '@shared/domain/findInFiles';
+import type { FileMatches, FindInFilesRequest, LineMatch } from '@shared/domain/findInFiles';
 import type { Place } from '@shared/domain/place';
 import type { FindOptions } from '@shared/textSearch';
 import { EMPTY_SELECTION, singleSelection, type SelectionState } from '../../lib/selection';
 import type { FindText } from '../diff/viewer/codeFind';
-import { asYouTypeStep, resultsOnScreen, SEARCH_PAUSE_MS, typedQuery, type FindInFilesSearch, type TypedQuery } from './findInFilesSearch';
+import { asYouTypeStep, resultsOnScreen, sameSearch, SEARCH_PAUSE_MS, typedQuery, type FindInFilesSearch, type TypedQuery } from './findInFilesSearch';
 import { filesShown, findResultRows, resultKeyAction, searchTextOfSelection, type FindResultRow, type ShownVersions } from './findResultRows';
 import type { SearchedFiles } from './searchedFiles';
 import { useFindInFiles } from './useFindInFiles';
@@ -98,22 +98,33 @@ export function useFindInFilesPanel<T>({ place, files: searched, open, setOpen, 
     [files, folded, searched],
   );
 
-  const run = (changed: { query?: string; options?: FindOptions; fileTypes?: string } = {}): void => {
+  // The last search asked: a pause asking it again asks nothing (`sameSearch`).
+  const lastAsked = useRef<FindInFilesRequest | null>(null);
+  const run = (changed: { query?: string; options?: FindOptions } = {}, onPause = false): void => {
     cancelPause();
     const text = { query: changed.query ?? query, options: changed.options ?? options };
     if (typedQuery(text.query, text.options) !== 'valid') return;
+    const request = { ...text, fileTypes, files: searched.scope };
+    if (onPause && sameSearch(lastAsked.current, request)) return;
+    lastAsked.current = request;
     setFolded(new Set());
     setSelection(EMPTY_SELECTION);
-    finder.find({ ...text, fileTypes: changed.fileTypes ?? fileTypes, files: searched.scope });
+    finder.find(request);
   };
+  // What a pause searches is read as it fires, from the latest render: the text, the files, the page's scope.
+  const runOnPause = useRef(run);
+  runOnPause.current = run;
 
   // Typing searches once it pauses (`asYouTypeStep`): an emptied field clears, a pattern typed halfway waits.
-  const typedIn = (changed: { query?: string; fileTypes?: string }): void => {
+  const typedIn = (typedText: string): void => {
     cancelPause();
-    const step = asYouTypeStep(typedQuery(changed.query ?? query, options), finder.search);
-    if (step === 'clear') return finder.clear();
+    const step = asYouTypeStep(typedQuery(typedText, options), finder.search);
+    if (step === 'clear') {
+      lastAsked.current = null;
+      return finder.clear();
+    }
     if (step === 'hold') return;
-    pause.current = setTimeout(() => run(changed), SEARCH_PAUSE_MS);
+    pause.current = setTimeout(() => runOnPause.current({}, true), SEARCH_PAUSE_MS);
   };
 
   const select = (next: SelectionState): void => {
@@ -147,7 +158,7 @@ export function useFindInFilesPanel<T>({ place, files: searched, open, setOpen, 
     query,
     setQuery: (typedText) => {
       setQueryState(typedText);
-      typedIn({ query: typedText });
+      typedIn(typedText);
     },
     options,
     // A click on an option is deliberate: it searches at once, typing or not.
@@ -162,7 +173,7 @@ export function useFindInFilesPanel<T>({ place, files: searched, open, setOpen, 
     fileTypes,
     setFileTypes: (types) => {
       setFileTypesState(types);
-      typedIn({ fileTypes: types });
+      typedIn(query);
     },
     find: () => run(),
     typed,

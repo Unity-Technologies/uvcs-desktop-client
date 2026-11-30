@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FileMatches, FindInFilesProgress, LineMatch } from '@shared/domain/findInFiles';
+import type { FileMatches, FindInFilesProgress, FindInFilesRequest, LineMatch } from '@shared/domain/findInFiles';
 import type { FindText } from '../diff/viewer/codeFind';
 import {
   asYouTypeStep,
@@ -10,6 +10,7 @@ import {
   resultsOnScreen,
   SEARCH_ON_ENTER,
   TOO_SLOW,
+  sameSearch,
   searchedShare,
   typedQuery,
   type FindInFilesAction,
@@ -229,3 +230,18 @@ describe('what Stop, a hold or a cleared field keep', () => {
     expect(findInFilesStatus(endedBy('matcherFailed'))?.text).toBe(MATCHER_FAILED);
   });
 });
+
+describe('sameSearch', () => {
+  const files = { kind: 'diff' as const, entries: [] };
+  const request = (query: string, more: Partial<FindInFilesRequest> = {}): FindInFilesRequest => ({ query, options: text(query).options, fileTypes: '', files, ...more });
+
+  it('tells a pause asking the search asked last (a letter typed and erased) from one asking another', () => {
+    expect(sameSearch(request('speed'), request('speed'))).toBe(true);
+    expect(sameSearch(null, request('speed'))).toBe(false);
+    expect(sameSearch(request('speed'), request('speedy'))).toBe(false);
+    expect(sameSearch(request('speed'), request('speed', { fileTypes: '.cs' }))).toBe(false);
+    expect(sameSearch(request('speed'), request('speed', { options: { matchCase: true, wholeWord: false, regex: false } }))).toBe(false);
+    expect(sameSearch(request('speed'), request('speed', { files: { kind: 'diff', entries: [] } }))).toBe(false);
+  });
+});
+
