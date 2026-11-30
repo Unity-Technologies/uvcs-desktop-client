@@ -135,13 +135,14 @@ results are the diff's, and only what is read differs.
   asks only the `cm ls` again.
 - **A file removed with `cm rm`** is no longer in the workspace's tree, which `cm ls` can't list: one `cm fileinfo` of
   every such file and its folder, each folder once (`removedItemsArgs`, `removedItemSpecs`, the rule of the diff's own
-  read, `removedItemSpec`) names its loaded revision, read in one `cm cat` of those asked together
-  (`RemovedRevisions`, through `RevisionCat`). Only when the search holds one. What `cm fileinfo` told is kept while
-  the workspace doesn't change (`WorkspaceCopies.generationOf`, which the watcher moves on), and the bytes for the
-  session (`MAX_KEPT_REMOVED_BYTES`), as a revision's content never changes.
+  read, `removedItemSpec`) names its loaded revision (`RemovedRevisions`). Only when the search holds one. What `cm
+  fileinfo` told is kept only until the workspace changes (`WorkspaceCopies.generationOf`, which the watcher moves on),
+  which an open Unity editor does often, writing its own files; a listing that failed is never kept. The revision is
+  read by its spec (`RevisionDownloads.readSpec`) in one `cm cat` of those asked together, and kept with every other
+  download, in the session's folder on disk.
 
 So a first search sends one `cm ls`, one `cm fileinfo` if a removed file is searched, and `cm cat`s for the versions
-before; the next sends the `cm ls` alone. A search of files with no version before (added, private) or whose versions
+before; the next sends the `cm ls` alone, and the `cm fileinfo` again once the workspace changed. A search of files with no version before (added, private) or whose versions
 are one (below) sends none. The `cm ls` isn't kept between searches: a checkout or an edit changes what it tells, and
 its answer is one quick round trip.
 
