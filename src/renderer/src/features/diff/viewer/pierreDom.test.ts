@@ -130,6 +130,20 @@ function diffWith(panes: FakeElement[], anchor: [FakeNode, number], focus: [Fake
 /** The first text node of a row's `index`th token. */
 const tokenText = (element: FakeElement, index: number): FakeText => (element.children[index] as FakeElement).children[0] as FakeText;
 
+/** The `diffs-container` a test diff is in. */
+const hostIn = (container: Element): FakeElement => (container as unknown as FakeElement).querySelector('diffs-container')!;
+
+/**
+ * Moves the shadow root's selection to the document, where a selection outside the shadow root is (a review comment's
+ * text, the page around the diff): the shadow root then reports it as Chromium does, collapsed and with no nodes.
+ */
+function selectOutsideShadowRoot(host: FakeElement): void {
+  const root = host.shadowRoot!;
+  const selection = root.selection;
+  root.selection = { isCollapsed: true, anchorNode: null, focusNode: null, toString: () => selection?.toString?.() ?? '' };
+  vi.stubGlobal('document', { createRange: fakeRange, getSelection: () => selection });
+}
+
 describe('pageTextSelection', () => {
   beforeEach(() => {
     vi.stubGlobal('Element', FakeElement);
@@ -171,18 +185,19 @@ describe('pageTextSelection', () => {
     expect(pageTextSelection(container)?.place).toBeNull();
   });
 
-  it("reads text selected in a review comment, which Pierre shows among its rows but the page holds outside its shadow root", () => {
+  it('reads text selected in a review comment, which Pierre shows among its rows but the page holds outside its shadow root', () => {
     const comment = new FakeElement('P', {}, ['Rename the two folders']);
     const container = diffWith([new FakeElement('DIV', { 'data-additions': '' }, [row(2, 'context', 'abc')])], [comment.children[0]!, 0], [comment.children[0]!, 6], 'Rename');
-    container.querySelector('diffs-container')!.append(comment as never);
-    vi.stubGlobal('document', { createRange: fakeRange, getSelection: () => (container.querySelector('diffs-container')!.shadowRoot as FakeShadowRoot).selection });
+    const host = hostIn(container);
+    host.append(comment);
+    selectOutsideShadowRoot(host);
     expect(pageTextSelection(container)).toEqual({ text: 'Rename', place: null });
   });
 
   it('is none for text selected outside the diff', () => {
     const elsewhere = new FakeElement('P', {}, ['Branches']);
     const container = diffWith([new FakeElement('DIV', { 'data-additions': '' }, [row(2, 'context', 'abc')])], [elsewhere.children[0]!, 0], [elsewhere.children[0]!, 6], 'Branch');
-    vi.stubGlobal('document', { createRange: fakeRange, getSelection: () => (container.querySelector('diffs-container')!.shadowRoot as FakeShadowRoot).selection });
+    selectOutsideShadowRoot(hostIn(container));
     expect(pageTextSelection(container)).toBeNull();
   });
 
