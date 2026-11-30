@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChangeKind, PendingChange } from '@shared/domain/pendingChanges';
-import { categoryOf, hasRevisions, isShelvable, matchesBranch } from './changeCategories';
+import { categoryOf, hasRevisions, isShelvable, matchesBranch, showsNoEdits } from './changeCategories';
 
 const change = (...kinds: ChangeKind[]): PendingChange => ({ path: 'a.txt', kinds, itemType: 'file', size: 1, lastModified: '' });
 
@@ -25,6 +25,25 @@ describe('matchesBranch', () => {
     expect(matchesBranch([change('private'), change('ignored'), change('cloaked')])).toBe(true);
     expect(matchesBranch([change('private'), change('checkedOut', 'changed')])).toBe(false);
     expect(matchesBranch([change('added')])).toBe(false);
+  });
+});
+
+describe('showsNoEdits', () => {
+  it('marks a file checked out and left as it was', () => {
+    expect(showsNoEdits(change('checkedOut'))).toBe(true);
+    expect(showsNoEdits({ ...change('checkedOut'), itemType: 'binaryFile' })).toBe(true);
+  });
+
+  it('leaves out a checkout that changed, moved or is being added', () => {
+    expect(showsNoEdits(change('checkedOut', 'changed'))).toBe(false);
+    expect(showsNoEdits(change('checkedOut', 'moved'))).toBe(false);
+    expect(showsNoEdits(change('checkedOut', 'copied'))).toBe(false);
+    expect(showsNoEdits(change('changed'))).toBe(false);
+    expect(showsNoEdits(change())).toBe(false);
+  });
+
+  it('leaves out a checked-out folder: what changed under it is its edit', () => {
+    expect(showsNoEdits({ ...change('checkedOut'), path: 'Assets', itemType: 'directory' })).toBe(false);
   });
 });
 
