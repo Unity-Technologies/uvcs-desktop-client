@@ -73,19 +73,27 @@ export const readRemovedItemInfo: ReadRecord<RemovedItemInfo> = ([relativePath =
   type,
 });
 
+/** A removed file's loaded revision as `cm cat` reads it, and whether it is text. */
+export interface RemovedRevision {
+  spec: string;
+  /** The repository the spec reads in (its folder's), so `cm cat` reads the removed files of one repository together. */
+  repository: string;
+  text: boolean;
+}
+
 /**
  * The `cm cat` spec of each removed file's loaded revision (as `removedItemSpec` makes it), by its workspace path,
  * from what `cm fileinfo` told of it and its folder, and whether it is text. None for one told nothing of, or with no
  * loaded revision.
  */
-export function removedItemSpecs(told: readonly RemovedItemInfo[], paths: readonly string[]): Map<string, { spec: string; text: boolean }> {
+export function removedItemSpecs(told: readonly RemovedItemInfo[], paths: readonly string[]): Map<string, RemovedRevision> {
   const byPath = new Map(told.map((item) => [item.path, item]));
-  const specs = new Map<string, { spec: string; text: boolean }>();
+  const specs = new Map<string, RemovedRevision>();
   for (const path of paths) {
     const item = byPath.get(path);
     const folder = byPath.get(path.includes('/') ? posix.dirname(path) : '');
     const spec = item && folder && Number.isInteger(item.changeset) ? specOf(folder, item.changeset, posix.basename(path)) : null;
-    if (item && spec !== null) specs.set(path, { spec, text: item.type === 'txt' });
+    if (item && folder && spec !== null) specs.set(path, { spec, repository: folder.repSpec, text: item.type === 'txt' });
   }
   return specs;
 }

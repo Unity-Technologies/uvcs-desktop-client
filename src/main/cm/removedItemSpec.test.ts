@@ -63,8 +63,8 @@ describe('removedItemSpecs', () => {
   it('names the loaded revision of each removed file by its folder, as removedItemSpec does, and whether it is text', () => {
     expect(removedItemSpecs(recordsIn(output, readRemovedItemInfo), ['README.md', 'lib/logo.png', 'src/new.ts'])).toEqual(
       new Map([
-        ['README.md', { spec: 'serverpath:/README.md#cs:2@game@local', text: true }],
-        ['lib/logo.png', { spec: 'serverpath:/logo.png#cs:3@lib@local', text: false }],
+        ['README.md', { spec: 'serverpath:/README.md#cs:2@game@local', repository: 'game@local', text: true }],
+        ['lib/logo.png', { spec: 'serverpath:/logo.png#cs:3@lib@local', repository: 'lib@local', text: false }],
       ]),
     );
   });
