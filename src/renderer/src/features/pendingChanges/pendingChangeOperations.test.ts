@@ -125,7 +125,11 @@ describe('deletePrivateFiles', () => {
 });
 
 describe('deleteChanges', () => {
-  const toDelete = (removed: PendingChange[], trashed: PendingChange[] = [], rows = [...removed, ...trashed]) => ({ removed, trashed, rows });
+  const toDelete = (removed: PendingChange[], trashed: PendingChange[] = [], rows = [...removed, ...trashed]) => ({
+    removed: removed.map((item) => item.path),
+    trashed: trashed.map((item) => item.path),
+    rows,
+  });
 
   it('removes the items from version control once confirmed, and refreshes the workspace', async () => {
     fakeApi.answer('pendingChanges.remove', () => undefined);
@@ -176,12 +180,22 @@ describe('changesToDelete', () => {
 
   it('takes what a checkin can delete and the private items, with their .meta, and counts only the rows selected', () => {
     const edited = change('src/a.ts', ['checkedOut', 'changed']);
-    const picked = changesToDelete([asset, edited, draft, change('src/b.ts', ['locallyMoved'])], metaOf);
-    expect(picked).toEqual({ removed: [asset, meta, edited], trashed: [draft, draftMeta], rows: [asset, edited, draft] });
+    const picked = changesToDelete([asset, edited, draft, change('src/b.ts', ['deleted'])], metaOf);
+    expect(picked).toEqual({
+      removed: ['Assets/New.png', 'Assets/New.png.meta', 'src/a.ts'],
+      trashed: ['Assets/Draft.png', 'Assets/Draft.png.meta'],
+      rows: [asset, edited, draft],
+    });
+  });
+
+  it('deletes a move made on disk at its old path, and takes the file at its new path to the trash', () => {
+    // `cm remove` refuses the new path; at the old one it records the delete and leaves the file as private.
+    const renamed: PendingChange = { ...change('src/Hero.cs', ['locallyMoved']), oldPath: 'src/Player.cs' };
+    expect(changesToDelete([renamed])).toEqual({ removed: ['src/Player.cs'], trashed: ['src/Hero.cs'], rows: [renamed] });
   });
 
   it('takes nothing from a selection with nothing to delete', () => {
-    expect(changesToDelete([change('src/a.ts', ['deleted']), change('src/b.ts', ['locallyMoved'])])).toEqual({ removed: [], trashed: [], rows: [] });
+    expect(changesToDelete([change('src/a.ts', ['deleted']), change('src/b.ts', ['replaced'])])).toEqual({ removed: [], trashed: [], rows: [] });
   });
 });
 
@@ -202,6 +216,11 @@ describe('deleteQuestion', () => {
     expect(deleteQuestion([gone]).message).toBe('Undo the changes to get it back.');
     expect(deleteQuestion([gone, change('src/moved.ts', ['moved'])]).message).toBe('Undo the changes to get them back.');
     expect(deleteQuestion([edited]).message).toBe('Your edits are lost. Undo the changes to get it back, as last checked in.');
+  });
+
+  it('keeps quiet about edits to a file moved on disk, which go to the trash with it', () => {
+    const renamed: PendingChange = { ...change('src/hero.ts', ['locallyMoved', 'changed']), oldPath: 'src/player.ts' };
+    expect(deleteQuestion([renamed]).message).toBe('Undo the changes to get it back.');
   });
 
   it('names what never comes back when the selection mixes them', () => {

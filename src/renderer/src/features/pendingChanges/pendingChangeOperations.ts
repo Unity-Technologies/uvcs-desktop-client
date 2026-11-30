@@ -91,10 +91,12 @@ export async function deletePrivateFiles(workspacePath: string, changes: Pick<Pe
   );
 }
 
-/** What deleting the selected changes acts on: the items `cm remove` deletes, the private ones the trash takes, and the rows selected. */
+/** What deleting the selected changes acts on. */
 export interface ChangesToDelete {
-  removed: PendingChange[];
-  trashed: PendingChange[];
+  /** The paths `cm remove` deletes. */
+  removed: string[];
+  /** The paths the trash takes. */
+  trashed: string[];
   /** The rows the user selected among them, which a joined Unity `.meta` isn't. */
   rows: PendingChange[];
 }
@@ -102,11 +104,19 @@ export interface ChangesToDelete {
 /** Takes the selected changes a checkin can delete and the private ones, each with its Unity `.meta`. */
 export function changesToDelete(selected: PendingChange[], metaOf: (change: PendingChange) => PendingChange | undefined = () => undefined): ChangesToDelete {
   const joinedMetas = new Set(selected.map(metaOf));
-  const acted = withMetas(selected, metaOf);
-  const removed = acted.filter(canBeDeleted);
-  const trashed = acted.filter(isPrivate);
-  const rows = acted.filter((change) => (canBeDeleted(change) || isPrivate(change)) && !joinedMetas.has(change));
-  return { removed, trashed, rows };
+  const toDelete: ChangesToDelete = { removed: [], trashed: [], rows: [] };
+  for (const change of withMetas(selected, metaOf)) {
+    if (isPrivate(change)) toDelete.trashed.push(change.path);
+    else if (!canBeDeleted(change)) continue;
+    else if (change.kinds.includes('locallyMoved')) {
+      // `cm remove` refuses a move made on disk at its new path. At its old path it records the delete, and leaves the
+      // file at the new path as private.
+      toDelete.removed.push(change.oldPath!);
+      toDelete.trashed.push(change.path);
+    } else toDelete.removed.push(change.path);
+    if (!joinedMetas.has(change)) toDelete.rows.push(change);
+  }
+  return toDelete;
 }
 
 function isPrivate(change: PendingChange): boolean {
@@ -137,12 +147,17 @@ function toTrash(trashed: PendingChange[], alone: boolean): string {
     : `${formatCount(trashed.length)} private items go to the ${TRASH_NAME}, where you can restore them.`;
 }
 
+/** Whether deleting an edited item loses its edits: a file moved on disk takes them to the trash. */
+function losesEdits(change: PendingChange): boolean {
+  return hasContentChanges(change) && !change.kinds.includes('locallyMoved');
+}
+
 function afterRemovingAll(removed: PendingChange[]): string {
   const one = removed.length === 1;
   const neverCheckedIn = removed.filter((row) => !hasRevisions(row));
   if (neverCheckedIn.length === removed.length) return one ? "It was never checked in, so it can't be restored." : "They were never checked in, so they can't be restored.";
   if (neverCheckedIn.length > 0) return afterRemovingSome(removed);
-  const edited = removed.some(hasContentChanges);
+  const edited = removed.some(losesEdits);
   return `${edited ? 'Your edits are lost. ' : ''}Undo the changes to get ${one ? 'it' : 'them'} back${edited ? ', as last checked in' : ''}.`;
 }
 
@@ -154,7 +169,7 @@ function afterRemovingSome(removed: PendingChange[]): string {
   if (neverCheckedIn.length > 1) sentences.push(`${formatCount(neverCheckedIn.length)} items were never checked in, so they can't be restored.`);
   if (neverCheckedIn.length < removed.length) {
     // Undoing the delete brings back the revision the workspace loaded, not the edits made since.
-    const edited = removed.some(hasContentChanges);
+    const edited = removed.some(losesEdits);
     if (edited) sentences.push('Edited files lose their edits.');
     sentences.push(`Undo the changes to get the rest back${edited ? ', as last checked in' : ''}.`);
   }
@@ -170,8 +185,8 @@ export async function deleteChanges(workspacePath: string, { removed, trashed, r
   if (!confirmed) return;
 
   await runAction(workspacePlace(workspacePath), "Couldn't delete the items", async () => {
-    if (trashed.length > 0) await api.system.moveToTrash(trashed.map((change) => absolutePath(workspacePath, change.path)));
-    if (removed.length > 0) await api.pendingChanges.remove(workspacePath, removed.map((change) => change.path));
+    if (trashed.length > 0) await api.system.moveToTrash(trashed.map((path) => absolutePath(workspacePath, path)));
+    if (removed.length > 0) await api.pendingChanges.remove(workspacePath, removed);
   }, isAffectedByPendingChangeEdit);
 }
 

@@ -16,7 +16,7 @@ describe('deleteChangesCommand', () => {
 
   it('is disabled, so the key does nothing, with nothing to delete selected', () => {
     expect(deleteChangesCommand('/ws', []).disabled).toBe(true);
-    expect(deleteChangesCommand('/ws', [change('src/Map.cs', ['locallyMoved']), change('src/Old.cs', ['deleted'])]).disabled).toBe(true);
+    expect(deleteChangesCommand('/ws', [change('src/Map.cs', ['replaced']), change('src/Old.cs', ['deleted'])]).disabled).toBe(true);
   });
 
   it('deletes the files selected, sending private ones to the trash', async () => {

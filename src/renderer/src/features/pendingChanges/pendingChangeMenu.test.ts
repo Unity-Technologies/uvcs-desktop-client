@@ -66,9 +66,20 @@ describe('Delete', () => {
     expect(deleteEntry(pendingChangeMenu('/ws', [added, otherAdded, edited], []))?.label).toBe('Delete 3 items…');
   });
 
-  it('is not offered on items already deleted or moved only on disk', () => {
+  it('is not offered on items already deleted', () => {
     expect(deleteEntry(pendingChangeMenu('/ws', [change('src/Old.cs', ['deleted'])], []))).toBeUndefined();
-    expect(deleteEntry(pendingChangeMenu('/ws', [change('src/Gun.cs', ['locallyMoved'])], []))).toBeUndefined();
+  });
+
+  it('deletes a file renamed on disk at its old name, and sends it to the trash from its new one', async () => {
+    const renamed: PendingChange = { ...change('src/Gun.cs', ['locallyMoved']), oldPath: 'src/Weapon.cs' };
+    const menu = pendingChangeMenu('/ws', [renamed], []);
+    expect(deleteEntry(menu)?.label).toBe('Delete…');
+
+    fakeApi.answer('system.moveToTrash', () => undefined);
+    const removed = new Promise<unknown[]>((resolve) => fakeApi.answer('pendingChanges.remove', (...args: unknown[]) => resolve(args)));
+    deleteEntry(menu)!.run();
+    expect(await removed).toEqual(['/ws', ['src/Weapon.cs']]);
+    expect(fakeApi.argsOf('system.moveToTrash')).toEqual([[['/ws/src/Gun.cs']]]);
   });
 
   it("deletes an added asset's .meta with it, asking about the asset alone", async () => {

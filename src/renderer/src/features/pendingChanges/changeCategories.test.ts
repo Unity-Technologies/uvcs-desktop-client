@@ -60,9 +60,14 @@ describe('canBeDeleted', () => {
     expect(canBeDeleted({ ...change('moved'), itemType: 'directory' })).toBe(true);
   });
 
-  it('fails for items already deleted, moved where only the disk knows it, or not under version control', () => {
-    // `cm remove` refuses a locally moved item's new path, and at its old path leaves the file on disk as private.
-    const kept: ChangeKind[][] = [['deleted'], ['moved', 'deleted'], ['locallyMoved'], ['locallyMoved', 'changed'], ['private'], ['ignored'], ['cloaked'], ['hiddenChanged']];
+  it('holds for a move made on disk, deleted at its old path', () => {
+    expect(canBeDeleted({ ...change('locallyMoved'), oldPath: 'b.txt' })).toBe(true);
+    expect(canBeDeleted({ ...change('locallyMoved', 'changed'), oldPath: 'b.txt' })).toBe(true);
+    expect(canBeDeleted(change('locallyMoved'))).toBe(false);
+  });
+
+  it('fails for items already deleted or not under version control', () => {
+    const kept: ChangeKind[][] = [['deleted'], ['moved', 'deleted'], ['private'], ['ignored'], ['cloaked'], ['hiddenChanged']];
     for (const kinds of kept) expect(canBeDeleted(change(...kinds)), kinds.join()).toBe(false);
   });
 
