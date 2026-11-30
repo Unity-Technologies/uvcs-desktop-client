@@ -1,6 +1,7 @@
 import { ChevronRight, FileSearchCorner, X } from 'lucide-react';
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import type { SearchedSides } from '@shared/domain/findInFiles';
+import { FileTreeCell, RowGuidesContext, type RowGuides } from '../../components/FileTreeCell';
 import { FindOptionToggles } from '../../components/FindOptionToggles';
 import { ItemPathRow } from '../../components/ItemPathRow';
 import { ListToolbar } from '../../components/ListToolbar';
@@ -27,6 +28,8 @@ import styles from './FindInFilesPane.module.css';
  * than a list of files' 28px, which spread a file's lines apart.
  */
 const ROW_HEIGHT = 24;
+
+const ROW_GUIDES: RowGuides = { chevronColumn: false };
 
 const SIDES: { value: SearchedSides; label: string; title: string }[] = [
   { value: 'both', label: 'Both', title: 'Both versions of each file' },
@@ -74,7 +77,20 @@ export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
     resultsRef.current?.querySelector<HTMLElement>('[data-main-focus]')?.focus();
   };
 
-  const columns: Column<FindResultRow>[] = [{ id: 'result', header: 'Result', render: (row) => (row.kind === 'file' ? <FileResult row={row} /> : <LineResult row={row} />) }];
+  // Each file and its lines as a tree's rows: its lines a level in, the guide down from its chevron as other trees draw it.
+  const columns: Column<FindResultRow>[] = [
+    {
+      id: 'result',
+      header: 'Result',
+      render: (row) => (
+        <RowGuidesContext.Provider value={ROW_GUIDES}>
+          <FileTreeCell depth={row.kind === 'file' ? 0 : 1} tree folder>
+            {row.kind === 'file' ? <FileResult row={row} /> : <LineResult row={row} />}
+          </FileTreeCell>
+        </RowGuidesContext.Provider>
+      ),
+    },
+  ];
 
   return (
     <div className={styles.pane} onKeyDown={onKeyDown} role="search" aria-label="Find in files" style={{ '--line-number-digits': lineNumberDigits(panel.rows) } as CSSProperties}>
@@ -151,7 +167,7 @@ export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
 function FileResult({ row }: { row: Extract<FindResultRow, { kind: 'file' }> }) {
   return (
     <div className={styles.fileRow}>
-      <ChevronRight size={14} className={styles.chevron} data-folded={row.folded || undefined} />
+      <ChevronRight size={13} className={styles.chevron} data-folded={row.folded || undefined} />
       <ItemPathRow
         path={row.path}
         itemType={row.entry?.itemType ?? 'file'}
