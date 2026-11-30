@@ -28,14 +28,16 @@ function request(entries: DiffEntry[], overrides: Partial<FindInFilesRequest> = 
 function readers(texts: Record<number, string | Buffer | Error>) {
   const read: RevisionFile[] = [];
   const learned: string[][] = [];
+  const readText = async (file: RevisionFile): Promise<Buffer> => {
+    read.push(file);
+    const text = texts[file.revision.revisionId];
+    if (text === undefined || text instanceof Error) throw text ?? new Error('not found');
+    return Buffer.isBuffer(text) ? text : Buffer.from(text);
+  };
   const fake: FindInFilesReaders = {
     downloads: {
-      read: async (_place: Place, file: RevisionFile) => {
-        read.push(file);
-        const text = texts[file.revision.revisionId];
-        if (text === undefined || text instanceof Error) throw text ?? new Error('not found');
-        return Buffer.isBuffer(text) ? text : Buffer.from(text);
-      },
+      read: (_place: Place, file: RevisionFile) => readText(file),
+      readFrom: async (_place: Place, file: RevisionFile) => ({ bytes: await readText(file), fromDisk: false }),
       readSpec: async () => Promise.reject(new Error('no removed file in these searches')),
     },
     copies: { learnHeld: async (_workspacePath: string, paths: Iterable<string>) => void learned.push([...paths]), loadedRevisions: async () => new Map() },

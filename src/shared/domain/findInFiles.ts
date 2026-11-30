@@ -85,9 +85,9 @@ export interface FindInFilesOutcome {
   /** It stopped at `MAX_FOUND_LINES`: there are more matches than it shows. */
   capped: boolean;
   /**
-   * The revisions it read fit in what the session keeps of downloads (`MAX_KEPT_BYTES`), so a search again reads them
-   * with no command. Past it, each search again would download what the cap let go: such files are searched on Enter
-   * only, never as one types. Every revision counts, one the workspace's disk held too: only reading it tells.
+   * The revisions it downloaded fit in what the session keeps of downloads (`MAX_KEPT_BYTES`), so a search again reads
+   * them with no command. Past it, each search again would download what the cap let go: such files are searched on
+   * Enter only, never as one types. What the workspace's disk served counts for nothing.
    */
   fitsInDownloads: boolean;
   /**

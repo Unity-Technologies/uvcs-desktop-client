@@ -7,7 +7,7 @@ import { searchPlan, type SearchedRevision } from './searchPlan';
 import type { VersionsSearch } from './versionsSearch';
 
 export interface DiffSearchReaders {
-  downloads: Pick<RevisionDownloads, 'read'>;
+  downloads: Pick<RevisionDownloads, 'readFrom'>;
   copies: Pick<WorkspaceCopies, 'learnHeld'>;
 }
 
@@ -19,13 +19,20 @@ export interface DiffSearchReaders {
  */
 export function diffSearch(place: Place, entries: readonly DiffEntry[], fileTypes: readonly string[], { downloads, copies }: DiffSearchReaders, holder: DownloadHolder): VersionsSearch<SearchedRevision> {
   const plan = searchPlan(entries, fileTypes);
+  /** The revisions the workspace's disk served: they count for nothing against what the downloads keep. */
+  const fromDisk = new Set<SearchedRevision>();
   return {
     plan,
     prepare: async () => {
       if (place.kind === 'workspace') await copies.learnHeld(place.workspacePath, plan.map((read) => read.diskPath));
     },
-    // A revision the workspace holds unchanged is read from its disk, but which only reading tells: all count.
-    isDownloaded: () => true,
-    readBatch: (batch) => batch.map((read) => downloads.read(place, { path: read.diskPath, revision: read.revision, hash: null, size: -1 }, holder).catch(() => 'unreadable' as const)),
+    isDownloaded: (read) => !fromDisk.has(read),
+    readBatch: (batch) =>
+      batch.map((read) =>
+        downloads.readFrom(place, { path: read.diskPath, revision: read.revision, hash: null, size: -1 }, holder).then(
+          ({ bytes, fromDisk: served }) => (served && fromDisk.add(read), bytes),
+          () => 'unreadable' as const,
+        ),
+      ),
   };
 }

@@ -135,17 +135,25 @@ export class RevisionDownloads {
    * budget), and kept while `holder` holds it. Rejects when it can't be read.
    */
   async read(place: Place, file: RevisionFile, holder: DownloadHolder, mayDownload: () => boolean = () => true): Promise<Buffer> {
+    return (await this.readFrom(place, file, holder, mayDownload)).bytes;
+  }
+
+  /**
+   * The revision's bytes as `read` reads them, and whether the workspace's disk served them (`fromDisk`): what a
+   * search counts against what the downloads keep is only what it downloaded (`FindInFilesOutcome.fitsInDownloads`).
+   */
+  async readFrom(place: Place, file: RevisionFile, holder: DownloadHolder, mayDownload: () => boolean = () => true): Promise<{ bytes: Buffer; fromDisk: boolean }> {
     const key = keyOf(file.revision);
     const fresh = !this.claims.holds(holder, key);
     const claimed = this.claim(holder, key);
-    const bytes = await this.whileChecking(async (doneChecking) => {
+    const read = await this.whileChecking(async (doneChecking) => {
       // Only a workspace has a disk holding revisions.
       const onDisk = place.kind === 'workspace' ? await this.copies.read(place.workspacePath, file) : null;
-      if (onDisk) return this.unclaimServedByDisk(holder, key, fresh), onDisk;
-      return this.readDownloaded(place, file, catRevisionOf(file), key, mayDownload, doneChecking);
+      if (onDisk) return this.unclaimServedByDisk(holder, key, fresh), { bytes: onDisk, fromDisk: true };
+      return { bytes: await this.readDownloaded(place, file, catRevisionOf(file), key, mayDownload, doneChecking), fromDisk: false };
     });
     await claimed;
-    return bytes;
+    return read;
   }
 
   /**

@@ -149,7 +149,8 @@ and the results: opening it again shows them as they were. It searches the files
   past `MAX_KEPT_BYTES`) would download again on every pause what the cap let go: once a search says so, typing no
   longer searches and the status says to press Enter (`SEARCH_ON_ENTER`, before any other note, and not while the
   search Enter started runs), until a search that fits (fewer file types) ends; emptying the field forgets nothing of
-  it. Every revision read counts, one the workspace's disk held too: only reading it tells.
+  it. Only what was downloaded counts: a revision the workspace's disk served (`RevisionDownloads.readFrom`'s `fromDisk`)
+  counts for nothing.
 - **The status**: what was found as it comes ("Searching… 32 lines in 3 files", a thin bar for how far it went, Stop),
   then the count, "Stopped · …" or "No lines match"; "Searching…" alone while the results are still the search's
   before; "Some files couldn't be searched" (unreadable, binary or too large); or why it ended early (`TOO_SLOW`,
