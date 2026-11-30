@@ -31,7 +31,7 @@ import { moveArgs } from '../files/moveItems';
 import { toAbsolutePaths, workspaceFileOf } from '../files/workspacePaths';
 import { addFilterRules } from '../workspace/filterRuleFile';
 import { readPendingChanges } from '../workspace/readPendingChanges';
-import { goneFromPendingChanges } from '../unity/downloadClaims';
+import { goneFromPendingChanges } from '../unity/DownloadClaims';
 import { BINARY_SNIFF_BYTES, looksBinary } from '../files/fileContent';
 import { listNarrowingDown } from '../workspace/listNarrowingDown';
 import { measureMoveSimilarities, type FileGlance } from '../workspace/moveSimilarities';
@@ -52,7 +52,8 @@ export function createPendingChangesService({ cm, operations, revisionCat, heade
    */
   async function list(workspacePath: string, filter: PendingChangesFilter): Promise<PendingChangesSnapshot> {
     const snapshot = await readPendingChanges(cm, workspacePath, pendingChangesStatusOptions(filter), { diskDetails: true });
-    await revisionDownloads.release(goneFromPendingChanges(workspacePath, snapshot.changes.map((change) => change.path)));
+    // Never waited for: the list answers at once, the files go meanwhile.
+    void revisionDownloads.release(goneFromPendingChanges(workspacePath, snapshot.changes.map((change) => change.path))).catch(() => undefined);
     return snapshot;
   }
 

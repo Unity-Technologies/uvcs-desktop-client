@@ -11,7 +11,7 @@ import { WorkspaceCopies, type RevisionFile } from '../files/WorkspaceCopies';
 import { repositoryPlace, workspacePlace, type Place } from '@shared/domain/place';
 import { MAX_DOWNLOADED_AHEAD_BYTES } from '@shared/domain/unityAssets';
 import { batchesOf, MAX_BATCH_BYTES, MAX_KEPT_BYTES, RevisionDownloads } from './RevisionDownloads';
-import { ofScope, pendingChangeHolder, type WindowHolder } from './downloadClaims';
+import { ofScope, pendingChangeHolder, type WindowHolder } from './DownloadClaims';
 
 /** A page of a window, which holds what it reads. */
 const HOLDER: WindowHolder = { kind: 'window', windowId: 1, scope: 'page' };
@@ -292,6 +292,18 @@ describe('RevisionDownloads: kept while someone holds them', () => {
     expect(await downloaded(sessions)).toHaveLength(1);
 
     await downloads.release(ofScope(1, 'page'));
+
+    expect(await downloaded(sessions)).toEqual([]);
+  });
+
+  it('leaves no claim for a read the disk served: what another holder downloads goes as that one lets go', async () => {
+    const { workspace, sessions, downloads, text } = await setUp();
+    await mkdir(join(workspace, 'Art'));
+    await writeFile(join(workspace, 'Art', 'same.png'), 'bark v1');
+    await text(downloads.read(workspacePlace(workspace), file(1, 'Art/same.png', md5('bark v1'), 7), HOLDER));
+
+    await text(downloads.read(repositoryPlace('eco@local'), file(1), OTHER_PAGE));
+    await downloads.release(ofScope(1, 'other page'));
 
     expect(await downloaded(sessions)).toEqual([]);
   });

@@ -36,7 +36,7 @@ import { createServices } from './services/createServices';
 import { RepositoryPathSearch } from './files/RepositoryPathSearch';
 import { RepositoryTrees } from './unity/RepositoryTrees';
 import { RevisionDownloads } from './unity/RevisionDownloads';
-import { WindowDownloads } from './services/windowDownloads';
+import { WindowDownloads } from './services/WindowDownloads';
 import { startMatchWorker } from './findInFiles/startMatchWorker';
 import { WorkerLineMatcher } from './findInFiles/WorkerLineMatcher';
 import { CommandLogRelay } from './startup/commandLogRelay';

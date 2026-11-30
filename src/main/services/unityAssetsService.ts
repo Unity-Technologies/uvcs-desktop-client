@@ -33,8 +33,8 @@ import { ProjectAssetIndex, type ProjectFiles } from '../unity/ProjectAssetIndex
 import { TreeListingError, type AssetTreeView } from '../unity/RepositoryAssetTree';
 import type { RepositoryTrees } from '../unity/RepositoryTrees';
 import type { RevisionDownloads } from '../unity/RevisionDownloads';
-import type { WindowDownloads } from './windowDownloads';
-import { holderId, type DownloadHolder } from '../unity/downloadClaims';
+import type { WindowDownloads } from './WindowDownloads';
+import { holderId, type DownloadHolder } from '../unity/DownloadClaims';
 import { preferredMatches, searchedFolders, textureCandidates } from '../unity/textureSearch';
 import { listsPsdImporter, loadsPackagesFromOutside, packageListsOf } from '../unity/unityPackages';
 import { unityProjectFound, type UnityProject } from '../unity/unityProject';
@@ -55,6 +55,12 @@ interface UnityAssetsContext {
 }
 
 type FileStats = Pick<Stats, 'size' | 'mtimeMs'> & { isFile(): boolean };
+
+/**
+ * The project indexes a point's tree keeps (`KeptTree.indexes`), the latest used: one per page and side, so a page
+ * opened again reads its project anew while the indexes of the pages still open stay.
+ */
+const KEPT_INDEXES = 8;
 
 export function createUnityAssetsService({ watchers, trees, downloads, windowDownloads, platform = process.platform, filesOf = diskProjectFiles, statOf = stat }: UnityAssetsContext): UnityAssetsApi {
   /** Each project's index by workspace, kept while the watcher sees every change of the workspace. */
@@ -134,7 +140,13 @@ export function createUnityAssetsService({ watchers, trees, downloads, windowDow
       // per page: its reads are held by that page, so its files go as it closes (the tree's listings stay shared).
       const key = `${project.root}\0${near}\0${point.before ? createHash('sha1').update(JSON.stringify(point.before)).digest('hex') : ''}\0${holderId(holder)}`;
       index = kept.indexes.get(key) ?? new ProjectAssetIndex(project, view.files, platform);
+      // The latest used last; past `KEPT_INDEXES`, the oldest goes: a point kept for long sees many pages.
+      kept.indexes.delete(key);
       kept.indexes.set(key, index);
+      for (const oldest of kept.indexes.keys()) {
+        if (kept.indexes.size <= KEPT_INDEXES) break;
+        kept.indexes.delete(oldest);
+      }
     }
     return findIn(workspacePath, request, modelPath, project, index, (path) => view.file(path));
   }

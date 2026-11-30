@@ -27,7 +27,7 @@ import { createFindInFilesService } from './findInFilesService';
 import { createPendingChangesService } from './pendingChangesService';
 import type { SwitchContext } from './ServiceContext';
 import { serviceContext } from './testing/serviceContext';
-import { WindowDownloads } from './windowDownloads';
+import { WindowDownloads } from './WindowDownloads';
 import { inProcessMatcher } from '../findInFiles/lineMatcher';
 
 const md5 = (text: string) => createHash('md5').update(text).digest('base64');
@@ -185,6 +185,16 @@ describe("Find in files' downloads, kept while their page is open", () => {
     expect(catsOf(fake)).toHaveLength(2);
   });
 
+  it('keeps nothing read for a page after it closed: a batch asked before, landing after', async () => {
+    const { workspace, sessions, service, windowDownloads } = await setUp();
+    await windowDownloads.release('diff');
+
+    const late = await service.find(workspacePlace(workspace), REQUEST, 'search-1', 'diff');
+
+    expect(late.progress).toMatchObject({ searched: 4, lines: 4 });
+    expect(await downloadedFiles(sessions)).toEqual([]);
+  });
+
   it("keeps a revision two pages read until both close: one closing never deletes the other's", async () => {
     const { workspace, fake, sessions, service, windowDownloads } = await setUp();
     await service.find(workspacePlace(workspace), REQUEST, 'search-1', 'changeset diff');
@@ -209,6 +219,19 @@ describe("Find in files' downloads, kept while their page is open", () => {
     await runForCaller(open, () => service.find(workspacePlace(workspace), REQUEST, 'search-3', 'diff'));
 
     expect(catReadsOf(catsOf(fake).at(-1)!.args).map(({ spec }) => spec).sort()).toEqual(['revid:20@game@local', 'revid:21@game@local']);
+  });
+
+  it('deletes everything a window held as its page loads again (Reload), and keeps what it reads after', async () => {
+    const { workspace, fake, service } = await setUp();
+    const window = fakeWindow(1);
+    await runForCaller(window, () => service.find(workspacePlace(workspace), REQUEST, 'search-1', 'diff'));
+
+    window.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false });
+    await runForCaller(window, () => service.find(workspacePlace(workspace), REQUEST, 'search-2', 'diff'));
+    window.emit('did-start-navigation', { isMainFrame: true, isSameDocument: true });
+    await runForCaller(window, () => service.find(workspacePlace(workspace), REQUEST, 'search-3', 'diff'));
+
+    expect(catsOf(fake)).toHaveLength(2);
   });
 
   it('deletes a download in flight once it lands when its page closed meanwhile, still searching what it read', async () => {
@@ -285,12 +308,14 @@ describe('Find in files in Changes, against cm', () => {
   });
 
   it('deletes the versions before of the changes a check-in took, keeping those still pending', async () => {
-    const { workspace, fake, sessions, service, pendingChanges } = await setUpChanges({ status: (workspace) => pendingStatus(workspace, statusChange('CO+CH', 'Assets/Boss.cs')) });
+    const { workspace, fake, sessions, service, pendingChanges, downloads } = await setUpChanges({ status: (workspace) => pendingStatus(workspace, statusChange('CO+CH', 'Assets/Boss.cs')) });
     await service.find(workspacePlace(workspace), changesRequest(CHANGES), 'search-1', 'changes');
     expect(await downloadedFiles(sessions)).toHaveLength(4);
 
     // Everything but Boss.cs checked in: the list read after it holds it alone.
     await pendingChanges.list(workspace, { detectLocalMoves: false, moveSimilarityPercent: 90, showPrivate: false, showIgnored: false, showCloaked: false, showHiddenChanged: false });
+    // The list doesn't wait for the files it let go of: a release resolves once every deletion asked before it is done.
+    await downloads.release(() => false);
 
     expect(await downloadedFiles(sessions)).toHaveLength(1);
     await service.find(workspacePlace(workspace), changesRequest([change('Assets/Boss.cs', ['checkedOut', 'changed'])]), 'search-2', 'changes');

@@ -22,7 +22,7 @@ import type { CatRevision } from '../files/RevisionCat';
 import { MAX_MODEL_BYTES } from '../files/fileContent';
 import { SessionFolder } from '../files/SessionFolder';
 import { contentHashOf, WorkspaceCopies, type RevisionFile } from '../files/WorkspaceCopies';
-import { DownloadClaims, type DownloadHolder } from './downloadClaims';
+import { DownloadClaims, type DownloadHolder } from './DownloadClaims';
 
 /**
  * The session's downloads folders, under the OS's temp folder, named with the process that owns them
@@ -92,6 +92,8 @@ export class RevisionDownloads {
   /** The most bytes of downloads kept (`MAX_KEPT_BYTES`, a few in a test). */
   readonly maxKeptBytes: number;
   private readonly schedule: (run: () => void) => void;
+  /** Every deletion asked so far: what a release resolves with. */
+  private deleting: Promise<void> = Promise.resolve();
   /** Who needs each download kept: one no one holds is deleted. */
   private readonly claims = new DownloadClaims();
   /** Downloaded files by revision, oldest first, with their sizes. */
@@ -120,11 +122,12 @@ export class RevisionDownloads {
    */
   async read(place: Place, file: RevisionFile, holder: DownloadHolder, mayDownload: () => boolean = () => true): Promise<Buffer> {
     const key = keyOf(file.revision);
+    const fresh = !this.claims.holds(holder, key);
     const claimed = this.claim(holder, key);
     const bytes = await this.whileChecking(async (doneChecking) => {
       // Only a workspace has a disk holding revisions.
       const onDisk = place.kind === 'workspace' ? await this.copies.read(place.workspacePath, file) : null;
-      if (onDisk) return onDisk;
+      if (onDisk) return this.unclaimServedByDisk(holder, key, fresh), onDisk;
       return this.readDownloaded(place, file, catRevisionOf(file), key, mayDownload, doneChecking);
     });
     await claimed;
@@ -191,9 +194,10 @@ export class RevisionDownloads {
   async fetch(place: Place, file: RevisionFile, holder: DownloadHolder): Promise<void> {
     const key = keyOf(file.revision);
     this.failedFetches.delete(key);
+    const fresh = !this.claims.holds(holder, key);
     const claimed = this.claim(holder, key);
     await this.whileChecking(async (doneChecking) => {
-      if (place.kind === 'workspace' && (await this.copies.has(place.workspacePath, file))) return;
+      if (place.kind === 'workspace' && (await this.copies.has(place.workspacePath, file))) return this.unclaimServedByDisk(holder, key, fresh);
       const kept = this.kept.get(key);
       if (kept) return this.touch(key, kept);
       if (file.size > MAX_MODEL_BYTES) return;
@@ -214,9 +218,18 @@ export class RevisionDownloads {
   /**
    * Lets go of every claim of the holders `test` picks (a page closed, a window gone, changes no longer pending), and
    * deletes the downloads no one holds any more. One still downloading is deleted once it lands and its reads read it.
+   * Resolves once every file asked to be deleted so far is.
    */
   release(test: (holder: DownloadHolder) => boolean): Promise<void> {
     return this.deleteUnclaimed(this.claims.release(test));
+  }
+
+  /**
+   * A read claims its revision as it's asked, before the disk is checked, so a release that comes meanwhile finds the
+   * claim. One the disk served needs nothing kept: the claim it took goes (never one it held before).
+   */
+  private unclaimServedByDisk(holder: DownloadHolder, key: string, fresh: boolean): void {
+    if (fresh) void this.deleteUnclaimed(this.claims.unclaim(holder, key));
   }
 
   private claim(holder: DownloadHolder, key: string): Promise<void> {
@@ -224,9 +237,12 @@ export class RevisionDownloads {
   }
 
   /** Deletes the kept downloads among `keys` that no one holds; those still downloading are checked as they land. */
-  private async deleteUnclaimed(keys: readonly string[]): Promise<void> {
+  private deleteUnclaimed(keys: readonly string[]): Promise<void> {
     const unclaimed = keys.filter((key) => !this.claims.isClaimed(key) && !this.downloading.has(key));
-    await Promise.all(unclaimed.map((key) => this.forget(key, true)));
+    // Forgotten at once, deleted in a while: what's resolved is every deletion asked so far, this one's and those before.
+    const deleted = unclaimed.map((key) => this.forget(key, true));
+    this.deleting = Promise.all([this.deleting, ...deleted]).then(() => undefined);
+    return this.deleting;
   }
 
   /**

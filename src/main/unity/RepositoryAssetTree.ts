@@ -11,7 +11,7 @@ import type { AssetsBefore, FoundFile } from '@shared/domain/unityAssets';
 import type { ListedItem } from '../cm/treeListing';
 import type { ProjectFiles } from './ProjectAssetIndex';
 import type { RevisionFile } from '../files/WorkspaceCopies';
-import type { DownloadHolder } from './downloadClaims';
+import type { DownloadHolder } from './DownloadClaims';
 
 /** A file or folder of the tree at the point, after the side before's changes; a size of -1 and no hash where not known. */
 type TreeItem = Pick<ListedItem, 'path' | 'isFolder' | 'size' | 'revision'> & { hash: string | null };
@@ -32,7 +32,10 @@ export interface RepositoryTreeSource {
   read(file: RevisionFile, holder: DownloadHolder, mayDownload: () => boolean): Promise<Buffer>;
 }
 
-/** What one point's lookups may download of `.meta` files to read GUIDs: a GUID's search stops short past it. */
+/**
+ * What one view's lookups (a page's, at one point) may download of `.meta` files to read GUIDs: a GUID's search stops
+ * short past it. Counted per view, as each page's downloads go as it closes and the next page reads them again.
+ */
 export const MAX_META_DOWNLOADS = 2000;
 
 export class RepositoryAssetTree {
@@ -42,11 +45,12 @@ export class RepositoryAssetTree {
    * comparable one (lowercased on macOS and Windows).
    */
   private readonly listed = new Map<string, { folder: string; items: Promise<ListedItem[] | null> }>();
-  private metaDownloads = 0;
 
   constructor(
     private readonly source: RepositoryTreeSource,
     private readonly platform: NodeJS.Platform,
+    /** `MAX_META_DOWNLOADS`, a few in a test. */
+    private readonly maxMetaDownloads = MAX_META_DOWNLOADS,
   ) {}
 
   /**
@@ -73,11 +77,12 @@ export class RepositoryAssetTree {
     const isLocal = (path: string) => local !== null && this.isUnder(this.comparable(path), this.comparable(local.folder));
     // The `.meta` heads of a folder are read together, so the downloads they need go in one batch, not 16 at a time.
     const heads = new Map<string, Promise<string | null>>();
+    let metaDownloads = 0;
     const headOf = (item: TreeItem): Promise<string | null> => {
       const key = this.comparable(item.path);
       let head = heads.get(key);
       if (!head) {
-        head = this.source.read(revisionFileOf(item), holder, () => this.metaDownloads++ < MAX_META_DOWNLOADS).then((bytes) => bytes.toString('utf8', 0, Math.min(META_HEAD_BYTES, bytes.length)));
+        head = this.source.read(revisionFileOf(item), holder, () => metaDownloads++ < this.maxMetaDownloads).then((bytes) => bytes.toString('utf8', 0, Math.min(META_HEAD_BYTES, bytes.length)));
         // Its error is its reader's, if one asks.
         head.catch(() => heads.get(key) === head && heads.delete(key));
         heads.set(key, head);

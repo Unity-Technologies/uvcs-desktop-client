@@ -9,8 +9,8 @@
  * changes holds its own, as the change it is the past of goes on its own (checked in, undone).
  */
 export type DownloadHolder =
-  | { kind: 'window'; windowId: number; scope: string }
-  | { kind: 'pendingChange'; windowId: number; scope: string; workspacePath: string; path: string };
+  | { kind: 'window'; windowId: number; scope: string; released?: true }
+  | { kind: 'pendingChange'; windowId: number; scope: string; workspacePath: string; path: string; released?: true };
 
 /** What a window's page or view holds, under its scope. */
 export type WindowHolder = Extract<DownloadHolder, { kind: 'window' }>;
@@ -25,9 +25,12 @@ export class DownloadClaims {
 
   /**
    * `holder` needs `key` kept. A pending change needs one revision, the one its workspace loaded: claiming another lets
-   * go of the one it held (an update or a switch loaded another). Returns the keys no one holds any more.
+   * go of the one it held (an update or a switch loaded another). A holder whose scope its window released already
+   * (`released`: a page closed while what it asked for was on its way) claims nothing. Returns the keys no one holds
+   * any more.
    */
   claim(holder: DownloadHolder, key: string): string[] {
+    if (holder.released) return [];
     const id = holderId(holder);
     const held = this.holders.get(id) ?? { holder, keys: new Set<string>() };
     this.holders.set(id, held);
@@ -49,6 +52,16 @@ export class DownloadClaims {
 
   isClaimed(key: string): boolean {
     return this.holdersOfKey.has(key);
+  }
+
+  /** Whether `holder` holds `key` now. */
+  holds(holder: DownloadHolder, key: string): boolean {
+    return this.holders.get(holderId(holder))?.keys.has(key) === true;
+  }
+
+  /** `holder` no longer needs `key` (the disk had it after all). Returns the keys no one holds any more. */
+  unclaim(holder: DownloadHolder, key: string): string[] {
+    return this.holds(holder, key) ? this.letGo(holderId(holder), key) : [];
   }
 
   private letGo(id: string, key: string): string[] {
@@ -74,8 +87,8 @@ export function holderId(holder: DownloadHolder): string {
 }
 
 /** The holder of a pending change's loaded revision, read for a window's scope (Changes). */
-export function pendingChangeHolder({ windowId, scope }: WindowHolder, workspacePath: string, path: string): DownloadHolder {
-  return { kind: 'pendingChange', windowId, scope, workspacePath, path };
+export function pendingChangeHolder({ windowId, scope, released }: WindowHolder, workspacePath: string, path: string): DownloadHolder {
+  return { kind: 'pendingChange', windowId, scope, workspacePath, path, ...(released && { released }) };
 }
 
 /** Every holder of a window: what its pages and views read. */

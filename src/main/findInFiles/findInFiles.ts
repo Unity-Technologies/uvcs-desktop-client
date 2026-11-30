@@ -7,7 +7,7 @@
 import type { FileMatches, FindInFilesOutcome, FindInFilesProgress, FindInFilesRequest } from '@shared/domain/findInFiles';
 import { MAX_FOUND_LINES } from '@shared/domain/findInFiles';
 import type { Place } from '@shared/domain/place';
-import type { WindowHolder } from '../unity/downloadClaims';
+import type { WindowHolder } from '../unity/DownloadClaims';
 import { looksBinary, MAX_TEXT_BYTES } from '../files/fileContent';
 import { diffSearch, type DiffSearchReaders } from './diffSearch';
 import type { LineMatcher } from './lineMatcher';

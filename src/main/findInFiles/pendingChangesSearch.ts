@@ -7,7 +7,7 @@ import type { LoadedRevision } from '../cm/workspaceListing';
 import { MAX_TEXT_BYTES } from '../files/fileContent';
 import type { WorkspaceCopies } from '../files/WorkspaceCopies';
 import { workspaceFileOf } from '../files/workspacePaths';
-import { pendingChangeHolder, type WindowHolder } from '../unity/downloadClaims';
+import { pendingChangeHolder, type WindowHolder } from '../unity/DownloadClaims';
 import type { RevisionDownloads } from '../unity/RevisionDownloads';
 import { pendingChangesSearchPlan, type PendingSearchedVersion } from './pendingChangesSearchPlan';
 import type { RemovedRevisions } from './removedRevisions';

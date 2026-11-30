@@ -12,7 +12,7 @@ import { RevisionDownloads } from '../unity/RevisionDownloads';
 import { BRANCH_TREE_LIFE_MS, MAX_DOWNLOADED_AHEAD_BYTES, MAX_UNITY_ASSET_LOOKUPS, UNKNOWN_TEXTURE_BYTES } from '@shared/domain/unityAssets';
 import { RepositoryTrees } from '../unity/RepositoryTrees';
 import { createUnityAssetsService } from './unityAssetsService';
-import { WindowDownloads } from './windowDownloads';
+import { WindowDownloads } from './WindowDownloads';
 
 // The Materials look at a version's point of the repository (`AssetsPoint` `repository`): what `cm ls --tree` lists
 // there, never the workspace's disk, whose files may be another revision's or not there at all.
@@ -303,14 +303,14 @@ describe('unityAssets.download', () => {
 });
 
 describe("a model's downloads, kept while the page showing it is open", () => {
-  async function setUpDownloads() {
+  async function setUpDownloads({ maxMetaDownloads }: { maxMetaDownloads?: number } = {}) {
     const workspace = await mkdtemp(join(tmpdir(), 'assets-at-point-'));
     await mkdir(join(workspace, 'Game', 'ProjectSettings'), { recursive: true });
     const sessions = await mkdtemp(join(tmpdir(), 'assets-session-'));
     const fake = fakeCmClient({ ls: listing(PROJECT), cat: fakeCat((spec) => METAS[Number(/^revid:(\d+)@/.exec(spec)?.[1])] ?? 'png') });
     const downloads = new RevisionDownloads({ cm: fake.cm, tempFolder: sessions, pid: 1, isRunning: () => false });
     const windowDownloads = new WindowDownloads(downloads);
-    const unityAssets = createUnityAssetsService({ trees: new RepositoryTrees({ cm: fake.cm, downloads }), downloads, windowDownloads, watchers: { listen: () => () => undefined, coverageOf: () => 'full' } });
+    const unityAssets = createUnityAssetsService({ trees: new RepositoryTrees({ cm: fake.cm, downloads, maxMetaDownloads }), downloads, windowDownloads, watchers: { listen: () => () => undefined, coverageOf: () => 'full' } });
     /** The files in the session's downloads folder. */
     const files = async (): Promise<string[]> => {
       const [folder] = await readdir(sessions);
@@ -338,6 +338,25 @@ describe("a model's downloads, kept while the page showing it is open", () => {
 
     await windowDownloads.release('review 41');
     expect(await files()).toEqual([]);
+  });
+
+  it('keeps no texture a page asked for after it closed: a load queued before, landing after', async () => {
+    const { workspace, unityAssets, windowDownloads, files } = await setUpDownloads();
+    await windowDownloads.release('changeset 12');
+
+    await unityAssets.download(workspace, [texture(5)], 'changeset 12');
+    await unityAssets.read(workspace, texture(7), 'changeset 12');
+
+    expect(await files()).toEqual([]);
+  });
+
+  it(".meta files a page downloads count against its own budget: a page opened after another closed finds its materials too", async () => {
+    // The material's GUID is read through the project's two `.meta` files: a budget of two, each page's.
+    const { windowDownloads, findMaterial } = await setUpDownloads({ maxMetaDownloads: 2 });
+    expect(paths((await findMaterial('changeset 12')).guids)).toEqual(['Game/Assets/Art/Materials/Bark.mat']);
+    await windowDownloads.release('changeset 12');
+
+    expect(paths((await findMaterial('changeset 12 again')).guids)).toEqual(['Game/Assets/Art/Materials/Bark.mat']);
   });
 
   it("downloads a model's files again once its page is opened again", async () => {
