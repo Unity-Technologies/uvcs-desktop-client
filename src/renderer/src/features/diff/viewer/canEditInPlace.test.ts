@@ -13,6 +13,11 @@ describe('canEditInPlace', () => {
     expect(canEditInPlace({ kind: 'empty' }, onDisk)).toBe(true);
   });
 
+  it('edits a file moved on disk against the revision loaded at its old path, its own past', () => {
+    expect(canEditInPlace({ kind: 'workspaceBase', path: 'src/old.cs', of: 'src/a.cs' }, onDisk)).toBe(true);
+    expect(canEditInPlace({ kind: 'workspaceBase', path: 'src/old.cs', of: 'src/b.cs' }, onDisk)).toBe(false);
+  });
+
   it('keeps read-only a workspace file shown against another version, as merges and conflicts do', () => {
     expect(canEditInPlace({ kind: 'revision', revision: { revisionId: 7, repository: 'game@local' }, fileName: 'a.cs' }, onDisk)).toBe(false);
     expect(canEditInPlace({ kind: 'spec', spec: 'serverpath:/src/a.cs#cs:3' }, onDisk)).toBe(false);

@@ -13,6 +13,11 @@ describe('canDiscardChanges', () => {
     expect(canDiscardChanges({ kind: 'reviewSnapshot', path: 'src/a.cs' }, onDisk, READ)).toBe(true);
   });
 
+  it('allows a file moved on disk against the revision loaded at its old path, its own past', () => {
+    expect(canDiscardChanges({ kind: 'workspaceBase', path: 'src/old.cs', of: 'src/a.cs' }, onDisk, READ)).toBe(true);
+    expect(canDiscardChanges({ kind: 'workspaceBase', path: 'src/old.cs', of: 'src/b.cs' }, onDisk, READ)).toBe(false);
+  });
+
   it('refuses an added file, and a workspace file against any other version', () => {
     expect(canDiscardChanges({ kind: 'empty' }, onDisk, READ)).toBe(false);
     expect(canDiscardChanges({ kind: 'spec', spec: 'serverpath:/src/a.cs#cs:3' }, onDisk, READ)).toBe(false);
