@@ -1,12 +1,13 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
+import { DetailsDisclosure } from './DetailsDisclosure';
 import { IconButton } from './IconButton';
 import { useDetailsLayoutStore } from './detailsLayoutStore';
 import { PropertyList, type Property } from './PropertyList';
 import styles from './MoreDetails.module.css';
 
 /**
- * The chevron that shows and hides a details panel's properties, at the end of the author's line: open or closed for
- * every panel alike (`moreDetailsOpen`). A line of its own ("More details") cost a row of every panel.
+ * The chevron that shows and hides a details panel's properties, at the end of its meta row (docs/architecture/lists.md
+ * "List and details"): open or closed for every panel alike (`moreDetailsOpen`).
  */
 export function MoreDetailsToggle() {
   const { moreDetailsOpen: open, set } = useDetailsLayoutStore();
@@ -19,6 +20,19 @@ export function MoreDetailsToggle() {
       aria-expanded={open}
       onClick={() => set({ moreDetailsOpen: !open })}
     />
+  );
+}
+
+/**
+ * The properties' toggle as a line of its own, for a panel with no meta row for the chevron to sit on (a file's in
+ * Files): a chevron alone on a line would say nothing of what it opens.
+ */
+export function MoreDetailsDisclosure() {
+  const { moreDetailsOpen: open, set } = useDetailsLayoutStore();
+  return (
+    <DetailsDisclosure open={open} onToggle={() => set({ moreDetailsOpen: !open })}>
+      More details
+    </DetailsDisclosure>
   );
 }
 

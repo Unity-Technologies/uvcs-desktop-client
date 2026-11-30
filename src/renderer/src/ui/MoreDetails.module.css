@@ -1,8 +1,7 @@
-/* At the end of the author's line, on its first line however the line wraps, so it never moves as the panel narrows. */
+/* Its height taken back from the line it ends (`.metaLine`), so the chevron adds none to an author's line. */
 .toggle {
   flex: none;
-  align-self: flex-start;
-  margin-left: auto;
+  margin-block: -3px;
 }
 
 .properties {
