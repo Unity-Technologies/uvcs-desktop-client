@@ -38,6 +38,8 @@ interface RepositoryTreesOptions {
   platform?: NodeJS.Platform;
   /** The time, which a branch head's tree is kept for. */
   now?: () => number;
+  /** The `.meta` files a tree's lookups may download (`MAX_META_DOWNLOADS`), a few in a test. */
+  maxMetaDownloads?: number;
 }
 
 export class RepositoryTrees {
@@ -49,8 +51,10 @@ export class RepositoryTrees {
   private readonly downloads: Pick<RevisionDownloads, 'read'>;
   private readonly platform: NodeJS.Platform;
   private readonly now: () => number;
+  private readonly maxMetaDownloads: number | undefined;
 
-  constructor({ cm, downloads, platform = process.platform, now = Date.now }: RepositoryTreesOptions) {
+  constructor({ cm, downloads, platform = process.platform, now = Date.now, maxMetaDownloads }: RepositoryTreesOptions) {
+    this.maxMetaDownloads = maxMetaDownloads;
     this.cm = cm;
     this.downloads = downloads;
     this.platform = platform;
@@ -81,7 +85,7 @@ export class RepositoryTrees {
       read: (file: Parameters<RevisionDownloads['read']>[1], holder: Parameters<RevisionDownloads['read']>[2], mayDownload: () => boolean) =>
         this.downloads.read(place, file, holder, mayDownload),
     };
-    const fresh = { tree: new RepositoryAssetTree(source, this.platform), since: this.now(), indexes: new Map<string, ProjectAssetIndex>() };
+    const fresh = { tree: new RepositoryAssetTree(source, this.platform, this.maxMetaDownloads), since: this.now(), indexes: new Map<string, ProjectAssetIndex>() };
     this.trees.set(key, fresh);
     for (const oldest of this.trees.keys()) {
       if (this.trees.size <= KEPT_TREES) break;

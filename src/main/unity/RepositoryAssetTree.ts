@@ -47,6 +47,8 @@ export class RepositoryAssetTree {
   constructor(
     private readonly source: RepositoryTreeSource,
     private readonly platform: NodeJS.Platform,
+    /** `MAX_META_DOWNLOADS`, a few in a test. */
+    private readonly maxMetaDownloads = MAX_META_DOWNLOADS,
   ) {}
 
   /**
@@ -77,7 +79,7 @@ export class RepositoryAssetTree {
       const key = this.comparable(item.path);
       let head = heads.get(key);
       if (!head) {
-        head = this.source.read(revisionFileOf(item), holder, () => this.metaDownloads++ < MAX_META_DOWNLOADS).then((bytes) => bytes.toString('utf8', 0, Math.min(META_HEAD_BYTES, bytes.length)));
+        head = this.source.read(revisionFileOf(item), holder, () => this.metaDownloads++ < this.maxMetaDownloads).then((bytes) => bytes.toString('utf8', 0, Math.min(META_HEAD_BYTES, bytes.length)));
         // Its error is its reader's, if one asks.
         head.catch(() => heads.get(key) === head && heads.delete(key));
         heads.set(key, head);
