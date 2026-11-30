@@ -101,7 +101,10 @@ export function createWorkspacesService(
     await cm.query(['workspace', 'delete', workspacePath]);
   }
 
-  /** `paths` (a partial workspace's) update one batch after the other: a stop leaves the later batches as they were. */
+  /**
+   * `paths` (a partial workspace's) update one batch after the other: a stop leaves the later batches as they were, and
+   * a batch that fails fails the update, the files earlier ones couldn't write included.
+   */
   function update(workspacePath: string, operationId: string, paths?: readonly string[]): Promise<UpdateOutcome> {
     return operations.run(operationId, async (context) => {
       try {

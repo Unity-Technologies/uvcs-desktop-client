@@ -96,7 +96,8 @@ export async function downloadWholeBranch(
 /**
  * What the switch knows of the workspace: where it is, how it holds its files (`kind`, which `cm` shelves its changes)
  * and how it switches (`switchesAs`, which `cm` switches it and merges its changes back). They differ only as a partial
- * workspace downloads its whole branch (`downloadWholeBranch`). `notUpdated` gathers the files the switch couldn't write.
+ * workspace downloads its whole branch (`downloadWholeBranch`). `notUpdated` gathers the files the one `cm switch` of
+ * the flow couldn't write (`switchWorkspace`), for its result.
  */
 type SwitchingWorkspace = WorkspaceIdentity & { kind: WorkspaceKind; switchesAs: WorkspaceKind; notUpdated: FileNotUpdated[] };
 
