@@ -42,6 +42,10 @@ describe('showsNoEdits', () => {
     expect(showsNoEdits(change())).toBe(false);
   });
 
+  it('leaves out a checkout a merge brought: checking it in records the merge', () => {
+    expect(showsNoEdits({ ...change('checkedOut'), mergeInfo: 'Merge from 2' })).toBe(false);
+  });
+
   it('leaves out a checked-out folder: what changed under it is its edit', () => {
     expect(showsNoEdits({ ...change('checkedOut'), path: 'Assets', itemType: 'directory' })).toBe(false);
   });
