@@ -1,6 +1,6 @@
 import { ItemTag } from '../../components/ItemTag';
 
-const TIP = "Checked out, but you haven't edited it. Checking it in or undoing it only releases it.";
+const TIP = "You haven't edited it: checking it in or undoing it only ends the checkout.";
 
 /**
  * "No edits", small, on the row of a file checked out and left as it was (`showsNoEdits`): it shares its C with edited

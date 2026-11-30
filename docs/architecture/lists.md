@@ -180,7 +180,7 @@ item rows, lists of changed files and file icons. The summary every change respe
   added tinted as a diff tints them (`pathChangeSegments`); a line too wide is cut where nothing changed, folders first
   (`trimFolderToFit`), never wrapped (`fitPathParts`). Wrapping the two whole paths was tried and rejected: a long path
   broke inside what the move added, and the shared folder, said twice, hid what changed. `ItemPathRow` is an item named
-  by its path, the folders dimmed. Extras go in one order: tags (`ItemTag`: a merge), where a conflict stands (the merge
+  by its path, the folders dimmed. Extras go in one order: tags (`ItemTag`: a merge, Changes' "No edits", `NoEditsTag`), where a conflict stands (the merge
   page's icons, `ConflictStatusChip`, in Incoming too), the review mark, then `ItemMark`s by the letter, a quiet icon
   whose words are in its tooltip (`LockMark`: "Locked by ana in art-wk", someone else's in the alert tone). A mark that
   leads somewhere is a button, its tooltip saying where, that keeps the row's click and selection out of it; the row's

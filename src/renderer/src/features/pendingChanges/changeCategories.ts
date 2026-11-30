@@ -42,10 +42,11 @@ export function isMovedAndChanged(change: PendingChange): boolean {
 
 /**
  * Whether the row says "No edits": a file checked out and left as it was, which otherwise shares its C with edited
- * files. Not a folder: its checkout comes with what was added, moved or deleted under it.
+ * files. Not a folder: its checkout comes with what was added, moved or deleted under it. Nor a file a merge checked
+ * out: checking it in records the merge.
  */
 export function showsNoEdits(change: PendingChange): boolean {
-  return isUnchangedCheckout(change) && change.itemType !== 'directory';
+  return isUnchangedCheckout(change) && change.itemType !== 'directory' && !change.mergeInfo;
 }
 
 /** Whether the item is in the workspace on disk, so it can be opened or revealed. */
