@@ -8,7 +8,6 @@ import type { CmClient } from '../cm/CmClient';
 import { readRemovedItemInfo, removedItemsArgs, removedItemSpecs, type RemovedItemInfo, type RemovedRevision } from '../cm/removedItemSpec';
 import type { RevisionCat } from '../files/RevisionCat';
 import { withTempPath } from '../files/tempFile';
-import { toAbsolutePath } from '../files/workspacePaths';
 
 export class RemovedRevisions {
   constructor(
@@ -24,7 +23,7 @@ export class RemovedRevisions {
     if (paths.length === 0) return new Map();
     const told: RemovedItemInfo[] = [];
     const keep = (fields: string[]): undefined => void told.push(readRemovedItemInfo(fields)!);
-    for (const args of removedItemsArgs(paths.map((path) => toAbsolutePath(workspacePath, path)))) {
+    for (const args of removedItemsArgs(workspacePath, paths)) {
       await this.cm.queryRecords(args, keep, { cwd: workspacePath }).catch(() => undefined);
     }
     return removedItemSpecs(told, paths);

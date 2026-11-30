@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fitsCommandLine } from './commandLineLimit';
 import { formatOutput, recordsIn } from './testing/cmOutput';
 import { readRemovedItemInfo, removedItemsArgs, removedItemSpec, removedItemSpecs } from './removedItemSpec';
 
@@ -43,9 +44,26 @@ describe('removedItemSpec', () => {
 
 describe('removedItemsArgs', () => {
   it('asks about each removed item and its folder in one command, as records', () => {
-    expect(removedItemsArgs(['/work/README.md', '/work/src/a.ts'])).toEqual([
+    expect(removedItemsArgs('/work', ['README.md', 'src/a.ts'], 'linux')).toEqual([
       ['fileinfo', '/work', '/work/README.md', '/work/src', '/work/src/a.ts', '--format={RelativePath}\u001f{ServerPath}\u001f{IsXlink}\u001f{RepSpec}\u001f{RevisionChangeset}\u001f{Type}\u001e'],
     ]);
+  });
+});
+
+describe('removedItemsArgs, many items', () => {
+  it('asks about each folder once, before the first of its removed items', () => {
+    const [args] = removedItemsArgs('/work', ['src/a.ts', 'src/b.ts', 'c.ts'], 'linux');
+    expect(args!.slice(1, -1)).toEqual(['/work/src', '/work/src/a.ts', '/work/src/b.ts', '/work', '/work/c.ts']);
+  });
+
+  it('starts another command where Windows would refuse a longer line, each with the folders its items need', () => {
+    const paths = Array.from({ length: 2_000 }, (_, i) => `Assets/Scripts/Gameplay/File${i}.cs`);
+    const commands = removedItemsArgs('C:\\Projects\\Game', paths, 'win32');
+
+    expect(commands.length).toBeGreaterThan(1);
+    expect(commands.every((args) => fitsCommandLine(args))).toBe(true);
+    expect(commands.flatMap((args) => args.slice(1, -1)).filter((path) => path.endsWith('.cs'))).toEqual(paths.map((path) => `C:\\Projects\\Game\\${path.replaceAll('/', '\\')}`));
+    expect(commands.every((args) => args[1] === 'C:\\Projects\\Game\\Assets\\Scripts\\Gameplay')).toBe(true);
   });
 });
 
@@ -61,6 +79,7 @@ describe('removedItemSpecs', () => {
   );
 
   it('names the loaded revision of each removed file by its folder, as removedItemSpec does, and whether it is text', () => {
+    // logo.png is listed as binary (`bin`): its revision is named, told not text, so it's never downloaded to search.
     expect(removedItemSpecs(recordsIn(output, readRemovedItemInfo), ['README.md', 'lib/logo.png', 'src/new.ts'])).toEqual(
       new Map([
         ['README.md', { spec: 'serverpath:/README.md#cs:2@game@local', repository: 'game@local', text: true }],

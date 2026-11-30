@@ -1,4 +1,5 @@
-import { dirname, posix } from 'node:path';
+import { posix } from 'node:path';
+import { toAbsolutePath } from '../files/workspacePaths';
 import { commandLineLength, MAX_COMMAND_LINE } from './commandLineLimit';
 import { recordFormat, type ReadRecord } from './formatRecords';
 import { child, children, integer, parseXml, text } from './parseXml';
@@ -28,27 +29,33 @@ function specOf(folder: { serverPath: string; isXlink: boolean; repSpec: string 
 const REMOVED_ITEM_FIELDS = ['RelativePath', 'ServerPath', 'IsXlink', 'RepSpec', 'RevisionChangeset', 'Type'];
 
 /**
- * `cm fileinfo` of many removed items at once, by their absolute paths, each after its folder (`removedItemSpecs`), as
- * records: one command while a command line takes them, where `removedItemSpec` asks about one.
+ * `cm fileinfo` of many removed items at once (`removedItemSpecs`), by their workspace paths: each item after its
+ * folder, a folder once per command, as records. One command while a command line takes them, where `removedItemSpec`
+ * asks about one.
  */
-export function removedItemsArgs(absolutePaths: readonly string[]): string[][] {
+export function removedItemsArgs(workspacePath: string, paths: readonly string[], platform: NodeJS.Platform = process.platform): string[][] {
   const format = `--format=${recordFormat(REMOVED_ITEM_FIELDS)}`;
   const fixedLength = commandLineLength(['fileinfo', format]);
   const commands: string[][] = [];
-  let paths: string[] = [];
+  let asked: string[] = [];
+  let folders = new Set<string>();
   let length = fixedLength;
-  for (const path of absolutePaths) {
-    const pair = [dirname(path), path];
-    const pairLength = commandLineLength(pair);
-    if (paths.length > 0 && length + pairLength > MAX_COMMAND_LINE) {
-      commands.push(['fileinfo', ...paths, format]);
-      paths = [];
+  for (const path of paths) {
+    const folder = toAbsolutePath(workspacePath, path.includes('/') ? posix.dirname(path) : '', platform);
+    const file = toAbsolutePath(workspacePath, path, platform);
+    const addedTo = (told: ReadonlySet<string>) => (told.has(folder) ? [file] : [folder, file]);
+    if (asked.length > 0 && length + commandLineLength(addedTo(folders)) > MAX_COMMAND_LINE) {
+      commands.push(['fileinfo', ...asked, format]);
+      asked = [];
+      folders = new Set();
       length = fixedLength;
     }
-    paths.push(...pair);
-    length += pairLength;
+    const added = addedTo(folders);
+    folders.add(folder);
+    asked.push(...added);
+    length += commandLineLength(added);
   }
-  if (paths.length > 0) commands.push(['fileinfo', ...paths, format]);
+  if (asked.length > 0) commands.push(['fileinfo', ...asked, format]);
   return commands;
 }
 
