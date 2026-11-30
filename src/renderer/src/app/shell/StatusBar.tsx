@@ -24,8 +24,8 @@ import styles from './StatusBar.module.css';
 
 /**
  * A quiet line at the bottom. On the left, what is running or whether the branch moved on (`activity`). On the right,
- * the command log, where the place is (`where`), the zoom when it isn't 100% (`StatusBarZoom`), and last the app's
- * version (`StatusBarVersion`). The last `cm` command of the place is only a faint hint, shown on hover and while
+ * the command log, where the place is (`where`), the app's version (`StatusBarVersion`), and last the zoom when it
+ * isn't 100% (`StatusBarZoom`), in the corner where it is seen. The last `cm` command of the place is only a faint hint, shown on hover and while
  * something runs; a failed one leaves a red dot until the log (which the hint opens) has been looked at, unless the
  * operation that ran it dealt with it. A repository explored without a workspace has neither: nothing runs on it, and
  * it is nowhere in particular.
@@ -57,8 +57,8 @@ export function StatusBar({ activity, where, busy = false }: { activity?: ReactN
         </span>
       </button>
       {where}
-      <StatusBarZoom />
       <StatusBarVersion />
+      <StatusBarZoom />
     </footer>
   );
 }

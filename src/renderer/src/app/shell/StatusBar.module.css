@@ -65,9 +65,10 @@ button.item:focus-visible,
   max-width: 40%;
 }
 
-/* Sets it apart from the command log; the version, from where the workspace is. */
+/* Sets it apart from the command log; the version, from where the workspace is; the zoom, from the version. */
 .where::before,
-.appVersion::before {
+.appVersion::before,
+.windowZoom::before {
   flex: none;
   width: 1px;
   height: 12px;
@@ -83,8 +84,9 @@ button.item:focus-visible,
   padding-right: 2px;
 }
 
-/* The app's own version, last: in the accent once an update is ready. */
-.appVersion {
+/* The app's version and the window's zoom, each after its separator; the version is in the accent once an update is ready. */
+.appVersion,
+.windowZoom {
   display: flex;
   flex: none;
   align-items: center;

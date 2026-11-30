@@ -6,7 +6,7 @@ import { versionItem } from '../updates/versionItem';
 import { useUpdateStore } from '../updates/updateStore';
 import styles from './StatusBar.module.css';
 
-/** The app's version at the end of the status bar, or "Update ready" once one is (`versionItem`); it opens About. */
+/** The app's version near the end of the status bar, or "Update ready" once one is (`versionItem`); it opens About. */
 export function StatusBarVersion() {
   const { data: info } = useQuery(appInfoQuery);
   const status = useUpdateStore((state) => state.status);
