@@ -19,6 +19,11 @@ export interface FindInFilesRequest {
   /** The file types looked in, as the person typed them (`.cs, html`); empty for every file. */
   fileTypes: string;
   files: FindInFilesScope;
+  /**
+   * Asked by a pause in typing, not on purpose (Enter, an option): what the workspace failed to tell before (a change
+   * `cm ls` can't list) isn't asked again (`WorkspaceCopies.loadedRevisions`' `retryFailed`).
+   */
+  onPause?: true;
 }
 
 /**

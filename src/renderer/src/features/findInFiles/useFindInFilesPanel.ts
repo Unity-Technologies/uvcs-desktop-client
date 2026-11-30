@@ -104,7 +104,7 @@ export function useFindInFilesPanel<T>({ place, files: searched, open, setOpen, 
     cancelPause();
     const text = { query: changed.query ?? query, options: changed.options ?? options };
     if (typedQuery(text.query, text.options) !== 'valid') return;
-    const request = { ...text, fileTypes, files: searched.scope };
+    const request: FindInFilesRequest = { ...text, fileTypes, files: searched.scope, ...(onPause && { onPause }) };
     if (onPause && pauseRepeats(finder.search, lastAsked.current, request)) return;
     lastAsked.current = request;
     setFolded(new Set());

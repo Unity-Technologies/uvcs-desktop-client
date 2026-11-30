@@ -46,7 +46,7 @@ export interface FindInFilesRun {
  */
 export async function findInFiles(place: Place, request: FindInFilesRequest, readers: FindInFilesReaders, run: FindInFilesRun): Promise<FindInFilesOutcome> {
   const fileTypes = fileTypesOf(request.fileTypes);
-  if (request.files.kind === 'pendingChanges') return searchVersions(pendingChangesSearch(place, request.files.changes, fileTypes, readers, run.holder), request, run);
+  if (request.files.kind === 'pendingChanges') return searchVersions(pendingChangesSearch(place, request.files.changes, fileTypes, readers, run.holder, request.onPause === true), request, run);
   return searchVersions(diffSearch(place, request.files.entries, fileTypes, readers, run.holder), request, run);
 }
 

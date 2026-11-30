@@ -426,9 +426,20 @@ describe('Find in files in Changes, against cm', () => {
     const changed = [change('Assets/Player.cs', ['changed'])];
 
     await service.find(workspacePlace(workspace), changesRequest(changed), 'search-1', 'changes');
-    await service.find(workspacePlace(workspace), { ...changesRequest(changed), query: 'spe' }, 'search-2', 'changes');
+    await service.find(workspacePlace(workspace), { ...changesRequest(changed), query: 'spe', onPause: true }, 'search-2', 'changes');
 
     expect(fake.commands.filter(({ args }) => args[0] === 'ls')).toHaveLength(1);
+  });
+
+  it("asks again, on Enter or an option, what cm ls failed to list: a failure never sticks", async () => {
+    const { workspace, fake, service } = await setUpChanges({ listed: cmFails('The server is unreachable.') });
+    const changed = [change('Assets/Player.cs', ['changed'])];
+
+    await service.find(workspacePlace(workspace), changesRequest(changed), 'search-1', 'changes');
+    await service.find(workspacePlace(workspace), { ...changesRequest(changed), onPause: true }, 'search-2', 'changes');
+    await service.find(workspacePlace(workspace), changesRequest(changed), 'search-3', 'changes');
+
+    expect(fake.commands.filter(({ args }) => args[0] === 'ls')).toHaveLength(2);
   });
 
   it('asks cm ls once for searches started together, as pauses close together start them', async () => {
