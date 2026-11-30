@@ -178,14 +178,32 @@ describe('findInFiles', () => {
     expect(read).toEqual([]);
   });
 
-  it("counts unread the versions of a file whose matching took past its time, and searches the others", async () => {
+  it('ends at the first file whose matching took past its time, saying so: a pattern that slow is slow on every file', async () => {
     const { fake } = readers({ 1: 'speed', 2: 'aaaa', 3: 'speed' });
-    const slowOnAaaa: LineMatcher = { match: async (request, signal) => (request.versions[0]!.text === 'aaaa' ? { kind: 'tooSlow' } : inProcessMatcher.match(request, signal)) };
+    const asked: string[] = [];
+    const slowOnAaaa: LineMatcher = {
+      match: async (request, signal) => (asked.push(request.versions[0]!.text), request.versions[0]!.text === 'aaaa' ? { kind: 'tooSlow' } : inProcessMatcher.match(request, signal)),
+    };
     const files = [changed('a.cs', -1, 1), changed('b.cs', -1, 2), changed('c.cs', -1, 3)].map((entry) => ({ ...entry, status: 'added' as const }));
+    const { sent, onFound } = collect();
 
-    const outcome = await findInFiles(WORKSPACE, request(files), fake, { ...ENGINE, matcher: slowOnAaaa, signal: new AbortController().signal, onFound: () => undefined });
+    const outcome = await findInFiles(WORKSPACE, request(files), fake, { ...ENGINE, matcher: slowOnAaaa, signal: new AbortController().signal, onFound });
 
-    expect(outcome).toEqual({ progress: { total: 3, searched: 3, unread: 1, lines: 2 }, stopped: false, capped: false, fitsInDownloads: true });
+    expect(asked).toEqual(['speed', 'aaaa']);
+    expect(sent.flatMap(({ found }) => found.map(({ path }) => path))).toEqual(['a.cs']);
+    expect(outcome).toEqual({ progress: { total: 3, searched: 2, unread: 1, lines: 1 }, stopped: false, capped: false, fitsInDownloads: true, endedBy: 'tooSlow' });
+  });
+
+  it('ends at the first file the matcher failed on, saying so, never asking it for another', async () => {
+    const { fake } = readers({ 1: 'speed', 2: 'speed' });
+    let asked = 0;
+    const failing: LineMatcher = { match: async () => (asked++, { kind: 'failed' }) };
+    const files = [changed('a.cs', -1, 1), changed('b.cs', -1, 2)].map((entry) => ({ ...entry, status: 'added' as const }));
+
+    const outcome = await findInFiles(WORKSPACE, request(files), fake, { ...ENGINE, matcher: failing, signal: new AbortController().signal, onFound: () => undefined });
+
+    expect(asked).toBe(1);
+    expect(outcome).toMatchObject({ stopped: false, endedBy: 'matcherFailed' });
   });
 
   it('ends stopped when a file’s matching is stopped', async () => {
