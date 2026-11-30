@@ -99,6 +99,15 @@ folder has in any case (those stay, after asking); items already there are left.
 operation, a `cm move` per controlled item and a rename on disk per private one, refusing any existing target
 (`cm move` onto a folder moves inside it); then the moved items are selected, with Undo.
 
+## Deleting items
+
+Delete… (the menu, the Delete key) runs `deleteItems`: private items go to the trash after one question
+(`deletePrivateFiles`), controlled ones are removed with `cm remove` after another (`deleteQuestion`). A file renamed
+outside the app is the exception: `cm ls` lists it as private at its new name, and `cm remove` refuses that name.
+Its pending change (`locallyMoved`, with its `oldPath`) tells it apart: it is asked about with the controlled items,
+removed at its old name, which `cm` records as a delete and leaves the file private, then sent to the trash. Trashing
+runs after `cm remove`, so a failed remove leaves the file on disk.
+
 ## Checking in
 
 Check in… (the menu; the palette's "Check in selected items…") checks in only the selected items, without leaving
