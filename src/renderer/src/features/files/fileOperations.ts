@@ -1,6 +1,5 @@
 import { workspacePlace } from '@shared/domain/place';
 import type { RevisionType, TreeItem } from '@shared/domain/explorer';
-import type { PendingChange } from '@shared/domain/pendingChanges';
 import { api } from '../../api/client';
 import { openFile } from '../../components/externalApps/externalAppOperations';
 import { runAction } from '../../app/operations/runOperation';
@@ -9,6 +8,7 @@ import { fileNameOf } from '../../lib/text';
 import { TRASH_NAME } from '../../lib/platform';
 import { confirm } from '../../ui/dialog/confirm';
 import { prompt } from '../../ui/dialog/prompt';
+import { movedOnDiskFrom } from '../pendingChanges/changeCategories';
 import { absolutePath, deletePrivateFiles } from '../pendingChanges/pendingChangeOperations';
 import type { PendingChangesIndex } from './itemStatus';
 import { listedItems } from './directoryListing';
@@ -63,10 +63,6 @@ export async function deleteItems(workspacePath: string, items: TreeItem[], pend
     await api.pendingChanges.remove(workspacePath, [...new Set([...controlled.map((item) => item.path), ...renamed.map((file) => file.oldPath)])]);
     if (renamed.length > 0) await api.system.moveToTrash(renamed.map((file) => absolutePath(workspacePath, file.item.path)));
   }, isAffectedByPendingChangeEdit);
-}
-
-function movedOnDiskFrom(change: PendingChange | undefined): string | undefined {
-  return change?.kinds.includes('locallyMoved') ? change.oldPath : undefined;
 }
 
 /** What Delete asks about the controlled items, `renamed` (files renamed outside the app) among them. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChangeKind, PendingChange } from '@shared/domain/pendingChanges';
-import { canBeDeleted, categoryOf, hasRevisions, isShelvable, matchesBranch, showsNoEdits } from './changeCategories';
+import { canBeDeleted, categoryOf, hasRevisions, isShelvable, matchesBranch, movedOnDiskFrom, showsNoEdits } from './changeCategories';
 
 const change = (...kinds: ChangeKind[]): PendingChange => ({ path: 'a.txt', kinds, itemType: 'file', size: 1, lastModified: '' });
 
@@ -97,5 +97,13 @@ describe('canBeDeleted', () => {
   it('fails for what a pending merge brought, whose delete was never tried', () => {
     expect(canBeDeleted(change('replaced'))).toBe(false);
     expect(canBeDeleted({ ...change('changed'), mergeInfo: 'Merge from 2' })).toBe(false);
+  });
+});
+
+describe('movedOnDiskFrom', () => {
+  it('is the old path of an item moved on disk, and nothing for any other change', () => {
+    expect(movedOnDiskFrom({ ...change('locallyMoved'), oldPath: 'old.txt' })).toBe('old.txt');
+    expect(movedOnDiskFrom({ ...change('moved'), oldPath: 'old.txt' })).toBeUndefined();
+    expect(movedOnDiskFrom(undefined)).toBeUndefined();
   });
 });

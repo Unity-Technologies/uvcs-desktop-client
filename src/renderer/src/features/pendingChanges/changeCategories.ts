@@ -127,3 +127,8 @@ export function describeKindList(kinds: readonly ChangeKind[]): string {
 export function changelistNameOf(change: PendingChange): string | null {
   return change.changelist || null;
 }
+
+/** The old path of an item moved on disk, the one `cm remove` takes: `cm` refuses its new path. */
+export function movedOnDiskFrom(change: PendingChange | undefined): string | undefined {
+  return change?.kinds.includes('locallyMoved') ? change.oldPath : undefined;
+}
