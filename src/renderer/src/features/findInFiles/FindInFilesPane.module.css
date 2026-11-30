@@ -235,9 +235,8 @@
 .number[data-side='after'],
 .number[data-last] {
   margin-right: var(--space-2);
-  /* The diff's gap between its numbers and its code (Pierre's `--diffs-gap-style`): the code's background, seen only
-     across a red or green line. */
-  border-right: 2px solid var(--bg-surface);
+  /* No line between the numbers and the code: the diff's gap (Pierre's `--diffs-gap-style`, the code's background),
+     tried, cut every red and green row of a narrow list in two. */
 }
 
 .lineRow[data-marker='removed'] .number {
