@@ -95,14 +95,14 @@ export async function deletePrivateFiles(workspacePath: string, changes: Pick<Pe
  * What deleting the selected changes acts on: the added ones with their Unity `.meta` (`changes`), and the rows the
  * user selected among them (`rows`), which a joined `.meta` isn't.
  */
-export function addedToDelete(selected: PendingChange[], metaOf: (change: PendingChange) => PendingChange | undefined = () => undefined) {
+export function changesToDelete(selected: PendingChange[], metaOf: (change: PendingChange) => PendingChange | undefined = () => undefined) {
   const joinedMetas = new Set(selected.map(metaOf));
   const changes = withMetas(selected, metaOf).filter((change) => change.kinds.includes('added'));
   return { changes, rows: changes.filter((change) => !joinedMetas.has(change)) };
 }
 
 /** The question before deleting added items, about the rows selected: a Unity `.meta` deleted along isn't one. */
-export function deleteAddedQuestion(rows: Pick<PendingChange, 'path'>[]): { title: string; message: string } {
+export function deleteQuestion(rows: Pick<PendingChange, 'path'>[]): { title: string; message: string } {
   return rows.length === 1
     ? { title: `Delete ${fileNameOf(rows[0]!.path)}?`, message: "It was never checked in, so it can't be restored." }
     : { title: `Delete ${formatCount(rows.length)} items?`, message: "They were never checked in, so they can't be restored." };
@@ -112,8 +112,8 @@ export function deleteAddedQuestion(rows: Pick<PendingChange, 'path'>[]): { titl
  * Deletes added items (`cm remove`): off the disk and out of the changes, with no revision to get them back from.
  * The question asks about `rows`, the ones the user selected.
  */
-export async function deleteAddedItems(workspacePath: string, changes: Pick<PendingChange, 'path'>[], rows = changes): Promise<void> {
-  const confirmed = await confirm({ ...deleteAddedQuestion(rows), confirmLabel: 'Delete', danger: true });
+export async function deleteChanges(workspacePath: string, changes: Pick<PendingChange, 'path'>[], rows = changes): Promise<void> {
+  const confirmed = await confirm({ ...deleteQuestion(rows), confirmLabel: 'Delete', danger: true });
   if (!confirmed) return;
 
   await runAction(workspacePlace(workspacePath), "Couldn't delete the items", () =>

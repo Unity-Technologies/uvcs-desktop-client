@@ -71,12 +71,12 @@ same kind of row offered two different menus.
 ## Deleting a file
 
 A private file's menu offers "Move to Trash…" (the OS's name for it: `TRASH_NAME`; `deletePrivateFiles`), and an added one's "Delete…"
-(`deleteAddedItems`, one `cm remove` of every path, an added asset's `.meta` with it). `cm remove` takes an added
+(`deleteChanges`, one `cm remove` of every path, an added asset's `.meta` with it). `cm remove` takes an added
 item off the disk and out of the changes for good: it was never checked in, so no undo brings it back, and the
 question says so. A file already checked in offers neither: "Undo changes…" is how it goes back.
 
 Delete takes the key Files deletes with (`deleteFile`, one key for both views, under "Lists" in Settings ▸
-Keyboard): `deleteAddedCommand` runs it on the added files selected, and nothing else (`addedToDelete`, which the
+Keyboard): `deleteChangesCommand` runs it on the added files selected, and nothing else (`changesToDelete`, which the
 menu shares). With no added file selected the key does nothing.
 
 ## Ignore, cloak or hide

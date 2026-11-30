@@ -17,7 +17,7 @@ vi.mock('../../ui/dialog/prompt', () => import('../../testing/fakeDialogs'));
 import type { PendingChange } from '@shared/domain/pendingChanges';
 import { answerConfirms, askedDialogs } from '../../testing/fakeDialogs';
 import { pressToastAction, shownToasts, watchRefreshes, whereTheWindowIs } from '../../testing/operationOutcome';
-import { absolutePath, addToSourceControl, addedToDelete, checkout, deleteAddedItems, deleteAddedQuestion, deletePrivateFiles, undoChanges, undoChangesLabel } from './pendingChangeOperations';
+import { absolutePath, addToSourceControl, changesToDelete, checkout, deleteChanges, deleteQuestion, deletePrivateFiles, undoChanges, undoChangesLabel } from './pendingChangeOperations';
 import { BACKUP_SHELVE_COMMENT } from './undoPlan';
 
 const ws = '/ws';
@@ -123,12 +123,12 @@ describe('deletePrivateFiles', () => {
   });
 });
 
-describe('deleteAddedItems', () => {
+describe('deleteChanges', () => {
   it('removes the items from version control once confirmed, and refreshes the workspace', async () => {
     fakeApi.answer('pendingChanges.remove', () => undefined);
     const refreshed = watchRefreshes(ws);
 
-    await deleteAddedItems(ws, [{ path: 'src/new.ts' }, { path: 'assets' }]);
+    await deleteChanges(ws, [{ path: 'src/new.ts' }, { path: 'assets' }]);
 
     expect(fakeApi.argsOf('pendingChanges.remove')).toEqual([[ws, ['src/new.ts', 'assets']]]);
     expect(refreshed()).toEqual(['explorer', 'info', 'locks', 'pendingChanges', 'review']);
@@ -138,7 +138,7 @@ describe('deleteAddedItems', () => {
     fakeApi.answer('pendingChanges.remove', () => undefined);
     const asset = { path: 'Assets/New.png' };
 
-    await deleteAddedItems(ws, [asset, { path: 'Assets/New.png.meta' }], [asset]);
+    await deleteChanges(ws, [asset, { path: 'Assets/New.png.meta' }], [asset]);
 
     expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Delete New.png?']);
     expect(fakeApi.argsOf('pendingChanges.remove')).toEqual([[ws, ['Assets/New.png', 'Assets/New.png.meta']]]);
@@ -147,31 +147,31 @@ describe('deleteAddedItems', () => {
   it('deletes nothing unless confirmed', async () => {
     answerConfirms(false);
 
-    await deleteAddedItems(ws, [{ path: 'src/new.ts' }]);
+    await deleteChanges(ws, [{ path: 'src/new.ts' }]);
 
     expect(fakeApi.methods()).toEqual([]);
   });
 });
 
-describe('addedToDelete', () => {
+describe('changesToDelete', () => {
   const asset = change('Assets/New.png', ['added']);
   const meta = change('Assets/New.png.meta', ['added']);
   const metaOf = (item: PendingChange) => (item === asset ? meta : undefined);
 
   it('takes the added changes selected with their .meta, and counts only the rows selected', () => {
-    const picked = addedToDelete([asset, change('src/a.ts', ['checkedOut', 'changed']), change('notes.txt', ['private'])], metaOf);
+    const picked = changesToDelete([asset, change('src/a.ts', ['checkedOut', 'changed']), change('notes.txt', ['private'])], metaOf);
     expect(picked).toEqual({ changes: [asset, meta], rows: [asset] });
   });
 
   it('takes nothing from a selection with no added change', () => {
-    expect(addedToDelete([change('src/a.ts', ['changed'])])).toEqual({ changes: [], rows: [] });
+    expect(changesToDelete([change('src/a.ts', ['changed'])])).toEqual({ changes: [], rows: [] });
   });
 });
 
-describe('deleteAddedQuestion', () => {
+describe('deleteQuestion', () => {
   it('names one item and counts several', () => {
-    expect(deleteAddedQuestion([{ path: 'src/new.ts' }])).toEqual({ title: 'Delete new.ts?', message: "It was never checked in, so it can't be restored." });
-    expect(deleteAddedQuestion([{ path: 'a.ts' }, { path: 'b.ts' }])).toEqual({
+    expect(deleteQuestion([{ path: 'src/new.ts' }])).toEqual({ title: 'Delete new.ts?', message: "It was never checked in, so it can't be restored." });
+    expect(deleteQuestion([{ path: 'a.ts' }, { path: 'b.ts' }])).toEqual({
       title: 'Delete 2 items?',
       message: "They were never checked in, so they can't be restored.",
     });
