@@ -40,6 +40,7 @@ import {
   type CommentsSearch,
   type ThreadKind,
 } from './commentsPanel';
+import { pillContextView } from './commentContext';
 import { isLineThread, type FileThread } from './fileThreads';
 import { CommentsOrderMenu } from './CommentsOrderMenu';
 import type { ReviewComments } from './reviewComments';
@@ -133,7 +134,7 @@ function PanelBody({ comments, threads, filter, newIds, onFilterChange, search, 
                         thread={thread}
                         current={current === thread.root.id}
                         onOpen={() => comments.goToThread(thread)}
-                        onSeeApplied={seeInContext && isLineThread(thread) ? () => seeInContext(thread, { startsOn: 'since' }) : undefined}
+                        onSeeApplied={seeInContext && isLineThread(thread) ? () => seeInContext(thread, { startsOn: pillContextView(thread) }) : undefined}
                         excerpt={matchExcerpt(thread, search.query)}
                       />
                     </li>
@@ -150,7 +151,7 @@ function PanelBody({ comments, threads, filter, newIds, onFilterChange, search, 
                     thread={thread}
                     current={current === thread.root.id}
                     onOpen={() => comments.goToThread(thread)}
-                    onSeeApplied={seeInContext && isLineThread(thread) ? () => seeInContext(thread, { startsOn: 'since' }) : undefined}
+                    onSeeApplied={seeInContext && isLineThread(thread) ? () => seeInContext(thread, { startsOn: pillContextView(thread) }) : undefined}
                     excerpt={matchExcerpt(thread, search.query)}
                   />
                 </li>

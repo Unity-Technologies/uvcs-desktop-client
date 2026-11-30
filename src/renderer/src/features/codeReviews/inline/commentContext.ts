@@ -190,6 +190,17 @@ export function contextDescription(thread: LineThread, view: ContextView, { file
 }
 
 /**
+ * Which view a settled thread's pill opens the dialog on: how a changeset settled it, when one did (How it was applied,
+ * How it was answered); the code a question asked about, when it was answered in words, where its answer shows ("Since
+ * then" compared that code with the newest version, nothing at all when the file hadn't changed); what was done since
+ * for anything else (a discarded change request, beside the reply that discarded it).
+ */
+export function pillContextView(thread: Pick<ReviewThread, 'state'>): ContextView {
+  if (settlingChangeset(thread) !== undefined) return 'since';
+  return thread.state.kind === 'answered' ? 'commented' : 'since';
+}
+
+/**
  * The changeset that settled a thread, which "How it was applied" compares the commented version with: the one that
  * applied a change request, or the one an answer names ("Fixed in cs:281301"); none for any other thread.
  */
