@@ -74,9 +74,10 @@ same kind of row offered two different menus.
 goes to the OS's trash (`TRASH_NAME`), where it can be restored. Every other change a checkin can delete
 (`canBeDeleted`) goes through one `cm remove` of every path: an added, edited, checked-out or moved file goes off the
 disk and becomes a delete, and one deleted outside the app has its delete recorded. A folder goes with everything in
-it, edits included. The question says what can't come back (`deleteQuestion`): a private item is in the trash, an
-added one was never checked in, so it's gone for good, and undoing the delete of an edited one brings back the
-checked-in version, without the edits.
+it, edits included. The `cm remove` runs first and the trash last, so a failed `cm remove` leaves every file where
+it was. The question says what can't come back (`deleteQuestion`): a private item is in the trash, an added one was
+never checked in, so it's gone for good, and undoing the delete of an edited one brings back the checked-in
+version, without the edits.
 
 An asset's `.meta` goes with it only when it's listed joined to the asset (`withMetas`): an edited texture whose
 `.meta` didn't change leaves its `.meta`, as Files' Delete does.
