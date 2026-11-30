@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FileMatches, FindInFilesProgress, FindInFilesRequest, LineMatch } from '@shared/domain/findInFiles';
+import type { FileMatches, FindInFilesOutcome, FindInFilesProgress, FindInFilesRequest, LineMatch } from '@shared/domain/findInFiles';
 import type { FindText } from '../diff/viewer/codeFind';
 import {
   asYouTypeStep,
@@ -242,6 +242,20 @@ describe('sameSearch', () => {
     expect(sameSearch(request('speed'), request('speed', { fileTypes: '.cs' }))).toBe(false);
     expect(sameSearch(request('speed'), request('speed', { options: { matchCase: true, wholeWord: false, regex: false } }))).toBe(false);
     expect(sameSearch(request('speed'), request('speed', { files: { kind: 'diff', entries: [] } }))).toBe(false);
+  });
+});
+
+describe('the hold on searching as one types', () => {
+  const outcome = (more: Partial<FindInFilesOutcome>): FindInFilesOutcome => ({ progress: progress(1, 2), stopped: false, capped: false, fitsInDownloads: true, ...more });
+  const tooLarge = run({ kind: 'started', searchId: 's1', text: text('spe') }, { kind: 'ended', searchId: 's1', outcome: outcome({ fitsInDownloads: false }) });
+  const enterAgain = (ended: FindInFilesOutcome) => nextFindInFilesSearch(nextFindInFilesSearch(tooLarge, { kind: 'started', searchId: 's2', text: text('speed') }), { kind: 'ended', searchId: 's2', outcome: ended });
+
+  it('stays after a search that didn’t run to the end (stopped, capped, too slow), whatever it read', () => {
+    for (const ended of [outcome({ stopped: true }), outcome({ capped: true }), outcome({ endedBy: 'tooSlow' })]) expect(asYouTypeStep('valid', enterAgain(ended))).toBe('hold');
+  });
+
+  it('goes once a search ran to the end within what the downloads keep', () => {
+    expect(asYouTypeStep('valid', enterAgain(outcome({})))).toBe('searchOnPause');
   });
 });
 
