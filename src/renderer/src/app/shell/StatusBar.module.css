@@ -84,7 +84,7 @@ button.item:focus-visible,
   padding-right: 2px;
 }
 
-/* The app's version and the window's zoom, each after its separator; the version is in the accent once an update is ready. */
+/* The app's version and the window's zoom, each after its separator. */
 .appVersion,
 .windowZoom {
   display: flex;
@@ -96,6 +96,7 @@ button.item:focus-visible,
   font-variant-numeric: tabular-nums;
 }
 
+/* The version is in the accent once an update is ready. */
 .version[data-update-ready='true'],
 button.version[data-update-ready='true']:hover {
   color: var(--accent-text);
