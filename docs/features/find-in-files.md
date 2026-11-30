@@ -114,7 +114,9 @@ Find in files searches the pending changes the list shows (its filter and review
 `.meta` rides on its row aside) with the same pane, keys and results as a diff's: it takes the list's column while open,
 check-in panel included (`useChangesFindInFiles`, in `PendingChangesPanes`), ⇧⌘F or the button on the list's filter
 bar opens it, a line found selects its change and shows its diff at the line, marked (`changeLineLinks`), and Esc
-gives the list back with that change selected. The request names its files as pending changes
+gives the list back with that change selected. The line is marked once its change is selected, after the diff on
+screen settled its unsaved edits (`selectAfterLeaving`), and until another change shows (`keepsFound`); a line found in
+an asset shows the asset, not its `.meta` (`metaShownWithFound`). The request names its files as pending changes
 (`FindInFilesScope`, `kind: 'pendingChanges'`), a second kind of the same call: the streaming, stopping, events and
 results are the diff's, and only what is read differs.
 
@@ -132,13 +134,16 @@ results are the diff's, and only what is read differs.
   revision is never on the disk, so the first search downloads them; the next reads them again with no download, and
   asks only the `cm ls` again.
 - **A file removed with `cm rm`** is no longer in the workspace's tree, which `cm ls` can't list: one `cm fileinfo` of
-  every such file and its folder (`removedItemsArgs`, `removedItemSpecs`, the rule of the diff's own read,
-  `removedItemSpec`) names its loaded revision, read in one `cm cat` of those asked together (`RemovedRevisions`,
-  through `RevisionCat`). Only when the search holds one.
+  every such file and its folder, each folder once (`removedItemsArgs`, `removedItemSpecs`, the rule of the diff's own
+  read, `removedItemSpec`) names its loaded revision, read in one `cm cat` of those asked together
+  (`RemovedRevisions`, through `RevisionCat`). Only when the search holds one. What `cm fileinfo` told is kept while
+  the workspace doesn't change (`WorkspaceCopies.generationOf`, which the watcher moves on), and the bytes for the
+  session (`MAX_KEPT_REMOVED_BYTES`), as a revision's content never changes.
 
-So a search sends one `cm ls`, one `cm fileinfo` if a removed file is searched, and `cm cat`s for the versions before
-not downloaded yet; a search of files with no version before (added, private) or whose versions are one (below) sends
-none.
+So a first search sends one `cm ls`, one `cm fileinfo` if a removed file is searched, and `cm cat`s for the versions
+before; the next sends the `cm ls` alone. A search of files with no version before (added, private) or whose versions
+are one (below) sends none. The `cm ls` isn't kept between searches: a checkout or an edit changes what it tells, and
+its answer is one quick round trip.
 
 **Each kind of change:**
 
@@ -147,7 +152,9 @@ none.
 - **Deleted from the disk** (`locallyDeleted`): the revision loaded alone, every line removed (red); the tree still
   holds it. **Removed with `cm rm`** (`deleted`): the same, named through its folder.
 - **Moved**: the revision loaded where the tree holds the file: at its new path after `cm mv`, at its old path after a
-  move on the disk (`locallyMoved`), as its diff reads it (`changeDiffSources`).
+  move on the disk (`locallyMoved`). One rule (`loadedPathOf`) for this search and the change's diff
+  (`changeDiffSources`), whose loaded side names the file it is the past of (`workspaceBase.of`), so it is edited and
+  discarded in place as any change is.
 - **Checked out with no edits, or moved alone**: the two versions are one; the disk is read once, its lines in both.
 - **Folders, links and xlinks**: never read.
 
