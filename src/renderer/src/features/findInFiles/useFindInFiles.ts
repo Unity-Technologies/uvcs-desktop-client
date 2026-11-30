@@ -37,7 +37,7 @@ export function useFindInFiles(place: Place, scope: string): FindInFiles {
       // Unique across windows: the main process tells searches apart by it, whichever window asked.
       const searchId = crypto.randomUUID();
       running.current = searchId;
-      dispatch({ kind: 'started', searchId, query: request.query });
+      dispatch({ kind: 'started', searchId, text: { query: request.query, options: request.options } });
       api.findInFiles
         .find(place, request, searchId, scope)
         .then(

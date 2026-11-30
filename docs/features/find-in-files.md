@@ -141,7 +141,7 @@ and the results: opening it again shows them as they were. It searches the files
   file types searches once typing pauses (`SEARCH_PAUSE_MS`, 300 ms; `asYouTypeStep`); Enter and a changed option
   search at once. An emptied text clears the results. A regular expression typed halfway searches nothing, and the
   status says "Not a valid regular expression" (`typedQuery`, `INVALID_PATTERN`). The results on screen stay until
-  the next search finds its first line, or ends with none (`filesOnScreen`, `previous`): nothing blanks or flashes
+  the next search finds its first line, or ends with none (`resultsOnScreen`, `previous`), with the text they were found with, which a line selected marks: nothing blanks or flashes
   between two searches, and a search stopped before a line of its own (Stop, Esc, leaving the view) leaves them. A diff whose revisions are more than the downloads keep (`FindInFilesOutcome.fitsInDownloads`,
   past `MAX_KEPT_BYTES`) would download again on every pause what the cap let go: once a search says so, typing no
   longer searches and the status says to press Enter (`SEARCH_ON_ENTER`, before any other note, and not while the

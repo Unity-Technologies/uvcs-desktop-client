@@ -1,6 +1,7 @@
 import type { FileMatches, FindInFilesOutcome, FindInFilesProgress } from '@shared/domain/findInFiles';
 import { matchPattern, type FindOptions } from '@shared/textSearch';
 import { pluralize, pluralizeAtLeast } from '../../lib/text';
+import type { FindText } from '../diff/viewer/codeFind';
 
 /**
  * A search of a diff's files or the pending changes as the window knows it: nothing asked yet, or one asked, with what
@@ -12,14 +13,15 @@ export type FindInFilesSearch =
   | {
       kind: 'searching' | 'done' | 'stopped' | 'failed';
       searchId: string;
-      query: string;
+      /** What it searches for: what the diff marks at a line it found. */
+      text: FindText;
       /** The files matched, in the order found: the diff's list order. */
       files: FileMatches[];
       /**
-       * What the search it replaced showed, still on screen until this one finds its first line or ends: typing
-       * never blanks the results between two searches (`filesOnScreen`).
+       * What the search it replaced showed, its files and their text, still on screen until this one finds its first
+       * line or ends: typing never blanks the results between two searches (`resultsOnScreen`).
        */
-      previous: FileMatches[];
+      previous: ShownResults | null;
       progress: FindInFilesProgress;
       /** It stopped at its most lines: there are more. */
       capped: boolean;
@@ -33,7 +35,7 @@ export type FindInFilesSearch =
     };
 
 export type FindInFilesAction =
-  | { kind: 'started'; searchId: string; query: string }
+  | { kind: 'started'; searchId: string; text: FindText }
   | { kind: 'found'; searchId: string; found: FileMatches[]; progress: FindInFilesProgress }
   | { kind: 'ended'; searchId: string; outcome: FindInFilesOutcome }
   | { kind: 'failed'; searchId: string; message: string }
@@ -42,6 +44,12 @@ export type FindInFilesAction =
 
 const NO_PROGRESS: FindInFilesProgress = { total: 0, searched: 0, unread: 0, lines: 0 };
 const NO_FILES: FileMatches[] = [];
+
+/** The results on screen: their files, and the text they were found with (null for none). */
+export interface ShownResults {
+  files: FileMatches[];
+  text: FindText | null;
+}
 
 /**
  * The search after an action. A search started replaces the one before, whose results stay on screen until it finds
@@ -57,31 +65,40 @@ export function nextFindInFilesSearch(search: FindInFilesSearch, action: FindInF
     return {
       kind: 'searching',
       searchId: action.searchId,
-      query: action.query,
+      text: action.text,
       files: [],
-      previous: filesOnScreen(search),
+      previous: shownBefore(search),
       progress: NO_PROGRESS,
       capped: false,
       fitsInDownloads: search.fitsInDownloads !== false,
     };
   }
   if (search.kind === 'idle' || search.searchId !== action.searchId) return search;
-  if (action.kind === 'failed') return { ...search, kind: 'failed', message: action.message, previous: NO_FILES };
+  if (action.kind === 'failed') return { ...search, kind: 'failed', message: action.message, previous: null };
   if (action.kind === 'found') {
-    const previous = action.found.length > 0 ? NO_FILES : search.previous;
+    const previous = action.found.length > 0 ? null : search.previous;
     if (search.kind === 'searching') return { ...search, files: withFound(search.files, action.found), previous, progress: action.progress };
     return search.kind === 'done' ? { ...search, files: withFound(search.files, action.found) } : search;
   }
   const { outcome } = action;
   // Stopped before a line of its own (Stop, Esc, leaving the view), the results before it stay on screen.
-  const previous = outcome.stopped && search.files.length === 0 ? search.previous : NO_FILES;
+  const previous = outcome.stopped && search.files.length === 0 ? search.previous : null;
   return { ...search, kind: outcome.stopped ? 'stopped' : 'done', progress: outcome.progress, capped: outcome.capped, fitsInDownloads: outcome.fitsInDownloads, previous };
 }
 
-/** The files the results show: the search's own, or those of the one it replaced while it has found none yet. */
-export function filesOnScreen(search: FindInFilesSearch): FileMatches[] {
-  if (search.kind === 'idle') return NO_FILES;
-  return search.previous.length > 0 ? search.previous : search.files;
+/**
+ * The results on screen and their text: the search's own, or those of the one it replaced while it has found none
+ * yet. What a selected line marks in the diff is that text, never the one typed since.
+ */
+export function resultsOnScreen(search: FindInFilesSearch): ShownResults {
+  if (search.kind === 'idle') return { files: NO_FILES, text: null };
+  return search.previous ?? { files: search.files, text: search.text };
+}
+
+/** What a new search keeps on screen: the results shown now, unless none. */
+function shownBefore(search: FindInFilesSearch): ShownResults | null {
+  const shown = resultsOnScreen(search);
+  return shown.files.length > 0 ? shown : null;
 }
 
 function withFound(files: readonly FileMatches[], found: readonly FileMatches[]): FileMatches[] {
@@ -133,9 +150,9 @@ export function findInFilesStatus(
   // What to do comes first; not while the search Enter started runs.
   const hold = search.kind !== 'searching' && !search.fitsInDownloads ? SEARCH_ON_ENTER : null;
   const note = hold ?? (search.progress.unread > 0 ? "Some files couldn't be searched" : search.capped ? 'Showing the first lines found' : null);
-  if (search.kind === 'searching') return { text: found && search.previous.length === 0 ? `Searching… ${found}` : 'Searching…', note };
+  if (search.kind === 'searching') return { text: found && search.previous === null ? `Searching… ${found}` : 'Searching…', note };
   if (search.kind === 'stopped') return { text: found ? `Stopped · ${found}` : 'Stopped', note };
-  return { text: found ?? `No lines match “${search.query}”`, note };
+  return { text: found ?? `No lines match “${search.text.query}”`, note };
 }
 
 /**

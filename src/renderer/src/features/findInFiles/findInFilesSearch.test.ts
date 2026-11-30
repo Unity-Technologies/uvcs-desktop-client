@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { FileMatches, FindInFilesProgress, LineMatch } from '@shared/domain/findInFiles';
+import type { FindText } from '../diff/viewer/codeFind';
 import {
   asYouTypeStep,
-  filesOnScreen,
   findInFilesStatus,
   INVALID_PATTERN,
   nextFindInFilesSearch,
+  resultsOnScreen,
   SEARCH_ON_ENTER,
   searchedShare,
   typedQuery,
@@ -16,6 +17,7 @@ import {
 const line = (side: LineMatch['side'], number: number): LineMatch => ({ side, line: number, text: 'speed', cutBefore: false, cutAfter: false, ranges: [{ start: 0, end: 5 }] });
 const progress = (searched: number, total: number, lines = 0, unread = 0): FindInFilesProgress => ({ total, searched, unread, lines });
 const file = (path: string, ...lines: LineMatch[]): FileMatches => ({ path, lines, bothVersions: true });
+const text = (query: string): FindText => ({ query, options: { matchCase: false, wholeWord: false, regex: false } });
 
 function run(...actions: FindInFilesAction[]): FindInFilesSearch {
   return actions.reduce(nextFindInFilesSearch, { kind: 'idle' } as FindInFilesSearch);
@@ -24,7 +26,7 @@ function run(...actions: FindInFilesAction[]): FindInFilesSearch {
 describe('nextFindInFilesSearch', () => {
   it('adds each batch to what was found, a file found again gaining its lines', () => {
     const search = run(
-      { kind: 'started', searchId: 's1', query: 'speed' },
+      { kind: 'started', searchId: 's1', text: text('speed') },
       { kind: 'found', searchId: 's1', found: [file('a.cs', line('before', 1))], progress: progress(64, 128, 1) },
       { kind: 'found', searchId: 's1', found: [file('a.cs', line('after', 2)), file('b.cs', line('after', 9))], progress: progress(128, 128, 3) },
     );
@@ -33,14 +35,14 @@ describe('nextFindInFilesSearch', () => {
   });
 
   it('ends as done, or stopped, with the last progress', () => {
-    const started: FindInFilesAction = { kind: 'started', searchId: 's1', query: 'speed' };
+    const started: FindInFilesAction = { kind: 'started', searchId: 's1', text: text('speed') };
     expect(run(started, { kind: 'ended', searchId: 's1', outcome: { progress: progress(4, 4), stopped: false, capped: true, fitsInDownloads: true } })).toMatchObject({ kind: 'done', capped: true, progress: progress(4, 4) });
     expect(run(started, { kind: 'ended', searchId: 's1', outcome: { progress: progress(1, 4), stopped: true, capped: false, fitsInDownloads: true } })).toMatchObject({ kind: 'stopped' });
   });
 
   it("keeps a batch that comes after its search's end: a search done sent every batch before it answered, but the window may get the answer first", () => {
     const search = run(
-      { kind: 'started', searchId: 's1', query: 'speed' },
+      { kind: 'started', searchId: 's1', text: text('speed') },
       { kind: 'ended', searchId: 's1', outcome: { progress: progress(2, 2, 1), stopped: false, capped: false, fitsInDownloads: true } },
       { kind: 'found', searchId: 's1', found: [file('a.cs', line('after', 1))], progress: progress(2, 2, 1) },
     );
@@ -50,18 +52,18 @@ describe('nextFindInFilesSearch', () => {
 
   it('drops what a search replaced sends, and what comes after it was stopped', () => {
     const search = run(
-      { kind: 'started', searchId: 's1', query: 'a' },
-      { kind: 'started', searchId: 's2', query: 'b' },
+      { kind: 'started', searchId: 's1', text: text('a') },
+      { kind: 'started', searchId: 's2', text: text('b') },
       { kind: 'found', searchId: 's1', found: [file('old.cs', line('after', 1))], progress: progress(1, 1, 1) },
       { kind: 'ended', searchId: 's2', outcome: { progress: progress(1, 1), stopped: true, capped: false, fitsInDownloads: true } },
       { kind: 'found', searchId: 's2', found: [file('late.cs', line('after', 1))], progress: progress(1, 1, 1) },
     );
 
-    expect(search).toMatchObject({ kind: 'stopped', query: 'b', files: [] });
+    expect(search).toMatchObject({ kind: 'stopped', text: text('b'), files: [] });
   });
 
   it('fails with its message, keeping what it found', () => {
-    const search = run({ kind: 'started', searchId: 's1', query: 'a' }, { kind: 'found', searchId: 's1', found: [file('a.cs', line('after', 1))], progress: progress(1, 2, 1) }, { kind: 'failed', searchId: 's1', message: 'Not signed in' });
+    const search = run({ kind: 'started', searchId: 's1', text: text('a') }, { kind: 'found', searchId: 's1', found: [file('a.cs', line('after', 1))], progress: progress(1, 2, 1) }, { kind: 'failed', searchId: 's1', message: 'Not signed in' });
 
     expect(search).toMatchObject({ kind: 'failed', message: 'Not signed in', files: [file('a.cs', line('after', 1))] });
   });
@@ -69,17 +71,17 @@ describe('nextFindInFilesSearch', () => {
 
 describe('searchedShare', () => {
   it('is how much of what it reads it searched', () => {
-    expect(searchedShare(run({ kind: 'started', searchId: 's1', query: 'a' }, { kind: 'found', searchId: 's1', found: [], progress: progress(32, 128) }))).toBe(0.25);
+    expect(searchedShare(run({ kind: 'started', searchId: 's1', text: text('a') }, { kind: 'found', searchId: 's1', found: [], progress: progress(32, 128) }))).toBe(0.25);
   });
 
   it('is empty as it starts, and full once a search with nothing to read ended', () => {
-    expect(searchedShare(run({ kind: 'started', searchId: 's1', query: 'a' }))).toBe(0);
-    expect(searchedShare(run({ kind: 'started', searchId: 's1', query: 'a' }, { kind: 'ended', searchId: 's1', outcome: { progress: progress(0, 0), stopped: false, capped: false, fitsInDownloads: true } }))).toBe(1);
+    expect(searchedShare(run({ kind: 'started', searchId: 's1', text: text('a') }))).toBe(0);
+    expect(searchedShare(run({ kind: 'started', searchId: 's1', text: text('a') }, { kind: 'ended', searchId: 's1', outcome: { progress: progress(0, 0), stopped: false, capped: false, fitsInDownloads: true } }))).toBe(1);
   });
 });
 
 describe('findInFilesStatus', () => {
-  const started: FindInFilesAction = { kind: 'started', searchId: 's1', query: 'speed' };
+  const started: FindInFilesAction = { kind: 'started', searchId: 's1', text: text('speed') };
   const found: FindInFilesAction = { kind: 'found', searchId: 's1', found: [file('a.cs', line('before', 1), line('after', 1)), file('b.cs', line('after', 3))], progress: progress(2, 4, 3) };
   const ended = (stopped: boolean, capped = false, unread = 0): FindInFilesAction => ({ kind: 'ended', searchId: 's1', outcome: { progress: progress(4, 4, 3, unread), stopped, capped, fitsInDownloads: true } });
 
@@ -107,32 +109,38 @@ describe('findInFilesStatus', () => {
 
 describe('a search replacing another as one types', () => {
   const first = file('old.cs', line('after', 1));
-  const before = run({ kind: 'started', searchId: 's1', query: 'spe' }, { kind: 'found', searchId: 's1', found: [first], progress: progress(1, 2, 1) });
-  const replaced = nextFindInFilesSearch(before, { kind: 'started', searchId: 's2', query: 'speed' });
+  const before = run({ kind: 'started', searchId: 's1', text: text('spe') }, { kind: 'found', searchId: 's1', found: [first], progress: progress(1, 2, 1) });
+  const replaced = nextFindInFilesSearch(before, { kind: 'started', searchId: 's2', text: text('speed') });
 
   it('keeps the results on screen until the new search finds its first line, never blanking them between two batches', () => {
-    expect(filesOnScreen(replaced)).toEqual([first]);
+    expect(resultsOnScreen(replaced).files).toEqual([first]);
     const emptyBatch = nextFindInFilesSearch(replaced, { kind: 'found', searchId: 's2', found: [], progress: progress(1, 2) });
-    expect(filesOnScreen(emptyBatch)).toEqual([first]);
+    expect(resultsOnScreen(emptyBatch).files).toEqual([first]);
     const withLines = nextFindInFilesSearch(emptyBatch, { kind: 'found', searchId: 's2', found: [file('new.cs', line('after', 4))], progress: progress(2, 2, 1) });
-    expect(filesOnScreen(withLines)).toEqual([file('new.cs', line('after', 4))]);
+    expect(resultsOnScreen(withLines).files).toEqual([file('new.cs', line('after', 4))]);
   });
 
   it('shows no results once the new search ends with none', () => {
     const ended = nextFindInFilesSearch(replaced, { kind: 'ended', searchId: 's2', outcome: { progress: progress(2, 2), stopped: false, capped: false, fitsInDownloads: true } });
 
-    expect(filesOnScreen(ended)).toEqual([]);
+    expect(resultsOnScreen(ended).files).toEqual([]);
     expect(findInFilesStatus(ended)?.text).toBe('No lines match “speed”');
   });
 
   it("says only “Searching…” while the results on screen are the search's before, never their count as the new one's", () => {
-    expect(findInFilesStatus(replaced, filesOnScreen(replaced))?.text).toBe('Searching…');
+    expect(findInFilesStatus(replaced, resultsOnScreen(replaced).files)?.text).toBe('Searching…');
   });
 
   it('keeps the results of a search replaced several times before any found a line', () => {
-    const again = nextFindInFilesSearch(replaced, { kind: 'started', searchId: 's3', query: 'speedy' });
+    const again = nextFindInFilesSearch(replaced, { kind: 'started', searchId: 's3', text: text('speedy') });
 
-    expect(filesOnScreen(again)).toEqual([first]);
+    expect(resultsOnScreen(again).files).toEqual([first]);
+  });
+
+  it('keeps the text of the results on screen with them: a line selected marks what it was found with, not the text typed since', () => {
+    expect(resultsOnScreen(replaced).text).toEqual(text('spe'));
+    const found = nextFindInFilesSearch(replaced, { kind: 'found', searchId: 's2', found: [file('new.cs', line('after', 4))], progress: progress(2, 2, 1) });
+    expect(resultsOnScreen(found).text).toEqual(text('speed'));
   });
 
   it('clears everything once the text is emptied', () => {
@@ -156,7 +164,7 @@ describe('typedQuery', () => {
 });
 
 describe('asYouTypeStep', () => {
-  const fits = (fitsInDownloads: boolean) => run({ kind: 'started', searchId: 's1', query: 'a' }, { kind: 'ended', searchId: 's1', outcome: { progress: progress(1, 1), stopped: false, capped: false, fitsInDownloads } });
+  const fits = (fitsInDownloads: boolean) => run({ kind: 'started', searchId: 's1', text: text('a') }, { kind: 'ended', searchId: 's1', outcome: { progress: progress(1, 1), stopped: false, capped: false, fitsInDownloads } });
 
   it('clears an emptied field, holds a pattern typed halfway, and searches valid text once typing pauses', () => {
     expect(asYouTypeStep('empty', fits(true))).toBe('clear');
@@ -171,7 +179,7 @@ describe('asYouTypeStep', () => {
   });
 
   it('remembers it across the searches that follow, until one fits again', () => {
-    const next = nextFindInFilesSearch(fits(false), { kind: 'started', searchId: 's2', query: 'b' });
+    const next = nextFindInFilesSearch(fits(false), { kind: 'started', searchId: 's2', text: text('b') });
     expect(asYouTypeStep('valid', next)).toBe('hold');
     const narrowed = nextFindInFilesSearch(next, { kind: 'ended', searchId: 's2', outcome: { progress: progress(1, 1), stopped: false, capped: false, fitsInDownloads: true } });
     expect(asYouTypeStep('valid', narrowed)).toBe('searchOnPause');
@@ -180,7 +188,7 @@ describe('asYouTypeStep', () => {
 
 describe('what Stop, a hold or a cleared field keep', () => {
   const first = file('old.cs', line('after', 1));
-  const before = run({ kind: 'started', searchId: 's1', query: 'spe' }, { kind: 'found', searchId: 's1', found: [first], progress: progress(1, 2, 1) });
+  const before = run({ kind: 'started', searchId: 's1', text: text('spe') }, { kind: 'found', searchId: 's1', found: [first], progress: progress(1, 2, 1) });
   const ended = (searchId: string, outcome: Partial<{ stopped: boolean; fitsInDownloads: boolean; unread: number }>): FindInFilesAction => ({
     kind: 'ended',
     searchId,
@@ -188,10 +196,10 @@ describe('what Stop, a hold or a cleared field keep', () => {
   });
 
   it('keeps the results on screen when the search replacing them is stopped before finding a line of its own', () => {
-    const stopped = run({ kind: 'started', searchId: 's1', query: 'spe' }, { kind: 'found', searchId: 's1', found: [first], progress: progress(1, 2, 1) }, { kind: 'started', searchId: 's2', query: 'speed' }, ended('s2', { stopped: true }));
+    const stopped = run({ kind: 'started', searchId: 's1', text: text('spe') }, { kind: 'found', searchId: 's1', found: [first], progress: progress(1, 2, 1) }, { kind: 'started', searchId: 's2', text: text('speed') }, ended('s2', { stopped: true }));
 
-    expect(filesOnScreen(stopped)).toEqual([first]);
-    expect(filesOnScreen(nextFindInFilesSearch(before, ended('s1', { stopped: true })))).toEqual([first]);
+    expect(resultsOnScreen(stopped).files).toEqual([first]);
+    expect(resultsOnScreen(nextFindInFilesSearch(before, ended('s1', { stopped: true }))).files).toEqual([first]);
   });
 
   it('remembers, after the field was emptied, that these files are too large to search as you type', () => {
@@ -204,7 +212,7 @@ describe('what Stop, a hold or a cleared field keep', () => {
     const tooLarge = nextFindInFilesSearch(before, ended('s1', { fitsInDownloads: false, unread: 2 }));
 
     expect(findInFilesStatus(tooLarge)?.note).toBe(SEARCH_ON_ENTER);
-    expect(findInFilesStatus(nextFindInFilesSearch(tooLarge, { kind: 'started', searchId: 's2', query: 'speed' }))?.note).toBeNull();
+    expect(findInFilesStatus(nextFindInFilesSearch(tooLarge, { kind: 'started', searchId: 's2', text: text('speed') }))?.note).toBeNull();
   });
 
   it('says it in the plain words of the status line', () => {

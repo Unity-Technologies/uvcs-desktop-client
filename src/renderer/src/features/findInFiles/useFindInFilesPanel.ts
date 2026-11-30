@@ -4,7 +4,7 @@ import type { Place } from '@shared/domain/place';
 import type { FindOptions } from '@shared/textSearch';
 import { EMPTY_SELECTION, singleSelection, type SelectionState } from '../../lib/selection';
 import type { FindText } from '../diff/viewer/codeFind';
-import { asYouTypeStep, filesOnScreen, SEARCH_PAUSE_MS, typedQuery, type FindInFilesSearch, type TypedQuery } from './findInFilesSearch';
+import { asYouTypeStep, resultsOnScreen, SEARCH_PAUSE_MS, typedQuery, type FindInFilesSearch, type TypedQuery } from './findInFilesSearch';
 import { filesShown, findResultRows, resultKeyAction, searchTextOfSelection, type FindResultRow, type ShownVersions } from './findResultRows';
 import type { SearchedFiles } from './searchedFiles';
 import { useFindInFiles } from './useFindInFiles';
@@ -65,7 +65,7 @@ const NO_OPTIONS: FindOptions = { matchCase: false, wholeWord: false, regex: fal
 /**
  * Find in files over a diff's files or the pending changes (docs/features/find-in-files.md): its fields, its search and
  * its results. Typing searches once it pauses (`asYouTypeStep`), Enter and an option at once; the results on screen
- * stay until the next search finds its first line (`filesOnScreen`). Which versions' lines show filters what it found.
+ * stay until the next search finds its first line (`resultsOnScreen`). Which versions' lines show filters what it found.
  * Closing it stops the search and keeps the rest, so opening it again shows them as they were.
  */
 export function useFindInFilesPanel<T>({ place, files: searched, open, setOpen, show }: FindInFilesPanelOptions<T>): FindInFilesPanel {
@@ -77,8 +77,6 @@ export function useFindInFilesPanel<T>({ place, files: searched, open, setOpen, 
   const [selection, setSelection] = useState<SelectionState>(EMPTY_SELECTION);
   // What it downloads is kept for the page around, or Changes (`DownloadsScopeContext`).
   const finder = useFindInFiles(place, useDownloadsScope());
-  // The text the results were found with: what the diff marks at a line found, whatever the field says since.
-  const searchedText = useRef<FindText | null>(null);
 
   // The search typing asks once it pauses (`SEARCH_PAUSE_MS`); Enter, an option or the next key cancels it.
   const pause = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -88,7 +86,8 @@ export function useFindInFilesPanel<T>({ place, files: searched, open, setOpen, 
   };
   useEffect(() => cancelPause, []);
 
-  const found = filesOnScreen(finder.search);
+  const onScreen = resultsOnScreen(finder.search);
+  const found = onScreen.files;
   const files = useMemo(() => filesShown(found, shown), [found, shown]);
   const rows = useMemo(
     () =>
@@ -103,7 +102,6 @@ export function useFindInFilesPanel<T>({ place, files: searched, open, setOpen, 
     cancelPause();
     const text = { query: changed.query ?? query, options: changed.options ?? options };
     if (typedQuery(text.query, text.options) !== 'valid') return;
-    searchedText.current = text;
     setFolded(new Set());
     setSelection(EMPTY_SELECTION);
     finder.find({ ...text, fileTypes: changed.fileTypes ?? fileTypes, files: searched.scope });
@@ -123,7 +121,7 @@ export function useFindInFilesPanel<T>({ place, files: searched, open, setOpen, 
     const row = rows.find((one) => one.key === next.anchor);
     const item = row && searched.byPath.get(row.path);
     if (!row || item === undefined) return;
-    show(item, row.kind === 'line' && searchedText.current ? { match: row.match, text: searchedText.current } : null);
+    show(item, row.kind === 'line' && onScreen.text ? { match: row.match, text: onScreen.text } : null);
   };
 
   const setFoldedOf = (path: string, isFolded: boolean): void =>
