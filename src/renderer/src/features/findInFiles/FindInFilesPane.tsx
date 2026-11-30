@@ -15,7 +15,7 @@ import type { Column } from '../../ui/table/column';
 import { DataTable } from '../../ui/table/DataTable';
 import { diffEntryStatus } from '../diff/diffEntrySources';
 import { findInFilesStatus, searchedShare } from './findInFilesSearch';
-import { firstResultKey, lineParts, MARKER_TIPS, type FindResultRow } from './findResultRows';
+import { firstResultKey, lineNumbersOf, lineParts, MARKER_TIPS, type FindResultRow } from './findResultRows';
 import type { FindInFilesPanel } from './useFindInFilesPanel';
 import styles from './FindInFilesPane.module.css';
 
@@ -26,8 +26,6 @@ const SIDES: { value: SearchedSides; label: string; title: string }[] = [
   { value: 'before', label: 'Before', title: 'The version before the change' },
   { value: 'after', label: 'After', title: 'The version after the change' },
 ];
-
-const MARKER_SIGNS = { removed: '−', added: '+', unchanged: '' } as const;
 
 /**
  * Find in files, in the diff's files column (docs/features/find-in-files.md): the text searched and how, what the
@@ -159,15 +157,16 @@ function FileResult({ row }: { row: Extract<FindResultRow, { kind: 'file' }> }) 
 }
 
 /**
- * A line found: its number and the diff's mark as one, in the diff's red or green where it's in one version only, then
- * its text with the matches marked.
+ * A line found: its numbers before and after in one box, as a unified diff's two columns, red or green where it's in
+ * one version only (its tooltip says which), then its text with the matches marked.
  */
 function LineResult({ row }: { row: Extract<FindResultRow, { kind: 'line' }> }) {
+  const numbers = lineNumbersOf(row.match);
   return (
     <div className={styles.lineRow} data-tip={row.marker ? MARKER_TIPS[row.marker] : undefined}>
       <span className={styles.gutter} data-marker={row.marker ?? undefined}>
-        {row.match.line}
-        <span className={styles.marker}>{row.marker && MARKER_SIGNS[row.marker]}</span>
+        <span className={styles.number}>{numbers.before}</span>
+        <span className={styles.number}>{numbers.after}</span>
       </span>
       <span className={styles.text}>
         {lineParts(row.match).map((part, i) =>

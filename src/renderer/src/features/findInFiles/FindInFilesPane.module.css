@@ -166,30 +166,35 @@
   font-size: var(--text-sm);
 }
 
-/* The line's number and the diff's mark as one: quiet for a line in both versions, the diff's red or green for one
-   only in the version before or after. */
+/* The line's numbers before and after in one box, as a unified diff's two columns: quiet for a line in both versions,
+   the diff's red or green for one only in the version before or after. */
 .gutter {
   display: flex;
   flex: none;
-  justify-content: flex-end;
-  min-width: 6ch;
-  padding-right: var(--space-2);
+  gap: 1ch;
+  margin-right: var(--space-2);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
   color: var(--text-tertiary);
+  font-size: var(--text-xs);
+  line-height: 18px;
   font-variant-numeric: tabular-nums;
 }
 
 .gutter[data-marker='removed'] {
+  background: var(--diff-removed-bg);
   color: var(--change-deleted);
 }
 
 .gutter[data-marker='added'] {
+  background: var(--diff-added-bg);
   color: var(--change-added);
 }
 
-.marker {
-  width: 1.5ch;
+.number {
+  min-width: 3ch;
   text-align: right;
-  font-weight: 600;
 }
 
 .text {

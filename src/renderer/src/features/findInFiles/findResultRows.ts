@@ -46,6 +46,15 @@ export function lineMarker({ side, only, inBoth }: LineMatch): LineMarker {
   return side === 'before' ? 'removed' : 'added';
 }
 
+/**
+ * A line's number in each version, as a unified diff's two columns show them: none in a version it isn't in, or that
+ * wasn't searched.
+ */
+export function lineNumbersOf({ side, line, beforeLine }: LineMatch): { before: number | null; after: number | null } {
+  if (side === 'before') return { before: line, after: null };
+  return { before: beforeLine ?? null, after: line };
+}
+
 /** What a line's mark says, in its tooltip: an unchanged line's says so though it shows no sign. */
 export const MARKER_TIPS: Record<Exclude<LineMarker, null>, string> = {
   removed: 'Removed by this change',

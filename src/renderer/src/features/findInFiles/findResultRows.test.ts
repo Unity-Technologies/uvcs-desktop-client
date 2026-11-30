@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DiffEntry } from '@shared/domain/diff';
 import type { FileMatches, LineMatch } from '@shared/domain/findInFiles';
-import { CUT_PAST, findResultRows, firstResultKey, searchTextOfSelection, focusedLinesOf, lineMarker, lineParts, LEAD_BEFORE_MATCH, resultKeyAction, type FindResultRow } from './findResultRows';
+import { CUT_PAST, findResultRows, firstResultKey, lineNumbersOf, searchTextOfSelection, focusedLinesOf, lineMarker, lineParts, LEAD_BEFORE_MATCH, resultKeyAction, type FindResultRow } from './findResultRows';
 
 const match = (overrides: Partial<LineMatch> = {}): LineMatch => ({ side: 'after', line: 1, text: 'speed', cutBefore: false, cutAfter: false, ranges: [{ start: 0, end: 5 }], ...overrides });
 const PLAYER: DiffEntry = { status: 'changed', path: 'src/Player.cs', itemType: 'file', baseRevisionId: 1, revisionId: 2, repository: 'game@local' };
@@ -117,5 +117,18 @@ describe('searchTextOfSelection', () => {
     expect(searchTextOfSelection('   ')).toBeNull();
     expect(searchTextOfSelection('a\nb')).toBeNull();
     expect(searchTextOfSelection('a\r\n')).toBeNull();
+  });
+});
+
+describe('lineNumbersOf', () => {
+  it("gives a line its number in each version it's in, as a unified diff's two columns do", () => {
+    expect(lineNumbersOf(match({ side: 'after', line: 21, inBoth: true, beforeLine: 23 }))).toEqual({ before: 23, after: 21 });
+    expect(lineNumbersOf(match({ side: 'before', line: 130, only: true }))).toEqual({ before: 130, after: null });
+    expect(lineNumbersOf(match({ side: 'after', line: 28, only: true }))).toEqual({ before: null, after: 28 });
+  });
+
+  it('gives a line of a search of one version its number in that one', () => {
+    expect(lineNumbersOf(match({ side: 'before', line: 4 }))).toEqual({ before: 4, after: null });
+    expect(lineNumbersOf(match({ side: 'after', line: 4 }))).toEqual({ before: null, after: 4 });
   });
 });
