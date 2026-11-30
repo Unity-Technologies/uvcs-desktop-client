@@ -70,14 +70,19 @@ same kind of row offered two different menus.
 
 ## Deleting a file
 
-A private file's menu offers "Move to Trash…" (the OS's name for it: `TRASH_NAME`; `deletePrivateFiles`), and an added one's "Delete…"
-(`deleteChanges`, one `cm remove` of every path, an added asset's `.meta` with it). `cm remove` takes an added
-item off the disk and out of the changes for good: it was never checked in, so no undo brings it back, and the
-question says so. A file already checked in offers neither: "Undo changes…" is how it goes back.
+A private file's menu offers "Move to Trash…" (the OS's name for it: `TRASH_NAME`; `deletePrivateFiles`). Every
+other change a checkin can delete offers "Delete…" (`canBeDeleted`; `deleteChanges`, one `cm remove` of every path,
+an asset's `.meta` with it): an added, edited, checked-out or moved file goes off the disk and becomes a delete, and
+one deleted outside the app has its delete recorded. The question says what can't come back (`deleteQuestion`): an
+added item was never checked in, so it's gone for good, and undoing the delete of an edited one brings back the
+checked-in version, without the edits.
+
+An item already deleted has nothing to delete. Neither does a locally moved one, the move only the disk knows:
+`cm remove` refuses its new path, and at its old path records a delete but leaves the file on disk as private.
 
 Delete takes the key Files deletes with (`deleteFile`, one key for both views, under "Lists" in Settings ▸
-Keyboard): `deleteChangesCommand` runs it on the added files selected, and nothing else (`changesToDelete`, which the
-menu shares). With no added file selected the key does nothing.
+Keyboard): `deleteChangesCommand` runs it on the selected changes that can be deleted (`changesToDelete`, which the
+menu shares). With none selected the key does nothing.
 
 ## Ignore, cloak or hide
 
