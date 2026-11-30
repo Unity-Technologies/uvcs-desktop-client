@@ -1,17 +1,24 @@
 import type { FindOptions } from '../textSearch';
 import type { DiffEntry } from './diff';
+import type { PendingChange } from './pendingChanges';
 
-/** One version of a diff's file: the one before the change, or after it. */
+/** One version of a changed file: the one before the change, or after it. */
 export type MatchSide = 'before' | 'after';
 
-/** A search of the text of a diff's files (`FindInFilesApi.find`). */
+/**
+ * The files a search looks in, in the order their list shows them (all of them, or those its filter shows): a diff's,
+ * or the workspace's pending changes (Changes), whose version before is the revision the workspace loaded and after,
+ * the file on its disk.
+ */
+export type FindInFilesScope = { kind: 'diff'; entries: DiffEntry[] } | { kind: 'pendingChanges'; changes: PendingChange[] };
+
+/** A search of the text of a diff's files, or of the pending changes' (`FindInFilesApi.find`). */
 export interface FindInFilesRequest {
   query: string;
   options: FindOptions;
   /** The file types looked in, as the person typed them (`.cs, html`); empty for every file. */
   fileTypes: string;
-  /** The diff's files to look in, in the order the list shows them: all of them, or those its filter shows. */
-  entries: DiffEntry[];
+  files: FindInFilesScope;
 }
 
 /**
@@ -49,7 +56,7 @@ export interface LineMatch {
  * before the lines that followed it, the others in the version after's order (`lineMatches`).
  */
 export interface FileMatches {
-  /** The file's path in the diff (`DiffEntry.path`), which the list selects it by. */
+  /** The file's path in its list (`DiffEntry.path`, `PendingChange.path`), which the list selects it by. */
   path: string;
   lines: LineMatch[];
   /**

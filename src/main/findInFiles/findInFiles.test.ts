@@ -13,7 +13,7 @@ function changed(path: string, baseRevisionId: number, revisionId: number): Diff
 }
 
 function request(entries: DiffEntry[], overrides: Partial<FindInFilesRequest> = {}): FindInFilesRequest {
-  return { query: 'speed', options: { matchCase: false, wholeWord: false, regex: false }, fileTypes: '', entries, ...overrides };
+  return { query: 'speed', options: { matchCase: false, wholeWord: false, regex: false }, fileTypes: '', files: { kind: 'diff', entries }, ...overrides };
 }
 
 /**
@@ -31,8 +31,10 @@ function readers(texts: Record<number, string | Buffer | Error>) {
         if (text === undefined || text instanceof Error) throw text ?? new Error('not found');
         return Buffer.isBuffer(text) ? text : Buffer.from(text);
       },
+      readSpec: async () => Promise.reject(new Error('no removed file in these searches')),
     },
-    copies: { learnHeld: async (_workspacePath: string, paths: Iterable<string>) => void learned.push([...paths]) },
+    copies: { learnHeld: async (_workspacePath: string, paths: Iterable<string>) => void learned.push([...paths]), loadedRevisions: async () => new Map() },
+    removed: { revisionsAt: async () => new Map() },
   };
   return { fake, read, learned };
 }

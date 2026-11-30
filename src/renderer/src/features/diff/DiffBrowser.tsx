@@ -22,6 +22,7 @@ import { ReviewModeButton } from '../review/ReviewModeButton';
 import { FindInFilesButton, FindInFilesPane } from '../findInFiles/FindInFilesPane';
 import { focusedLinesOf } from '../findInFiles/findResultRows';
 import { useFindInFilesPanel } from '../findInFiles/useFindInFilesPanel';
+import { diffSearchedFiles } from './diffSearchedFiles';
 import { hotkey } from '../../lib/shortcutRegistry';
 import { useShortcut } from '../../lib/useShortcut';
 import type { SelectedLines } from './selectedLinesStore';
@@ -37,7 +38,7 @@ import { pairDiffMetas } from './diffMetaPairs';
 import { diffEntryAnnotation } from './diffEntryHistory';
 import { navigation } from '../../app/navigation/navigationStore';
 import { diffPaneDiffs, diffPaneOf } from './diffPane';
-import { useCollapseWithHost } from '../../components/diffExpansionStore';
+import { runWhileDiffExpanded, useCollapseWithHost } from '../../components/diffExpansionStore';
 import { EntryDiff } from './EntryDiff';
 import { entryFlagChip, EntryFlagContext, withMetaMarks } from './entryFlag';
 import { linkFocusOf, linkFocusOn } from './linkFocus';
@@ -140,9 +141,10 @@ export function DiffBrowser({ target, entries: diffEntries, initialPath, initial
   const content = useMemo(() => ({ sorted: shown }), [shown]);
   // A line Find in files found: the diff shows it selected, its matches marked, until another file is selected.
   const [found, setFound] = useState<{ lines: SelectedLines; text: FoundText } | null>(null);
+  const searchedFiles = useMemo(() => diffSearchedFiles(shown), [shown]);
   const findPanel = useFindInFilesPanel({
     place,
-    entries: shown,
+    files: searchedFiles,
     open: findOpen,
     setOpen: setFindOpen,
     show: (entry, at) => {
@@ -152,7 +154,15 @@ export function DiffBrowser({ target, entries: diffEntries, initialPath, initial
     },
   });
   // ⇧⌘F searches what's selected in the diff, as code editors do; the button opens it as it was left.
-  useShortcut(hotkey('findInFiles'), () => findPanel.openOn(pageTextSelection(slots.diff)?.text ?? null), findsInFiles);
+  useShortcut(
+    hotkey('findInFiles'),
+    () => {
+      // Read before the window is given back, which may draw the diff again.
+      const selected = pageTextSelection(slots.diff)?.text ?? null;
+      runWhileDiffExpanded('findInFiles', () => findPanel.openOn(selected));
+    },
+    findsInFiles,
+  );
   const { rows, tree, toggleCollapsed, folding } = useGroupedFileTree(content, entries, diffEntryKey, folderListScope(placeId(place), `diff:${JSON.stringify(target)}`), DIFF_ENTRY_FACTS, selection.anchor);
   const workspaceRepository = usePlaceRepository();
   // A folder or a status group the keyboard (or a click) is on.

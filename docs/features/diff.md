@@ -711,7 +711,8 @@ so: "Full screen" names the OS's.
   docs/architecture/renderer.md "Focus").
 - **Keys of what is out of sight** never act on it unseen (`shortcutWhileExpanded`, `runWhileDiffExpanded`): ⌘↩ gives
   the window back, then checks in (an empty summary takes the caret); Toggle Sidebar only gives the window back, the
-  sidebar showing as it was; Go to file acts, the file picked showing in the diff, as choosing another file does;
+  sidebar showing as it was; Find in files' ⇧⌘F gives the window back, then opens in the files column it takes, in
+  sight; Go to file acts, the file picked showing in the diff, as choosing another file does;
   Incoming's Esc that stops a resolve run is off (`useShortcutOnWhileExpanded`), so Esc collapses the diff instead.
 - **What ends it** (`diffExpansion.ts`): the button pressed again, the shortcut, Esc, the navigation leaving the diff
   (another view, a page opened over it or gone back from: `leavesExpandedDiff`), the window leaving the place, or the

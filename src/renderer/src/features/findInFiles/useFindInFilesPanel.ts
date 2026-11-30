@@ -1,23 +1,23 @@
 import { useMemo, useRef, useState } from 'react';
-import type { DiffEntry } from '@shared/domain/diff';
 import type { FileMatches, LineMatch } from '@shared/domain/findInFiles';
 import type { Place } from '@shared/domain/place';
 import type { FindOptions } from '@shared/textSearch';
 import { EMPTY_SELECTION, singleSelection, type SelectionState } from '../../lib/selection';
 import type { FindText } from '../diff/viewer/codeFind';
-import { searchableFileCount, searchesAgain, type FindInFilesSearch } from './findInFilesSearch';
+import { searchesAgain, type FindInFilesSearch } from './findInFilesSearch';
 import { filesShown, findResultRows, resultKeyAction, searchTextOfSelection, type FindResultRow, type ShownVersions } from './findResultRows';
+import type { SearchedFiles } from './searchedFiles';
 import { useFindInFiles } from './useFindInFiles';
 
-interface FindInFilesPanelOptions {
+interface FindInFilesPanelOptions<T> {
   place: Place;
-  /** The diff's files it searches: those its list shows. */
-  entries: readonly DiffEntry[];
-  /** Whether it shows, in place of the diff's files: kept by the diff, whose filter bar has the button that opens it. */
+  /** The files it searches: those the list beside the diff shows (a diff's entries, the pending changes). */
+  files: SearchedFiles<T>;
+  /** Whether it shows, in place of the list: kept by the list's owner, whose filter bar has the button that opens it. */
   open: boolean;
   setOpen: (open: boolean) => void;
   /** Shows a file's diff: at a line it found, its matches marked with the text searched (`found`), or the file alone. */
-  show: (entry: DiffEntry, found: { match: LineMatch; text: FindText } | null) => void;
+  show: (item: T, found: { match: LineMatch; text: FindText } | null) => void;
 }
 
 /** What `FindInFilesPane` shows and does. */
@@ -51,20 +51,22 @@ export interface FindInFilesPanel {
   /** A row's own keys (← →: `resultKeyAction`); true when it took the key. */
   rowKey: (row: FindResultRow, key: string) => boolean;
   toggleFolded: (path: string) => void;
-  /** How many files it reads: the diff's text files (`searchableFileCount`). */
+  /** How many files it reads (`SearchedFiles.fileCount`). */
   fileCount: number;
+  /** What the files are (`SearchedFiles.whose`). */
+  whose: string;
 }
 
 const NO_OPTIONS: FindOptions = { matchCase: false, wholeWord: false, regex: false };
 const NO_FILES: FileMatches[] = [];
 
 /**
- * Find in files over a diff's files (docs/features/find-in-files.md): its fields, its search and its results. Closing
- * it keeps them all, so opening it again shows them as they were. Once a search ran, changing how it matches runs it
- * again, and which versions' lines show filters what it found; typing never searches (each search may download what
- * wasn't read yet).
+ * Find in files over a diff's files or the pending changes (docs/features/find-in-files.md): its fields, its search and
+ * its results. Closing it keeps them all, so opening it again shows them as they were. Once a search ran, changing how
+ * it matches runs it again, and which versions' lines show filters what it found; typing never searches (each search
+ * may download what wasn't read yet).
  */
-export function useFindInFilesPanel({ place, entries, open, setOpen, show }: FindInFilesPanelOptions): FindInFilesPanel {
+export function useFindInFilesPanel<T>({ place, files: searched, open, setOpen, show }: FindInFilesPanelOptions<T>): FindInFilesPanel {
   const [query, setQuery] = useState('');
   const [options, setOptionsState] = useState<FindOptions>(NO_OPTIONS);
   const [shown, setShown] = useState<ShownVersions>('both');
@@ -73,28 +75,34 @@ export function useFindInFilesPanel({ place, entries, open, setOpen, show }: Fin
   const [selection, setSelection] = useState<SelectionState>(EMPTY_SELECTION);
   const finder = useFindInFiles(place);
   // The text the results were found with: what the diff marks at a line found, whatever the field says since.
-  const searched = useRef<FindText | null>(null);
+  const searchedText = useRef<FindText | null>(null);
 
-  const entryByPath = useMemo(() => new Map(entries.map((entry) => [entry.path, entry])), [entries]);
   const found = finder.search.kind === 'idle' ? NO_FILES : finder.search.files;
   const files = useMemo(() => filesShown(found, shown), [found, shown]);
-  const rows = useMemo(() => findResultRows(files, folded, (path) => entryByPath.get(path)), [files, folded, entryByPath]);
+  const rows = useMemo(
+    () =>
+      findResultRows(files, folded, (path) => {
+        const item = searched.byPath.get(path);
+        return item === undefined ? undefined : searched.headerOf(item);
+      }),
+    [files, folded, searched],
+  );
 
   const run = (changed: { query?: string; options?: FindOptions } = {}): void => {
     const text = { query: changed.query ?? query, options: changed.options ?? options };
     if (text.query === '') return;
-    searched.current = text;
+    searchedText.current = text;
     setFolded(new Set());
     setSelection(EMPTY_SELECTION);
-    finder.find({ ...text, fileTypes, entries: [...entries] });
+    finder.find({ ...text, fileTypes, files: searched.scope });
   };
 
   const select = (next: SelectionState): void => {
     setSelection(next);
     const row = rows.find((one) => one.key === next.anchor);
-    const entry = row && entryByPath.get(row.path);
-    if (!row || !entry) return;
-    show(entry, row.kind === 'line' && searched.current ? { match: row.match, text: searched.current } : null);
+    const item = row && searched.byPath.get(row.path);
+    if (!row || item === undefined) return;
+    show(item, row.kind === 'line' && searchedText.current ? { match: row.match, text: searchedText.current } : null);
   };
 
   const setFoldedOf = (path: string, isFolded: boolean): void =>
@@ -141,6 +149,7 @@ export function useFindInFilesPanel({ place, entries, open, setOpen, show }: Fin
       return true;
     },
     toggleFolded: (path) => setFoldedOf(path, !folded.has(path)),
-    fileCount: searchableFileCount(entries),
+    fileCount: searched.fileCount,
+    whose: searched.whose,
   };
 }

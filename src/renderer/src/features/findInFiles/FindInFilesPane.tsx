@@ -16,7 +16,6 @@ import { IconButton } from '../../ui/IconButton';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import type { HeaderlessColumn } from '../../ui/table/column';
 import { DataTable } from '../../ui/table/DataTable';
-import { diffEntryStatus } from '../diff/diffEntrySources';
 import { findInFilesStatus, searchedShare } from './findInFilesSearch';
 import { type ShownVersions, firstResultKey, lineNumberDigits, lineParts, MARKER_TIPS, type FindResultRow } from './findResultRows';
 import type { FindInFilesPanel } from './useFindInFilesPanel';
@@ -37,9 +36,9 @@ const SIDES: { value: ShownVersions; label: string; title: string }[] = [
 ];
 
 /**
- * Find in files, in the diff's files column (docs/features/find-in-files.md): the text searched and how, what the
- * search found as it comes, each file as the diff's list shows it with its lines under it. Esc gives the column back
- * to the files.
+ * Find in files, in the column of the list it searches (a diff's files, the pending changes:
+ * docs/features/find-in-files.md): the text searched and how, what the search found as it comes, each file as its list
+ * shows it with its lines under it. Esc gives the column back to the list.
  */
 export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
   const queryRef = useRef<HTMLInputElement>(null);
@@ -139,7 +138,7 @@ export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
       <div ref={resultsRef} className={styles.results}>
         {searching && <div className={styles.progress} style={{ width: `${searchedShare(panel.search) * 100}%` }} />}
         {panel.search.kind === 'idle' ? (
-          <EmptyState icon={<FileSearchCorner size={22} />} title="Search every file" description={`Find text in the ${pluralize(panel.fileCount, 'file')} of this diff. Press Enter to search.`} />
+          <EmptyState icon={<FileSearchCorner size={22} />} title="Search every file" description={`Find text in the ${pluralize(panel.fileCount, 'file')} of ${panel.whose}. Press Enter to search.`} />
         ) : (
           <RowGuidesContext.Provider value={ROW_GUIDES}>
           <DataTable
@@ -162,16 +161,16 @@ export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
   );
 }
 
-/** A file found, as the diff's list shows it, with how many of its lines matched. */
+/** A file found, as its list shows it, with how many of its lines matched. */
 function FileResult({ row }: { row: Extract<FindResultRow, { kind: 'file' }> }) {
   return (
     <div className={styles.fileRow}>
       <ChevronRight size={13} className={styles.chevron} data-folded={row.folded || undefined} />
       <ItemPathRow
         path={row.path}
-        itemType={row.entry?.itemType ?? 'file'}
-        oldPath={row.entry?.oldPath}
-        status={row.entry && diffEntryStatus(row.entry)}
+        itemType={row.header?.itemType ?? 'file'}
+        oldPath={row.header?.oldPath}
+        status={row.header?.status}
         extras={<span className={styles.count}>{row.count}</span>}
       />
     </div>
@@ -216,7 +215,7 @@ function LineResult({ row }: { row: Extract<FindResultRow, { kind: 'line' }> }) 
   );
 }
 
-/** The button that opens Find in files, on the diff's filter bar. */
+/** The button that opens Find in files, on the filter bar of the list it takes the place of. */
 export function FindInFilesButton({ onClick }: { onClick: () => void }) {
   return <IconButton icon={<FileSearchCorner size={14} />} label="Find in files" shortcut={hotkey('findInFiles')} onClick={onClick} />;
 }

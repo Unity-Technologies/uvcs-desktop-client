@@ -34,3 +34,8 @@
   flex: 1;
   min-height: 0;
 }
+
+/* The diff beside the list, wrapped only so ⇧⌘F can read the text selected in it (`useChangesFindInFiles`): no box of its own. */
+.diffSlot {
+  display: contents;
+}

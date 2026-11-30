@@ -30,6 +30,9 @@ const COMMAND_OUTPUTS: Readonly<Record<string, KindOf>> = {
   // One name a line, read as they arrive (`queryLines`): an organization's every member when unfiltered.
   listusers: 'list',
   ls: 'list',
+  // `--format` prints a record per item asked (`removedItemsArgs`: every file a search reads); `--xml` one item's
+  // details.
+  fileinfo: (args) => (args.some((arg) => arg.startsWith('--format')) ? 'list' : 'answer'),
   // `--header` prints the header alone; without it, every pending change.
   status: (args) => (args.includes('--header') ? 'answer' : 'list'),
   // The machine-readable preview lists what the merge would do; `--merge` merges (its lines read as they arrive), and a
@@ -47,7 +50,6 @@ const COMMAND_OUTPUTS: Readonly<Record<string, KindOf>> = {
   // Answers.
   checkconnection: 'answer',
   getconfig: 'answer',
-  fileinfo: 'answer',
   getworkspacefrompath: 'answer',
   showacl: 'answer',
   showowner: 'answer',

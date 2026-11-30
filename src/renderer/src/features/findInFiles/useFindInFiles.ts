@@ -7,16 +7,16 @@ import { nextFindInFilesSearch, type FindInFilesSearch } from './findInFilesSear
 
 export interface FindInFiles {
   search: FindInFilesSearch;
-  /** Searches the diff's files, stopping the search before it. */
+  /** Searches the files the request names (a diff's, the pending changes'), stopping the search before it. */
   find: (request: FindInFilesRequest) => void;
   /** Stops the search running; what it found stays. */
   stop: () => void;
 }
 
 /**
- * A search of a diff's files (`findInFiles.find`), run only when asked (each costs the server the versions not read
- * yet), its matches shown as they come (`filesFound`). Leaving the diff stops it: what it was downloading stays in the
- * session's downloads, for the next search.
+ * A search of a diff's files or the pending changes (`findInFiles.find`), run only when asked (each costs the server
+ * the versions not read yet), its matches shown as they come (`filesFound`). Leaving them stops it: what it was
+ * downloading stays in the session's downloads, for the next search.
  */
 export function useFindInFiles(place: Place): FindInFiles {
   const [search, dispatch] = useReducer(nextFindInFilesSearch, { kind: 'idle' });

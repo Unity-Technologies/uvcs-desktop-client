@@ -1,7 +1,9 @@
 # Changes
 
 What the Changes view does with pending changes that the rest of the app doesn't show. The list itself (rows, order,
-List or Tree, groups) follows docs/architecture/lists.md "Lists of changed files" and "Item rows".
+List or Tree, groups) follows docs/architecture/lists.md "Lists of changed files" and "Item rows". Find in files (⇧⌘F)
+searches the text of the changes listed, the files on disk and the revisions loaded: docs/features/find-in-files.md
+"In Changes".
 
 ## The check-in's comment
 

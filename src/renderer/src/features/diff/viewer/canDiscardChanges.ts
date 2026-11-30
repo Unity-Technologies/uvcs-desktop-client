@@ -9,7 +9,10 @@ import type { WorkspaceFile } from './canEditInPlace';
  * (`read`: its content as read): going back to its text, which isn't there, would empty the file.
  */
 export function canDiscardChanges(original: ContentSource, modified: ContentSource, read: Pick<FileContent, 'purged'>): modified is { kind: 'workspaceFile'; path: string } {
-  return modified.kind === 'workspaceFile' && (original.kind === 'workspaceBase' || original.kind === 'reviewSnapshot') && original.path === modified.path && !read.purged;
+  if (modified.kind !== 'workspaceFile' || read.purged) return false;
+  // A file moved on disk shows against the revision loaded at its old path (`of` names the file): its own past too.
+  if (original.kind === 'workspaceBase') return (original.of ?? original.path) === modified.path;
+  return original.kind === 'reviewSnapshot' && original.path === modified.path;
 }
 
 /** The workspace file a diff discards changes from (`canDiscardChanges`), or none; none in a place with no workspace. */

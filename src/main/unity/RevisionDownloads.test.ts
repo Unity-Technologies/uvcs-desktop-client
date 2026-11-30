@@ -218,8 +218,50 @@ describe('RevisionDownloads', () => {
   });
 });
 
+describe('RevisionDownloads.readSpec: a revision named by its spec alone', () => {
+  /** A removed file's loaded revision, as `cm cat` reads it: its folder's path at its changeset. */
+  const removed = (name: string) => ({ path: name, spec: `serverpath:/${name}#cs:2@eco@local`, repository: 'eco@local' });
+  const SPEC_SERVER: Record<string, string> = { 'serverpath:/a.txt#cs:2@eco@local': 'alpha', 'serverpath:/b.txt#cs:2@eco@local': 'bravo' };
+
+  async function setUpSpecs(maxKeptBytes?: number) {
+    const sessions = await mkdtemp(join(tmpdir(), 'revisions-session-'));
+    const fake = fakeCmClient({ cat: fakeCat((spec) => SPEC_SERVER[spec]) });
+    const downloads = new RevisionDownloads({ cm: fake.cm, tempFolder: sessions, pid: 100, isRunning: () => false, ...(maxKeptBytes !== undefined && { maxKeptBytes }) });
+    return { sessions, fake, downloads, place: workspacePlace('/w') };
+  }
+
+  it("downloads the specs asked at once in one cm cat into the session's folder, and reads them again with no command", async () => {
+    const { sessions, fake, downloads, place } = await setUpSpecs();
+
+    const read = await Promise.all([downloads.readSpec(place, removed('a.txt')), downloads.readSpec(place, removed('b.txt'))]);
+    const again = await downloads.readSpec(place, removed('a.txt'));
+
+    expect([...read, again].map(String)).toEqual(['alpha', 'bravo', 'alpha']);
+    expect(fake.commands).toHaveLength(1);
+    expect(catReadsOf(fake.commands[0]!.args).map(({ spec }) => spec)).toEqual(['serverpath:/a.txt#cs:2@eco@local', 'serverpath:/b.txt#cs:2@eco@local']);
+    expect((await readdir(sessions)).length).toBe(1);
+  });
+
+  it('lets the oldest go past what is kept, as any download', async () => {
+    const { fake, downloads, place } = await setUpSpecs(5);
+    await downloads.readSpec(place, removed('a.txt'));
+    await downloads.readSpec(place, removed('b.txt'));
+
+    await downloads.readSpec(place, removed('b.txt'));
+    await downloads.readSpec(place, removed('a.txt'));
+
+    expect(catReadsOf(fake.commands.at(-1)!.args).map(({ spec }) => spec)).toEqual(['serverpath:/a.txt#cs:2@eco@local']);
+    expect(fake.commands).toHaveLength(3);
+  });
+
+  it('fails a spec the server has no revision for', async () => {
+    const { downloads, place } = await setUpSpecs();
+    await expect(downloads.readSpec(place, removed('gone.txt'))).rejects.toThrow();
+  });
+});
+
 describe('batchesOf', () => {
-  const waiting = (revisionId: number, size: number, workspacePath = '/w', repository = 'eco@local', place: Place = workspacePlace(workspacePath)) => ({ place, target: `t${revisionId}`, file: { revision: { revisionId, repository }, size } });
+  const waiting = (revisionId: number, size: number, workspacePath = '/w', repository = 'eco@local', place: Place = workspacePlace(workspacePath)) => ({ place, target: `t${revisionId}`, cat: { spec: `revid:${revisionId}@${repository}`, repository }, file: { revision: { revisionId, repository }, size } });
 
   it('batches by workspace, by repository and by bytes, a revision past the limit alone', () => {
     const half = MAX_BATCH_BYTES / 2;

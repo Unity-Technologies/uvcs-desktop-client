@@ -1,5 +1,6 @@
-import type { DiffEntry } from '@shared/domain/diff';
 import type { FileMatches, LineMatch } from '@shared/domain/findInFiles';
+import type { ItemType } from '@shared/domain/pendingChanges';
+import type { StatusMark } from '../../components/ItemStatusMark';
 import type { FocusedLines } from '../../app/navigation/pages';
 
 /** Which versions' lines the results show: Both · Before · After, a filter of what was found, never of what's read. */
@@ -17,9 +18,19 @@ export function filesShown(files: readonly FileMatches[], shown: ShownVersions):
   });
 }
 
-/** A row of Find in files' results: a file, as the diff's list shows it, or one of its lines under it. */
+/**
+ * A file found, as the list it was searched in shows it (`SearchedFiles.headerOf`): its icon, where it was moved from,
+ * its status.
+ */
+export interface FoundFileHeader {
+  itemType: ItemType;
+  oldPath?: string;
+  status: StatusMark;
+}
+
+/** A row of Find in files' results: a file, as its list shows it, or one of its lines under it. */
 export type FindResultRow =
-  | { kind: 'file'; key: string; path: string; entry: DiffEntry | undefined; count: number; folded: boolean }
+  | { kind: 'file'; key: string; path: string; header: FoundFileHeader | undefined; count: number; folded: boolean }
   | {
       kind: 'line';
       key: string;
@@ -38,16 +49,16 @@ export type FindResultRow =
 export type LineMarker = 'removed' | 'added' | 'unchanged' | null;
 
 /**
- * The results' rows: each file, in the order found, its lines under it unless folded. A file's row names its diff
- * entry (its status, its icon), found by its path.
+ * The results' rows: each file, in the order found, its lines under it unless folded. A file's row is headed as its
+ * list shows it (its icon, its status), found by its path.
  */
-export function findResultRows(files: readonly FileMatches[], folded: ReadonlySet<string>, entryOf: (path: string) => DiffEntry | undefined): FindResultRow[] {
+export function findResultRows(files: readonly FileMatches[], folded: ReadonlySet<string>, headerOf: (path: string) => FoundFileHeader | undefined): FindResultRow[] {
   return files.flatMap((file) => {
     const isFolded = folded.has(file.path);
-    const header: FindResultRow = { kind: 'file', key: fileKey(file.path), path: file.path, entry: entryOf(file.path), count: file.lines.length, folded: isFolded };
-    if (isFolded) return [header];
+    const fileRow: FindResultRow = { kind: 'file', key: fileKey(file.path), path: file.path, header: headerOf(file.path), count: file.lines.length, folded: isFolded };
+    if (isFolded) return [fileRow];
     return [
-      header,
+      fileRow,
       ...file.lines.map(
         (match, i): FindResultRow => ({
           kind: 'line',

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { DiffEntry } from '@shared/domain/diff';
 import type { FileMatches, FindInFilesProgress, LineMatch } from '@shared/domain/findInFiles';
-import { findInFilesStatus, nextFindInFilesSearch, searchableFileCount, searchedShare, searchesAgain, type FindInFilesAction, type FindInFilesSearch } from './findInFilesSearch';
+import { findInFilesStatus, nextFindInFilesSearch, searchedShare, searchesAgain, type FindInFilesAction, type FindInFilesSearch } from './findInFilesSearch';
 
 const line = (side: LineMatch['side'], number: number): LineMatch => ({ side, line: number, text: 'speed', cutBefore: false, cutAfter: false, ranges: [{ start: 0, end: 5 }] });
 const progress = (searched: number, total: number, lines = 0, unread = 0): FindInFilesProgress => ({ total, searched, unread, lines });
@@ -102,12 +101,5 @@ describe('searchesAgain', () => {
     expect(searchesAgain(ran, 'turn')).toBe(true);
     expect(searchesAgain(ran, '')).toBe(false);
     expect(searchesAgain({ kind: 'idle' }, 'speed')).toBe(false);
-  });
-});
-
-describe('searchableFileCount', () => {
-  it('counts the text files a search reads, never folders, binaries, links or xlinks', () => {
-    const entry = (itemType: DiffEntry['itemType']): DiffEntry => ({ status: 'changed', path: itemType, itemType, baseRevisionId: 1, revisionId: 2, repository: 'game@local' });
-    expect(searchableFileCount((['file', 'file', 'binaryFile', 'directory', 'symlink', 'xlink'] as const).map(entry))).toBe(2);
   });
 });
