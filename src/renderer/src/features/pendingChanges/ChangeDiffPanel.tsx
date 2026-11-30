@@ -15,7 +15,7 @@ import { ONLY_MOVED } from '../diff/viewer/movedFrom';
 import { SinceReviewButton } from '../review/SinceReviewButton';
 import { describeKinds } from './changeCategories';
 import { changeDiffSources } from './changeDiffSources';
-import { useRequestedLineFocus } from './changesLineFocus';
+import { changeLineLinks, useRequestedLineFocus, type FoundLine } from './changesLineFocus';
 import { diffedItem } from '../../lib/unityMetaPairs';
 import { useMetaShownFor } from './changesMetaDiff';
 import { MetaDiffButton } from '../../components/MetaDiffButton';
@@ -30,9 +30,11 @@ interface ChangeDiffPanelProps {
   reviewMark?: ReviewMark;
   /** Instead of the file's path and status, where the page shows them already (Files). */
   title?: ReactNode;
+  /** A line Find in files found: the diff of its change opens on it, its matches marked. */
+  found?: FoundLine | null;
 }
 
-export function ChangeDiffPanel({ workspacePath, change: asset, meta, reviewMark, title: ownTitle }: ChangeDiffPanelProps) {
+export function ChangeDiffPanel({ workspacePath, change: asset, meta, reviewMark, title: ownTitle, found = null }: ChangeDiffPanelProps) {
   // Per asset, like "Since review": its menu's "Open .meta diff" or the toggle shows the meta, until another asset shows.
   const [metaShownFor, setMetaShownFor] = useMetaShownFor(workspacePath, asset.path);
   const change = diffedItem(asset, meta, metaShownFor);
@@ -41,10 +43,10 @@ export function ChangeDiffPanel({ workspacePath, change: asset, meta, reviewMark
   const [sinceReviewPath, setSinceReviewPath] = useState<string | null>(null);
   const canCompareWithReview = !showsMeta && reviewMark?.state === 'changedSinceReview' && reviewMark.hasSnapshot;
   const sinceReview = canCompareWithReview && sinceReviewPath === change.path;
-  // A link's lines (`…/-/changes/a.cs#L42`, `requestLineFocus`): the diff opens scrolled to them, marked. Changes
-  // offers no link of its own: its lines aren't published.
+  // A link's lines (`…/-/changes/a.cs#L42`, `requestLineFocus`), or a line Find in files found: the diff opens
+  // scrolled to them, marked.
   const requestedLines = useRequestedLineFocus(workspacePath, change.path);
-  const lineLinks = useMemo<LineLinks>(() => ({ focus: requestedLines ? { path: change.path, lines: requestedLines } : null, publishes: false }), [requestedLines, change.path]);
+  const lineLinks = useMemo<LineLinks>(() => changeLineLinks(change.path, requestedLines, found), [requestedLines, change.path, found]);
 
   const metaToggle = meta && <MetaDiffButton pressed={showsMeta} onChange={(pressed) => setMetaShownFor(pressed ? asset.path : null)} />;
   const title = ownTitle ?? <DiffFileTitle status={changeStatus(change)} path={change.path} oldPath={change.oldPath} />;

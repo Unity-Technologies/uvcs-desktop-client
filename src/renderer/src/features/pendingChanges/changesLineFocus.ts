@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import type { FocusedLines } from '../../app/navigation/pages';
+import type { SelectedLines } from '../diff/selectedLinesStore';
+import type { FoundText } from '../diff/viewer/codeFind';
+import type { LineLinks } from '../diff/viewer/lineLinks';
 
 /** Lines of a pending change to show, asked for from outside Changes: a link's (`uvcs:///wk/-/changes/a.cs#L42`). */
 interface LineFocusRequest {
@@ -47,4 +50,20 @@ export function useRequestedLineFocus(workspacePath: string, path: string): Focu
   // Adjusted while rendering: another change shown drops them, so coming back doesn't scroll there again.
   if (taken && !lines) setTaken(null);
   return lines;
+}
+
+/** A line Find in files found in a change (`useChangesFindInFiles`): the change's diff opens on it, its matches marked. */
+export interface FoundLine {
+  lines: SelectedLines;
+  text: FoundText;
+}
+
+/**
+ * What the diff of the change at `path` does with its lines: it opens on the line Find in files found there, its
+ * matches marked; else on a link's lines (`useRequestedLineFocus`). Changes offers no link of its own: its lines
+ * aren't published.
+ */
+export function changeLineLinks(path: string, requested: FocusedLines | undefined, found: FoundLine | null): LineLinks {
+  if (found?.lines.path === path) return { focus: found.lines, focusFind: found.text, publishes: false };
+  return { focus: requested ? { path, lines: requested } : null, publishes: false };
 }
