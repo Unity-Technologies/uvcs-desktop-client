@@ -40,7 +40,7 @@ const STATUS_COLUMN = { id: 'status', header: 'Status', width: 110, secondary: t
 const DATE_COLUMN = { id: 'date', header: 'Modified', width: 112, secondary: true, hideBelow: 420 } as const;
 const SIZE_COLUMN = { id: 'size', header: 'Size', width: 80, align: 'end', secondary: true, hideBelow: 520 } as const;
 const TYPE_COLUMN = { id: 'type', header: 'Type', width: 120, secondary: true, hideBelow: 620 } as const;
-const CHANGESET_COLUMN = { id: 'changeset', header: 'Changeset', width: 96, secondary: true, hideBelow: 820 } as const;
+const CHANGESET_COLUMN = { id: 'changeset', header: 'Changeset', width: 110, secondary: true, hideBelow: 820 } as const;
 const BRANCH_COLUMN = { id: 'branch', header: 'Branch', width: 150, secondary: true, hideBelow: 960 } as const;
 const CREATOR_COLUMN = { id: 'owner', header: 'Created by', width: 150, hideBelow: 1100 } as const;
 const SKELETON_COLUMNS: HeaderlessColumn<FileTreeRow>[] = [NAME_COLUMN].map((column) => ({ ...column, render: () => null }));
