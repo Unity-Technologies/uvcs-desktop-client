@@ -91,4 +91,13 @@ describe('Find in files, against cm', () => {
     expect(fake.commands.map(({ args }) => args[0])).toEqual(['cat']);
     expect(catReadsOf(fake.commands[0]!.args)).toHaveLength(4);
   });
+
+  it('stops a search it is asked to stop, resolving with what it found', async () => {
+    const { workspace, service } = await setUp();
+
+    const searching = service.find(workspacePlace(workspace), REQUEST, 'search-1');
+    await service.stop('search-1');
+
+    expect((await searching).stopped).toBe(true);
+  });
 });

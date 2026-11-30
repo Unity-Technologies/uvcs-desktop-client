@@ -22,7 +22,8 @@ import { firstResultKey, lineNumberDigits, lineNumbersOf, lineParts, MARKER_TIPS
 import type { FindInFilesPanel } from './useFindInFilesPanel';
 import styles from './FindInFilesPane.module.css';
 
-const ROW_HEIGHT = 28;
+/** A row's height: the diff's lines' (Pierre's 20px, docs/features/diff.md), so a line found reads as the diff's. */
+const ROW_HEIGHT = 20;
 
 const SIDES: { value: SearchedSides; label: string; title: string }[] = [
   { value: 'both', label: 'Both', title: 'Both versions of each file' },

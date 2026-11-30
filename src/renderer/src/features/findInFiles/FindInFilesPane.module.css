@@ -181,6 +181,13 @@
   background: var(--diff-added-bg);
 }
 
+/* A selected line takes the selection's color alone, as the diff's selected line does: its tint would turn it purple
+   or teal. Its bar and numbers keep their color. The row's `data-selected` is the list's (`DataTable`). */
+[data-selected='true'] .lineRow[data-marker],
+[data-selected='true'] .lineRow[data-marker] .number {
+  background: transparent;
+}
+
 .lineRow[data-marker]::before {
   position: absolute;
   top: 0;

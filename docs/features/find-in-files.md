@@ -44,7 +44,10 @@ the version after's with its number before (`LineMatch.inBoth`, `beforeLine`), a
 both before it, ahead of the lines added there. A count, not a diff, so a line that moved reads as in both, which it
 is, and the main process needs no diff library. Each line is shown without its indentation, a long one cut to
 `MAX_EXCERPT` characters around its first match (`lineExcerpt`). A search keeps at most `MAX_FOUND_LINES` lines; past
-them it stops and says it shows the first ones.
+them it stops and says it shows the first ones. Matching runs in the main process, a file at a time between reads, which every
+other window's commands wait on: a few milliseconds a file for plain text, but a regular expression that backtracks
+badly on a big file holds the whole app until it ends, and Stop can't reach it. Moving the matching to a worker thread
+would keep the app responsive and let Stop end it; it isn't done yet.
 
 ## Streaming and stopping
 
