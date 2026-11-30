@@ -7,8 +7,8 @@ import { dayAfter } from '../cm/findQuery';
  */
 export function relevantBranches(branches: GraphBranch[], changesets: GraphChangeset[], { sinceDate, untilDate }: Pick<BranchExplorerQuery, 'sinceDate' | 'untilDate'>): GraphBranch[] {
   const byName = new Map(branches.map((branch) => [branch.name, branch]));
-  const since = sinceDate ? new Date(sinceDate).getTime() : Number.NEGATIVE_INFINITY;
-  const before = untilDate ? new Date(dayAfter(untilDate)).getTime() : Number.POSITIVE_INFINITY;
+  const since = sinceDate ? localMidnight(sinceDate) : Number.NEGATIVE_INFINITY;
+  const before = untilDate ? localMidnight(dayAfter(untilDate)) : Number.POSITIVE_INFINITY;
   const kept = new Set<string>();
 
   const keepWithAncestors = (name: string): void => {
@@ -28,4 +28,9 @@ export function relevantBranches(branches: GraphBranch[], changesets: GraphChang
   branches.filter(createdInRange).forEach((branch) => keepWithAncestors(branch.name));
 
   return branches.filter((branch) => kept.has(branch.name));
+}
+
+// Days start where the user is, as the finds' bounds do (`roundTripDate`).
+function localMidnight(day: string): number {
+  return new Date(`${day}T00:00:00`).getTime();
 }

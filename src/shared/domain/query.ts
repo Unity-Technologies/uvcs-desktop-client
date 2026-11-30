@@ -2,7 +2,7 @@
 export interface QueryFilter {
   /** ISO date (`YYYY-MM-DD`); only objects created on or after it. */
   sinceDate?: string;
-  /** ISO date (`YYYY-MM-DD`); only objects created on or before it. */
+  /** ISO date (`YYYY-MM-DD`); only objects dated on or before it. */
   untilDate?: string;
   /**
    * Only objects by one of these users (`me` is the user `cm` signs in as). Picked by hand from the people a list shows,
