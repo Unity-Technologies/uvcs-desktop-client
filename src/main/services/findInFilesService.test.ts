@@ -187,9 +187,9 @@ describe('Find in files, against cm', () => {
     expect(catsOf(fake)).toHaveLength(1);
   });
 
-  it('says when the revisions a search read are more than the downloads keep: searching again would download them again', async () => {
-    // Every revision a diff reads counts, the one the workspace holds unchanged too: only reading it tells which.
-    const downloadedBytes = [10, 11, 20, 21].reduce((bytes, id) => bytes + SERVER[id]!.length, 0);
+  it('says when the revisions a search downloaded are more than the downloads keep: searching again would download them again', async () => {
+    // Player.cs after (11) is read from the workspace's disk: it counts for nothing.
+    const downloadedBytes = [10, 20, 21].reduce((bytes, id) => bytes + SERVER[id]!.length, 0);
     const fits = await setUp({ maxKeptBytes: downloadedBytes });
     const past = await setUp({ maxKeptBytes: downloadedBytes - 1 });
 
