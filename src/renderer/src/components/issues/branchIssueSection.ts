@@ -16,8 +16,10 @@ export type BranchIssueSection =
       source: string;
       /** The mark of its type, beside the key. */
       mark: IssueTypeMark;
-      /** The issue's title; none when the text shown above already says it (the branch's comment copies it, often). */
-      title?: string;
+      /** The issue's title: in the key's tooltip always, under the key only when `showsTitle`. */
+      title: string;
+      /** Whether the card shows the title: not when the text shown above already says it (the branch's comment copies it, often). */
+      showsTitle: boolean;
       status: string;
       tone: IssueStatusTone;
       /** Who it's assigned to; none when no one is. */
@@ -68,7 +70,7 @@ export function branchIssueSectionOf(key: string, read: IssueRead | undefined, c
     const { issue } = read;
     const tracker = TRACKER_GRAMMARS[connection.kind].name;
     const source = issue.type && issue.type !== 'Issue' ? `${tracker} · ${issue.type}` : tracker;
-    return { body: 'card', key, source, mark: issueTypeMark(issue.type), ...(!saysTheSame(shownAbove, issue.title) && { title: issue.title }), status: issue.status, tone: statusTone(issue.statusCategory), assignee: issue.assignee?.name ?? null, openLabel };
+    return { body: 'card', key, source, mark: issueTypeMark(issue.type), title: issue.title, showsTitle: !saysTheSame(shownAbove, issue.title), status: issue.status, tone: statusTone(issue.statusCategory), assignee: issue.assignee?.name ?? null, openLabel };
   }
   if (read === undefined && why === undefined) return { body: 'reading' };
   return { body: 'unread', key, why: why ?? `Couldn't read it from ${TRACKER_GRAMMARS[connection.kind].name}`, openLabel };

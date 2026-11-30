@@ -14,6 +14,7 @@ describe('branchIssueSectionOf', () => {
       source: 'Jira · Bug',
       mark: 'bug',
       title: 'Keep the selection',
+      showsTitle: true,
       status: 'In Progress',
       tone: 'accent',
       assignee: 'Lena Marsh',
@@ -39,12 +40,12 @@ describe('branchIssueSectionOf', () => {
     expect(['Bug', 'Story', 'Epic', 'Task', 'Sub-task', 'Pull request', 'Issue', 'Spike'].map(issueTypeMark)).toEqual(['bug', 'story', 'epic', 'task', 'task', 'pullRequest', 'issue', 'issue']);
   });
 
-  it('leaves out a title the text shown above already says, in any case or punctuation', () => {
+  it('leaves out of the card a title the text shown above already says, in any case or punctuation, keeping it for the tooltip', () => {
     const titled = { ...found, issue: { ...ISSUE, title: '[Desktop] Align the changeset link' } };
-    expect(branchIssueSectionOf('VCS-12', titled, jira, '[Desktop] Align the changeset link')).not.toHaveProperty('title');
-    expect(branchIssueSectionOf('VCS-12', titled, jira, 'SCM12 - [desktop] align the changeset link')).not.toHaveProperty('title');
-    expect(branchIssueSectionOf('VCS-12', titled, jira, 'Align the changeset')).toMatchObject({ title: '[Desktop] Align the changeset link' });
-    expect(branchIssueSectionOf('VCS-12', titled, jira, 'Realign the changeset link')).toMatchObject({ title: '[Desktop] Align the changeset link' });
+    expect(branchIssueSectionOf('VCS-12', titled, jira, '[Desktop] Align the changeset link')).toMatchObject({ title: '[Desktop] Align the changeset link', showsTitle: false });
+    expect(branchIssueSectionOf('VCS-12', titled, jira, 'SCM12 - [desktop] align the changeset link')).toMatchObject({ showsTitle: false });
+    expect(branchIssueSectionOf('VCS-12', titled, jira, 'Align the changeset')).toMatchObject({ showsTitle: true });
+    expect(branchIssueSectionOf('VCS-12', titled, jira, 'Realign the changeset link')).toMatchObject({ showsTitle: true });
   });
 
   it('waits for the read', () => {

@@ -32,8 +32,8 @@ export function IssueDetailsSection({ issue, shownAbove }: IssueGlanceProps) {
 export function IssueGlance({ issue, shownAbove }: IssueGlanceProps) {
   const section = branchIssueSectionOf(issue.key, issue.read, issue.tracker.connection, shownAbove);
   const open = (): void => void api.system.openExternal(issueUrlToOpen(issue.read, issue.key, issue.tracker.reader.issueUrl));
-  const keyLink = (key: string, label: string) => (
-    <button type="button" className={styles.keyLink} aria-label={label} data-tip={label} onClick={open}>
+  const keyLink = (key: string, label: string, title?: string) => (
+    <button type="button" className={styles.keyLink} aria-label={label} data-tip={title ?? label} data-tip-sub={title && label} onClick={open}>
       {key}
       <ExternalLink size={12} aria-hidden />
     </button>
@@ -57,7 +57,7 @@ export function IssueGlance({ issue, shownAbove }: IssueGlanceProps) {
           <TypeIcon size={15} aria-hidden />
         </span>
         <div className={styles.identity}>
-          {keyLink(section.key, section.openLabel)}
+          {keyLink(section.key, section.openLabel, section.title)}
           <span className={styles.source}>{section.source}</span>
         </div>
         <DetailsBadge tone={section.tone} shrinks>
@@ -65,7 +65,7 @@ export function IssueGlance({ issue, shownAbove }: IssueGlanceProps) {
           <span>{section.status}</span>
         </DetailsBadge>
       </div>
-      {section.title && <p className={styles.title}>{section.title}</p>}
+      {section.showsTitle && <p className={styles.title}>{section.title}</p>}
       <p className={styles.assignee}>
         <User size={13} aria-hidden />
         {section.assignee ? (
