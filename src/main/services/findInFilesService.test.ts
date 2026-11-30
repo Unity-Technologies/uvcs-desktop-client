@@ -281,15 +281,26 @@ describe('Find in files in Changes, against cm', () => {
     expect(outcome.progress).toEqual({ total: 2, searched: 2, unread: 0, lines: 2 });
   });
 
-  it('downloads nothing a second time: another search lists the revisions loaded again, and reads what the first downloaded, removed files too', async () => {
+  it('asks cm nothing a second time: another search reads what the first listed and downloaded, removed files too', async () => {
     const { workspace, fake, service } = await setUpChanges();
     await service.find(workspacePlace(workspace), changesRequest(CHANGES), 'search-1', 'page');
     const first = fake.commands.length;
 
     const outcome = await service.find(workspacePlace(workspace), { ...changesRequest(CHANGES), query: 'int' }, 'search-2', 'page');
 
-    expect(fake.commands.slice(first).map(({ args }) => args[0])).toEqual(['ls']);
+    expect(fake.commands.slice(first)).toEqual([]);
     expect(outcome.progress).toMatchObject({ searched: 8, unread: 0 });
+  });
+
+  it('lists the revisions loaded again once the workspace changed (a checkout, an edit, an operation)', async () => {
+    const { workspace, fake, copies, service } = await setUpChanges();
+    const changed = [change('Assets/Player.cs', ['changed'])];
+    await service.find(workspacePlace(workspace), changesRequest(changed), 'search-1', 'page');
+    copies.forgetListings(workspace);
+
+    await service.find(workspacePlace(workspace), changesRequest(changed), 'search-2', 'page');
+
+    expect(fake.commands.map(({ args }) => args[0])).toEqual(['ls', 'cat', 'ls']);
   });
 
   it('asks again which revision a removed file was loaded from once the workspace changed', async () => {

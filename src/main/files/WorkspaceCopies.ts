@@ -74,6 +74,11 @@ export class WorkspaceCopies {
   private readonly held = new Map<string, Map<string, string | null>>();
   /** The workspace folders listed (or being listed), by workspace and folder, until the workspace changes. */
   private readonly listedFolders = new Map<string, Promise<void>>();
+  /**
+   * What `loadedRevisions` listed, by workspace, while it doesn't change (`generationOf`): a search of the pending
+   * changes run again as one types lists nothing again. Null for a path the tree has no revision at.
+   */
+  private readonly loadedKept = new Map<string, { generation: number; loaded: Map<string, LoadedRevision | null> }>();
   /** How many times each workspace was seen to change (`generationOf`). */
   private readonly generations = new Map<string, number>();
   /** The repository specs the listings name, one copy each (`kept`). */
@@ -208,16 +213,32 @@ export class WorkspaceCopies {
   /**
    * The revision the workspace loaded at each of `paths` (workspace-relative, as its tree has them), which its file there
    * may have changed since: what pending changes' versions before are (Find in files in Changes). One `cm ls` of all of
-   * them (more only past a command line), files gone from the disk too, where `learnHeld` asks only what the disk has.
+   * them (more only past a command line), files gone from the disk too, where `learnHeld` asks only what the disk has;
+   * kept until the workspace changes (a checkout, an edit, an operation), so the next search asks only the paths not
+   * listed yet.
    * What it lists is remembered as `learnHeld` remembers it: a checkout told as holding no revision, so its read asks
    * nothing more. A path not listed (no revision: added, private; or not in the workspace's tree) has none; a listing
    * that fails tells what it listed before failing.
    */
   async loadedRevisions(workspacePath: string, paths: Iterable<string>): Promise<Map<string, LoadedRevision>> {
-    const loaded = new Map<string, LoadedRevision>();
     const asked = [...new Set([...paths].flatMap((path) => workspacePathOf(path) ?? []))];
-    if (!this.cm || asked.length === 0) return loaded;
     const listedAt = this.generationOf(workspacePath);
+    const kept = this.loadedKept.get(workspacePath);
+    const known = kept?.generation === listedAt ? kept.loaded : new Map<string, LoadedRevision | null>();
+    const unknown = asked.filter((path) => !known.has(path));
+    if (this.cm && unknown.length > 0) {
+      const { loaded, failed } = await this.listLoaded(workspacePath, unknown, listedAt);
+      // A listing that failed tells nothing for sure of what it didn't name: the next search asks again.
+      for (const path of unknown) if (loaded.has(path) || !failed) known.set(path, loaded.get(path) ?? null);
+      if (listedAt === this.generationOf(workspacePath)) this.loadedKept.set(workspacePath, { generation: listedAt, loaded: known });
+    }
+    return new Map(asked.flatMap((path) => (known.get(path) ? [[path, known.get(path)!] as const] : [])));
+  }
+
+  /** One `cm ls` of the paths (more only past a command line): the revisions listed, and whether a listing failed. */
+  private async listLoaded(workspacePath: string, asked: readonly string[], listedAt: number): Promise<{ loaded: Map<string, LoadedRevision>; failed: boolean }> {
+    const loaded = new Map<string, LoadedRevision>();
+    let failed = false;
     for (const { args } of loadedRevisionsListingArgs(asked.map((path) => toAbsolutePath(workspacePath, path)))) {
       // Kept as each record arrives: a path that isn't in the tree fails the command after the others are listed.
       const keep = (fields: string[]): undefined => {
@@ -226,7 +247,7 @@ export class WorkspaceCopies {
         if (one && path !== null && path !== undefined) loaded.set(path, { ...one, file: { ...one.file, path } });
         return undefined;
       };
-      await this.cm.queryRecords(args, keep, { cwd: workspacePath }).catch(() => undefined);
+      await this.cm!.queryRecords(args, keep, { cwd: workspacePath }).catch(() => (failed = true));
     }
     const listed = [...loaded.values()];
     this.keepListed(workspacePath, this.kept(listed.filter((one) => !one.checkout).map((one) => one.file)));
@@ -235,7 +256,7 @@ export class WorkspaceCopies {
       listed.map(({ file, checkout }) => [file.path, checkout ? null : revisionKeyOf(file.revision)]),
       listedAt,
     );
-    return loaded;
+    return { loaded, failed };
   }
 
   /** Whether the workspace told which revision it holds at the path, or its folder's listing is kept or under way. */
