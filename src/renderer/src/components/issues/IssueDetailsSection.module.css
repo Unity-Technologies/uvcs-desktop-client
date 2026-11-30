@@ -31,9 +31,10 @@
   color: var(--danger-text);
 }
 
+/* The key stays whole and keeps its room: in a narrow panel the status pill gives way first (`DetailsBadge shrinks`). */
 .identity {
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
   flex-direction: column;
   min-width: 0;
 }
@@ -50,6 +51,7 @@
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -60,6 +62,7 @@
 .source {
   color: var(--text-tertiary);
   font-size: var(--text-xs);
+  white-space: nowrap;
 }
 
 .title {
