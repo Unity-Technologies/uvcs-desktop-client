@@ -1,6 +1,7 @@
 import { matchesShortcut, type PressedKey } from '../../../lib/shortcuts';
 import { isMac } from '../../../lib/platform';
 import { SHORTCUTS, shortcutKeys, type ShortcutId } from '@shared/shortcuts/shortcutRegistry';
+import type { FocusedLines } from '../../../app/navigation/pages';
 import type { ChangedLine, DiffSide } from './changeBlocks';
 import type { MarkRange, WordMarksByLine } from './wordMarkRows';
 import { findInText, matchPattern, type CodeMatch, type FindOptions, type FoundMatches } from '@shared/textSearch';
@@ -70,6 +71,27 @@ function onSide(side: DiffSide, marks: Map<number, MarkRange[]>): WordMarksByLin
  */
 export function sideToFind(onlySide: DiffSide | null, pressed: DiffSide | null): DiffSide {
   return onlySide ?? pressed ?? 'additions';
+}
+
+/** A search's text and how it matches: what Find in files hands the diff's Find. */
+export interface FindText {
+  query: string;
+  options: FindOptions;
+}
+
+/** Where the diff's Find opens on its own: the text, on a side, from a line. */
+export interface FindSeed extends FindText {
+  side: DiffSide;
+  line: number;
+}
+
+/**
+ * Where the diff's Find opens on a file Find in files opened at lines: its text, on the lines' side, from the first;
+ * null where it opened on none.
+ */
+export function findSeedOf(find: FindText | undefined, lines: FocusedLines | undefined): FindSeed | null {
+  if (!find || !lines) return null;
+  return { ...find, side: lines.side === 'old' ? 'deletions' : 'additions', line: lines.first };
 }
 
 /** Find alone, or Find and replace (the side typed into only: `canReplace`). */

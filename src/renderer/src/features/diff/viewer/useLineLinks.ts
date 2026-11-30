@@ -3,7 +3,7 @@ import { useContext, useEffect, useMemo, useRef, useState, type RefObject } from
 import type { FocusedLines } from '../../../app/navigation/pages';
 import { forgetSelectedLines, selectLines } from '../selectedLinesStore';
 import type { ChangedLine } from './changeBlocks';
-import { focusIn, LineLinksContext } from './lineLinks';
+import { focusFindIn, focusIn, LineLinksContext } from './lineLinks';
 import { lineNumberHint } from './lineActions';
 import { initialSelectedRange, publishedSelection } from './lineLinkMode';
 import type { LineRange } from './lineSelection';
@@ -51,6 +51,7 @@ interface LineHover {
 export function useLineLinks({ path, selectable, containerRef, shown, scrollTo }: LineLinksOptions) {
   const lineLinks = useContext(LineLinksContext);
   const focusLines = focusIn(lineLinks, path);
+  const focusFind = focusFindIn(lineLinks, path);
   const [selection, setSelection] = useState<{ path: string; range: LineRange | null }>(() => ({ path, range: initialSelectedRange(selectable, focusLines) }));
   const range = selection.path === path ? selection.range : null;
   const latestPath = useRef(path);
@@ -72,7 +73,7 @@ export function useLineLinks({ path, selectable, containerRef, shown, scrollTo }
     () => (selectable ? { enableLineSelection: true, lineHoverHighlight: 'disabled', onLineSelectionChange: select, onLineSelected: select, ...hint } : {}),
     [selectable, select, hint],
   );
-  return { options, selectedLines: selectable ? range : undefined, range: selectable ? range : null, select, publishes, focusLines };
+  return { options, selectedLines: selectable ? range : undefined, range: selectable ? range : null, select, publishes, focusLines, focusFind };
 }
 
 /**

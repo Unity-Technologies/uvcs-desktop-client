@@ -6,6 +6,7 @@ import {
   findBarKeyAction,
   findBarRight,
   findOpening,
+  findSeedOf,
   firstMatchFrom,
   matchCountWords,
   matchMarks,
@@ -293,5 +294,19 @@ describe('findBarRight', () => {
 
   it("leaves it at the diff's top right where the side has no pane of its own", () => {
     expect(findBarRight(null, { start: 0, end: 1200 })).toBeNull();
+  });
+});
+
+describe('findSeedOf', () => {
+  const find = { query: 'speed', options: ANY_CASE };
+
+  it("opens the diff's Find on the text Find in files found, on its lines' side, from the first", () => {
+    expect(findSeedOf(find, { side: 'old', first: 7, last: 7 })).toEqual({ ...find, side: 'deletions', line: 7 });
+    expect(findSeedOf(find, { side: 'new', first: 3, last: 5 })).toEqual({ ...find, side: 'additions', line: 3 });
+  });
+
+  it('opens nothing without both a text and lines: a link opens on lines alone', () => {
+    expect(findSeedOf(undefined, { side: 'new', first: 3, last: 3 })).toBeNull();
+    expect(findSeedOf(find, undefined)).toBeNull();
   });
 });

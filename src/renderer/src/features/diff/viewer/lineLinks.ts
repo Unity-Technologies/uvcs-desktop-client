@@ -2,6 +2,7 @@ import { createContext } from 'react';
 import type { LinkTarget } from '../../../app/links/linkNavigation';
 import type { FocusedLines } from '../../../app/navigation/pages';
 import type { SelectedLines } from '../selectedLinesStore';
+import type { FindText } from './codeFind';
 
 /**
  * What a diff's lines do for links (docs/features/deep-links.md), given by the place the diff shows in:
@@ -14,6 +15,8 @@ import type { SelectedLines } from '../selectedLinesStore';
  */
 export interface LineLinks {
   focus: SelectedLines | null;
+  /** What Find in files found at `focus`: the diff's Find opens on it there, its matches marked (`findSeedOf`). */
+  focusFind?: FindText | null;
   publishes: boolean;
   /** Opens the file annotated at lines of the diff's newer side, where it can be annotated (the lines' menu). */
   annotateAt?: (lines: FocusedLines) => void;
@@ -25,6 +28,11 @@ export interface LineLinks {
 }
 
 export const LineLinksContext = createContext<LineLinks | null>(null);
+
+/** What the diff's Find opens on in the file of `path`, with its lines (`focusIn`). */
+export function focusFindIn(lineLinks: LineLinks | null, path: string): FindText | undefined {
+  return lineLinks?.focus?.path === path ? (lineLinks.focusFind ?? undefined) : undefined;
+}
 
 /** A file of `path` opens on these lines when the link's lines are of it. */
 export function focusIn(lineLinks: LineLinks | null, path: string): SelectedLines['lines'] | undefined {

@@ -32,6 +32,7 @@ import { useLineActionButton } from './LineActionButton';
 import { releasingSelection } from './lineMenu';
 import { useCodeMenu } from './useCodeMenu';
 import { CodeFindBar } from './CodeFindBar';
+import { findSeedOf } from './codeFind';
 import { useCodeFind } from './useCodeFind';
 import { lineMenuOf, menuLinesOf, textDiffSides } from './codeTarget';
 import type { LineDiff } from './lineDiff';
@@ -216,6 +217,7 @@ export function TextDiff({ original, modified, current, diff, diffedText, wholeF
     shown: canHighlight,
     scrollTo: scrollToShownLine,
   });
+  const findSeed = useMemo(() => findSeedOf(lineLinks.focusFind, lineLinks.focusLines), [lineLinks.focusFind, lineLinks.focusLines]);
   const layoutOverrides = { wrapsLongLines, focusLines: lineLinks.focusLines, wholeFile, followsLayout: followsLayout(sides, wholeFile) };
   const shownLayout = linesLayoutOf(preferences, layoutOverrides);
   const { collapseUnchanged, wrapLines } = shownLayout;
@@ -261,6 +263,7 @@ export function TextDiff({ original, modified, current, diff, diffedText, wholeF
     typedInto: codeSides.typedInto,
     editor,
     scrollTo: scrollToShownLine,
+    seed: findSeed,
   });
   // The code's right-click menu, the lines' entries in it where they're selected for links, and Go to line's key.
   const codeMenu = useCodeMenu({
