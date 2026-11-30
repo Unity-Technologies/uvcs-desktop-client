@@ -53,13 +53,21 @@ describe('hasRevisions', () => {
 
 describe('canBeDeleted', () => {
   it('holds for items whose delete a checkin can take: added, edited, deleted from disk, moved', () => {
-    const deletable: ChangeKind[][] = [['added'], ['copied'], ['checkedOut'], ['checkedOut', 'changed'], ['changed'], ['locallyDeleted'], ['moved'], ['moved', 'changed']];
+    const deletable: ChangeKind[][] = [
+      ['added'], ['copied'], ['checkedOut'], ['checkedOut', 'changed'], ['changed'], ['hiddenChanged', 'changed'], ['locallyDeleted'], ['moved'], ['moved', 'changed'],
+    ];
     for (const kinds of deletable) expect(canBeDeleted(change(...kinds)), kinds.join()).toBe(true);
+    expect(canBeDeleted({ ...change('moved'), itemType: 'directory' })).toBe(true);
   });
 
   it('fails for items already deleted, moved where only the disk knows it, or not under version control', () => {
     // `cm remove` refuses a locally moved item's new path, and at its old path leaves the file on disk as private.
     const kept: ChangeKind[][] = [['deleted'], ['moved', 'deleted'], ['locallyMoved'], ['locallyMoved', 'changed'], ['private'], ['ignored'], ['cloaked'], ['hiddenChanged']];
     for (const kinds of kept) expect(canBeDeleted(change(...kinds)), kinds.join()).toBe(false);
+  });
+
+  it('fails for what a pending merge brought, whose delete was never tried', () => {
+    expect(canBeDeleted(change('replaced'))).toBe(false);
+    expect(canBeDeleted({ ...change('changed'), mergeInfo: 'Merge from 2' })).toBe(false);
   });
 });
