@@ -1,0 +1,32 @@
+import type { FindInFilesApi } from '@shared/api/findInFiles';
+import { findInFiles } from '../findInFiles/findInFiles';
+import { currentCaller } from '../ipc/caller';
+import { sendEventsToCaller } from '../ipc/sendEvent';
+import type { ServiceContext } from './ServiceContext';
+
+export function createFindInFilesService({ revisionDownloads, workspaceCopies }: Pick<ServiceContext, 'revisionDownloads' | 'workspaceCopies'>): FindInFilesApi {
+  /** The searches running, by id: stopped by `stop`, or as their window goes. */
+  const searches = new Map<string, AbortController>();
+
+  return {
+    async find(place, request, searchId) {
+      const stop = new AbortController();
+      // The window is named now: what a search sends may come in another call's async context (a shared download).
+      const sendToCaller = sendEventsToCaller();
+      const caller = currentCaller();
+      const stopWithWindow = (): void => stop.abort();
+      caller?.once('destroyed', stopWithWindow);
+      searches.set(searchId, stop);
+      try {
+        return await findInFiles(place, request, { downloads: revisionDownloads, copies: workspaceCopies }, {
+          signal: stop.signal,
+          onFound: (found, progress) => sendToCaller('filesFound', { searchId, found, progress }),
+        });
+      } finally {
+        searches.delete(searchId);
+        caller?.off('destroyed', stopWithWindow);
+      }
+    },
+    stop: async (searchId) => searches.get(searchId)?.abort(),
+  };
+}

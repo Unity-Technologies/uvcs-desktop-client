@@ -10,6 +10,7 @@ import type { CodeReviewsApi } from './codeReviews';
 import type { ContentApi } from './content';
 import type { DiffApi } from './diff';
 import type { ExplorerApi } from './explorer';
+import type { FindInFilesApi } from './findInFiles';
 import type { HistoryApi } from './history';
 import type { IssueTrackersApi } from './issueTrackers';
 import type { LabelsApi } from './labels';
@@ -50,6 +51,7 @@ export interface UvcsApi {
   content: ContentApi;
   diff: DiffApi;
   explorer: ExplorerApi;
+  findInFiles: FindInFilesApi;
   history: HistoryApi;
   issueTrackers: IssueTrackersApi;
   labels: LabelsApi;

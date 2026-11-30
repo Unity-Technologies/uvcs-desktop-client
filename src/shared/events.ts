@@ -1,5 +1,6 @@
 import type { CmRuntimeStatus } from './domain/cmRuntime';
 import type { FoundPath, FoundPathsSource } from './domain/explorer';
+import type { FileMatches, FindInFilesProgress } from './domain/findInFiles';
 import type { UpdateStatus } from './domain/appUpdate';
 import type { OperationProgress } from './domain/operation';
 import type { PageSeed, PageWindowPage } from './domain/pageWindow';
@@ -63,6 +64,8 @@ export interface UvcsEvents {
   operationProgress: OperationProgressEvent;
   /** The best paths a repository's search (`explorer.findRepositoryPaths`) found so far, as they change. */
   repositoryPathsFound: { searchId: string; paths: FoundPath[]; source: FoundPathsSource };
+  /** The files a search of a diff's text (`findInFiles.find`) matched in its last batch, and how far it went. */
+  filesFound: { searchId: string; found: FileMatches[]; progress: FindInFilesProgress };
   /** A tracker was signed in to or out of, a credential stopped working, or a repository's tracker changed. */
   issueTrackersChanged: IssueTrackerSetup;
   /** A server came to need a sign-in, or was signed in again: every server that needs one now (`ServerSessions`). */
