@@ -146,6 +146,6 @@ export function fileMenu(workspacePath: string, items: TreeItem[], pendingChange
       menuAction('undo', () => void undoChanges(workspacePath, undoable), {
         label: undoable.length === 1 ? 'Undo changes…' : `Undo ${undoable.length} changes…`,
       }),
-    !hasRoot && menuAction('delete', () => void deleteItems(workspacePath, items), { shortcut: keys.delete }),
+    !hasRoot && menuAction('delete', () => void deleteItems(workspacePath, items, pendingChanges), { shortcut: keys.delete }),
   ]);
 }

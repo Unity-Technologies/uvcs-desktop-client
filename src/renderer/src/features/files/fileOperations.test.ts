@@ -10,7 +10,7 @@ import { queryClient } from '../../app/queryClient';
 import { answerConfirms, answerPrompts, askedDialogs } from '../../testing/fakeDialogs';
 import { shownToasts, watchRefreshes } from '../../testing/operationOutcome';
 import { directoryListingKey } from './directoryListing';
-import { addItems, checkoutItems, createItem, deleteItems, renameItem, targetDirectoryFor } from './fileOperations';
+import { addItems, checkoutItems, createItem, deleteItems, deleteQuestion, renameItem, targetDirectoryFor } from './fileOperations';
 import { useFilesViewStore } from './filesViewStore';
 import { PendingChangesIndex } from './itemStatus';
 
@@ -75,13 +75,26 @@ describe('deleting items', () => {
 
     it('is deleted at its old name, then sent to the trash from its new one', async () => {
       await deleteItems(ws, [item('src/Gun.cs', { isPrivate: true }), item('src/a.ts')], renamed);
-      expect(askedDialogs().map((dialog) => [dialog.title, dialog.message])).toEqual([
-        ['Delete 2 items?', 'They are removed from disk and marked as deleted. Undo the change before checking in to get them back. Gun.cs goes to the trash.'],
-      ]);
+      expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Delete 2 items?']);
       expect(fakeApi.calls()).toEqual([
         { method: 'pendingChanges.remove', args: [ws, ['src/a.ts', 'src/Weapon.cs']] },
         { method: 'system.moveToTrash', args: [['/ws/src/Gun.cs']] },
       ]);
+    });
+
+    it('is said to go to the trash', () => {
+      const gun = item('src/Gun.cs', { isPrivate: true });
+      const intro = 'They are removed from disk and marked as deleted. Undo the change before checking in to get them back.';
+      expect(deleteQuestion([item('src/a.ts')], []).message).toBe(intro);
+      expect(deleteQuestion([item('src/a.ts'), gun], [gun]).message).toBe(`${intro} Gun.cs goes to the trash.`);
+      expect(deleteQuestion([gun, item('src/Map.cs', { isPrivate: true })], [gun, item('src/Map.cs', { isPrivate: true })]).message).toBe(
+        `${intro} The files renamed outside the app go to the trash.`,
+      );
+    });
+
+    it('is deleted once when both its names are selected', async () => {
+      await deleteItems(ws, [item('src/Weapon.cs'), item('src/Gun.cs', { isPrivate: true })], renamed);
+      expect(fakeApi.argsOf('pendingChanges.remove')).toEqual([[ws, ['src/Weapon.cs']]]);
     });
 
     it('stays on disk when the delete fails', async () => {

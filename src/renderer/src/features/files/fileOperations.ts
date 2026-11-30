@@ -8,6 +8,9 @@ import { fileNameOf } from '../../lib/text';
 import { confirm } from '../../ui/dialog/confirm';
 import { prompt } from '../../ui/dialog/prompt';
 import { absolutePath, deletePrivateFiles } from '../pendingChanges/pendingChangeOperations';
+import type { PendingChange } from '@shared/domain/pendingChanges';
+import { TRASH_NAME } from '../../lib/platform';
+import type { PendingChangesIndex } from './itemStatus';
 import { listedItems } from './directoryListing';
 import { useFilesViewStore } from './filesViewStore';
 import { parentOf } from '../../lib/paths';
@@ -36,22 +39,43 @@ export function checkoutItems(workspacePath: string, items: TreeItem[]): Promise
   );
 }
 
-/** Deletes controlled items from version control (`cm remove`) and moves private ones to the trash. */
-export async function deleteItems(workspacePath: string, items: TreeItem[]): Promise<void> {
-  const privateItems = items.filter((item) => item.isPrivate);
+/**
+ * Deletes controlled items from version control (`cm remove`) and moves private ones to the trash. `cm` lists a file
+ * renamed outside the app as private at its new name, and refuses to remove it there: it is removed at its old name,
+ * which leaves it private, then sent to the trash.
+ */
+export async function deleteItems(workspacePath: string, items: TreeItem[], pendingChanges: PendingChangesIndex): Promise<void> {
+  const renamed = items.flatMap((item) => {
+    const oldPath = item.isPrivate ? movedOnDiskFrom(pendingChanges.changeAt(item.path)) : undefined;
+    return oldPath === undefined ? [] : [{ item, oldPath }];
+  });
+  const privateItems = items.filter((item) => item.isPrivate && !renamed.some((file) => file.item === item));
   const controlled = items.filter((item) => !item.isPrivate);
   if (privateItems.length > 0) await deletePrivateFiles(workspacePath, privateItems);
-  if (controlled.length === 0) return;
+  const asked = [...controlled, ...renamed.map((file) => file.item)];
+  if (asked.length === 0) return;
 
-  const confirmed = await confirm({
-    title: controlled.length === 1 ? `Delete ${controlled[0]!.name}?` : `Delete ${controlled.length} items?`,
-    message: 'They are removed from disk and marked as deleted. Undo the change before checking in to get them back.',
-    confirmLabel: 'Delete',
-    danger: true,
-  });
+  const confirmed = await confirm({ ...deleteQuestion(asked, renamed.map((file) => file.item)), confirmLabel: 'Delete', danger: true });
   if (!confirmed) return;
 
-  await runAction(workspacePlace(workspacePath), "Couldn't delete the items", () => api.pendingChanges.remove(workspacePath, controlled.map((item) => item.path)), isAffectedByPendingChangeEdit);
+  await runAction(workspacePlace(workspacePath), "Couldn't delete the items", async () => {
+    await api.pendingChanges.remove(workspacePath, [...new Set([...controlled.map((item) => item.path), ...renamed.map((file) => file.oldPath)])]);
+    if (renamed.length > 0) await api.system.moveToTrash(renamed.map((file) => absolutePath(workspacePath, file.item.path)));
+  }, isAffectedByPendingChangeEdit);
+}
+
+function movedOnDiskFrom(change: PendingChange | undefined): string | undefined {
+  return change?.kinds.includes('locallyMoved') ? change.oldPath : undefined;
+}
+
+/** What Delete asks about the controlled items, `renamed` (files renamed outside the app) among them. */
+export function deleteQuestion(items: TreeItem[], renamed: TreeItem[]): { title: string; message: string } {
+  const toTrash =
+    renamed.length === 0 ? '' : renamed.length === 1 ? ` ${renamed[0]!.name} goes to the ${TRASH_NAME}.` : ` The files renamed outside the app go to the ${TRASH_NAME}.`;
+  return {
+    title: items.length === 1 ? `Delete ${items[0]!.name}?` : `Delete ${items.length} items?`,
+    message: `They are removed from disk and marked as deleted. Undo the change before checking in to get them back.${toTrash}`,
+  };
 }
 
 export async function renameItem(workspacePath: string, item: TreeItem): Promise<void> {
