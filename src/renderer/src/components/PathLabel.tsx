@@ -12,7 +12,6 @@ interface PathLabelProps {
   nameOnly?: boolean;
   /** Previous path of a moved item: its tooltip shows the move, both paths whole. */
   oldPath?: string;
-  strikethrough?: boolean;
   /**
    * Fuzzy-matched positions in `path` to highlight; otherwise the words of the surrounding `HighlightQuery` are, found in
    * the whole path (the name alone with `nameOnly`) before it's cut to fit, so a cut path marks what made it match.
@@ -41,7 +40,7 @@ interface PathLabelProps {
  * stays whole. The cut is measured rather than left to CSS `text-overflow`, which would cut the name first; a name too
  * long on its own is cut from its middle (`fitPath`, `trimFolderToFit`).
  */
-export function PathLabel({ path, nameOnly, oldPath, strikethrough, matches, moveMarks, fitContent, maxWidth, tooltip = true }: PathLabelProps) {
+export function PathLabel({ path, nameOnly, oldPath, matches, moveMarks, fitContent, maxWidth, tooltip = true }: PathLabelProps) {
   const nameStart = path.lastIndexOf('/') + 1;
   const name = path.slice(nameStart);
   const directory = nameOnly ? '' : path.slice(0, nameStart);
@@ -92,7 +91,7 @@ export function PathLabel({ path, nameOnly, oldPath, strikethrough, matches, mov
           <Highlight text={shown.folder} positions={positionsInTrimmed(directory, shown.folder, positions.filter((position) => position < nameStart))} tint={tint} />
         </span>
       )}
-      <span className={styles.name} data-strikethrough={strikethrough}>
+      <span className={styles.name}>
         <Highlight text={shown.name} positions={positionsInTrimmed(name, shown.name, nameMatches)} tint={tint} />
       </span>
     </span>

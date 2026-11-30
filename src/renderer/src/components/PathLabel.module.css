@@ -26,8 +26,3 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
-.name[data-strikethrough='true'] {
-  text-decoration: line-through;
-  color: var(--text-secondary);
-}
