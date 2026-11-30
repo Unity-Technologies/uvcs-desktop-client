@@ -92,6 +92,20 @@ describe('findInFiles', () => {
     expect(askedWhenSent).toEqual([READS_PER_BATCH * 2, READS_PER_BATCH * 3, READS_PER_BATCH * 3]);
   });
 
+  it("keeps a file's two versions in one batch, to tell its lines in both once", async () => {
+    // Half a batch and one file more: the last file's versions would straddle two batches.
+    const files = READS_PER_BATCH / 2 + 1;
+    const entries = Array.from({ length: files }, (_, i) => changed(`f${i}.cs`, 1000 + i, 2000 + i));
+    const texts = Object.fromEntries(entries.flatMap((_, i) => [[1000 + i, 'speed'], [2000 + i, 'speed']]));
+    const { fake } = readers(texts);
+    const { sent, onFound } = collect();
+
+    await findInFiles(WORKSPACE, request(entries), fake, { signal: new AbortController().signal, onFound });
+
+    expect(sent.map(({ found }) => found.length)).toEqual([files - 1, 1]);
+    expect(sent.flatMap(({ found }) => found.flatMap(({ lines }) => lines.map(({ side }) => side)))).toEqual(Array(files).fill('after'));
+  });
+
   it('stops at once when stopped: nothing more sent, no other batch asked', async () => {
     const entries = Array.from({ length: READS_PER_BATCH * 4 }, (_, i) => ({ ...changed(`f${i}.cs`, -1, i + 1), status: 'added' as const }));
     const { fake, read } = readers(Object.fromEntries(entries.map((_, i) => [i + 1, 'speed'])));
