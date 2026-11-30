@@ -35,7 +35,7 @@
   color: var(--text-tertiary);
 }
 
-/* A deleted item: quieter text and a thin line in the theme's `--strikethrough-line`, the same as `PathLabel`'s. */
+/* A deleted item: quieter text and a thin line in the theme's `--strikethrough-line` (its folder part too). */
 .label[data-deleted] {
   color: var(--text-secondary);
   text-decoration: line-through 1px var(--strikethrough-line);

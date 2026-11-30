@@ -285,7 +285,7 @@
   --text-tertiary: #687280;
   /* The editor's caret: a gray softer than the text on light, as bright as the text on dark, as code editors draw it. */
   --editor-caret: var(--text-secondary);
-  /* The line through a deleted item's name (`ItemRow`, `PathLabel`): its text's own color, half see-through on light,
+  /* The line through a deleted item's name (`ItemRow`): its text's own color, half see-through on light,
      where a full line is as dark as the letters and hard to read through; solid on dark, where a softer one vanishes. */
   --strikethrough-line: color-mix(in srgb, currentColor 55%, transparent);
   --text-inverse: #ffffff;
