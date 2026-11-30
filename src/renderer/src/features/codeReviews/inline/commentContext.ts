@@ -204,6 +204,15 @@ export function pillContextView(thread: Pick<ReviewThread, 'state'>): ContextVie
 }
 
 /**
+ * Which view a step through the settled threads opens a thread on (`threadId`): the one its own pill opens
+ * (`pillContextView`); what was done since while the threads are still being read.
+ */
+export function stepContextView(threads: readonly ReviewThread[] | undefined, threadId: number): ContextView {
+  const thread = threads?.find((candidate) => candidate.root.id === threadId);
+  return thread ? pillContextView(thread) : 'since';
+}
+
+/**
  * The changeset that settled a thread, which "How it was applied" compares the commented version with: the one that
  * applied a change request, or the one an answer names ("Fixed in cs:281301"); none for any other thread.
  */

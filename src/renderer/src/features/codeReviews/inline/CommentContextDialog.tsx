@@ -25,7 +25,7 @@ import { useReviewThreads } from '../conversation/useReviewThreads';
 import { SHOWN_BY_THE_PAGE } from '../conversation/useReviewConversation';
 import { appliedFilesDescription, appliedFilesHeading, appliedFilesOf, contextBodyOf, type AppliedFiles } from './appliedFiles';
 import { AppliedChangesetFiles } from './AppliedChangesetFiles';
-import { settlingChangeset, contextDescription, contextTitle, liveThreadOf, type ContextView, type OnScreen } from './commentContext';
+import { settlingChangeset, stepContextView, contextDescription, contextTitle, liveThreadOf, type ContextView, type OnScreen } from './commentContext';
 import { contextFooterAction, contextStepsOf, showInChangesPage, type ContextSteps } from './contextSteps';
 import type { StepGroup } from '../rounds/reviewRounds';
 import { showInConversation } from './reviewComments';
@@ -102,12 +102,12 @@ function ThreadInContext(props: DialogProps) {
   const [view, setView] = useState<ContextView>(startsOn);
   // Listing the changeset's files, whether the commented one is selected: its diff alone has the comment's two views.
   const [commentedSelected, setCommentedSelected] = useState(true);
+  const threads = useReviewThreads(review, SHOWN_BY_THE_PAGE);
   const stepTo = (next: number): void => {
     setShown({ threadId: next, onScreen: null });
-    setView('since');
+    setView(stepContextView(threads, next));
     setCommentedSelected(true);
   };
-  const threads = useReviewThreads(review, SHOWN_BY_THE_PAGE);
   const live = liveThreadOf(threads, threadId);
   const appliedIn = live.kind === 'thread' ? settlingChangeset(live.thread) : undefined;
   // The changeset that applied it: the diff "How it was applied" reads anyway (one query), and its files.
