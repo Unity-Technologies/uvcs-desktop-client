@@ -1,5 +1,6 @@
 import { branchLabel } from '../../../lib/branchLabels';
-import { longerPresets, sinceDateFor, type SincePreset } from '../../../lib/sincePresets';
+import { isPickedDays, type DateRange, type PickedDays } from '../../../lib/dateRange';
+import { longerPresets, sinceDateFor } from '../../../lib/sincePresets';
 import type { GraphLayout } from './layoutGraph';
 
 /**
@@ -29,12 +30,12 @@ export function resolveReveal(target: RevealTarget, layout: GraphLayout): Reveal
 export interface RevealLimits {
   /** A focus, "only related to mine", "hide merged", unchecked branches or an author. */
   filtersActive: boolean;
-  dateRange: SincePreset;
+  dateRange: DateRange;
   showHiddenBranches: boolean;
 }
 
 /** One step towards showing a target the graph hides, from the least to the most disruptive. */
-export type RevealRelaxation = { kind: 'clearFilters' } | { kind: 'widenDates'; dateRange: SincePreset } | { kind: 'showHidden' };
+export type RevealRelaxation = { kind: 'clearFilters' } | { kind: 'widenDates'; dateRange: DateRange } | { kind: 'showHidden' };
 
 /** The next thing to relax while a target is not in the graph; null once nothing is left to relax. */
 export function nextRelaxation(limits: RevealLimits, targetDate: string | undefined, now = new Date()): RevealRelaxation | null {
@@ -65,9 +66,18 @@ export function describeRevealTarget(target: RevealTarget): string {
   }
 }
 
-/** The shortest range longer than `current` that reaches back to `date`; all history when the date is unknown. */
-function rangeIncluding(date: string | undefined, current: SincePreset, now: Date): SincePreset {
+/** The smallest widening of `current` that reaches `date`; all history when the date is unknown. */
+function rangeIncluding(date: string | undefined, current: DateRange, now: Date): DateRange {
   if (!date) return 'anyTime';
   const day = date.slice(0, 10);
+  if (isPickedDays(current)) return pickedDaysIncluding(day, current);
   return longerPresets(current).find((preset) => (sinceDateFor(preset, now) ?? '') <= day) ?? 'anyTime';
+}
+
+/** The picked days stretched to `day`, so the range stays the user's; all history when `day` is in them already. */
+function pickedDaysIncluding(day: string, current: PickedDays): DateRange {
+  const from = day < current.from ? day : current.from;
+  const to = current.to && day > current.to ? day : current.to;
+  if (from === current.from && to === current.to) return 'anyTime';
+  return to ? { from, to } : { from };
 }

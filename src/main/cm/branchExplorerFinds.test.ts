@@ -22,6 +22,15 @@ describe('branchExplorerFinds', () => {
     expect(finds.labels[2]).toBe(finds.merges[2]);
   });
 
+  it('ends changesets, merges and labels at the until date, but reads every branch', () => {
+    const finds = branchExplorerFinds({ sinceDate: '2026-07-01', untilDate: '2026-07-31', includeHidden: false });
+    const bounded = /^where date >= '2026-07-01T.*' and date < '2026-08-01T.*'$/;
+    expect(finds.changesets[2]).toMatch(bounded);
+    expect(finds.merges[2]).toMatch(bounded);
+    expect(finds.labels[2]).toMatch(bounded);
+    expect(finds.branches[2]).toMatch(/^--format=/);
+  });
+
   it('names the repository last on every find when no workspace tells cm which', () => {
     const finds = branchExplorerFinds({ sinceDate: '2026-07-01', includeHidden: false }, 'game@local');
     expect(finds.branches[2]).toBe("on repository 'game@local'");
