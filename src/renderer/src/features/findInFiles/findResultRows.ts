@@ -1,0 +1,88 @@
+import type { DiffEntry } from '@shared/domain/diff';
+import type { FileMatches, LineMatch } from '@shared/domain/findInFiles';
+import type { FocusedLines } from '../../app/navigation/pages';
+
+/** A row of Find in files' results: a file, as the diff's list shows it, or one of its lines under it. */
+export type FindResultRow =
+  | { kind: 'file'; key: string; path: string; entry: DiffEntry | undefined; count: number; folded: boolean }
+  | { kind: 'line'; key: string; path: string; match: LineMatch; marker: LineMarker };
+
+/** How a line is marked, as the diff marks it: removed (only in the version before), added (only after), or neither. */
+export type LineMarker = 'removed' | 'added' | null;
+
+/**
+ * The results' rows: each file, in the order found, its lines under it unless folded. A file's row names its diff
+ * entry (its status, its icon), found by its path.
+ */
+export function findResultRows(files: readonly FileMatches[], folded: ReadonlySet<string>, entryOf: (path: string) => DiffEntry | undefined): FindResultRow[] {
+  return files.flatMap((file) => {
+    const isFolded = folded.has(file.path);
+    const header: FindResultRow = { kind: 'file', key: fileKey(file.path), path: file.path, entry: entryOf(file.path), count: file.lines.length, folded: isFolded };
+    if (isFolded) return [header];
+    return [header, ...file.lines.map((match): FindResultRow => ({ kind: 'line', key: lineKey(file.path, match), path: file.path, match, marker: lineMarker(match) }))];
+  });
+}
+
+function fileKey(path: string): string {
+  return `file\0${path}`;
+}
+
+function lineKey(path: string, { side, line }: LineMatch): string {
+  return `line\0${path}\0${side}\0${line}`;
+}
+
+/** The diff's mark for a line only in one version; none for one in both, or when one version was searched. */
+export function lineMarker({ side, only }: LineMatch): LineMarker {
+  if (!only) return null;
+  return side === 'before' ? 'removed' : 'added';
+}
+
+/** What a marked line's marker says, in its tooltip. */
+export const MARKER_TIPS: Record<Exclude<LineMarker, null>, string> = {
+  removed: 'Removed by this change',
+  added: 'Added by this change',
+};
+
+/** The lines a result opens the diff on: its line, on its version's side. */
+export function focusedLinesOf({ side, line }: LineMatch): FocusedLines {
+  return { side: side === 'before' ? 'old' : 'new', first: line, last: line };
+}
+
+/** What a key does on a row: the file's lines fold or unfold (← →), or the selection moves to the file's row (← on a line). */
+export type ResultKeyAction = { kind: 'fold'; path: string; folded: boolean } | { kind: 'select'; key: string } | null;
+
+/** ← folds a file and goes from a line up to its file; → unfolds a file. Every other key is the list's. */
+export function resultKeyAction(row: FindResultRow, key: string): ResultKeyAction {
+  if (key === 'ArrowLeft') return row.kind === 'line' ? { kind: 'select', key: fileKey(row.path) } : row.folded ? null : { kind: 'fold', path: row.path, folded: true };
+  if (key === 'ArrowRight' && row.kind === 'file' && row.folded) return { kind: 'fold', path: row.path, folded: false };
+  return null;
+}
+
+/** A piece of a line's text, matched or not. */
+export interface TextPart {
+  text: string;
+  matched: boolean;
+}
+
+/** How many characters a row keeps before its first match, cutting the rest: a narrow column shows the match. */
+export const LEAD_BEFORE_MATCH = 24;
+
+/**
+ * A line's text in pieces, its matches apart, as a row shows it: starting at most `LEAD_BEFORE_MATCH` characters
+ * before its first match (an ellipsis where it was cut, or where the main process cut it), ending where the line was
+ * cut with one too.
+ */
+export function lineParts({ text, ranges, cutBefore, cutAfter }: Pick<LineMatch, 'text' | 'ranges' | 'cutBefore' | 'cutAfter'>): TextPart[] {
+  const start = Math.max(0, (ranges[0]?.start ?? 0) - LEAD_BEFORE_MATCH);
+  const parts: TextPart[] = [];
+  let at = start;
+  for (const range of ranges) {
+    if (range.start > at) parts.push({ text: text.slice(at, range.start), matched: false });
+    parts.push({ text: text.slice(Math.max(range.start, at), range.end), matched: true });
+    at = Math.max(at, range.end);
+  }
+  if (at < text.length) parts.push({ text: text.slice(at), matched: false });
+  if (start > 0 || cutBefore) parts.unshift({ text: '…', matched: false });
+  if (cutAfter) parts.push({ text: '…', matched: false });
+  return parts;
+}
