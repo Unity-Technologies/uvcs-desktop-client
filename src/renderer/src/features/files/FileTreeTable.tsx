@@ -9,8 +9,12 @@ import { alternativeKeys } from '../../lib/shortcutRegistry';
 import { isPlainKey, matchesShortcut } from '../../lib/shortcuts';
 import { treeArrowMove } from '../../lib/treeArrowMove';
 import type { Column, HeaderlessColumn } from '../../ui/table/column';
-import { dateFilter, nameFilter } from '../../ui/table/columnFilterKinds';
+import { cellText } from '../../ui/table/cellText';
+import { dateFilter, nameFilter, sizeFilter, textFilter, userFilter } from '../../ui/table/columnFilterKinds';
 import type { ColumnFilterTree } from '../../ui/table/columnFilters';
+import { UserLabel } from '../../ui/Avatar';
+import { formatSize } from '../../lib/formatDate';
+import { itemBranch, itemChangeset, itemCreator, itemDate, itemSize, itemStatusWords, itemTypeName } from './fileColumns';
 import { DataTable } from '../../ui/table/DataTable';
 import { TableSkeleton } from '../../ui/table/TableSkeleton';
 import { fileTreeArrowRows, indentOf, type FileTreeRow } from './fileTreeRows';
@@ -26,13 +30,20 @@ import { isWorkspaceRoot } from './workspaceRoot';
 import styles from './FileTreeTable.module.css';
 import { iconTypeOf } from './xlinkItem';
 
-/** Below this width the tree shows names only: a deep path's name needs the room more than its date. */
-const MODIFIED_COLUMN_MIN_WIDTH = 420;
-
-// Where each column sits, shared with the skeleton, so the tree keeps its header and widths as it loads.
+/**
+ * Where each column sits, shared with the skeleton, so the tree keeps its header and widths as it loads. Below each
+ * width the column gives its room to the name, the least needed first: a deep path's name needs the room more than its
+ * date, and the tree is narrow beside a diff. Hiding the details shows them all.
+ */
 const NAME_COLUMN = { id: 'name', header: 'Name' } as const;
-const DATE_COLUMN = { id: 'date', header: 'Modified', width: 112, secondary: true, hideBelow: MODIFIED_COLUMN_MIN_WIDTH } as const;
-const SKELETON_COLUMNS: HeaderlessColumn<FileTreeRow>[] = [NAME_COLUMN, DATE_COLUMN].map((column) => ({ ...column, render: () => null }));
+const STATUS_COLUMN = { id: 'status', header: 'Status', width: 110, secondary: true, hideBelow: 720 } as const;
+const DATE_COLUMN = { id: 'date', header: 'Modified', width: 112, secondary: true, hideBelow: 420 } as const;
+const SIZE_COLUMN = { id: 'size', header: 'Size', width: 80, align: 'end', secondary: true, hideBelow: 520 } as const;
+const TYPE_COLUMN = { id: 'type', header: 'Type', width: 120, secondary: true, hideBelow: 620 } as const;
+const CHANGESET_COLUMN = { id: 'changeset', header: 'Changeset', width: 96, secondary: true, hideBelow: 820 } as const;
+const BRANCH_COLUMN = { id: 'branch', header: 'Branch', width: 150, secondary: true, hideBelow: 960 } as const;
+const CREATOR_COLUMN = { id: 'owner', header: 'Created by', width: 150, hideBelow: 1100 } as const;
+const SKELETON_COLUMNS: HeaderlessColumn<FileTreeRow>[] = [NAME_COLUMN].map((column) => ({ ...column, render: () => null }));
 
 /** Folders not unfolded, or still being listed, may hold what the column filters look for: they stay. */
 const FILTER_TREE: ColumnFilterTree<FileTreeRow> = {
@@ -70,7 +81,10 @@ interface FileTreeTableProps {
   onGoToFile?: () => void;
 }
 
-/** A virtualized, lazily expanded file tree: each item's icon, badge and name, and when it last changed. */
+/**
+ * A virtualized, lazily expanded file tree: each item's icon, badge and name, then its status, when it last changed, its
+ * size and type, and the changeset, branch and person of its revision, each column filtered from its title.
+ */
 export function FileTreeTable({
   rows,
   selection,
@@ -85,7 +99,7 @@ export function FileTreeTable({
   isCut,
   onGoToFile,
 }: FileTreeTableProps) {
-  // Name and when it last changed: the rest (size, changeset, author, comment) is the selected item's, on its pane.
+  const status = (row: FileTreeRow): ItemStatus | null => statusOf?.(row.item) ?? null;
   const columns: Column<FileTreeRow>[] = [
     {
       ...NAME_COLUMN,
@@ -101,12 +115,52 @@ export function FileTreeTable({
         />
       ),
     },
+    // A repository's tree has nothing pending: no status to show.
+    ...(statusOf
+      ? [
+          {
+            ...STATUS_COLUMN,
+            filter: { valueOf: (row: FileTreeRow) => itemStatusWords(row.item, status(row)) },
+            render: (row: FileTreeRow) => status(row) && cellText(itemStatusWords(row.item, status(row))),
+          },
+        ]
+      : []),
     {
       ...DATE_COLUMN,
-      filter: dateFilter((row) => statusOf?.(row.item)?.onDisk?.date || row.item.date),
+      filter: dateFilter((row) => itemDate(row.item, status(row))),
       render: (row) => {
-        const date = statusOf?.(row.item)?.onDisk?.date || row.item.date;
+        const date = itemDate(row.item, status(row));
         return date && <RelativeTime date={date} />;
+      },
+    },
+    {
+      ...SIZE_COLUMN,
+      filter: sizeFilter((row) => itemSize(row.item, status(row))),
+      render: (row) => {
+        const size = itemSize(row.item, status(row));
+        return size !== null && cellText(formatSize(size));
+      },
+    },
+    { ...TYPE_COLUMN, filter: textFilter((row) => itemTypeName(row.item)), render: (row) => cellText(itemTypeName(row.item)) },
+    {
+      ...CHANGESET_COLUMN,
+      filter: textFilter((row) => itemChangeset(row.item)),
+      render: (row) => <span className="mono">{itemChangeset(row.item)}</span>,
+    },
+    {
+      ...BRANCH_COLUMN,
+      filter: textFilter((row) => itemBranch(row.item)),
+      render: (row) => {
+        const branch = itemBranch(row.item);
+        return branch && <PathLabel path={branch} />;
+      },
+    },
+    {
+      ...CREATOR_COLUMN,
+      filter: userFilter((row) => itemCreator(row.item)),
+      render: (row) => {
+        const creator = itemCreator(row.item);
+        return creator && <UserLabel user={creator} />;
       },
     },
   ];
