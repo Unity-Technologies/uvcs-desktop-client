@@ -13,7 +13,7 @@ export function branchExplorerFinds(
   repository?: string,
 ): Record<'branches' | 'hiddenBranches' | 'changesets' | 'merges' | 'labels', string[]> {
   const find = (object: string, where: string, format: string): string[] => findCommand(object, where, `--format=${format}`, repository);
-  const range = { sinceDate: query.sinceDate };
+  const range = { sinceDate: query.sinceDate, untilDate: query.untilDate };
   const inRange = whereClause(range);
   return {
     branches: find('branch', '', BRANCH_FORMAT),
