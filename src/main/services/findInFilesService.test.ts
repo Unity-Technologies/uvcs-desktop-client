@@ -146,6 +146,16 @@ describe("Find in files' downloads, kept while their page is open", () => {
     expect(catsOf(fake)).toHaveLength(2);
   });
 
+  it('keeps nothing read for a page after it closed: a batch asked before, landing after', async () => {
+    const { workspace, sessions, service, windowDownloads } = await setUp();
+    await windowDownloads.release('diff');
+
+    const late = await service.find(workspacePlace(workspace), REQUEST, 'search-1', 'diff');
+
+    expect(late.progress).toMatchObject({ searched: 4, lines: 4 });
+    expect(await downloadedFiles(sessions)).toEqual([]);
+  });
+
   it("keeps a revision two pages read until both close: one closing never deletes the other's", async () => {
     const { workspace, fake, sessions, service, windowDownloads } = await setUp();
     await service.find(workspacePlace(workspace), REQUEST, 'search-1', 'changeset diff');

@@ -340,6 +340,16 @@ describe("a model's downloads, kept while the page showing it is open", () => {
     expect(await files()).toEqual([]);
   });
 
+  it('keeps no texture a page asked for after it closed: a load queued before, landing after', async () => {
+    const { workspace, unityAssets, windowDownloads, files } = await setUpDownloads();
+    await windowDownloads.release('changeset 12');
+
+    await unityAssets.download(workspace, [texture(5)], 'changeset 12');
+    await unityAssets.read(workspace, texture(7), 'changeset 12');
+
+    expect(await files()).toEqual([]);
+  });
+
   it("downloads a model's files again once its page is opened again", async () => {
     const { workspace, fake, unityAssets, windowDownloads } = await setUpDownloads();
     await unityAssets.read(workspace, texture(5), 'changeset 12');
