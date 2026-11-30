@@ -36,6 +36,8 @@ export function pendingChangesSearch(
   fileTypes: readonly string[],
   readers: PendingChangesSearchReaders,
   holder: WindowHolder,
+  /** Asked by a pause in typing: what `cm ls` failed to list before isn't asked again. */
+  onPause = false,
 ): VersionsSearch<PendingSearchedVersion> {
   const workspacePath = workspaceOf(place, 'Searching the pending changes');
   const plan = pendingChangesSearchPlan(changes, fileTypes);
@@ -60,9 +62,10 @@ export function pendingChangesSearch(
     prepare: async () => {
       const treePaths = plan.flatMap(({ read }) => (read.kind === 'loaded' ? [read.treePath] : []));
       const removedPaths = plan.flatMap(({ path, read }) => (read.kind === 'removed' ? [path] : []));
-      [loaded, removed] = await Promise.all([readers.copies.loadedRevisions(workspacePath, treePaths), readers.removed.revisionsAt(workspacePath, removedPaths)]);
+      [loaded, removed] = await Promise.all([readers.copies.loadedRevisions(workspacePath, treePaths, { retryFailed: !onPause }), readers.removed.revisionsAt(workspacePath, removedPaths)]);
     },
     readBatch: (batch) => batch.map(readOne),
+    isDownloaded: ({ read }) => read.kind !== 'disk',
   };
 }
 

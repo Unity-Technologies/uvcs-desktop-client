@@ -19,6 +19,11 @@ export interface FindInFilesRequest {
   /** The file types looked in, as the person typed them (`.cs, html`); empty for every file. */
   fileTypes: string;
   files: FindInFilesScope;
+  /**
+   * Asked by a pause in typing, not on purpose (Enter, an option): what the workspace failed to tell before (a change
+   * `cm ls` can't list) isn't asked again (`WorkspaceCopies.loadedRevisions`' `retryFailed`).
+   */
+  onPause?: true;
 }
 
 /**
@@ -84,6 +89,17 @@ export interface FindInFilesOutcome {
   stopped: boolean;
   /** It stopped at `MAX_FOUND_LINES`: there are more matches than it shows. */
   capped: boolean;
+  /**
+   * The revisions it downloaded fit in what the session keeps of downloads (`MAX_KEPT_BYTES`), so a search again reads
+   * them with no command. Past it, each search again would download what the cap let go: such files are searched on
+   * Enter only, never as one types. What the workspace's disk served counts for nothing.
+   */
+  fitsInDownloads: boolean;
+  /**
+   * Why it ended before the end, when it wasn't stopped or capped: a file whose matching took past its time
+   * (`tooSlow`: a pattern that slow is slow on every file), or the matcher failing (`matcherFailed`).
+   */
+  endedBy?: 'tooSlow' | 'matcherFailed';
 }
 
 /** The most lines a search keeps: past them, it stops and says there are more. */

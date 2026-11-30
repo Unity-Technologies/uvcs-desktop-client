@@ -10,7 +10,8 @@ export function createFindInFilesService({
   revisionDownloads,
   workspaceCopies,
   windowDownloads,
-}: Pick<ServiceContext, 'cm' | 'revisionDownloads' | 'workspaceCopies' | 'windowDownloads'>): FindInFilesApi {
+  lineMatcher,
+}: Pick<ServiceContext, 'cm' | 'revisionDownloads' | 'workspaceCopies' | 'windowDownloads' | 'lineMatcher'>): FindInFilesApi {
   const removed = new RemovedRevisions(cm, (workspacePath) => workspaceCopies.generationOf(workspacePath));
   const readers = { downloads: revisionDownloads, copies: workspaceCopies, removed };
   /** The searches running, by id: stopped by `stop`, or as their window goes. */
@@ -28,6 +29,8 @@ export function createFindInFilesService({
       try {
         return await findInFiles(place, request, readers, {
           holder: windowDownloads.holderOf(scope),
+          matcher: lineMatcher,
+          maxKeptBytes: revisionDownloads.maxKeptBytes,
           signal: stop.signal,
           onFound: (found, progress) => sendToCaller('filesFound', { searchId, found, progress }),
         });

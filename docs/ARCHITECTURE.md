@@ -19,7 +19,7 @@ where.
 | ------------------------------- | ------------------------------------------------------------------------------- |
 | `architecture/running-cm.md`    | A `cm` call: how `CmClient` routes it (`query()`, `execute()`, the pooled shells), and the server budget in full: batches, what runs idle and on focus, selection, refresh scopes, reuse, revisions read from the disk, queries, the guards |
 | `architecture/cm-output.md`     | Reading a command's output or building its arguments: records, lists read as they arrive, where XML remains, `cm status`, Windows' code pages, macOS' NFD, what a check-in takes; xlinks; Unity organizations |
-| `architecture/main-process.md`  | Errors, the log file, operation progress, windows (opening, closing, quitting, folder drops, new workspaces), start-up |
+| `architecture/main-process.md`  | Errors, the log file, worker threads, operation progress, windows (opening, closing, quitting, folder drops, new workspaces), start-up |
 | `architecture/renderer.md`      | The renderer's conventions: one layout from the first frame, effects, data, refresh, mutations, the top bar, navigation, actions, prefixes, menus, keyboard, per-OS helpers, focus, dialogs, the command log, styling |
 | `architecture/lists.md`         | Any list: filters, list and details, hiding the details, splitters, big lists, long names, item rows, lists of changed files, file icons |
 
@@ -264,6 +264,14 @@ the window as the API call's rejection and show as error toasts (`runOperation`,
 `ErrorDialog`; an error nothing caught is logged and shown as a toast, from main (`handleUnexpectedErrors`) or the
 window (`reportUnexpectedErrors`), and the app keeps running; a render error shows `WindowErrorScreen`. Details:
 architecture/main-process.md "Errors".
+
+## Work that can't be interrupted runs in a worker
+
+CPU work on what a person typed that JavaScript can't interrupt (a regular expression over many files) runs in a
+`node:worker_threads` worker, never on the main process, where it would hold every window's commands and Stop
+couldn't end it: ending the work ends the worker. The worker is bundled on its own (electron-vite's `?modulePath`) and
+runs from inside `app.asar`. Main keeps every `cm` call and every read. Details: architecture/main-process.md "Worker
+threads".
 
 ## The log file
 

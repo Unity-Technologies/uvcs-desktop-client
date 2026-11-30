@@ -22,6 +22,7 @@ import type { RepositoryPathSearch } from '../files/RepositoryPathSearch';
 import type { RepositoryTrees } from '../unity/RepositoryTrees';
 import type { RevisionDownloads } from '../unity/RevisionDownloads';
 import type { WindowDownloads } from './WindowDownloads';
+import type { LineMatcher } from '../findInFiles/LineMatcher';
 import type { WorkspaceWatchers } from '../watch/WorkspaceWatchers';
 import type { HandedOverDiffs } from '../window/HandedOverDiffs';
 import type { WorkspaceWindows } from '../window/WorkspaceWindows';
@@ -52,6 +53,8 @@ export interface ServiceContext {
   revisionDownloads: RevisionDownloads;
   /** What each window's pages and views downloaded, held for them until they let go or the window goes (`WindowDownloads`). */
   windowDownloads: WindowDownloads;
+  /** Where Find in files matches each file: one worker thread, kept across searches (`WorkerLineMatcher`). */
+  lineMatcher: LineMatcher;
   /** The repository's trees at the points a model viewer reads, listed once each and shared (`RepositoryTrees`). */
   repositoryTrees: RepositoryTrees;
   /** A repository's files found by name, its trees listed once per changeset into the session's files (`RepositoryPathSearch`). */
