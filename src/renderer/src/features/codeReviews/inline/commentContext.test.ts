@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CodeReviewTarget } from '@shared/domain/codeReview';
 import type { ReviewComment } from '@shared/domain/reviewConversation';
 import { threadsOf } from '../conversation/reviewThreads';
-import { appliedComparison, commentedComparison, comparisonOf, contextMissingText, contextDescription, contextEntryOf, replacedHistoryOf, contextTitle, contextViewLabels, entryOfThread, liveThreadOf, sinceComparison, type ShownEntry } from './commentContext';
+import { appliedComparison, commentedComparison, comparisonOf, contextMissingText, contextDescription, contextEntryOf, replacedHistoryOf, contextTitle, contextViewLabels, entryOfThread, liveThreadOf, pillContextView, sinceComparison, type ShownEntry } from './commentContext';
 import type { LineThread } from './fileThreads';
 
 const BRANCH: CodeReviewTarget = { kind: 'branch', branch: '/main/task' };
@@ -183,6 +183,23 @@ describe('contextViewLabels and contextDescription', () => {
     const range = threadOn(20, { anchor: { kind: 'line', revisionId: 20, itemId: 7, path: '/src/Player.cs', firstLine: 12, lastLine: 18 }, appliedInChangeset: 15 });
     expect(contextDescription(range, 'since')).toBe('Lines 12–18 as they were, against changeset 15, which applied it');
     expect(contextDescription(range, 'commented')).toBe('Lines 12–18 in the diff it was written on');
+  });
+});
+
+describe('pillContextView', () => {
+  it('opens a question answered in words on the code it asked about, where its answer shows', () => {
+    // "Since then" compared the code with the newest version: identical when nothing changed, the answer nowhere.
+    const answered = threadOn(20, { kind: 'question' }, [{ text: 'Yes, on purpose' }]);
+    expect(pillContextView(answered)).toBe('commented');
+  });
+
+  it('opens a thread a changeset settled on how it did it', () => {
+    expect(pillContextView(threadOn(20, { appliedInChangeset: 15 }))).toBe('since');
+    expect(pillContextView(threadOn(20, { kind: 'question' }, [{ text: 'Fixed in cs:15' }]))).toBe('since');
+  });
+
+  it('opens a discarded change request on what was done since, beside the reply that discarded it', () => {
+    expect(pillContextView(threadOn(20, {}, [{ kind: 'discard' }]))).toBe('since');
   });
 });
 
