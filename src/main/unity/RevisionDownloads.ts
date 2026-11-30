@@ -234,7 +234,7 @@ export class RevisionDownloads {
    * Resolves once every file asked to be deleted so far is.
    */
   release(test: (holder: DownloadHolder) => boolean): Promise<void> {
-    return this.deleteUnclaimed(this.claims.release(test));
+    return this.letGoOf(this.claims.release(test));
   }
 
   /**
@@ -247,17 +247,17 @@ export class RevisionDownloads {
 
   /** A window's page or view `scope` ended: what it held goes, and nothing it asks for from now on is kept. */
   endScope(windowId: number, generation: number, scope: string): Promise<void> {
-    return this.deleteUnclaimed(this.claims.endScope(windowId, generation, scope));
+    return this.letGoOf(this.claims.endScope(windowId, generation, scope));
   }
 
   /** A window's page loaded again (Reload): what its earlier generations held goes, and nothing they ask for is kept. */
   startGeneration(windowId: number, generation: number): Promise<void> {
-    return this.deleteUnclaimed(this.claims.startGeneration(windowId, generation));
+    return this.letGoOf(this.claims.startGeneration(windowId, generation));
   }
 
   /** A window closed: what it held goes, and nothing it asks for from now on is kept. */
   closeWindow(windowId: number): Promise<void> {
-    return this.deleteUnclaimed(this.claims.closeWindow(windowId));
+    return this.letGoOf(this.claims.closeWindow(windowId));
   }
 
   private claim(holder: DownloadHolder, key: string): Promise<void> {
@@ -267,9 +267,15 @@ export class RevisionDownloads {
   /** Deletes the kept downloads among `keys` that no one holds; those still downloading are checked as they land. */
   private deleteUnclaimed(keys: readonly string[]): Promise<void> {
     const unclaimed = keys.filter((key) => !this.claims.isClaimed(key) && !this.downloading.has(key));
-    // Forgotten at once, deleted in a while: what's resolved is every deletion asked so far, this one's and those before.
-    const deleted = unclaimed.map((key) => this.forget(key, true));
-    this.deleting = Promise.all([this.deleting, ...deleted]).then(() => undefined);
+    // Forgotten at once, deleted in a while: what's resolved is these deletions alone; `deleting` keeps every one.
+    const deleted = Promise.all(unclaimed.map((key) => this.forget(key, true))).then(() => undefined);
+    this.deleting = Promise.all([this.deleting, deleted]).then(() => undefined);
+    return deleted;
+  }
+
+  /** Lets go of what `unclaimed` names, resolving once every deletion asked so far is done: what a release answers. */
+  private letGoOf(unclaimed: readonly string[]): Promise<void> {
+    void this.deleteUnclaimed(unclaimed);
     return this.deleting;
   }
 
