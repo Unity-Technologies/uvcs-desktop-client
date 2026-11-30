@@ -91,6 +91,8 @@ export class RevisionDownloads {
   private downloads = 0;
   private readonly maxKeptBytes: number;
   private readonly schedule: (run: () => void) => void;
+  /** Every deletion asked so far: what a release resolves with. */
+  private deleting: Promise<void> = Promise.resolve();
   /** Who needs each download kept: one no one holds is deleted. */
   private readonly claims = new DownloadClaims();
   /** Downloaded files by revision, oldest first, with their sizes. */
@@ -213,6 +215,7 @@ export class RevisionDownloads {
   /**
    * Lets go of every claim of the holders `test` picks (a page closed, a window gone, changes no longer pending), and
    * deletes the downloads no one holds any more. One still downloading is deleted once it lands and its reads read it.
+   * Resolves once every file asked to be deleted so far is.
    */
   release(test: (holder: DownloadHolder) => boolean): Promise<void> {
     return this.deleteUnclaimed(this.claims.release(test));
@@ -223,9 +226,12 @@ export class RevisionDownloads {
   }
 
   /** Deletes the kept downloads among `keys` that no one holds; those still downloading are checked as they land. */
-  private async deleteUnclaimed(keys: readonly string[]): Promise<void> {
+  private deleteUnclaimed(keys: readonly string[]): Promise<void> {
     const unclaimed = keys.filter((key) => !this.claims.isClaimed(key) && !this.downloading.has(key));
-    await Promise.all(unclaimed.map((key) => this.forget(key, true)));
+    // Forgotten at once, deleted in a while: what's resolved is every deletion asked so far, this one's and those before.
+    const deleted = unclaimed.map((key) => this.forget(key, true));
+    this.deleting = Promise.all([this.deleting, ...deleted]).then(() => undefined);
+    return this.deleting;
   }
 
   /**

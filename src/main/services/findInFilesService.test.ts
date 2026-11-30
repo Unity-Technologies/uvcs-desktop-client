@@ -273,12 +273,14 @@ describe('Find in files in Changes, against cm', () => {
   });
 
   it('deletes the versions before of the changes a check-in took, keeping those still pending', async () => {
-    const { workspace, fake, sessions, service, pendingChanges } = await setUpChanges({ status: (workspace) => pendingStatus(workspace, statusChange('CO+CH', 'Assets/Boss.cs')) });
+    const { workspace, fake, sessions, service, pendingChanges, downloads } = await setUpChanges({ status: (workspace) => pendingStatus(workspace, statusChange('CO+CH', 'Assets/Boss.cs')) });
     await service.find(workspacePlace(workspace), changesRequest(CHANGES), 'search-1', 'changes');
     expect(await downloadedFiles(sessions)).toHaveLength(4);
 
     // Everything but Boss.cs checked in: the list read after it holds it alone.
     await pendingChanges.list(workspace, { detectLocalMoves: false, moveSimilarityPercent: 90, showPrivate: false, showIgnored: false, showCloaked: false, showHiddenChanged: false });
+    // The list doesn't wait for the files it let go of: a release resolves once every deletion asked before it is done.
+    await downloads.release(() => false);
 
     expect(await downloadedFiles(sessions)).toHaveLength(1);
     await service.find(workspacePlace(workspace), changesRequest([change('Assets/Boss.cs', ['checkedOut', 'changed'])]), 'search-2', 'changes');

@@ -52,7 +52,8 @@ export function createPendingChangesService({ cm, operations, revisionCat, heade
    */
   async function list(workspacePath: string, filter: PendingChangesFilter): Promise<PendingChangesSnapshot> {
     const snapshot = await readPendingChanges(cm, workspacePath, pendingChangesStatusOptions(filter), { diskDetails: true });
-    await revisionDownloads.release(goneFromPendingChanges(workspacePath, snapshot.changes.map((change) => change.path)));
+    // Never waited for: the list answers at once, the files go meanwhile.
+    void revisionDownloads.release(goneFromPendingChanges(workspacePath, snapshot.changes.map((change) => change.path))).catch(() => undefined);
     return snapshot;
   }
 

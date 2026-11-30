@@ -70,7 +70,9 @@ Changes, sharing a revision never delete each other's file.
   (`pendingChangeHolder`, one revision per change). Every read of the pending changes (`pendingChanges.list`, which
   every refresh of Changes reads, whichever operation or watcher asked for it) lets go of the changes no longer pending
   (`goneFromPendingChanges`): a check-in, an undo, an update or a switch deletes the versions before of the changes it
-  took, and only those. A change whose loaded revision changed while it stayed pending (a switch bringing it along)
+  took, and only those. The read deletes them as a side effect, without waiting for it: it's the one place every
+  change to the pending changes passes through, and it already holds the list they're checked against, so no
+  operation needs to know about downloads. A change whose loaded revision changed while it stayed pending (a switch bringing it along)
   holds the new one once the next search reads it, and lets go of the old one then. Changes' scope is the place's,
   a new one each time the window opens it (`changesDownloadsScope`, provided by `PendingChangesView`): leaving the
   workspace (another place, the home screen) lets go of them all.
