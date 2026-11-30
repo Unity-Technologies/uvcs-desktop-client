@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { codeReviewSummary } from '../../testing/codeReviewSummary';
 import type { CodeReviewTarget, MergeRequestInfo } from '@shared/domain/codeReview';
-import { asMergeRequest, isActiveMergeRequest, MERGE_REQUEST_STATE_ICONS, mergeRequestMoves, mergeRequestTip, moveFailureTitle, reviewedChangesOf, reviewedChangesTip, reviewNoun } from './mergeRequestState';
+import { asMergeRequest, isActiveMergeRequest, MERGE_REQUEST_STATE_ICONS, mergeRequestMoves, mergeRequestTip, moveFailureTitle, reviewedChangesOf, reviewedChangesText, reviewedChangesTip, reviewNoun } from './mergeRequestState';
 
 const request = (state: MergeRequestInfo['state'], destination = '/main'): { mergeRequest: MergeRequestInfo } => ({ mergeRequest: { state, destination } });
 
@@ -59,6 +59,12 @@ describe('what a review is called and what its changes show', () => {
     expect(reviewedChangesOf({ target: branch, ...request('Open') })).toEqual({ kind: 'merge', source: '/main/task', destination: '/main' });
     expect(reviewedChangesOf({ target: branch })).toEqual({ kind: 'branch', branch: '/main/task' });
     expect(reviewedChangesOf({ target: { kind: 'changeset', changesetId: 4 } })).toEqual({ kind: 'text', text: 'Changeset 4' });
+  });
+
+  it('puts the changes in one line, the branches whole', () => {
+    expect(reviewedChangesText({ target: branch, ...request('Open') })).toBe('/main/task → /main');
+    expect(reviewedChangesText({ target: branch })).toBe('/main/task');
+    expect(reviewedChangesText({ target: { kind: 'changeset', changesetId: 4 } })).toBe('Changeset 4');
   });
 
   it('says in the tooltip who wants to merge which whole branch into which, as the column shows only their names', () => {

@@ -1,7 +1,7 @@
 import type { MouseEvent } from 'react';
 import { classNames } from '../../lib/classNames';
 import { cellText } from './cellText';
-import { columnStyle, type Column } from './column';
+import { columnStyle, type HeaderlessColumn } from './column';
 import styles from './DataTable.module.css';
 
 interface DataTableRowProps<Row> {
@@ -11,7 +11,7 @@ interface DataTableRowProps<Row> {
   /** Its place among every row of the table, the header's row first (`aria-rowindex` counts from 1). */
   index: number;
   rowCount: number;
-  columns: Column<Row>[];
+  columns: HeaderlessColumn<Row>[];
   /** Pixels from the top of the table's rows, where the virtual list places it. */
   top: number;
   height: number;

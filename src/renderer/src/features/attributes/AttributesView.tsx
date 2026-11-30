@@ -24,6 +24,7 @@ import { FilterBar } from '../../ui/FilterBar';
 import { FilterField } from '../../ui/FilterField';
 import { NoMatches } from '../../ui/NoMatches';
 import type { Column } from '../../ui/table/column';
+import { commentFilter, dateFilter, textFilter, userFilter } from '../../ui/table/columnFilterKinds';
 import { useAttributesViewStore } from './attributesViewStore';
 import { ViewHeader } from '../../ui/ViewHeader';
 import { editAttributeComment, renameAttributeType } from './attributeOperations';
@@ -38,11 +39,28 @@ const COLUMNS: Column<AttributeType>[] = [
     header: 'Name',
     grow: 2,
     sortValue: (type) => type.name,
+    filter: textFilter((type) => type.name),
     render: (type) => <ObjectName icon={Tags} name={type.name} />,
   },
-  { id: 'comment', header: 'Comment', grow: 3, secondary: true, render: (type) => <CommentLine comment={type.comment} /> },
-  { id: 'owner', header: 'Created by', width: 180, hideBelow: 700, sortValue: (type) => type.owner, render: (type) => <UserLabel user={type.owner} /> },
-  { id: 'date', header: 'Created', width: 130, secondary: true, sortValue: (type) => type.date, render: (type) => <RelativeTime date={type.date} /> },
+  { id: 'comment', header: 'Comment', grow: 3, secondary: true, filter: commentFilter((type) => type.comment), render: (type) => <CommentLine comment={type.comment} /> },
+  {
+    id: 'owner',
+    header: 'Created by',
+    width: 180,
+    hideBelow: 700,
+    sortValue: (type) => type.owner,
+    filter: userFilter((type) => type.owner),
+    render: (type) => <UserLabel user={type.owner} />,
+  },
+  {
+    id: 'date',
+    header: 'Created',
+    width: 130,
+    secondary: true,
+    sortValue: (type) => type.date,
+    filter: dateFilter((type) => type.date),
+    render: (type) => <RelativeTime date={type.date} />,
+  },
 ];
 
 export function AttributesView() {

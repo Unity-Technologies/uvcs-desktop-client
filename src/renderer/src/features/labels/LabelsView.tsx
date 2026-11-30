@@ -23,6 +23,7 @@ import { FilterField } from '../../ui/FilterField';
 import { NoMatches } from '../../ui/NoMatches';
 import { matchesWordFilter } from '../../lib/matchesAllWords';
 import type { Column } from '../../ui/table/column';
+import { commentFilter, dateFilter, textFilter, userFilter } from '../../ui/table/columnFilterKinds';
 import { labelFilterTexts, labelsQuery } from './labelFilters';
 import { UserLabel } from '../../ui/Avatar';
 import { Button } from '../../ui/Button';
@@ -44,13 +45,53 @@ const COLUMNS: Column<Label>[] = [
     header: 'Name',
     grow: 2,
     sortValue: (label) => label.name,
+    filter: textFilter((label) => label.name),
     render: (label) => <ObjectName icon={Tag} name={label.name} />,
   },
-  { id: 'changeset', header: 'Changeset', width: 100, sortValue: (label) => label.changeset, render: (label) => <span className="mono">{label.changeset}</span> },
-  { id: 'branch', header: 'Branch', grow: 1, secondary: true, sortValue: (label) => label.branch, render: (label) => <PathLabel path={label.branch} /> },
-  { id: 'comment', header: 'Comment', grow: 2, secondary: true, hideBelow: 640, render: (label) => <CommentLine comment={label.comment} /> },
-  { id: 'owner', header: 'Created by', width: 180, hideBelow: 760, sortValue: (label) => label.owner, render: (label) => <UserLabel user={label.owner} /> },
-  { id: 'date', header: 'Created', width: 130, secondary: true, sortValue: (label) => label.date, render: (label) => <RelativeTime date={label.date} /> },
+  {
+    id: 'changeset',
+    header: 'Changeset',
+    width: 100,
+    sortValue: (label) => label.changeset,
+    filter: textFilter((label) => label.changeset),
+    render: (label) => <span className="mono">{label.changeset}</span>,
+  },
+  {
+    id: 'branch',
+    header: 'Branch',
+    grow: 1,
+    secondary: true,
+    sortValue: (label) => label.branch,
+    filter: textFilter((label) => label.branch),
+    render: (label) => <PathLabel path={label.branch} />,
+  },
+  {
+    id: 'comment',
+    header: 'Comment',
+    grow: 2,
+    secondary: true,
+    hideBelow: 640,
+    filter: commentFilter((label) => label.comment),
+    render: (label) => <CommentLine comment={label.comment} />,
+  },
+  {
+    id: 'owner',
+    header: 'Created by',
+    width: 180,
+    hideBelow: 760,
+    sortValue: (label) => label.owner,
+    filter: userFilter((label) => label.owner),
+    render: (label) => <UserLabel user={label.owner} />,
+  },
+  {
+    id: 'date',
+    header: 'Created',
+    width: 130,
+    secondary: true,
+    sortValue: (label) => label.date,
+    filter: dateFilter((label) => label.date),
+    render: (label) => <RelativeTime date={label.date} />,
+  },
 ];
 
 export function LabelsView() {

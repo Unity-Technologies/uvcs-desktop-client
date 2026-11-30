@@ -1,12 +1,12 @@
 import { classNames } from '../../lib/classNames';
 import { skeletonWidth, SkeletonBar, SkeletonRows } from '../Skeleton';
-import { columnStyle, type Column } from './column';
+import { columnStyle, type HeaderlessColumn } from './column';
 import tableStyles from './DataTable.module.css';
 import styles from './TableSkeleton.module.css';
 
 interface TableSkeletonProps<Row> {
   /** The table's columns: the real header shows, and each placeholder bar sits in its column. */
-  columns: Column<Row>[];
+  columns: HeaderlessColumn<Row>[];
   rowHeight?: number;
 }
 

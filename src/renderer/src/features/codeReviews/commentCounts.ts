@@ -8,6 +8,12 @@ export function commentCountsText({ commentCount, openIssueCount }: Counted): st
   return openIssueCount > 0 ? `${comments}, ${openIssueCount} open` : comments;
 }
 
+/** What the Comments column filters a review by: whether some are still open, or any were made. */
+export function commentCountsBucket({ commentCount, openIssueCount }: Counted): string | null {
+  if (openIssueCount > 0) return 'Some open';
+  return commentCount > 0 ? 'All resolved' : null;
+}
+
 /**
  * Sorts by what's still open first, then by how much was said: reviews with open change requests or questions are
  * the ones to look at. A review can't hold a million comments, so the open count always weighs more.

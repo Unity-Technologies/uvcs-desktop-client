@@ -66,6 +66,27 @@ item rows, lists of changed files and file icons. The summary every change respe
     objects (`forSession`: a branch picked by name) for the session, as they differ between repositories; a page's
     (History) last as long as it. Older stores' `onlyMine` and the Branch Explorer's
     own date ranges are read into these (`restoredFilters`, `sincePresetOf`).
+  - **Column filters**: every column with a title filters its list from that title, as a file manager's do. The arrow
+    at the end of the title (shown on hover, and as an accent funnel while it filters: `ColumnFilterButton`) opens a
+    checklist (`FilterChecklist`) of the values the rows hold, worked out only while it's open (`columnFilterOptions`):
+    checking some shows only the rows holding one of them, with every other column's checks too
+    (`rowsShownByColumnFilters`). A column says what it filters by in `Column.filter` (`ColumnFilter`): its row's value,
+    several for a row holding several (a review's reviewers), null for none, offered last as "None". Values too many
+    to pick one by one come as buckets, in their own order (`order`): dates by how long ago, sizes by how big, a
+    folder's names by their first letter (`lib/filterBuckets`, as Windows' File Explorer groups them). The filters of
+    the same kind of column are built alike (`ui/table/columnFilterKinds`: `textFilter`, `userFilter`, `dateFilter`…).
+    **Every new column filters**: `Column` requires `filter`, so a titled table's column without one doesn't compile.
+    The only columns without one are those of a table without titles (`hideHeader`, its `HeaderlessColumn`s: nowhere to
+    click) and a column of buttons (`ActionsColumn`), which is only for a column that holds no value. The checks live
+    in the `DataTable` for as long as it's mounted; the view's own filters don't know them. Dates are grouped as of one
+    moment per filtering (`ColumnFilter.valueOf`'s `now`). A column that filters never hides on a narrow table
+    (`visibleColumns`). A selected row the checks hide leaves the selection (`selectionWithout`), so the details and the
+    menu never act on a row out of sight. In a tree (`filterTree`, a `ColumnFilterTree`) a row also stays while a row
+    below it does, or while it's folded, since what it holds may match (Files' `FILE_TREE_FILTER`, the Branches tree's
+    `BRANCH_FILTER_TREE`); ← and → move through the rows shown (`onRowKeyDown`'s `shownRows`). When the checks hide
+    every row, the table says "No matching <label>" with Clear filters, which unchecks them (`tableNoticeOf`). The
+    arrow, like the title that sorts, is for the pointer: the keyboard stays on the rows, and the view's own filter bar
+    is the keyboard's way to filter.
   - **Counts and empty lists**: the header counts what shows, "12 of 340" while filters hide some of what was read
     (`shownCount`). A list its filters empty says "No matching <things>" with Clear filters (`NoMatches`), which
     empties the text, shows everyone and turns the kinds off (`clear`, `isFiltering`); the time range stays, and the

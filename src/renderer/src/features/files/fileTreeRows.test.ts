@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { TreeItem } from '@shared/domain/explorer';
 import { treeArrowMove } from '../../lib/treeArrowMove';
-import { ancestorsOf, buildFileTreeRows, fileTreeArrowRows, indentOf, sortItems } from './fileTreeRows';
+import type { Column } from '../../ui/table/column';
+import { textFilter } from '../../ui/table/columnFilterKinds';
+import { rowsShownByColumnFilters } from '../../ui/table/columnFilters';
+import { itemTypeName } from './fileColumns';
+import { ancestorsOf, buildFileTreeRows, FILE_TREE_FILTER, fileTreeArrowRows, indentOf, sortItems, type FileTreeRow } from './fileTreeRows';
 
 function item(path: string, itemType: TreeItem['itemType'] = 'file'): TreeItem {
   return {
@@ -132,5 +136,39 @@ describe('fileTreeArrowRows', () => {
     expect(treeArrowMove(arrowRows, at('src'), 'ArrowLeft')).toEqual({ kind: 'toggle' });
     expect(treeArrowMove(arrowRows, at('src/b.ts'), 'ArrowLeft')).toEqual({ kind: 'moveBy', step: at('src') - at('src/b.ts') });
     expect(treeArrowMove(arrowRows, at('readme.md'), 'ArrowLeft')).toBeNull();
+  });
+});
+
+describe('FILE_TREE_FILTER', () => {
+  const listed = new Map<string, TreeItem[]>([
+    ['', [item('readme.md'), item('src', 'directory'), item('Assets', 'directory')]],
+    ['src', [item('src/a.ts'), item('src/b.ts'), item('src/notes.md'), item('src/lib', 'directory')]],
+    ['src/lib', [item('src/lib/c.ts')]],
+  ]);
+  const TYPE: Column<FileTreeRow> = { id: 'type', header: 'Type', render: () => null, filter: textFilter((row) => itemTypeName(row.item)) };
+  const shown = (type: string, expanded = ['src', 'src/lib']): FileTreeRow[] => [
+    ...rowsShownByColumnFilters(buildFileTreeRows({ childrenByDirectory: listed, expanded: new Set(expanded) }), [TYPE], { type: [type] }, NOW, FILE_TREE_FILTER),
+  ];
+  const NOW = new Date(2026, 10, 30, 12);
+  const paths = (rows: readonly FileTreeRow[]): string[] => rows.map((row) => row.item.path);
+
+  it('keeps the folders leading to a match and those not opened, and drops opened ones holding none', () => {
+    expect(paths(shown('MD file'))).toEqual(['Assets', 'src', 'src/notes.md', 'readme.md']);
+  });
+
+  it('keeps an open folder still being listed', () => {
+    const loading = buildFileTreeRows({ childrenByDirectory: listed, expanded: new Set(['Assets']) });
+    expect(paths(rowsShownByColumnFilters(loading, [TYPE], { type: ['MD file'] }, NOW, FILE_TREE_FILTER))).toEqual(['Assets', 'src', 'readme.md']);
+  });
+
+  it('moves ← and → through the rows shown: up to the parent, never into a hidden child', () => {
+    const rows = shown('MD file');
+    const at = (path: string) => rows.findIndex((row) => row.item.path === path);
+    expect(treeArrowMove(fileTreeArrowRows(rows), at('src/notes.md'), 'ArrowLeft')).toEqual({ kind: 'moveBy', step: at('src') - at('src/notes.md') });
+    expect(treeArrowMove(fileTreeArrowRows(rows), at('src'), 'ArrowRight')).toEqual({ kind: 'moveBy', step: 1 });
+
+    const folders = shown('Folder');
+    expect(paths(folders)).toEqual(['Assets', 'src', 'src/lib']);
+    expect(treeArrowMove(fileTreeArrowRows(folders), folders.length - 1, 'ArrowRight')).toBeNull();
   });
 });

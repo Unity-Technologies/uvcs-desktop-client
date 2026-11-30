@@ -31,7 +31,7 @@ import { branchColumns } from './branchColumns';
 import { branchMenu } from './branchMenu';
 import { branchDiffPage, diffBranch, renameBranch } from './branchOperations';
 import { useBranchesViewStore, type BranchesLayout } from './branchesViewStore';
-import { buildBranchTree, sortBranchesByName, type BranchTreeRow } from './branchTree';
+import { BRANCH_FILTER_TREE, buildBranchTree, sortBranchesByName, type BranchTreeRow } from './branchTree';
 import { useCollapsedBranches } from './useCollapsedBranches';
 import { openCreateBranchDialog } from './CreateBranchDialog';
 import { newBranchFromWorkspace } from './newBranchFromWorkspace';
@@ -131,6 +131,7 @@ export function BranchesView() {
         query={search}
         rows={rows}
         columns={columns}
+        filterTree={layout === 'tree' ? BRANCH_FILTER_TREE : undefined}
         rowKey={rowKey}
         selection={selection}
         onSelectionChange={setSelection}

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { EmptyState } from '../ui/EmptyState';
 import { HighlightQuery } from '../ui/Highlight';
+import type { Column } from '../ui/table/column';
 import { DataTable } from '../ui/table/DataTable';
 import { ListWithDetails } from './ListWithDetails';
 import { ListWithDetailsSkeleton } from './ListWithDetailsSkeleton';
@@ -10,7 +11,8 @@ import { objectListLayout, objectListState } from './objectListState';
 
 type TableProps<Row> = Parameters<typeof DataTable<Row>>[0];
 
-interface ObjectListViewProps<Row> extends Omit<TableProps<Row>, 'selectFirstRow' | 'empty'> {
+interface ObjectListViewProps<Row> extends Omit<TableProps<Row>, 'selectFirstRow' | 'empty' | 'columns' | 'hideHeader'> {
+  columns: Column<Row>[];
   /** Whose details these are: each view remembers their width and whether they're hidden. */
   detailsKey: string;
   /**
