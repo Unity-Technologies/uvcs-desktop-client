@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { formatOutput } from './testing/cmOutput';
-import { removedItemsArgs, removedItemSpecs } from './removedItemSpec';
-import { removedItemSpec } from './removedItemSpec';
+import { formatOutput, recordsIn } from './testing/cmOutput';
+import { readRemovedItemInfo, removedItemsArgs, removedItemSpec, removedItemSpecs } from './removedItemSpec';
 
 function fileInfo(fields: Record<string, string>): string {
   return `<FileInfo>${Object.entries(fields)
@@ -62,7 +61,7 @@ describe('removedItemSpecs', () => {
   );
 
   it('names the loaded revision of each removed file by its folder, as removedItemSpec does, and whether it is text', () => {
-    expect(removedItemSpecs(output, ['README.md', 'lib/logo.png', 'src/new.ts'])).toEqual(
+    expect(removedItemSpecs(recordsIn(output, readRemovedItemInfo), ['README.md', 'lib/logo.png', 'src/new.ts'])).toEqual(
       new Map([
         ['README.md', { spec: 'serverpath:/README.md#cs:2@game@local', text: true }],
         ['lib/logo.png', { spec: 'serverpath:/logo.png#cs:3@lib@local', text: false }],
@@ -72,6 +71,6 @@ describe('removedItemSpecs', () => {
 
   it("reads Windows' separators as /", () => {
     const windows = formatOutput(['\\src', '/src', 'False', 'game@local', 11, 'dir'], ['\\src\\a.ts', '/src/a.ts', 'False', '', 5, 'txt']);
-    expect(removedItemSpecs(windows, ['src/a.ts']).get('src/a.ts')?.spec).toBe('serverpath:/src/a.ts#cs:5@game@local');
+    expect(removedItemSpecs(recordsIn(windows, readRemovedItemInfo), ['src/a.ts']).get('src/a.ts')?.spec).toBe('serverpath:/src/a.ts#cs:5@game@local');
   });
 });

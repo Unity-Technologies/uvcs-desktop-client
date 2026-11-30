@@ -1,3 +1,6 @@
+import { dirname, posix } from 'node:path';
+import { commandLineLength, MAX_COMMAND_LINE } from './commandLineLimit';
+import { recordFormat, type ReadRecord } from './formatRecords';
 import { child, children, integer, parseXml, text } from './parseXml';
 
 /**
@@ -12,8 +15,77 @@ export function removedItemSpec(fileinfoXml: string, name: string): string | nul
   const [parent, item] = children(child(parseXml(fileinfoXml, ['FileInfo']), 'FileInfos'), 'FileInfo');
   if (!parent || !item) throw new Error('cm fileinfo returned no information for the removed item.');
 
-  const changeset = integer(item.RevisionChangeset);
+  return specOf({ serverPath: text(parent.ServerPath), isXlink: text(parent.IsXlink) === 'true', repSpec: text(parent.RepSpec) }, integer(item.RevisionChangeset), name);
+}
+
+/** What tells a removed item's spec: its folder's (where it is, in which repository) and its loaded changeset. */
+function specOf(folder: { serverPath: string; isXlink: boolean; repSpec: string }, changeset: number, name: string): string | null {
   if (changeset < 0) return null;
-  const directory = text(parent.IsXlink) === 'true' ? '' : text(parent.ServerPath).replace(/\/$/, '');
-  return `serverpath:${directory}/${name}#cs:${changeset}@${text(parent.RepSpec)}`;
+  const directory = folder.isXlink ? '' : folder.serverPath.replace(/\/$/, '');
+  return `serverpath:${directory}/${name}#cs:${changeset}@${folder.repSpec}`;
+}
+
+const REMOVED_ITEM_FIELDS = ['RelativePath', 'ServerPath', 'IsXlink', 'RepSpec', 'RevisionChangeset', 'Type'];
+
+/**
+ * `cm fileinfo` of many removed items at once, by their absolute paths, each after its folder (`removedItemSpecs`), as
+ * records: one command while a command line takes them, where `removedItemSpec` asks about one.
+ */
+export function removedItemsArgs(absolutePaths: readonly string[]): string[][] {
+  const format = `--format=${recordFormat(REMOVED_ITEM_FIELDS)}`;
+  const fixedLength = commandLineLength(['fileinfo', format]);
+  const commands: string[][] = [];
+  let paths: string[] = [];
+  let length = fixedLength;
+  for (const path of absolutePaths) {
+    const pair = [dirname(path), path];
+    const pairLength = commandLineLength(pair);
+    if (paths.length > 0 && length + pairLength > MAX_COMMAND_LINE) {
+      commands.push(['fileinfo', ...paths, format]);
+      paths = [];
+      length = fixedLength;
+    }
+    paths.push(...pair);
+    length += pairLength;
+  }
+  if (paths.length > 0) commands.push(['fileinfo', ...paths, format]);
+  return commands;
+}
+
+/** An item `cm fileinfo` told about (`removedItemsArgs`). */
+export interface RemovedItemInfo {
+  /** Workspace-relative, `/`-separated, without a leading `/`: `''` for the workspace's root. */
+  path: string;
+  serverPath: string;
+  isXlink: boolean;
+  repSpec: string;
+  changeset: number;
+  /** `txt`, `bin`, `dir`… */
+  type: string;
+}
+
+export const readRemovedItemInfo: ReadRecord<RemovedItemInfo> = ([relativePath = '', serverPath = '', isXlink = '', repSpec = '', changeset = '', type = '']) => ({
+  path: relativePath.replaceAll('\\', '/').replace(/^\/+/, ''),
+  serverPath,
+  isXlink: isXlink.toLowerCase() === 'true',
+  repSpec,
+  changeset: Number.parseInt(changeset, 10),
+  type,
+});
+
+/**
+ * The `cm cat` spec of each removed file's loaded revision (as `removedItemSpec` makes it), by its workspace path,
+ * from what `cm fileinfo` told of it and its folder, and whether it is text. None for one told nothing of, or with no
+ * loaded revision.
+ */
+export function removedItemSpecs(told: readonly RemovedItemInfo[], paths: readonly string[]): Map<string, { spec: string; text: boolean }> {
+  const byPath = new Map(told.map((item) => [item.path, item]));
+  const specs = new Map<string, { spec: string; text: boolean }>();
+  for (const path of paths) {
+    const item = byPath.get(path);
+    const folder = byPath.get(path.includes('/') ? posix.dirname(path) : '');
+    const spec = item && folder && Number.isInteger(item.changeset) ? specOf(folder, item.changeset, posix.basename(path)) : null;
+    if (item && spec !== null) specs.set(path, { spec, text: item.type === 'txt' });
+  }
+  return specs;
 }
