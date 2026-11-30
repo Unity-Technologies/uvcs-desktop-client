@@ -22,6 +22,8 @@ interface DetailsPanelProps {
   author?: { user: string; date: string };
   /** More of the meta row after the date: its id to copy, its branch... Separated by dots, wrapping when narrow. */
   meta?: ReactNode[];
+  /** What the object is for, on a line of its own under the meta row, so it never wraps there by chance: a branch's issue. */
+  subject?: ReactNode;
   /** Small status pills such as "Current" or "Hidden", next to the kind. */
   badges?: ReactNode;
   /** The one main thing to do with the object, the same as double-clicking or pressing Enter on it: usually "Open diff". */
@@ -50,6 +52,7 @@ export function DetailsPanel({
   heading,
   author,
   meta = [],
+  subject,
   badges,
   primaryAction,
   menu = [],
@@ -100,6 +103,7 @@ export function DetailsPanel({
               </div>
             </div>
           )}
+          {subject}
           {properties.length > 0 && <MoreDetails properties={properties} />}
         </header>
         {children && <div className={styles.body}>{children}</div>}

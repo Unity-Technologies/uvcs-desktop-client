@@ -1,7 +1,8 @@
 import { FileDiff, MessageSquare, MoreHorizontal } from 'lucide-react';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useId, useMemo, useState, type ReactNode } from 'react';
-import { BranchIssueChip, useBranchIssue } from '../../components/issues/BranchIssueChip';
+import { BranchIssueChip } from '../../components/issues/BranchIssueChip';
+import { useBranchIssue } from '../../components/issues/useBranchIssue';
 import type { CodeReview } from '@shared/domain/codeReview';
 import { placeKey } from '../../api/queryKeys';
 import { navigation } from '../../app/navigation/navigationStore';

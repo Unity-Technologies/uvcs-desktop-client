@@ -15,7 +15,8 @@ import { DetailsPanel } from '../../ui/DetailsPanel';
 import type { Property } from '../../ui/PropertyList';
 import { AttributesDetailsSection } from '../attributes/AttributesDetailsSection';
 import { ChangedFilesSection } from '../changesets/ChangedFilesSection';
-import { BranchIssueChip, useBranchIssue } from '../../components/issues/BranchIssueChip';
+import { BranchIssueLine } from '../../components/issues/BranchIssueChip';
+import { useBranchIssue } from '../../components/issues/useBranchIssue';
 import { BranchChip } from './BranchChip';
 import { MergeRequestDetailsSection } from './MergeRequestDetailsSection';
 import { diffBranch, saveBranchComment } from './branchOperations';
@@ -47,8 +48,8 @@ export function BranchDetails({ branch, menu, links = PLAIN_LINKS, relations = [
             from <BranchChip name={branch.parent} onSelect={links.selectBranch} />
           </Fragment>
         ),
-        issue && <BranchIssueChip key="issue" issue={issue} />,
       ]}
+      subject={issue && <BranchIssueLine issue={issue} />}
       badges={
         <>
           {isCurrent && (

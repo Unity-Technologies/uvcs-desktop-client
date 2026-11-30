@@ -44,6 +44,11 @@ function issueNoun(kind: IssueTrackerKind, type: string | undefined): string {
   return type === 'Pull request' ? 'Pull request' : `${TRACKER_GRAMMARS[kind].name} issue`;
 }
 
+/** An issue's status in the tracker's own words ("In Progress"), once read; none before, or when it couldn't be. */
+export function issueStatusWords(read: IssueRead | undefined): string | undefined {
+  return read?.kind === 'found' ? read.issue.status : undefined;
+}
+
 /** Where a click on an issue's chip leads: the issue's own page as the tracker gave it, else the one its key names. */
 export function issueUrlToOpen(read: IssueRead | undefined, key: string, urlOfKey: (key: string) => string): string {
   return read?.kind === 'found' ? read.issue.url : urlOfKey(key);
