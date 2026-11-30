@@ -775,9 +775,9 @@ menu takes. What it holds depends on the side right-clicked (`codeMenuTarget`):
   first one it reads: a CRLF file stays CRLF, which `diskText` wouldn't repair). Delete removes what every selection
   holds (`deletionEdits`), Pierre's `applyEdits` moving the carets; Select all selects the whole text.
 - **Read-only** (every other side): only what reads it. Copy copies the text selected in the page, read from its rows
-  (`pageTextSelection`, `copiedPageText`); lines picked by their numbers have "Copy lines 40–52" instead. Select all selects
-  every line of the side, as Shift+click would, where lines are selected for links. Undo, Redo, Cut, Paste and Delete
-  aren't offered, nor Replace: there's nothing to replace in. Find opens the search ("Find in the code", below), where a
+  (`pageTextSelection`, `copiedPageText`), or from a review comment shown among them; lines picked by their numbers have
+  "Copy lines 40–52" instead. Select all selects every line of the side, as Shift+click would, where lines are selected
+  for links. Undo, Redo, Cut, Paste and Delete aren't offered, nor Replace: there's nothing to replace in. Find opens the search ("Find in the code", below), where a
   place has one; Annotate and a merge's conflicts have none.
 - Entries that need a selection are off without one, their tooltip saying so (Delete, Compare with clipboard, a
   read-only side's Copy; `codeMenuState`); Paste never waits on the clipboard.
@@ -1181,7 +1181,9 @@ release that installs.
 
 - `pierreDom`: where Pierre renders (the `diffs-container` shadow root, its rows' `data-line-type`, `data-line` and
   `data-column-number`), the gutter button slot moved to the hovered line, hovering anew under a still pointer, and
-  the text selected in the page (`pageTextSelection`, through Chromium's `ShadowRoot.getSelection`).
+  the text selected in the page (`pageTextSelection`, through Chromium's `ShadowRoot.getSelection`, which reports a
+  selection outside the shadow root as collapsed: a review comment's text, the host's own slotted children, is read
+  from the document's selection instead).
   The tests run without a page, so this one is checked on screen. Wrapping lines, a pane (`data-code`) has no box of
   its own (`display: contents`), and its code column stands for it (`paneRect`).
 - `movedCodeCss`, `MovedCode`, `useWordMarks`: moved code recolored through Pierre's `--diffs-deletion-base` and

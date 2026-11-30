@@ -203,18 +203,31 @@ export interface PageTextSelection {
  * The text selected in the diff inside `container`, read from the page (Chromium's `ShadowRoot.getSelection`: the
  * document's selection only names the shadow host): each end's row gives its line (`data-line`, one-based) and side,
  * and the characters before it in the row its character, Pierre putting each line's text in its row's text nodes, in
- * order. Null when nothing is selected there.
+ * order. Text selected in what the app shows among Pierre's rows (a review comment: the host's own children, slotted
+ * into its shadow root) is in the document, not the shadow root, and is no line of code: it has no place. Null when
+ * nothing is selected there.
  */
 export function pageTextSelection(container: Element | null): PageTextSelection | null {
-  const root = pierreShadowRoot(container) as (ShadowRoot & { getSelection?: () => Selection | null }) | null;
+  const host = container?.querySelector('diffs-container');
+  const root = host?.shadowRoot as (ShadowRoot & { getSelection?: () => Selection | null }) | null | undefined;
   const selection = root?.getSelection?.();
-  if (!root || !selection || selection.isCollapsed || !selection.anchorNode || !root.contains(selection.anchorNode)) return null;
+  if (!host || !root) return null;
+  // Chromium's shadow root reports a selection outside it as collapsed, with no nodes.
+  if (!selection || selection.isCollapsed || !selection.anchorNode || !root.contains(selection.anchorNode)) return slottedTextSelection(host);
   const text = selection.toString();
   if (!text) return null;
   const anchor = rowPoint(selection.anchorNode, selection.anchorOffset);
   const focus = selection.focusNode && rowPoint(selection.focusNode, selection.focusOffset);
   const place = anchor && focus && anchor.side === focus.side ? { side: anchor.side, span: { start: anchor.position, end: focus.position } } : null;
   return { text, place };
+}
+
+/** Text selected in the host's own children (a review comment), which the document's selection holds. */
+function slottedTextSelection(host: Element): PageTextSelection | null {
+  const selection = document.getSelection();
+  if (!selection || selection.isCollapsed || !selection.anchorNode || !host.contains(selection.anchorNode)) return null;
+  const text = selection.toString();
+  return text ? { text, place: null } : null;
 }
 
 /** The side, line and character a selection's end is at, in a row of code; null off rows (a line number, a gap). */

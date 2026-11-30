@@ -71,8 +71,8 @@ fast search's answer may come before its last batch: a batch after its search en
 Find in files takes the diff's files column while it's open (`FindInFilesPane`, `useFindInFilesPanel`, in
 `DiffBrowser`), as a code editor's search takes its sidebar: the button on the files' filter bar (`FindInFilesButton`)
 or ⇧⌘F (Ctrl+Shift+F, `findInFiles` in the registry) opens it, and Esc or ✕ gives the column back to the files, the
-file last opened from a result selected. ⇧⌘F with text selected on one line of the diff searches it at once, as code
-editors do (`openOn`, `searchTextOfSelection`, read with `pageTextSelection`). Closing it keeps the text, the options
+file last opened from a result selected. ⇧⌘F with text selected on one line of the diff, or in a review comment shown among
+its rows, searches it at once, as code editors do (`openOn`, `searchTextOfSelection`, read with `pageTextSelection`). Closing it keeps the text, the options
 and the results: opening it again shows them as they were. It searches the files the list shows (`DiffBrowser`'s
 `shown`: the filter and review mode narrow it), a Unity asset's `.meta` riding on its row aside.
 
