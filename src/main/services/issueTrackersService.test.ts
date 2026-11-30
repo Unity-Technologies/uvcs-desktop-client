@@ -40,14 +40,14 @@ describe('the issue trackers service', () => {
     expect(closed).toEqual([7]);
   });
 
-  it('ends them when the window reloads or leaves its page, not on a frame’s or the same page’s navigation', async () => {
+  it('ends them once the window reloaded or left its page, not as it starts to (it may be cancelled), nor on the same page’s navigation', async () => {
     const { api, closed } = service();
     const window = new FakeWindow(8);
     await start(api, window);
-    window.emit('did-start-navigation', { isMainFrame: false, isSameDocument: false });
-    window.emit('did-start-navigation', { isMainFrame: true, isSameDocument: true });
-    expect(closed).toEqual([]);
     window.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false });
+    window.emit('did-navigate-in-page');
+    expect(closed).toEqual([]);
+    window.emit('did-navigate');
     expect(closed).toEqual([8]);
   });
 
