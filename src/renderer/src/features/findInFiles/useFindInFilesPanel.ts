@@ -4,7 +4,7 @@ import type { Place } from '@shared/domain/place';
 import type { FindOptions } from '@shared/textSearch';
 import { EMPTY_SELECTION, singleSelection, type SelectionState } from '../../lib/selection';
 import type { FindText } from '../diff/viewer/codeFind';
-import { asYouTypeStep, resultsOnScreen, sameSearch, SEARCH_PAUSE_MS, typedQuery, type FindInFilesSearch, type TypedQuery } from './findInFilesSearch';
+import { asYouTypeStep, pauseRepeats, resultsOnScreen, SEARCH_PAUSE_MS, typedQuery, type FindInFilesSearch, type TypedQuery } from './findInFilesSearch';
 import { filesShown, findResultRows, resultKeyAction, searchTextOfSelection, type FindResultRow, type ShownVersions } from './findResultRows';
 import type { SearchedFiles } from './searchedFiles';
 import { useFindInFiles } from './useFindInFiles';
@@ -98,14 +98,14 @@ export function useFindInFilesPanel<T>({ place, files: searched, open, setOpen, 
     [files, folded, searched],
   );
 
-  // The last search asked: a pause asking it again asks nothing (`sameSearch`).
+  // The last search asked: a pause asking it again while it runs or after it ran asks nothing (`pauseRepeats`).
   const lastAsked = useRef<FindInFilesRequest | null>(null);
   const run = (changed: { query?: string; options?: FindOptions } = {}, onPause = false): void => {
     cancelPause();
     const text = { query: changed.query ?? query, options: changed.options ?? options };
     if (typedQuery(text.query, text.options) !== 'valid') return;
     const request = { ...text, fileTypes, files: searched.scope };
-    if (onPause && sameSearch(lastAsked.current, request)) return;
+    if (onPause && pauseRepeats(finder.search, lastAsked.current, request)) return;
     lastAsked.current = request;
     setFolded(new Set());
     setSelection(EMPTY_SELECTION);

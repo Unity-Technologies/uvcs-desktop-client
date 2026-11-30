@@ -206,5 +206,14 @@ export function sameSearch(last: FindInFilesRequest | null, next: FindInFilesReq
   );
 }
 
+/**
+ * Whether a pause asks nothing: it repeats the search asked last (`sameSearch`), and that one is still running or
+ * ran to its end. One that was stopped (Stop, the pane closed), failed or ended early is asked again: typing retries it.
+ */
+export function pauseRepeats(search: FindInFilesSearch, last: FindInFilesRequest | null, next: FindInFilesRequest): boolean {
+  if (!sameSearch(last, next)) return false;
+  return search.kind === 'searching' || (search.kind === 'done' && search.endedBy === undefined);
+}
+
 /** How long typing pauses before it searches: a word typed at speed asks one search, not one per letter. */
 export const SEARCH_PAUSE_MS = 300;

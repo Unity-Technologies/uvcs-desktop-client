@@ -7,6 +7,7 @@ import {
   INVALID_PATTERN,
   MATCHER_FAILED,
   nextFindInFilesSearch,
+  pauseRepeats,
   resultsOnScreen,
   SEARCH_ON_ENTER,
   TOO_SLOW,
@@ -256,6 +257,29 @@ describe('the hold on searching as one types', () => {
 
   it('goes once a search ran to the end within what the downloads keep', () => {
     expect(asYouTypeStep('valid', enterAgain(outcome({})))).toBe('searchOnPause');
+  });
+});
+
+describe('pauseRepeats', () => {
+  const files = { kind: 'diff' as const, entries: [] };
+  const asked: FindInFilesRequest = { query: 'speed', options: text('speed').options, fileTypes: '', files };
+  const started = run({ kind: 'started', searchId: 's1', text: text('speed') });
+  const ended = (more: Partial<FindInFilesOutcome>) =>
+    nextFindInFilesSearch(started, { kind: 'ended', searchId: 's1', outcome: { progress: progress(1, 1), stopped: false, capped: false, fitsInDownloads: true, ...more } });
+
+  it('asks nothing again while the same search runs, or after it ran to its end', () => {
+    expect(pauseRepeats(started, asked, asked)).toBe(true);
+    expect(pauseRepeats(ended({}), asked, asked)).toBe(true);
+  });
+
+  it('asks again a search stopped, failed or ended early: typing retries it', () => {
+    expect(pauseRepeats(ended({ stopped: true }), asked, asked)).toBe(false);
+    expect(pauseRepeats(ended({ endedBy: 'matcherFailed' }), asked, asked)).toBe(false);
+    expect(pauseRepeats(nextFindInFilesSearch(started, { kind: 'failed', searchId: 's1', message: 'Not signed in' }), asked, asked)).toBe(false);
+  });
+
+  it('asks another search, whatever the last one did', () => {
+    expect(pauseRepeats(ended({}), asked, { ...asked, query: 'speedy' })).toBe(false);
   });
 });
 
