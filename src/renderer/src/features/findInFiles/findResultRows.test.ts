@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DiffEntry } from '@shared/domain/diff';
 import type { FileMatches, LineMatch } from '@shared/domain/findInFiles';
-import { findResultRows, firstResultKey, focusedLinesOf, lineMarker, lineParts, LEAD_BEFORE_MATCH, resultKeyAction, type FindResultRow } from './findResultRows';
+import { CUT_PAST, findResultRows, firstResultKey, focusedLinesOf, lineMarker, lineParts, LEAD_BEFORE_MATCH, resultKeyAction, type FindResultRow } from './findResultRows';
 
 const match = (overrides: Partial<LineMatch> = {}): LineMatch => ({ side: 'after', line: 1, text: 'speed', cutBefore: false, cutAfter: false, ranges: [{ start: 0, end: 5 }], ...overrides });
 const PLAYER: DiffEntry = { status: 'changed', path: 'src/Player.cs', itemType: 'file', baseRevisionId: 1, revisionId: 2, repository: 'game@local' };
@@ -77,6 +77,11 @@ describe('lineParts', () => {
     ]);
   });
 
+  it('keeps the start of a line whose match is near it', () => {
+    const text = `${'x'.repeat(CUT_PAST)}speed`;
+    expect(lineParts({ text, ranges: [{ start: CUT_PAST, end: CUT_PAST + 5 }], cutBefore: false, cutAfter: false })[0]).toEqual({ text: 'x'.repeat(CUT_PAST), matched: false });
+  });
+
   it('starts a little before a match far into the line, saying it was cut', () => {
     const text = `${'x'.repeat(100)}speed`;
     const parts = lineParts({ text, ranges: [{ start: 100, end: 105 }], cutBefore: false, cutAfter: false });
@@ -99,3 +104,4 @@ describe('firstResultKey', () => {
     expect(firstResultKey([])).toBeNull();
   });
 });
+

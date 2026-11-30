@@ -161,33 +161,35 @@
   display: flex;
   align-items: center;
   min-width: 0;
-  padding-left: 22px;
+  padding-left: 14px;
   font-family: var(--font-mono);
   font-size: var(--text-sm);
 }
 
-.number {
+/* The line's number and the diff's mark as one: quiet for a line in both versions, the diff's red or green for one
+   only in the version before or after. */
+.gutter {
+  display: flex;
   flex: none;
-  min-width: 3ch;
-  padding-right: var(--space-1);
+  justify-content: flex-end;
+  min-width: 6ch;
+  padding-right: var(--space-2);
   color: var(--text-tertiary);
-  text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-.marker {
-  flex: none;
-  width: 2ch;
-  text-align: center;
-  font-weight: 600;
-}
-
-.marker[data-marker='removed'] {
+.gutter[data-marker='removed'] {
   color: var(--change-deleted);
 }
 
-.marker[data-marker='added'] {
+.gutter[data-marker='added'] {
   color: var(--change-added);
+}
+
+.marker {
+  width: 1.5ch;
+  text-align: right;
+  font-weight: 600;
 }
 
 .text {

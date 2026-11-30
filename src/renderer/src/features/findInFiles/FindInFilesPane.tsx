@@ -1,4 +1,4 @@
-import { ChevronRight, FileSearch, X } from 'lucide-react';
+import { ChevronRight, FileSearchCorner, X } from 'lucide-react';
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import type { SearchedSides } from '@shared/domain/findInFiles';
 import { FindOptionToggles } from '../../components/FindOptionToggles';
@@ -121,7 +121,7 @@ export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
       <div ref={resultsRef} className={styles.results}>
         {searching && <div className={styles.progress} style={{ width: `${searchedShare(panel.search) * 100}%` }} />}
         {panel.search.kind === 'idle' ? (
-          <EmptyState icon={<FileSearch size={22} />} title="Search every file" description={`Find text in the ${pluralize(panel.fileCount, 'file')} of this diff. Press Enter to search.`} />
+          <EmptyState icon={<FileSearchCorner size={22} />} title="Search every file" description={`Find text in the ${pluralize(panel.fileCount, 'file')} of this diff. Press Enter to search.`} />
         ) : (
           <DataTable
             rows={panel.rows}
@@ -158,13 +158,16 @@ function FileResult({ row }: { row: Extract<FindResultRow, { kind: 'file' }> }) 
   );
 }
 
-/** A line found: its number, the diff's mark where it's in one version only, and its text with the matches marked. */
+/**
+ * A line found: its number and the diff's mark as one, in the diff's red or green where it's in one version only, then
+ * its text with the matches marked.
+ */
 function LineResult({ row }: { row: Extract<FindResultRow, { kind: 'line' }> }) {
   return (
     <div className={styles.lineRow} data-tip={row.marker ? MARKER_TIPS[row.marker] : undefined}>
-      <span className={styles.number}>{row.match.line}</span>
-      <span className={styles.marker} data-marker={row.marker ?? undefined}>
-        {row.marker && MARKER_SIGNS[row.marker]}
+      <span className={styles.gutter} data-marker={row.marker ?? undefined}>
+        {row.match.line}
+        <span className={styles.marker}>{row.marker && MARKER_SIGNS[row.marker]}</span>
       </span>
       <span className={styles.text}>
         {lineParts(row.match).map((part, i) =>
@@ -183,5 +186,5 @@ function LineResult({ row }: { row: Extract<FindResultRow, { kind: 'line' }> }) 
 
 /** The button that opens Find in files, on the diff's filter bar. */
 export function FindInFilesButton({ onClick }: { onClick: () => void }) {
-  return <IconButton icon={<FileSearch size={14} />} label="Find in files" shortcut={hotkey('findInFiles')} onClick={onClick} />;
+  return <IconButton icon={<FileSearchCorner size={14} />} label="Find in files" shortcut={hotkey('findInFiles')} onClick={onClick} />;
 }

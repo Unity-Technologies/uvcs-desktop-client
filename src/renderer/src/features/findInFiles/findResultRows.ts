@@ -74,16 +74,20 @@ export interface TextPart {
   matched: boolean;
 }
 
-/** How many characters a row keeps before its first match, cutting the rest: a narrow column shows the match. */
+/** Past how many characters a first match is cut to: a line whose match starts before shows from its start. */
+export const CUT_PAST = 40;
+
+/** How many characters a cut row keeps before its first match, so it reads in its context. */
 export const LEAD_BEFORE_MATCH = 24;
 
 /**
- * A line's text in pieces, its matches apart, as a row shows it: starting at most `LEAD_BEFORE_MATCH` characters
- * before its first match (an ellipsis where it was cut, or where the main process cut it), ending where the line was
- * cut with one too.
+ * A line's text in pieces, its matches apart, as a row shows it: from its start, unless its first match starts past
+ * `CUT_PAST` characters, which a narrow column would hide: then from `LEAD_BEFORE_MATCH` characters before it. An
+ * ellipsis says where it was cut, here or by the main process.
  */
 export function lineParts({ text, ranges, cutBefore, cutAfter }: Pick<LineMatch, 'text' | 'ranges' | 'cutBefore' | 'cutAfter'>): TextPart[] {
-  const start = Math.max(0, (ranges[0]?.start ?? 0) - LEAD_BEFORE_MATCH);
+  const first = ranges[0]?.start ?? 0;
+  const start = first > CUT_PAST ? first - LEAD_BEFORE_MATCH : 0;
   const parts: TextPart[] = [];
   let at = start;
   for (const range of ranges) {
