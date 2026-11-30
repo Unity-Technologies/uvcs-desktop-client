@@ -3,6 +3,7 @@
   /* A line's number and its heading: as wide as the widest number found (`--line-number-digits`, set from
      `lineNumberDigits`), in the gutter's small type, as the diff's gutter fits its file's last line. */
   --line-number-width: calc(var(--line-number-digits, 3) * 1ch + 8px);
+  --result-row-height: 24px;
 
   display: flex;
   flex: 1;
@@ -169,6 +170,8 @@
   position: relative;
   display: flex;
   flex: 1;
+  /* The row's whole height (`ROW_HEIGHT`), so red and green lines one under another make one block, as the diff's do. */
+  height: var(--result-row-height);
   align-items: center;
   align-self: stretch;
   min-width: 0;

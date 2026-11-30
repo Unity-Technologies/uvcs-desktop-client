@@ -93,7 +93,7 @@ export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
   ];
 
   return (
-    <div className={styles.pane} onKeyDown={onKeyDown} role="search" aria-label="Find in files" style={{ '--line-number-digits': lineNumberDigits(panel.rows) } as CSSProperties}>
+    <div className={styles.pane} onKeyDown={onKeyDown} role="search" aria-label="Find in files" style={{ '--line-number-digits': lineNumberDigits(panel.rows), '--result-row-height': `${ROW_HEIGHT}px` } as CSSProperties}>
       <ListToolbar>
         <div className={styles.form}>
           <div className={styles.header}>
