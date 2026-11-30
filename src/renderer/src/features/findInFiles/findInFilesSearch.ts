@@ -1,7 +1,10 @@
 import type { FileMatches, FindInFilesOutcome, FindInFilesProgress } from '@shared/domain/findInFiles';
 import { pluralize, pluralizeAtLeast } from '../../lib/text';
 
-/** A search of a diff's files as the window knows it: nothing asked yet, or one asked, with what it found so far. */
+/**
+ * A search of a diff's files or the pending changes as the window knows it: nothing asked yet, or one asked, with what
+ * it found so far.
+ */
 export type FindInFilesSearch =
   | { kind: 'idle' }
   | {

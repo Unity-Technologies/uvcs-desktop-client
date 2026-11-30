@@ -2,8 +2,9 @@
 // view reads is looked for on the workspace's disk before it is downloaded with `cm cat`. Which file, which revision:
 // the revision's path and id. Does the disk have that file, and is it that revision, unchanged? The workspace tells
 // which revision it loaded at the path, and its size and hash (`cm ls`: one listing per folder, or one of every file a
-// search reads, `learnHeld`, `loadedRevisions`), and the file's bytes must have that size and MD5. Then the disk's bytes are read; otherwise the revision is downloaded. Content decides,
-// never status: a file changed, being written, checked out (revision -1) or holding another revision is downloaded.
+// search reads, `learnHeld`, `loadedRevisions`), and the file's bytes must have that size and MD5. Then the disk's
+// bytes are read; otherwise the revision is downloaded. Content decides, never status: a file changed, being written,
+// checked out (revision -1) or holding another revision is downloaded.
 
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';

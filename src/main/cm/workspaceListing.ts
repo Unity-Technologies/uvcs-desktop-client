@@ -64,7 +64,10 @@ export function loadedRevisionsListingArgs(absoluteFiles: readonly string[]): { 
 
 /** A revision the workspace loaded at a path, which its file there may have changed since. */
 export interface LoadedRevision {
-  /** The revision, its size and hash; a checkout's are unknown (`cm ls` lists the disk's), so its disk is never taken for it. */
+  /**
+   * The revision, its size and hash; a checkout's are unknown (`cm ls` lists the disk's), so its disk is never taken
+   * for it.
+   */
   file: RevisionFile;
   /** Whether it's text (`txt`), as opposed to binary: a binary's lines aren't searched. */
   text: boolean;

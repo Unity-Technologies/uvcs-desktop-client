@@ -3,11 +3,11 @@ import type { Place } from '../domain/place';
 
 export interface FindInFilesApi {
   /**
-   * Searches the text of a diff's files, or of the workspace's pending changes (docs/features/find-in-files.md). What it finds comes as `filesFound` events
-   * with `searchId`, batch by batch, as the files are read; it resolves once it ends or is stopped, with how it ended.
-   * A file it can't read is counted, never a failure.
+   * Searches the text of a diff's files, or of the workspace's pending changes (docs/features/find-in-files.md). What
+   * it finds comes as `filesFound` events with `searchId`, batch by batch, as the files are read; it resolves once it
+   * ends or is stopped, with how it ended. A file it can't read is counted, never a failure.
    */
   find(place: Place, request: FindInFilesRequest, searchId: string): Promise<FindInFilesOutcome>;
-  /** Stops a search of `find`: the person stopped it, started another, or left the diff. */
+  /** Stops a search of `find`: the person stopped it, started another, or left the files it searched. */
   stop(searchId: string): Promise<void>;
 }

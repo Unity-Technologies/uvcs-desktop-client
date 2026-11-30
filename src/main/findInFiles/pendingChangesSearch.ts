@@ -24,7 +24,8 @@ export interface PendingChangesSearchReaders {
  * The version before is the revision the workspace loaded: which one is asked first, for every file at once, in one
  * `cm ls` (`loadedRevisions`), and one `cm fileinfo` for files removed with `cm rm` (`revisionsAt`); each is then read
  * from this session's downloads or downloaded with its batch in one `cm cat` (`RevisionDownloads`, the removed ones'
- * through `RevisionCat`). A binary revision, or one past what is diffed, is passed over unread.
+ * through `RevisionCat`). A binary revision, or one past what is diffed, is passed over and never downloaded: not
+ * counted as unread, as the diff shows it binary (`SearchedVersion.textUnknown`).
  */
 export function pendingChangesSearch(place: Place, changes: readonly PendingChange[], fileTypes: readonly string[], readers: PendingChangesSearchReaders): VersionsSearch<PendingSearchedVersion> {
   const workspacePath = workspaceOf(place, 'Searching the pending changes');

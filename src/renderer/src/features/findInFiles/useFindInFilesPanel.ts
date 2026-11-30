@@ -61,10 +61,10 @@ const NO_OPTIONS: FindOptions = { matchCase: false, wholeWord: false, regex: fal
 const NO_FILES: FileMatches[] = [];
 
 /**
- * Find in files over a diff's files or the pending changes (docs/features/find-in-files.md): its fields, its search and its results. Closing
- * it keeps them all, so opening it again shows them as they were. Once a search ran, changing how it matches runs it
- * again, and which versions' lines show filters what it found; typing never searches (each search may download what
- * wasn't read yet).
+ * Find in files over a diff's files or the pending changes (docs/features/find-in-files.md): its fields, its search and
+ * its results. Closing it keeps them all, so opening it again shows them as they were. Once a search ran, changing how
+ * it matches runs it again, and which versions' lines show filters what it found; typing never searches (each search
+ * may download what wasn't read yet).
  */
 export function useFindInFilesPanel<T>({ place, files: searched, open, setOpen, show }: FindInFilesPanelOptions<T>): FindInFilesPanel {
   const [query, setQuery] = useState('');
