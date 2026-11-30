@@ -127,7 +127,8 @@ export function DataTable<Row>({
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
 
   const [columnFilters, setColumnFilters] = useState<ColumnFilters>(NO_COLUMN_FILTERS);
-  const filteredRows = useMemo(() => rowsShownByColumnFilters(rows, columns, columnFilters, filterTree), [rows, columns, columnFilters, filterTree]);
+  // Read once per pass, so every row's date falls in the same day.
+  const filteredRows = useMemo(() => rowsShownByColumnFilters(rows, columns, columnFilters, new Date(), filterTree), [rows, columns, columnFilters, filterTree]);
   const { sortedRows, sort, toggleSort } = useSortedRows(filteredRows, columns, initialSort);
   const tableWidth = useTableWidth(tableRef, columns.some((column) => column.hideBelow));
   const shownColumns = visibleColumns(columns, tableWidth, columnFilters);
@@ -281,7 +282,7 @@ export function DataTable<Row>({
       onSort={toggleSort}
       filters={columnFilters}
       onFilterChange={(columnId, checked) => setColumnFilters((current) => withColumnValues(current, columnId, checked))}
-      filterOptions={(columnId, filter: ColumnFilter<Row>) => columnFilterOptions(rows, filter, columnFilters[columnId])}
+      filterOptions={(columnId, filter: ColumnFilter<Row>) => columnFilterOptions(rows, filter, new Date(), columnFilters[columnId])}
       hidden={hideHeader}
     />
   );

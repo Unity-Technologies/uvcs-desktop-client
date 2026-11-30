@@ -14,13 +14,14 @@ export function columnFilterLabel(value: string): string {
   return value === NO_VALUE ? 'None' : value;
 }
 
-function filterOf<Row>(column: HeaderlessColumn<Row>): ColumnFilter<Row> | undefined {
+/** A column's filter: a column with a title has one, a headerless or actions column none. */
+export function filterOf<Row>(column: HeaderlessColumn<Row>): ColumnFilter<Row> | undefined {
   return (column as { filter?: ColumnFilter<Row> }).filter;
 }
 
 /** The row's values in a column's filter list: `NO_VALUE` alone for a row without any. */
-export function columnFilterValues<Row>(filter: ColumnFilter<Row>, row: Row): readonly string[] {
-  const value = filter.valueOf(row);
+export function columnFilterValues<Row>(filter: ColumnFilter<Row>, row: Row, now: Date): readonly string[] {
+  const value = filter.valueOf(row, now);
   if (value === null || value.length === 0) return [NO_VALUE];
   return typeof value === 'string' ? [value] : value;
 }
@@ -29,9 +30,9 @@ export function columnFilterValues<Row>(filter: ColumnFilter<Row>, row: Row): re
  * What a column's list offers: each value the rows hold once, and those checked even when no row holds them any more,
  * so they can be unchecked. Buckets come in their `order`, then the rest by name, and "None" last.
  */
-export function columnFilterOptions<Row>(rows: readonly Row[], filter: ColumnFilter<Row>, checked: readonly string[] = []): string[] {
+export function columnFilterOptions<Row>(rows: readonly Row[], filter: ColumnFilter<Row>, now: Date, checked: readonly string[] = []): string[] {
   const values = new Set(checked);
-  for (const row of rows) for (const value of columnFilterValues(filter, row)) values.add(value);
+  for (const row of rows) for (const value of columnFilterValues(filter, row, now)) values.add(value);
   const order = filter.order ?? [];
   const rank = (value: string): number => (value === NO_VALUE ? Number.MAX_SAFE_INTEGER : order.includes(value) ? order.indexOf(value) : order.length);
   return [...values].sort((a, b) => rank(a) - rank(b) || naturalCompare(a, b));
@@ -73,6 +74,7 @@ export function rowsShownByColumnFilters<Row>(
   rows: readonly Row[],
   columns: readonly HeaderlessColumn<Row>[],
   filters: ColumnFilters,
+  now: Date,
   tree?: ColumnFilterTree<Row>,
 ): readonly Row[] {
   const active = columns.flatMap((column) => {
@@ -81,7 +83,7 @@ export function rowsShownByColumnFilters<Row>(
     return filter && checked?.length ? [{ filter, checked: new Set(checked) }] : [];
   });
   if (active.length === 0) return rows;
-  const matches = (row: Row): boolean => active.every(({ filter, checked }) => columnFilterValues(filter, row).some((value) => checked.has(value)));
+  const matches = (row: Row): boolean => active.every(({ filter, checked }) => columnFilterValues(filter, row, now).some((value) => checked.has(value)));
   return tree ? treeRowsShown(rows, matches, tree) : rows.filter(matches);
 }
 

@@ -147,8 +147,9 @@ describe('FILE_TREE_FILTER', () => {
   ]);
   const TYPE: Column<FileTreeRow> = { id: 'type', header: 'Type', render: () => null, filter: textFilter((row) => itemTypeName(row.item)) };
   const shown = (type: string, expanded = ['src', 'src/lib']): FileTreeRow[] => [
-    ...rowsShownByColumnFilters(buildFileTreeRows({ childrenByDirectory: listed, expanded: new Set(expanded) }), [TYPE], { type: [type] }, FILE_TREE_FILTER),
+    ...rowsShownByColumnFilters(buildFileTreeRows({ childrenByDirectory: listed, expanded: new Set(expanded) }), [TYPE], { type: [type] }, NOW, FILE_TREE_FILTER),
   ];
+  const NOW = new Date(2026, 10, 30, 12);
   const paths = (rows: readonly FileTreeRow[]): string[] => rows.map((row) => row.item.path);
 
   it('keeps the folders leading to a match and those not opened, and drops opened ones holding none', () => {
@@ -157,7 +158,7 @@ describe('FILE_TREE_FILTER', () => {
 
   it('keeps an open folder still being listed', () => {
     const loading = buildFileTreeRows({ childrenByDirectory: listed, expanded: new Set(['Assets']) });
-    expect(paths(rowsShownByColumnFilters(loading, [TYPE], { type: ['MD file'] }, FILE_TREE_FILTER))).toEqual(['Assets', 'src', 'readme.md']);
+    expect(paths(rowsShownByColumnFilters(loading, [TYPE], { type: ['MD file'] }, NOW, FILE_TREE_FILTER))).toEqual(['Assets', 'src', 'readme.md']);
   });
 
   it('moves ← and → through the rows shown: up to the parent, never into a hidden child', () => {

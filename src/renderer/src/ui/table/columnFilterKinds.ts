@@ -32,12 +32,12 @@ export function usersFilter<Row>(users: (row: Row) => readonly string[]): Column
   return { valueOf: (row) => users(row).map(displayName) };
 }
 
-/** By how long ago, as of when the list opens (`dateBucket`). */
+/** By how long ago, as of when the rows are filtered (`dateBucket`). */
 export function dateFilter<Row>(date: (row: Row) => string | undefined): ColumnFilter<Row> {
   return {
-    valueOf: (row) => {
+    valueOf: (row, now) => {
       const value = date(row);
-      return value ? dateBucket(value, new Date()) : null;
+      return value ? dateBucket(value, now) : null;
     },
     order: DATE_BUCKETS,
   };

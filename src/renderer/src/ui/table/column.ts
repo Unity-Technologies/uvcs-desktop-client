@@ -34,9 +34,10 @@ export interface ActionsColumn<Row> extends HeaderlessColumn<Row> {
 export interface ColumnFilter<Row> {
   /**
    * The row's value as the list offers it; null (or no values) when the row has none, offered last as "None". A row
-   * holding several (a review's reviewers) shows while any of them is checked.
+   * holding several (a review's reviewers) shows while any of them is checked. `now` is when the rows are filtered, the
+   * same for every row, so dates fall in one calendar (Today, Last week).
    */
-  valueOf: (row: Row) => string | readonly string[] | null;
+  valueOf: (row: Row, now: Date) => string | readonly string[] | null;
   /** The order buckets are offered in (Today before Yesterday); values not in it follow, by name. */
   order?: readonly string[];
   /** What the filter is called in a column without a title (an avatar's: Author). */
