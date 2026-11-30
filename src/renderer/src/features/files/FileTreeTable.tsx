@@ -8,7 +8,9 @@ import { Spinner } from '../../ui/Spinner';
 import { alternativeKeys } from '../../lib/shortcutRegistry';
 import { isPlainKey, matchesShortcut } from '../../lib/shortcuts';
 import { treeArrowMove } from '../../lib/treeArrowMove';
-import type { Column } from '../../ui/table/column';
+import type { Column, HeaderlessColumn } from '../../ui/table/column';
+import { dateFilter, nameFilter } from '../../ui/table/columnFilterKinds';
+import type { ColumnFilterTree } from '../../ui/table/columnFilters';
 import { DataTable } from '../../ui/table/DataTable';
 import { TableSkeleton } from '../../ui/table/TableSkeleton';
 import { fileTreeArrowRows, indentOf, type FileTreeRow } from './fileTreeRows';
@@ -30,7 +32,13 @@ const MODIFIED_COLUMN_MIN_WIDTH = 420;
 // Where each column sits, shared with the skeleton, so the tree keeps its header and widths as it loads.
 const NAME_COLUMN = { id: 'name', header: 'Name' } as const;
 const DATE_COLUMN = { id: 'date', header: 'Modified', width: 112, secondary: true, hideBelow: MODIFIED_COLUMN_MIN_WIDTH } as const;
-const SKELETON_COLUMNS: Column<FileTreeRow>[] = [NAME_COLUMN, DATE_COLUMN].map((column) => ({ ...column, render: () => null }));
+const SKELETON_COLUMNS: HeaderlessColumn<FileTreeRow>[] = [NAME_COLUMN, DATE_COLUMN].map((column) => ({ ...column, render: () => null }));
+
+/** Folders not unfolded, or still being listed, may hold what the column filters look for: they stay. */
+const FILTER_TREE: ColumnFilterTree<FileTreeRow> = {
+  depthOf: (row) => row.depth,
+  isFolded: (row) => row.item.itemType === 'directory' && (!row.isExpanded || row.isLoading),
+};
 
 /** The tree while the workspace's root is read: its header over placeholder rows, at the real row height. */
 export function FileTreeSkeleton() {
@@ -81,6 +89,7 @@ export function FileTreeTable({
   const columns: Column<FileTreeRow>[] = [
     {
       ...NAME_COLUMN,
+      filter: nameFilter((row) => row.item.name),
       render: (row) => (
         <NameCell
           row={row}
@@ -94,6 +103,7 @@ export function FileTreeTable({
     },
     {
       ...DATE_COLUMN,
+      filter: dateFilter((row) => statusOf?.(row.item)?.onDisk?.date || row.item.date),
       render: (row) => {
         const date = statusOf?.(row.item)?.onDisk?.date || row.item.date;
         return date && <RelativeTime date={date} />;
@@ -129,6 +139,7 @@ export function FileTreeTable({
       revealKey={reveal?.key}
       revealCount={reveal?.asked}
       rowHeight={28}
+      filterTree={FILTER_TREE}
     />
   );
 }

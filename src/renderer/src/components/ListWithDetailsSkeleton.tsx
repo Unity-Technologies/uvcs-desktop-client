@@ -1,10 +1,10 @@
 import { DetailsPanelSkeleton } from '../ui/DetailsPanelSkeleton';
-import type { Column } from '../ui/table/column';
+import type { HeaderlessColumn } from '../ui/table/column';
 import { TableSkeleton } from '../ui/table/TableSkeleton';
 import { ListWithDetails } from './ListWithDetails';
 
 interface ListWithDetailsSkeletonProps<Row> {
-  columns: Column<Row>[];
+  columns: HeaderlessColumn<Row>[];
   rowHeight?: number;
   /** The view's details key, so the skeleton has the view's layout: its details' width, or none while they're hidden. */
   detailsKey: string;

@@ -22,8 +22,28 @@
 .headerCell {
   display: flex;
   align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 var(--space-2) 0 var(--space-3);
+}
+
+/* A column without a title (an avatar's) is narrow: its filter takes its whole width. */
+.headerCell[data-untitled] {
+  padding: 0 var(--space-2);
+}
+
+.headerCell[data-untitled] .headerTitle {
+  display: none;
+}
+
+.headerTitle {
+  display: flex;
+  flex: 1;
+  align-items: center;
   gap: 4px;
-  padding: 0 var(--space-3);
+  min-width: 0;
+  height: 100%;
+  padding: 0;
   border: none;
   background: none;
   color: inherit;
@@ -33,13 +53,65 @@
   letter-spacing: inherit;
 }
 
+.headerCell.end .headerTitle {
+  justify-content: flex-end;
+}
+
 /* As tall as the header, at the list's edge, which would cut a ring drawn outside it. */
-.headerCell:focus-visible {
+.headerTitle:focus-visible,
+.filterButton:focus-visible {
   box-shadow: var(--focus-ring-inset);
 }
 
-.headerCell.sortable:hover {
+.headerTitle.sortable:hover {
   color: var(--text-primary);
+}
+
+/* A column's filter: shown while the pointer is on its title, its list is open, or it filters. */
+.filterButton {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-tertiary);
+  opacity: 0;
+  transition: opacity var(--duration-fast);
+}
+
+.headerCell:hover .filterButton,
+.filterButton:focus-visible,
+.filterButton[data-state='open'],
+.filterButton[data-filtering] {
+  opacity: 1;
+}
+
+.filterButton:hover,
+.filterButton[data-state='open'] {
+  background: var(--bg-active);
+  color: var(--text-primary);
+}
+
+.filterButton[data-filtering] {
+  color: var(--accent-text);
+}
+
+.clearFilter {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+.clearFilter:hover {
+  text-decoration: underline;
 }
 
 .viewport {

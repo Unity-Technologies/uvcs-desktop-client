@@ -2,6 +2,7 @@ import { CommentLine } from '../../components/comments/CommentLine';
 import { UserLabel } from '../../ui/Avatar';
 import { RelativeTime } from '../../ui/RelativeTime';
 import type { Column } from '../../ui/table/column';
+import { commentFilter, dateFilter, textFilter, userFilter } from '../../ui/table/columnFilterKinds';
 import { BranchNameCell } from './BranchNameCell';
 import type { BranchesLayout } from './branchesViewStore';
 import type { BranchTreeRow } from './branchTree';
@@ -23,18 +24,28 @@ export function branchColumns(
       header: 'Name',
       grow: 2,
       sortValue: sortable ? (row) => row.branch.name : undefined,
+      filter: textFilter((row) => row.branch.name),
       render: (row) => (
         <BranchNameCell row={row} isCurrent={row.branch.name === currentBranch} onToggleCollapsed={onToggleCollapsed} />
       ),
     },
     // Gives its room to the name in a narrow list: the details panel shows the comment anyway.
-    { id: 'comment', header: 'Comment', grow: 2, secondary: true, hideBelow: 560, render: (row) => <CommentLine comment={row.branch.comment} /> },
+    {
+      id: 'comment',
+      header: 'Comment',
+      grow: 2,
+      secondary: true,
+      hideBelow: 560,
+      filter: commentFilter((row) => row.branch.comment),
+      render: (row) => <CommentLine comment={row.branch.comment} />,
+    },
     {
       id: 'owner',
       header: 'Created by',
       width: 180,
       hideBelow: 700,
       sortValue: sortable ? (row) => row.branch.owner : undefined,
+      filter: userFilter((row) => row.branch.owner),
       render: (row) => <UserLabel user={row.branch.owner} />,
     },
     {
@@ -43,6 +54,7 @@ export function branchColumns(
       width: 130,
       secondary: true,
       sortValue: sortable ? (row) => row.branch.date : undefined,
+      filter: dateFilter((row) => row.branch.date),
       render: (row) => <RelativeTime date={row.branch.date} />,
     },
   ];

@@ -20,6 +20,8 @@ interface FilterChecklistProps {
   /** Checks just this row: an "Only" button shows on the row under the pointer. */
   onOnly?: (row: string) => void;
   renderRow: (row: string) => ReactNode;
+  /** A row's name for screen readers, when the row itself isn't one. */
+  labelOf?: (row: string) => string;
   /** Between the field and the rows: what is checked, bulk actions. */
   summary?: ReactNode;
   /** Shown instead of the rows when the search leaves none. */
@@ -37,7 +39,7 @@ const ROW_HEIGHT = 28;
  * (↑↓ through the rows, Enter or Space to check one, Esc to empty it), then the rows, only those in view rendered, so
  * 20,000 branches or 500 people open at once.
  */
-export function FilterChecklist({ rows, search, onSearchChange, placeholder, label, isChecked, onToggle, onOnly, renderRow, summary, empty, footer, rowHeight = ROW_HEIGHT }: FilterChecklistProps) {
+export function FilterChecklist({ rows, search, onSearchChange, placeholder, label, isChecked, onToggle, onOnly, renderRow, labelOf = (row) => row, summary, empty, footer, rowHeight = ROW_HEIGHT }: FilterChecklistProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const id = useId();
   const [active, setActive] = useState(-1);
@@ -114,7 +116,7 @@ export function FilterChecklist({ rows, search, onSearchChange, placeholder, lab
                     onMouseMove={() => item.index !== active && setActive(item.index)}
                     onClick={() => onToggle(row)}
                   >
-                    <Checkbox checked={checked} onChange={() => onToggle(row)} focusable={false} ariaLabel={row} />
+                    <Checkbox checked={checked} onChange={() => onToggle(row)} focusable={false} ariaLabel={labelOf(row)} />
                     <span className={styles.label}>{renderRow(row)}</span>
                     {onOnly && (
                       <button

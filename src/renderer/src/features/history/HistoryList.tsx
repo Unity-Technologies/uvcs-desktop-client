@@ -12,7 +12,7 @@ import type { SelectionState } from '../../lib/selection';
 import { displayName } from '../../lib/userName';
 import { Highlight } from '../../ui/Highlight';
 import { RelativeTime } from '../../ui/RelativeTime';
-import type { Column } from '../../ui/table/column';
+import type { HeaderlessColumn } from '../../ui/table/column';
 import { DataTable } from '../../ui/table/DataTable';
 import { useLabelsByChangeset } from '../labels/useLabelsByChangeset';
 import { changesetOf, dateOf, historyRowKey, ownerOf, type HistoryRow } from './historyRows';
@@ -52,7 +52,7 @@ export function HistoryList({ rows, selection, onSelectionChange, contextMenu, w
   );
 }
 
-function revisionColumn(labelsByChangeset: ReadonlyMap<number, readonly Label[]>, workspaceRevisionId: number | undefined): Column<HistoryRow> {
+function revisionColumn(labelsByChangeset: ReadonlyMap<number, readonly Label[]>, workspaceRevisionId: number | undefined): HeaderlessColumn<HistoryRow> {
   return {
     id: 'revision',
     header: 'Revision',
