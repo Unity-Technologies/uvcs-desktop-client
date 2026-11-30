@@ -1,6 +1,7 @@
 import { FileDiff, MessageSquare, MoreHorizontal } from 'lucide-react';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useId, useMemo, useState, type ReactNode } from 'react';
+import { BranchIssueChip, useBranchIssue } from '../../components/issues/BranchIssueChip';
 import type { CodeReview } from '@shared/domain/codeReview';
 import { placeKey } from '../../api/queryKeys';
 import { navigation } from '../../app/navigation/navigationStore';
@@ -37,7 +38,7 @@ import { ViewShownContext } from '../../lib/viewShown';
 import { conversationFocus, conversationReplyFocus, mountedTabs, openingTab, pageAfterOpenPick, reviewTabShown } from './reviewTab';
 import { ReviewTitle } from './ReviewTitle';
 import { ChipOpenerContext, type ChipOpener } from '../../components/comments/chipOpener';
-import { reviewNoun } from './mergeRequestState';
+import { reviewedBranchOf, reviewNoun } from './mergeRequestState';
 import { reviewChipPage } from './reviewChipPage';
 import { useReviewChangesets } from './rounds/useReviewChangesets';
 import styles from './CodeReviewPage.module.css';
@@ -164,6 +165,7 @@ function ReviewHeader({ review }: { review: CodeReview }) {
   const shownByThePage = isShownByCodeReviewPage(review.id, review.target, refreshedDestinationOf(review, conflictsCheckedIn(queryClient, place)));
   const fetching = useIsFetching({ queryKey: placeKey(place), predicate: ({ queryKey }) => shownByThePage(queryKey) }) > 0;
   const headline = reviewHeadline(review);
+  const issue = useBranchIssue(reviewedBranchOf(review));
   // A branch fitted to the row as every branch shown on its own is (`PathLabel`), whole in its tooltip.
   const target = review.target.kind === 'branch' ? <PathLabel path={review.target.branch} fitContent /> : <span className={styles.targetText}>{describeTarget(review.target)}</span>;
 
@@ -219,6 +221,7 @@ function ReviewHeader({ review }: { review: CodeReview }) {
             <RelativeTime date={review.date} />
           </span>
         )}
+        {issue && <BranchIssueChip issue={issue} />}
       </div>
     </header>
   );
