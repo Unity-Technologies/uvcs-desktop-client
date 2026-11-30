@@ -328,6 +328,16 @@ describe('RevisionDownloads: kept while someone holds them', () => {
     expect(await downloaded(sessions)).toHaveLength(1);
   });
 
+  it("reads without waiting for another holder's files to be deleted", async () => {
+    const workspace = await mkdtemp(join(tmpdir(), 'revisions-workspace-'));
+    // A deletion that never ends, as a file Windows holds open may make one.
+    const downloads = new RevisionDownloads({ cm: fakeCmClient({ cat: catAnswer }).cm, tempFolder: await mkdtemp(join(tmpdir(), 'revisions-session-')), pid: 100, isRunning: () => false, deleteFile: () => new Promise<void>(() => undefined) });
+    await downloads.read(workspacePlace(workspace), file(1), HOLDER);
+    void downloads.endScope(1, 0, 'page');
+
+    expect((await downloads.read(workspacePlace(workspace), file(2), OTHER_PAGE)).toString()).toBe('leaves v2');
+  });
+
   it('still keeps at most its size, whoever holds the downloads', async () => {
     const { workspace, sessions, downloads, text } = await setUp('bark v1'.length + 'leaves v2'.length);
     for (const id of [1, 2, 3]) await text(downloads.read(workspacePlace(workspace), file(id), HOLDER));
