@@ -41,22 +41,26 @@ export interface BranchNaming {
   number: string;
 }
 
-/** A name that is a word and a number: `scm1234`, `SCM1234-fix`. */
-const WORD_AND_NUMBER = /^([A-Za-z]+)([1-9]\d*)(?!\d)/;
+/**
+ * A name that is a word of two letters or more and a number, maybe with a dash or an underscore between: `scm1234`,
+ * `SCM1234-fix`, `task-1234`, `issue_12`. One letter (`v1`, `r2`) reads as a version, not an issue.
+ */
+const WORD_AND_NUMBER = /^([A-Za-z]{2,}[-_]?)([1-9]\d*)(?!\d)/;
 
 /** How few names of one word make a habit worth offering, and the share of the names read they must be. */
 const BRANCH_NAMING_MIN_NAMES = 3;
 const BRANCH_NAMING_MIN_SHARE = 0.25;
 
 /**
- * The word most of a repository's branch names put before a number (`scm` of `scm1234`, in any case), when it's a
- * habit: at least `BRANCH_NAMING_MIN_NAMES` names and a quarter of those read. Offered as a rule, never applied by
- * itself: a number alone could be any project's. Its sample is the first such name, as the list orders them.
+ * The word most of a repository's branch names put before a number (`scm` of `scm1234`, `task-` of `task-12`, in any
+ * case), when it's a habit: at least `BRANCH_NAMING_MIN_NAMES` names and a quarter of those read. Names whose issue is
+ * read already (`readsIssue`: `VCS-12-fix` writes its key) count for none. Offered as a rule, never applied by itself:
+ * a number alone could be any project's. Its sample is the first such name, as the list orders them.
  */
-export function suggestedBranchNaming(branchNames: readonly string[]): BranchNaming | null {
+export function suggestedBranchNaming(branchNames: readonly string[], readsIssue: (branchName: string) => boolean = () => false): BranchNaming | null {
   const byWord = new Map<string, { count: number; first: RegExpExecArray }>();
   for (const name of branchNames) {
-    const match = WORD_AND_NUMBER.exec(lastPart(name));
+    const match = readsIssue(name) ? null : WORD_AND_NUMBER.exec(lastPart(name));
     if (!match) continue;
     const word = match[1]!.toLowerCase();
     const seen = byWord.get(word);

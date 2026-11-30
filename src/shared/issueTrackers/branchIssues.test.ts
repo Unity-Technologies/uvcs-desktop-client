@@ -62,12 +62,22 @@ describe('suggestedBranchNaming', () => {
 
   it('offers nothing for a word too few names use, or a small share of them', () => {
     expect(suggestedBranchNaming(['/main/scm1', '/main/scm2'])).toBeNull();
-    expect(suggestedBranchNaming(['/main/scm1', '/main/scm2', '/main/scm3', ...Array.from({ length: 10 }, (_, index) => `/main/task-${index}`)])).toBeNull();
+    expect(suggestedBranchNaming(['/main/scm1', '/main/scm2', '/main/scm3', ...Array.from({ length: 10 }, (_, index) => `/main/fix-login-${index}`)])).toBeNull();
   });
 
-  it('reads no habit in names that write a key, or a number alone', () => {
-    expect(suggestedBranchNaming(['/main/VCS-1', '/main/VCS-2', '/main/VCS-3'])).toBeNull();
+  it('reads no habit in a number alone', () => {
     expect(suggestedBranchNaming(['/main/12', '/main/13', '/main/14'])).toBeNull();
+  });
+
+  it('takes a dash or an underscore into the word, and leaves out one letter, which reads as a version', () => {
+    expect(suggestedBranchNaming(['/main/task-12-fix', '/main/TASK-13', '/main/task-14'])).toEqual({ prefix: 'task-', sample: 'task-12', number: '12' });
+    expect(suggestedBranchNaming(['/main/issue_1', '/main/issue_2', '/main/issue_3'])).toMatchObject({ prefix: 'issue_' });
+    expect(suggestedBranchNaming(['/main/v1', '/main/v2', '/main/v3'])).toBeNull();
+  });
+
+  it('leaves out names whose issue is read already, as a bound key', () => {
+    const readsKey = branchIssueReader('jiraCloud', ['VCS'], undefined);
+    expect(suggestedBranchNaming(['/main/vcs-1', '/main/vcs-2', '/main/vcs-3'], (name) => readsKey(name) !== null)).toBeNull();
   });
 
   it('takes the most common word when names use several', () => {

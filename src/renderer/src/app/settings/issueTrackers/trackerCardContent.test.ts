@@ -50,10 +50,10 @@ describe('projectRows', () => {
     expect(projectRows(['VCS'], undefined, NO_BRANCH_RULE)).toEqual([{ project: 'VCS', label: 'VCS' }]);
   });
 
-  it('offers the branch names’ habit on the first project, until a rule is kept', () => {
+  it('offers the branch names’ habit on every project, whose issues its numbers may be, until a rule is kept', () => {
     expect(projectRows(['VCS', 'OPS'], undefined, { ...NO_BRANCH_RULE, naming }).map((row) => row.branchNames)).toEqual([
       { kind: 'suggestion', words: 'Branches like SCM1009636 are VCS-1009636', rule: { prefix: 'scm', project: 'VCS' }, useLabel: 'Read branches like SCM1009636 as VCS-1009636' },
-      undefined,
+      { kind: 'suggestion', words: 'Branches like SCM1009636 are OPS-1009636', rule: { prefix: 'scm', project: 'OPS' }, useLabel: 'Read branches like SCM1009636 as OPS-1009636' },
     ]);
   });
 
@@ -86,7 +86,7 @@ describe('projectsSectionWords', () => {
 
 describe('projectsExplained', () => {
   it('says what the projects are for, with a reference as it would be written', () => {
-    expect(projectsExplained('jiraCloud', ['VCS', 'OPS'])).toBe("Keys like VCS-123 in this repository's comments and branch names show as chips with the issue's title and status.");
+    expect(projectsExplained('jiraCloud', ['VCS', 'OPS'])).toBe("Keys like VCS-123 in this repository's comments show as chips with the issue's title and status, and a branch named for one links to it.");
     expect(projectsExplained('github', ['acme/game'])).toBe("#123 and links to its issues in this repository's comments show as chips with the issue's title and status.");
     expect(projectsExplained('github', ['acme/game', 'acme/tools'])).toBe("acme/game#123 and links to their issues in this repository's comments show as chips with the issue's title and status.");
   });

@@ -13,6 +13,7 @@ import { choiceOf, trackerChoiceCard } from './trackerChoices';
 import { LinkReadBackLine } from './LinkReadBackLine';
 import { projectRows, projectsExplained, projectsSectionWords, type BranchNamesLine } from './trackerCardContent';
 import { useBranchNaming } from './useBranchNaming';
+import { useIssueReferences } from '../../../components/issues/useIssueTrackers';
 import styles from './IssueTrackerPane.module.css';
 
 interface ProjectsSectionProps {
@@ -30,7 +31,7 @@ interface ProjectsSectionProps {
  */
 export function ProjectsSection({ repository, kind, projects, answer, branchNames }: ProjectsSectionProps) {
   const words = projectsSectionWords(kind);
-  const naming = useBranchNaming(branchNames === undefined);
+  const naming = useBranchNaming(branchNames === undefined, useIssueReferences());
   const rows = projectRows(projects, answer, { kind, rule: branchNames, naming });
   return (
     <div className={styles.section}>
