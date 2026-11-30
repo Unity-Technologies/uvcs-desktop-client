@@ -26,6 +26,7 @@ import { hotkey } from '../../lib/shortcutRegistry';
 import { useShortcut } from '../../lib/useShortcut';
 import type { SelectedLines } from './selectedLinesStore';
 import type { FindText } from './viewer/codeFind';
+import { pageTextSelection } from './viewer/pierreDom';
 import type { DiffBrowserSlots } from './DiffBrowserLayout';
 import { DIFF_ENTRY_FACTS, DIFF_VIEW_OFFER, diffEntryTones } from './diffEntrySources';
 import { DiffEntryList, diffEntryKey } from './DiffEntryList';
@@ -148,7 +149,8 @@ export function DiffBrowser({ target, entries: diffEntries, initialPath, initial
       setFound(at && { lines: { path: entry.path, lines: focusedLinesOf(at.match) }, text: at.text });
     },
   });
-  useShortcut(hotkey('findInFiles'), () => setFindOpen(true));
+  // ⇧⌘F searches what's selected in the diff, as code editors do; the button opens it as it was left.
+  useShortcut(hotkey('findInFiles'), () => findPanel.openOn(pageTextSelection(slots.diff)?.text ?? null));
   const { rows, tree, toggleCollapsed, folding } = useGroupedFileTree(content, entries, diffEntryKey, folderListScope(placeId(place), `diff:${JSON.stringify(target)}`), DIFF_ENTRY_FACTS, selection.anchor);
   const workspaceRepository = usePlaceRepository();
   // A folder or a status group the keyboard (or a click) is on.

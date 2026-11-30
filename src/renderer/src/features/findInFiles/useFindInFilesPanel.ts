@@ -6,7 +6,7 @@ import type { FindOptions } from '@shared/textSearch';
 import { EMPTY_SELECTION, singleSelection, type SelectionState } from '../../lib/selection';
 import type { FindText } from '../diff/viewer/codeFind';
 import type { FindInFilesSearch } from './findInFilesSearch';
-import { findResultRows, resultKeyAction, type FindResultRow } from './findResultRows';
+import { findResultRows, resultKeyAction, searchTextOfSelection, type FindResultRow } from './findResultRows';
 import { useFindInFiles } from './useFindInFiles';
 
 interface FindInFilesPanelOptions {
@@ -34,6 +34,11 @@ export interface FindInFilesPanel {
   setFileTypes: (fileTypes: string) => void;
   /** Searches what the fields say. */
   find: () => void;
+  /**
+   * Opens it (⇧⌘F, the button): on the text selected in the diff, searched at once, when it's one line
+   * (`searchTextOfSelection`); else as it was left.
+   */
+  openOn: (selected: string | null) => void;
   stop: () => void;
   search: FindInFilesSearch;
   rows: FindResultRow[];
@@ -69,9 +74,9 @@ export function useFindInFilesPanel({ place, entries, open, setOpen, show }: Fin
   const files = finder.search.kind === 'idle' ? [] : finder.search.files;
   const rows = useMemo(() => findResultRows(files, folded, (path) => entryByPath.get(path)), [files, folded, entryByPath]);
 
-  const run = (changed: { options?: FindOptions; sides?: SearchedSides } = {}): void => {
-    if (query === '') return;
-    const text = { query, options: changed.options ?? options };
+  const run = (changed: { query?: string; options?: FindOptions; sides?: SearchedSides } = {}): void => {
+    const text = { query: changed.query ?? query, options: changed.options ?? options };
+    if (text.query === '') return;
     searched.current = text;
     setFolded(new Set());
     setSelection(EMPTY_SELECTION);
@@ -112,6 +117,13 @@ export function useFindInFilesPanel({ place, entries, open, setOpen, show }: Fin
     fileTypes,
     setFileTypes,
     find: () => run(),
+    openOn: (selected) => {
+      setOpen(true);
+      const text = searchTextOfSelection(selected);
+      if (text === null) return;
+      setQuery(text);
+      run({ query: text });
+    },
     stop: finder.stop,
     search: finder.search,
     rows,

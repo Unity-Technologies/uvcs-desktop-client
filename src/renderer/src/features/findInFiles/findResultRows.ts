@@ -100,3 +100,12 @@ export function lineParts({ text, ranges, cutBefore, cutAfter }: Pick<LineMatch,
   if (cutAfter) parts.push({ text: '…', matched: false });
   return parts;
 }
+
+/**
+ * What ⇧⌘F searches for from the text selected in the diff, as code editors take it: a selection on one line, as it
+ * is; none for nothing selected, only spaces, or several lines (then the field keeps what it held).
+ */
+export function searchTextOfSelection(selected: string | null): string | null {
+  if (selected === null || selected.trim() === '' || /[\r\n]/.test(selected)) return null;
+  return selected;
+}

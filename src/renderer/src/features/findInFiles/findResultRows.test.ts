@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DiffEntry } from '@shared/domain/diff';
 import type { FileMatches, LineMatch } from '@shared/domain/findInFiles';
-import { CUT_PAST, findResultRows, firstResultKey, focusedLinesOf, lineMarker, lineParts, LEAD_BEFORE_MATCH, resultKeyAction, type FindResultRow } from './findResultRows';
+import { CUT_PAST, findResultRows, firstResultKey, searchTextOfSelection, focusedLinesOf, lineMarker, lineParts, LEAD_BEFORE_MATCH, resultKeyAction, type FindResultRow } from './findResultRows';
 
 const match = (overrides: Partial<LineMatch> = {}): LineMatch => ({ side: 'after', line: 1, text: 'speed', cutBefore: false, cutAfter: false, ranges: [{ start: 0, end: 5 }], ...overrides });
 const PLAYER: DiffEntry = { status: 'changed', path: 'src/Player.cs', itemType: 'file', baseRevisionId: 1, revisionId: 2, repository: 'game@local' };
@@ -105,3 +105,17 @@ describe('firstResultKey', () => {
   });
 });
 
+
+describe('searchTextOfSelection', () => {
+  it('searches a selection on one line as it is', () => {
+    expect(searchTextOfSelection('List<ClientDiff> diffs')).toBe('List<ClientDiff> diffs');
+    expect(searchTextOfSelection(' speed ')).toBe(' speed ');
+  });
+
+  it('searches nothing for no selection, only spaces, or several lines', () => {
+    expect(searchTextOfSelection(null)).toBeNull();
+    expect(searchTextOfSelection('   ')).toBeNull();
+    expect(searchTextOfSelection('a\nb')).toBeNull();
+    expect(searchTextOfSelection('a\r\n')).toBeNull();
+  });
+});
