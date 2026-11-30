@@ -167,6 +167,8 @@
   position: relative;
   display: flex;
   flex: 1;
+  /* Under its file's icon, right of the chevron that folds it, as a tree's children sit. */
+  margin-left: 18px;
   align-items: center;
   align-self: stretch;
   min-width: 0;
