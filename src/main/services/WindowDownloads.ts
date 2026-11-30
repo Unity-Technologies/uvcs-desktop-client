@@ -1,65 +1,58 @@
 // What a window's pages and views downloaded to read, held for each by the scope the window names it with
 // (docs/features/find-in-files.md "What's kept, and for how long"): released when the window says the page or view no
-// longer needs it (`api.downloads.release`), and all at once as the window goes or loads its page again.
+// longer needs it (`api.downloads.release`), and all at once as the window goes or loads its page again. Whether a
+// holder may still claim is decided as it claims (`DownloadClaims`), so work asked before the end keeps nothing after.
 
 import type { WebContents } from 'electron';
 import { currentCaller } from '../ipc/caller';
-import { ofScope, ofWindow, type WindowHolder } from '../unity/DownloadClaims';
+import type { WindowHolder } from '../unity/DownloadClaims';
 import type { RevisionDownloads } from '../unity/RevisionDownloads';
 
 /** A call from no window (the main process's own, a test): web contents are numbered from 1. */
 const NO_WINDOW = 0;
 
 export class WindowDownloads {
-  /** The windows whose going is listened to, each once. */
-  private readonly watched = new Set<number>();
-  /**
-   * The scopes each window released, never named again (a page's is its own: `pageDownloadsScope`): what a page asked
-   * for before it closed and reads after (a batch, a texture queued) is read, never kept.
-   */
-  private readonly released = new Map<number, Set<string>>();
+  /** Each window watched, with how many times its page loaded again (Reload): the generation its holders carry. */
+  private readonly generations = new Map<number, number>();
 
-  constructor(private readonly downloads: Pick<RevisionDownloads, 'release'>) {}
+  constructor(private readonly downloads: Pick<RevisionDownloads, 'endScope' | 'startGeneration' | 'closeWindow'>) {}
 
   /** The calling window's holder of what its page or view `scope` reads; released with the rest as the window goes. */
   holderOf(scope: string): WindowHolder {
     const windowId = this.callerWatched();
-    const released = this.released.get(windowId)?.has(scope) === true;
-    return { kind: 'window', windowId, scope, ...(released && { released }) };
+    return { kind: 'window', windowId, generation: this.generations.get(windowId) ?? 0, scope };
   }
 
   /** The calling window's page or view `scope` no longer needs what it read, nor what it reads from now on. */
   release(scope: string): Promise<void> {
     const windowId = this.callerWatched();
-    this.released.set(windowId, (this.released.get(windowId) ?? new Set<string>()).add(scope));
-    return this.downloads.release(ofScope(windowId, scope));
+    return this.downloads.endScope(windowId, this.generations.get(windowId) ?? 0, scope);
   }
 
   /** The calling window's id, its going (or its page loading again) listened to the first time it asks. */
   private callerWatched(): number {
     const caller = currentCaller();
     if (!caller) return NO_WINDOW;
-    if (!this.watched.has(caller.id)) this.watch(caller);
+    if (!this.generations.has(caller.id)) this.watch(caller);
     return caller.id;
   }
 
   /**
    * Lets go of everything a window held as it closes, and as its page loads again or leaves (a main frame's navigation
-   * to another document: Reload), which starts its pages and scopes anew.
+   * to another document: Reload), which starts its pages and scopes anew as the next generation.
    */
   private watch(window: WebContents): void {
     const windowId = window.id;
-    this.watched.add(windowId);
-    const letGo = (): void => {
-      this.released.delete(windowId);
-      void this.downloads.release(ofWindow(windowId));
-    };
+    this.generations.set(windowId, 0);
     window.once('destroyed', () => {
-      this.watched.delete(windowId);
-      letGo();
+      this.generations.delete(windowId);
+      void this.downloads.closeWindow(windowId);
     });
     window.on('did-start-navigation', (details) => {
-      if (details.isMainFrame && !details.isSameDocument) letGo();
+      if (!details.isMainFrame || details.isSameDocument) return;
+      const generation = (this.generations.get(windowId) ?? 0) + 1;
+      this.generations.set(windowId, generation);
+      void this.downloads.startGeneration(windowId, generation);
     });
   }
 }

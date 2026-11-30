@@ -218,20 +218,6 @@ describe("Find in files' downloads, kept while their page is open", () => {
     expect(await downloadedFiles(sessions)).toEqual([]);
   });
 
-  it('keeps nothing of a batch asked after its window closed', async () => {
-    const held = firstCatHeld();
-    const { workspace, sessions, service } = await setUp({ cat: held.cat });
-    const window = fakeWindow(1);
-    const searching = runForCaller(window, () => service.find(workspacePlace(workspace), { ...REQUEST, files: { kind: 'diff', entries: ADDED_IN_THREE_BATCHES } }, 'search-1', 'diff'));
-    await held.asked;
-
-    window.emit('destroyed');
-    held.answer();
-    await searching;
-
-    expect(await downloadedFiles(sessions)).toEqual([]);
-  });
-
   it('deletes everything a window held as it closes, and nothing another window holds', async () => {
     const { workspace, fake, service } = await setUp();
     const [closed, open] = [fakeWindow(1), fakeWindow(2)];

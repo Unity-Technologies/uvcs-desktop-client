@@ -75,7 +75,7 @@ async function setUp(items: ListedRecord[], { platform = 'darwin' as NodeJS.Plat
       fetched.push(file);
       if (file.revision.revisionId === 404) throw new Error('The specified revision was not found');
     },
-    release: async () => undefined,
+    release: async () => undefined, endScope: async () => undefined, startGeneration: async () => undefined, closeWindow: async () => undefined,
   };
   const trees = new RepositoryTrees({ cm: fake.cm, downloads, platform, now: () => time });
   const unityAssets = createUnityAssetsService({ trees, downloads, windowDownloads: new WindowDownloads(downloads), watchers: { listen: () => () => undefined, coverageOf: () => 'full' }, platform });
@@ -137,7 +137,7 @@ describe('unityAssets.find at a point of the repository', () => {
     const workspace = await mkdtemp(join(tmpdir(), 'assets-at-point-'));
     let fail = true;
     const fake = fakeCmClient({ ls: (command) => (fail ? ((fail = false), cmFails('The server is down')) : listing(TREE_FOLDER)(command) as string) });
-    const downloads = { read: () => Promise.reject(new Error('no')), fetch: () => Promise.reject(new Error('no')), release: async () => undefined };
+    const downloads = { read: () => Promise.reject(new Error('no')), fetch: () => Promise.reject(new Error('no')), release: async () => undefined, endScope: async () => undefined, startGeneration: async () => undefined, closeWindow: async () => undefined };
     const unityAssets = createUnityAssetsService({ trees: new RepositoryTrees({ cm: fake.cm, downloads }), downloads, windowDownloads: new WindowDownloads(downloads), watchers: { listen: () => () => undefined, coverageOf: () => 'full' } });
     const request = { modelPath: 'Game/Assets/Art/Tree/Tree.fbx', point: { kind: 'repository', at: 'cs:12' } as const, textures: [], guids: [], paths: ['Game/Assets/Art/Tree/Tree.fbx'], searchTexturesGlobally: false };
     await expect(unityAssets.find(workspace, request, 'model')).rejects.toThrow('The server is down');
@@ -152,7 +152,7 @@ describe('unityAssets.find at a point of the repository', () => {
     const fake = fakeCmClient({
       ls: (command) => (command.args[1] === '/Game' && failProject ? cmFails('The server is down') : (listing(PROJECT)(command) as string)),
     });
-    const downloads = { read: async (_place: Place, file: RevisionFile) => Buffer.from(METAS[file.revision.revisionId] ?? 'bytes'), fetch: async () => undefined, release: async () => undefined };
+    const downloads = { read: async (_place: Place, file: RevisionFile) => Buffer.from(METAS[file.revision.revisionId] ?? 'bytes'), fetch: async () => undefined, release: async () => undefined, endScope: async () => undefined, startGeneration: async () => undefined, closeWindow: async () => undefined };
     const unityAssets = createUnityAssetsService({ trees: new RepositoryTrees({ cm: fake.cm, downloads }), downloads, windowDownloads: new WindowDownloads(downloads), watchers: { listen: () => () => undefined, coverageOf: () => 'full' } });
     const request = { modelPath: 'Game/Assets/Art/Tree/Tree.fbx', point: { kind: 'repository', at: 'cs:12' } as const, textures: [], guids: [MAT_GUID], paths: [], searchTexturesGlobally: false };
     // The server is down for the whole first find: it can't tell.

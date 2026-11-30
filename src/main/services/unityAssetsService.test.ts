@@ -33,7 +33,7 @@ const WORKSPACE = { kind: 'workspace' } as const;
 
 /** A service for the disk alone: any \`cm\` command fails the test (\`fakeCmClient\` answers none), and nothing downloads. */
 function onDisk(cm = fakeCmClient().cm) {
-  const downloads = { read: () => Promise.reject(new Error('Nothing downloads on the disk')), fetch: () => Promise.reject(new Error('Nothing downloads on the disk')), release: async () => undefined };
+  const downloads = { read: () => Promise.reject(new Error('Nothing downloads on the disk')), fetch: () => Promise.reject(new Error('Nothing downloads on the disk')), release: async () => undefined, endScope: async () => undefined, startGeneration: async () => undefined, closeWindow: async () => undefined };
   return { trees: new RepositoryTrees({ cm, downloads }), downloads, windowDownloads: new WindowDownloads(downloads) };
 }
 

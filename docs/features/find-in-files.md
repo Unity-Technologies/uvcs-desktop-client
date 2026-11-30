@@ -87,10 +87,13 @@ Changes, sharing a revision never delete each other's file.
 The window tells the main process which scope ended (`api.downloads.release`), from its navigation and session stores
 (`releaseDownloadsOfClosedPages`, `openDownloadsScopes`), never from a component's clean-up: a view kept hidden runs its
 effects' clean-ups while its pages stay open (renderer.md "Views keep their place"), and StrictMode runs them on a page
-that stays. A scope ended is never named again, and the main process remembers it (`WindowDownloads`): what the page
-asked for before it closed and reads after (a batch already asked, a texture queued) is read and never kept
-(`DownloadHolder.released`). A download in flight that every holder let go of meanwhile is deleted once it lands and
-its reads read it.
+that stays. A scope ended is never named again, and the main process remembers it until the window's page loads again
+or the window closes (`DownloadClaims`: the scopes each window ended, its generation, whether it closed). Whether a
+holder may claim is decided as it claims, whenever it was made: a page's search goes on until its pane unmounts and
+stops it, and a model's lookup until it ends, so what they ask for after the page closed (the next batch, a `.meta`
+read, a texture queued) is read and never kept. Each main-frame navigation to another document starts a new
+generation (`WindowDownloads`), whose holders are the only ones that claim from then on. A download in flight that
+every holder let go of meanwhile is deleted once it lands and its reads read it.
 
 The safety nets stay: whatever holds them, the latest `MAX_KEPT_BYTES` (1 GB) are kept at most (a page's revision past
 it is downloaded again by its next search), and the folder is deleted as the app quits, or as the next one starts after

@@ -231,6 +231,21 @@ export class RevisionDownloads {
     if (fresh) void this.deleteUnclaimed(this.claims.unclaim(holder, key));
   }
 
+  /** A window's page or view `scope` ended: what it held goes, and nothing it asks for from now on is kept. */
+  endScope(windowId: number, generation: number, scope: string): Promise<void> {
+    return this.deleteUnclaimed(this.claims.endScope(windowId, generation, scope));
+  }
+
+  /** A window's page loaded again (Reload): what its earlier generations held goes, and nothing they ask for is kept. */
+  startGeneration(windowId: number, generation: number): Promise<void> {
+    return this.deleteUnclaimed(this.claims.startGeneration(windowId, generation));
+  }
+
+  /** A window closed: what it held goes, and nothing it asks for from now on is kept. */
+  closeWindow(windowId: number): Promise<void> {
+    return this.deleteUnclaimed(this.claims.closeWindow(windowId));
+  }
+
   private claim(holder: DownloadHolder, key: string): Promise<void> {
     return this.deleteUnclaimed(this.claims.claim(holder, key));
   }

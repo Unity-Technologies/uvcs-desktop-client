@@ -11,10 +11,10 @@ import { WorkspaceCopies, type RevisionFile } from '../files/WorkspaceCopies';
 import { repositoryPlace, workspacePlace, type Place } from '@shared/domain/place';
 import { MAX_DOWNLOADED_AHEAD_BYTES } from '@shared/domain/unityAssets';
 import { batchesOf, MAX_BATCH_BYTES, MAX_KEPT_BYTES, RevisionDownloads } from './RevisionDownloads';
-import { ofScope, pendingChangeHolder, type WindowHolder } from './DownloadClaims';
+import { pendingChangeHolder, type WindowHolder } from './DownloadClaims';
 
 /** A page of a window, which holds what it reads. */
-const HOLDER: WindowHolder = { kind: 'window', windowId: 1, scope: 'page' };
+const HOLDER: WindowHolder = { kind: 'window', windowId: 1, generation: 0, scope: 'page' };
 
 const md5 = (text: string) => createHash('md5').update(text).digest('base64');
 
@@ -223,7 +223,7 @@ describe('RevisionDownloads', () => {
 });
 
 describe('RevisionDownloads: kept while someone holds them', () => {
-  const OTHER_PAGE: WindowHolder = { kind: 'window', windowId: 1, scope: 'other page' };
+  const OTHER_PAGE: WindowHolder = { kind: 'window', windowId: 1, generation: 0, scope: 'other page' };
   /** The files in the session's downloads folder. */
   const downloaded = async (sessions: string) => {
     const [folder] = await readdir(sessions);
@@ -235,7 +235,7 @@ describe('RevisionDownloads: kept while someone holds them', () => {
     await text(downloads.read(workspacePlace(workspace), file(1), HOLDER));
     expect(await downloaded(sessions)).toHaveLength(1);
 
-    await downloads.release(ofScope(1, 'page'));
+    await downloads.endScope(1, 0, 'page');
 
     expect(await downloaded(sessions)).toEqual([]);
     expect(await text(downloads.read(workspacePlace(workspace), file(1), HOLDER))).toBe('bark v1');
@@ -246,11 +246,11 @@ describe('RevisionDownloads: kept while someone holds them', () => {
     const { workspace, sessions, fake, downloads, text } = await setUp();
     await Promise.all([text(downloads.read(workspacePlace(workspace), file(1), HOLDER)), text(downloads.read(workspacePlace(workspace), file(1), OTHER_PAGE))]);
 
-    await downloads.release(ofScope(1, 'page'));
+    await downloads.endScope(1, 0, 'page');
     expect(await text(downloads.read(workspacePlace(workspace), file(1), OTHER_PAGE))).toBe('bark v1');
     expect(fake.commands).toHaveLength(1);
 
-    await downloads.release(ofScope(1, 'other page'));
+    await downloads.endScope(1, 0, 'other page');
     expect(await downloaded(sessions)).toEqual([]);
   });
 
@@ -258,7 +258,7 @@ describe('RevisionDownloads: kept while someone holds them', () => {
     const { workspace, sessions, downloads, text } = await setUp();
     const read = text(downloads.read(workspacePlace(workspace), file(1), HOLDER));
 
-    await downloads.release(ofScope(1, 'page'));
+    await downloads.endScope(1, 0, 'page');
 
     expect(await read).toBe('bark v1');
     expect(await downloaded(sessions)).toEqual([]);
@@ -267,7 +267,7 @@ describe('RevisionDownloads: kept while someone holds them', () => {
   it('keeps a download in flight that another holder asked for after the first let go', async () => {
     const { workspace, sessions, fake, downloads, text } = await setUp();
     const first = text(downloads.read(workspacePlace(workspace), file(1), HOLDER));
-    await downloads.release(ofScope(1, 'page'));
+    await downloads.endScope(1, 0, 'page');
     const second = text(downloads.read(workspacePlace(workspace), file(1), OTHER_PAGE));
 
     expect(await Promise.all([first, second])).toEqual(['bark v1', 'bark v1']);
@@ -291,7 +291,7 @@ describe('RevisionDownloads: kept while someone holds them', () => {
     await downloads.fetch(workspacePlace(workspace), file(1), HOLDER);
     expect(await downloaded(sessions)).toHaveLength(1);
 
-    await downloads.release(ofScope(1, 'page'));
+    await downloads.endScope(1, 0, 'page');
 
     expect(await downloaded(sessions)).toEqual([]);
   });
@@ -303,9 +303,29 @@ describe('RevisionDownloads: kept while someone holds them', () => {
     await text(downloads.read(workspacePlace(workspace), file(1, 'Art/same.png', md5('bark v1'), 7), HOLDER));
 
     await text(downloads.read(repositoryPlace('eco@local'), file(1), OTHER_PAGE));
-    await downloads.release(ofScope(1, 'other page'));
+    await downloads.endScope(1, 0, 'other page');
 
     expect(await downloaded(sessions)).toEqual([]);
+  });
+
+  it("keeps nothing a holder made before its window closed reads after: a search stopped with the window, its batches landing", async () => {
+    const { workspace, sessions, downloads, text } = await setUp();
+    await downloads.closeWindow(1);
+
+    expect(await text(downloads.read(workspacePlace(workspace), file(1), HOLDER))).toBe('bark v1');
+    await downloads.fetch(workspacePlace(workspace), file(2), HOLDER);
+
+    expect(await downloaded(sessions)).toEqual([]);
+  });
+
+  it("keeps nothing a holder of a page before Reload reads after it, and what the new page reads", async () => {
+    const { workspace, sessions, downloads, text } = await setUp();
+    await downloads.startGeneration(1, 1);
+
+    await text(downloads.read(workspacePlace(workspace), file(1), HOLDER));
+    expect(await downloaded(sessions)).toEqual([]);
+    await text(downloads.read(workspacePlace(workspace), file(1), { ...HOLDER, generation: 1 }));
+    expect(await downloaded(sessions)).toHaveLength(1);
   });
 
   it('still keeps at most its size, whoever holds the downloads', async () => {

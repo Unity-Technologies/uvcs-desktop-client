@@ -8,7 +8,7 @@ import type { WindowHolder } from '../unity/DownloadClaims';
 import { findInFiles, READS_PER_BATCH, type FindInFilesReaders } from './findInFiles';
 
 const WORKSPACE = workspacePlace('/work/game');
-const PAGE: WindowHolder = { kind: 'window', windowId: 1, scope: 'page' };
+const PAGE: WindowHolder = { kind: 'window', windowId: 1, generation: 0, scope: 'page' };
 
 function changed(path: string, baseRevisionId: number, revisionId: number): DiffEntry {
   return { status: 'changed', path, itemType: 'file', baseRevisionId, revisionId, repository: 'game@local' };
