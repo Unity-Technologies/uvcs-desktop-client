@@ -44,7 +44,10 @@ export interface ServiceContext {
   workspaceCopies: WorkspaceCopies;
   /** Revisions saved with `cm cat`, the ones asked together in one command (`RevisionCat`). */
   revisionCat: RevisionCat;
-  /** The revisions the Materials look reads at a version's point, downloaded in batches and kept for the session. */
+  /**
+   * Revisions downloaded in batches and kept for the session: what the Materials look reads at a version's point, and
+   * what Find in files searches (`findInFiles`).
+   */
   revisionDownloads: RevisionDownloads;
   /** The repository's trees at the points a model viewer reads, listed once each and shared (`RepositoryTrees`). */
   repositoryTrees: RepositoryTrees;

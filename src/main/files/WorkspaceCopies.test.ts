@@ -312,3 +312,87 @@ describe("WorkspaceCopies.read of a revision whose hash the reader doesn't know:
     expect(fake.lines()).toEqual([]);
   });
 });
+
+describe('WorkspaceCopies.learnHeld: what the workspace holds at many files, asked at once', () => {
+  const PLAYER = 'class Player {}\n';
+  const ENEMY = 'class Enemy {}\n';
+  /** `cm ls <file> <file> --format=…` of two files in two folders, as cm prints it: one record per file asked. */
+  const LISTED = formatOutput(
+    ['src/Player.cs', 'txt', 40, hashOf(PLAYER), PLAYER.length, 'rep:game@local'],
+    ['ai/Enemy.cs', 'txt', 41, hashOf(ENEMY), ENEMY.length, 'rep:game@local'],
+    ['ai/Boss.cs', 'txt', -1, hashOf('edited'), 6, 'rep:game@local'],
+  );
+  const asked = (path: string, revisionId: number): RevisionFile => ({ path, revision: { revisionId, repository: 'game@local' }, hash: null, size: -1 });
+
+  async function setUp(ls: CmAnswer = LISTED) {
+    const workspace = await workspaceWith({ 'src/Player.cs': PLAYER, 'ai/Enemy.cs': ENEMY, 'ai/Boss.cs': 'edited' });
+    const fake = fakeCmClient({ ls });
+    return { workspace, fake, copies: new WorkspaceCopies({ cm: fake.cm }) };
+  }
+
+  it('lists every file in one command, so the reads that follow ask nothing, whatever folders they are in', async () => {
+    const { workspace, fake, copies } = await setUp();
+
+    await copies.learnHeld(workspace, ['src/Player.cs', 'ai/Enemy.cs', 'ai/Boss.cs']);
+
+    expect(fake.commands.map(({ via, args }) => [via, ...args.slice(0, 4)])).toEqual([['query', 'ls', join(workspace, 'src', 'Player.cs'), join(workspace, 'ai', 'Enemy.cs'), join(workspace, 'ai', 'Boss.cs')]]);
+    expect((await copies.read(workspace, asked('src/Player.cs', 40)))?.toString()).toBe(PLAYER);
+    expect((await copies.read(workspace, asked('ai/Enemy.cs', 41)))?.toString()).toBe(ENEMY);
+    expect(await copies.read(workspace, asked('ai/Enemy.cs', 30))).toBeNull();
+    // A checkout holds no revision: told so, it's downloaded with no listing of its folder.
+    expect(await copies.read(workspace, asked('ai/Boss.cs', 12))).toBeNull();
+    expect(fake.lines()).toHaveLength(1);
+  });
+
+  it('asks nothing for files not on the disk, or already told', async () => {
+    const { workspace, fake, copies } = await setUp();
+    await copies.learnHeld(workspace, ['src/Player.cs', 'ai/Enemy.cs', 'ai/Boss.cs']);
+
+    await copies.learnHeld(workspace, ['src/Player.cs', 'gone/Old.cs', 'ai/Enemy.cs']);
+
+    expect(fake.lines()).toHaveLength(1);
+  });
+
+  it('keeps what it told for the files read first past its most folders, so their reads ask nothing', async () => {
+    const workspace = await workspaceWith({ 'src/Player.cs': PLAYER, 'ai/Enemy.cs': ENEMY, 'ai/Boss.cs': 'edited' });
+    const fake = fakeCmClient({ ls: LISTED });
+    const copies = new WorkspaceCopies({ cm: fake.cm, maxToldFolders: 1 });
+
+    await copies.learnHeld(workspace, ['src/Player.cs', 'ai/Enemy.cs', 'ai/Boss.cs']);
+    await copies.read(workspace, asked('src/Player.cs', 39));
+
+    expect(fake.lines()).toHaveLength(1);
+  });
+
+  it("reads from the disk a revision told whose listing was let go since (past its most listed), listing its folder again", async () => {
+    const workspace = await workspaceWith({ 'src/Player.cs': PLAYER, 'ai/Enemy.cs': ENEMY, 'ai/Boss.cs': 'edited' });
+    // `cm ls` of the src folder lists its one file; of the files, all three.
+    const srcFolder = formatOutput(['src/Player.cs', 'txt', 40, hashOf(PLAYER), PLAYER.length, 'rep:game@local']);
+    const fake = fakeCmClient({ ls: ({ args }) => (args[1] === join(workspace, 'src') ? srcFolder : LISTED) });
+    const copies = new WorkspaceCopies({ cm: fake.cm, maxListed: 1 });
+    await copies.learnHeld(workspace, ['src/Player.cs', 'ai/Enemy.cs', 'ai/Boss.cs']);
+
+    expect((await copies.read(workspace, asked('src/Player.cs', 40)))?.toString()).toBe(PLAYER);
+    expect(fake.lines()).toHaveLength(2);
+    // Another revision there is still answered with no command.
+    expect(await copies.read(workspace, asked('ai/Enemy.cs', 30))).toBeNull();
+    expect(fake.lines()).toHaveLength(2);
+  });
+
+  it('asks once when two searches ask at once: the second waits for what the first tells', async () => {
+    const { workspace, fake, copies } = await setUp();
+
+    await Promise.all([copies.learnHeld(workspace, ['src/Player.cs', 'ai/Enemy.cs']), copies.learnHeld(workspace, ['src/Player.cs', 'ai/Enemy.cs'])]);
+
+    expect(fake.lines()).toHaveLength(1);
+  });
+
+  it('tells nothing when the listing fails: each read asks its folder as before', async () => {
+    const { workspace, fake, copies } = await setUp(cmFails('Error: The item is not in the workspace.'));
+
+    await copies.learnHeld(workspace, ['src/Player.cs']);
+    await copies.read(workspace, asked('src/Player.cs', 40));
+
+    expect(fake.commands.map(({ args }) => args[1])).toEqual([join(workspace, 'src', 'Player.cs'), join(workspace, 'src')]);
+  });
+});

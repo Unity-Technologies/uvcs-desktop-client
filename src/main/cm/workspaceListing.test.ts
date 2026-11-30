@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatOutput, recordsIn } from './testing/cmOutput';
-import { readWorkspaceListedItem, workspaceListingArgs } from './workspaceListing';
+import { fitsCommandLine } from './commandLineLimit';
+import { readWorkspaceListedItem, workspaceFilesListingArgs, workspaceListingArgs } from './workspaceListing';
 
 const parseWorkspaceListing = (output: string) => recordsIn(output, readWorkspaceListedItem);
 
@@ -30,5 +31,26 @@ describe('parseWorkspaceListing', () => {
   it("reads Windows' separators as /", () => {
     const output = formatOutput(['Prop\\Pumpkin.obj', 'txt', 126, 'aGFzaA==', 3, 'rep:models@local']);
     expect(parseWorkspaceListing(output)[0]?.path).toBe('Prop/Pumpkin.obj');
+  });
+});
+
+describe('workspaceFilesListingArgs', () => {
+  it('lists every file in one command while the command line takes them', () => {
+    expect(workspaceFilesListingArgs(['/work/a.cs', '/work/b/c.cs'])).toEqual([
+      { args: ['ls', '/work/a.cs', '/work/b/c.cs', '--format={wkpath}\u001f{type}\u001f{revid}\u001f{hash}\u001f{size}\u001f{repspec}\u001e', '--symlink'], files: ['/work/a.cs', '/work/b/c.cs'] },
+    ]);
+  });
+
+  it('starts another command where Windows would refuse a longer line', () => {
+    const files = Array.from({ length: 2_000 }, (_, i) => `C:\\Projects\\Game\\Assets\\Scripts\\Gameplay\\File${i}.cs`);
+    const commands = workspaceFilesListingArgs(files);
+
+    expect(commands.length).toBeGreaterThan(1);
+    expect(commands.every(({ args }) => fitsCommandLine(args))).toBe(true);
+    expect(commands.flatMap(({ files: listed }) => listed)).toEqual(files);
+  });
+
+  it('lists nothing for no files', () => {
+    expect(workspaceFilesListingArgs([])).toEqual([]);
   });
 });

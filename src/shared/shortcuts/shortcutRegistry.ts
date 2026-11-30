@@ -132,6 +132,9 @@ export const SHORTCUTS = {
   editFile: { area: 'Diff', label: 'Type in the file', keys: ['mod+e'], customizable: true },
   leaveEditor: { area: 'Diff', label: 'Leave the text for the file list (edits stay)', keys: ['escape'], fixed: 'shared' },
   saveFile: { area: 'Diff', label: 'Save the edits', keys: ['mod+s'], fixed: 'shared' },
+  // As in code editors; a comment's field keeps it for its larger editor (`commentFocusMode`, scoped to the field).
+  findInFiles: { area: 'Diff', label: 'Find in the files of the diff', keys: ['mod+shift+f'], customizable: true },
+  closeFindInFiles: { area: 'Diff', label: 'Close Find in files, back to the files', keys: ['escape'], fixed: 'shared' },
   // E for Expand, on every OS: no browser, desktop or the diff's editor takes it, and it stays clear of the window's
   // own full screen (⌃⌘F, F11), which is another thing. Esc leaves once nothing else takes it (`escapeCollapsesDiff`).
   expandDiff: { area: 'Diff', label: 'Expand the diff to the whole window, or collapse it', keys: ['mod+shift+e'], commandId: 'view.expandDiff', customizable: true },

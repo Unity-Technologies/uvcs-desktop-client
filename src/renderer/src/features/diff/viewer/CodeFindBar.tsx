@@ -1,18 +1,12 @@
 import { ArrowDown, ArrowUp, ChevronRight, Replace, ReplaceAll, Search, X } from 'lucide-react';
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { KeyboardEvent } from 'react';
 import { hotkey } from '../../../lib/shortcutRegistry';
 import { IconButton } from '../../../ui/IconButton';
 import { Tooltip } from '../../../ui/Tooltip';
-import { findBarKeyAction, type FindBarField, type FindOptions } from './codeFind';
+import { FindOptionToggles } from '../../../components/FindOptionToggles';
+import { findBarKeyAction, type FindBarField } from './codeFind';
 import type { CodeFindBarModel } from './useCodeFind';
 import styles from './CodeFindBar.module.css';
-
-/** The search's options, each drawn as the letters it stands for, as code editors draw them. */
-const TOGGLES: { option: keyof FindOptions; label: string; glyph: ReactNode }[] = [
-  { option: 'matchCase', label: 'Match case', glyph: 'Aa' },
-  { option: 'wholeWord', label: 'Match whole words', glyph: <span className={styles.underlined}>ab</span> },
-  { option: 'regex', label: 'Use regular expression', glyph: '.*' },
-];
 
 /**
  * The search over a diff (`useCodeFind`), at the top right of the side it searches: the text searched for with its
@@ -59,15 +53,7 @@ export function CodeFindBar({ bar }: { bar: CodeFindBarModel }) {
           spellCheck={false}
         />
       )}
-      <div className={styles.toggles}>
-        {TOGGLES.map(({ option, label, glyph }) => (
-          <Tooltip key={option} content={label}>
-            <button type="button" className={styles.toggle} aria-label={label} aria-pressed={options[option]} onClick={() => setOptions({ ...options, [option]: !options[option] })}>
-              {glyph}
-            </button>
-          </Tooltip>
-        ))}
-      </div>
+      <FindOptionToggles className={styles.toggles} options={options} onChange={setOptions} />
       <span className={styles.count} data-none={!bar.hasMatches || undefined} aria-live="polite">
         {bar.countWords}
       </span>
