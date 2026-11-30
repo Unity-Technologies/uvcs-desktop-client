@@ -62,6 +62,20 @@ export interface RepositoryTrackerBinding {
   connectionId: string;
   /** Jira project keys (`VCS`), GitHub repositories (`acme/game`, lower case). */
   projects: string[];
+  /** How the repository's branch names number their issues, when they don't write the key (`scm1234` is `VCS-1234`). */
+  branchNames?: BranchNameRule;
+}
+
+/**
+ * A team's way of naming a branch for its issue with a word of its own and the issue's number: branches named
+ * `scm1234` (any case) are the issue 1234 of `project` (`VCS-1234`). A name that writes the key (`VCS-1234-fix`) needs
+ * none (docs/features/issue-trackers.md, "A branch's issue").
+ */
+export interface BranchNameRule {
+  /** The word before the number, as the branches write it (`scm`); matched in any case. */
+  prefix: string;
+  /** One of the binding's projects. */
+  project: string;
 }
 
 /**
