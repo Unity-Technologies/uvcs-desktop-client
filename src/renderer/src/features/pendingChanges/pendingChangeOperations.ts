@@ -10,7 +10,7 @@ import { withMetas } from '../../lib/unityMetaPairs';
 import { fileNameOf, formatCount, pluralize } from '../../lib/text';
 import { confirm } from '../../ui/dialog/confirm';
 import { toast } from '../../ui/toast/toastStore';
-import { existsOnDisk, isControlled, isShelvable } from './changeCategories';
+import { canBeDeleted, existsOnDisk, hasContentChanges, hasRevisions, isControlled, isShelvable } from './changeCategories';
 import type { MatchSide } from './moveMatches';
 import { matchedMessage } from './moveMatchWords';
 import { pickMoveMatch } from './MoveMatchDialog';
@@ -92,27 +92,43 @@ export async function deletePrivateFiles(workspacePath: string, changes: Pick<Pe
 }
 
 /**
- * What deleting the selected changes acts on: the added ones with their Unity `.meta` (`changes`), and the rows the
- * user selected among them (`rows`), which a joined `.meta` isn't.
+ * What deleting the selected changes acts on: the ones a checkin can delete, with their Unity `.meta` (`changes`), and
+ * the rows the user selected among them (`rows`), which a joined `.meta` isn't.
  */
 export function changesToDelete(selected: PendingChange[], metaOf: (change: PendingChange) => PendingChange | undefined = () => undefined) {
   const joinedMetas = new Set(selected.map(metaOf));
-  const changes = withMetas(selected, metaOf).filter((change) => change.kinds.includes('added'));
+  const changes = withMetas(selected, metaOf).filter(canBeDeleted);
   return { changes, rows: changes.filter((change) => !joinedMetas.has(change)) };
 }
 
-/** The question before deleting added items, about the rows selected: a Unity `.meta` deleted along isn't one. */
-export function deleteQuestion(rows: Pick<PendingChange, 'path'>[]): { title: string; message: string } {
-  return rows.length === 1
-    ? { title: `Delete ${fileNameOf(rows[0]!.path)}?`, message: "It was never checked in, so it can't be restored." }
-    : { title: `Delete ${formatCount(rows.length)} items?`, message: "They were never checked in, so they can't be restored." };
+/** The question before deleting, about the rows selected (a Unity `.meta` deleted along isn't one): what can't come back. */
+export function deleteQuestion(rows: PendingChange[]): { title: string; message: string } {
+  const one = rows.length === 1;
+  return { title: one ? `Delete ${fileNameOf(rows[0]!.path)}?` : `Delete ${formatCount(rows.length)} items?`, message: deleteWarning(rows) };
+}
+
+function deleteWarning(rows: PendingChange[]): string {
+  const one = rows.length === 1;
+  const neverCheckedIn = rows.filter((row) => !hasRevisions(row)).length;
+  if (neverCheckedIn === rows.length) return one ? "It was never checked in, so it can't be restored." : "They were never checked in, so they can't be restored.";
+
+  // Undo brings back the revision the workspace loaded, not the edits made since.
+  const edited = rows.some(hasContentChanges);
+  const restored = neverCheckedIn > 0 ? 'the others' : one ? 'it' : 'them';
+  return [
+    neverCheckedIn > 0 && "Items never checked in can't be restored.",
+    edited && 'Your edits are lost.',
+    `Undo the delete to get ${restored} back${edited ? ', as last checked in' : ''}.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 /**
- * Deletes added items (`cm remove`): off the disk and out of the changes, with no revision to get them back from.
- * The question asks about `rows`, the ones the user selected.
+ * Deletes items (`cm remove`): off the disk, and a delete to check in. One never checked in has no revision to get it
+ * back from. The question asks about `rows`, the ones the user selected.
  */
-export async function deleteChanges(workspacePath: string, changes: Pick<PendingChange, 'path'>[], rows = changes): Promise<void> {
+export async function deleteChanges(workspacePath: string, changes: PendingChange[], rows = changes): Promise<void> {
   const confirmed = await confirm({ ...deleteQuestion(rows), confirmLabel: 'Delete', danger: true });
   if (!confirmed) return;
 

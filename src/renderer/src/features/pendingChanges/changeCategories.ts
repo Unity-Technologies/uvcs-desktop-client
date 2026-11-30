@@ -68,6 +68,14 @@ export function hasRevisions(change: PendingChange): boolean {
   return isControlled(change) && categoryOf(change) !== 'added';
 }
 
+/**
+ * Whether deleting the item (`cm remove`) leaves a delete to check in. A locally moved item can't be: `cm remove`
+ * refuses its new path, and at its old path leaves the file on disk as private.
+ */
+export function canBeDeleted(change: PendingChange): boolean {
+  return isCheckinCandidate(change) && isControlled(change) && !change.kinds.some((kind) => kind === 'deleted' || kind === 'locallyMoved');
+}
+
 /** Changes that are checked in by default. Ignored, cloaked and hidden files are only shown for reference. */
 export function isCheckinCandidate(change: PendingChange): boolean {
   return !['ignored', 'cloaked', 'hidden'].includes(categoryOf(change));

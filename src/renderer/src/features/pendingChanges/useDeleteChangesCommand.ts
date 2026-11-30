@@ -6,17 +6,17 @@ import { useKeymap } from '../../lib/keymapStore';
 import { hotkey } from '../../lib/shortcutRegistry';
 import { changesToDelete, deleteChanges } from './pendingChangeOperations';
 
-/** The command that deletes the added files selected in Changes, on the key Files deletes with. */
+/** The command that deletes the files selected in Changes, on the key Files deletes with. */
 export function deleteChangesCommand(workspacePath: string, selected: PendingChange[], metaOf?: (change: PendingChange) => PendingChange | undefined): Command {
-  const added = changesToDelete(selected, metaOf);
+  const deletable = changesToDelete(selected, metaOf);
   return {
-    id: 'changes.deleteAdded',
+    id: 'changes.delete',
     group: 'Changes',
-    label: 'Delete selected added files…',
+    label: 'Delete selected files…',
     icon: Trash2,
     shortcut: hotkey('deleteFile'),
-    disabled: added.rows.length === 0,
-    run: () => added.rows.length > 0 && void deleteChanges(workspacePath, added.changes, added.rows),
+    disabled: deletable.rows.length === 0,
+    run: () => deletable.rows.length > 0 && void deleteChanges(workspacePath, deletable.changes, deletable.rows),
   };
 }
 
