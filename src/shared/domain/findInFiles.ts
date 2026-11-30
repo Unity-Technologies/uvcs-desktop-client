@@ -25,8 +25,8 @@ export interface LineMatch {
   /** One-based, in that version. */
   line: number;
   /**
-   * Its text is in this version only (`pairedLines`): removed by the change (before) or added (after). Never set when
-   * one version was searched, as the other wasn't read to tell.
+   * Its text is in this version only (`pairedLines`): removed by the change (before) or added (after); every line of
+   * a file in one version only (added, deleted: `onlyVersion`). Not set where a version couldn't be read.
    */
   only?: true;
   /**

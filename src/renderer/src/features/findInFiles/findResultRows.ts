@@ -170,15 +170,18 @@ export function searchTextOfSelection(selected: string | null): string | null {
 }
 
 /**
- * How many digits the results' line numbers take, the widest of them: the numbers' columns are as wide as that, as
- * the diff's gutter is as wide as its file's last line. One at least.
+ * How many digits the results' line numbers take, the widest of the files shown, folded or not, so folding one never
+ * moves the others: the numbers' columns are as wide as that, as the diff's gutter is as wide as its file's last line.
+ * One at least.
  */
-export function lineNumberDigits(rows: readonly FindResultRow[]): number {
+export function lineNumberDigits(files: readonly FileMatches[]): number {
   let widest = 1;
-  for (const row of rows) {
-    if (row.kind !== 'line') continue;
-    const numbers = row.numbers.columns === 2 ? [row.numbers.before, row.numbers.after] : [row.numbers.line];
-    widest = Math.max(widest, ...numbers.map((number) => String(number ?? 0).length));
+  for (const file of files) {
+    for (const match of file.lines) {
+      const numbers = lineNumbersOf(match, file.bothVersions);
+      const shown = numbers.columns === 2 ? [numbers.before, numbers.after] : [numbers.line];
+      widest = Math.max(widest, ...shown.map((number) => String(number ?? 0).length));
+    }
   }
   return widest;
 }

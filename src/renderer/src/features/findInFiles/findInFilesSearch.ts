@@ -28,8 +28,8 @@ const NO_PROGRESS: FindInFilesProgress = { total: 0, searched: 0, unread: 0, lin
 
 /**
  * The search after an action. A search started replaces the one before; what a search no longer shown sends (one
- * stopped, still sending its last batch) is dropped. A batch's files join those found, a file found again (its other
- * version in the next batch) gaining its lines.
+ * stopped, still sending its last batch) is dropped. A batch's files join those found; a path found again (two entries
+ * of a diff sharing it) gains its lines.
  */
 export function nextFindInFilesSearch(search: FindInFilesSearch, action: FindInFilesAction): FindInFilesSearch {
   if (action.kind === 'started') return { kind: 'searching', searchId: action.searchId, query: action.query, files: [], progress: NO_PROGRESS, capped: false };

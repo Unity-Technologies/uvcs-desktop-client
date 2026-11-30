@@ -3,7 +3,6 @@
   /* A line's number and its heading: as wide as the widest number found (`--line-number-digits`, set from
      `lineNumberDigits`), in the gutter's small type, as the diff's gutter fits its file's last line. */
   --line-number-width: calc(var(--line-number-digits, 3) * 1ch + 8px);
-  --result-row-height: 24px;
 
   display: flex;
   flex: 1;
@@ -164,8 +163,8 @@
 }
 
 /* A line found, drawn as the diff draws a line (Pierre's gutter with `diffIndicators: 'bars'`): a bar on its left edge,
-   dotted red for a line only in the version before, solid green for one only after; its numbers on a tint a shade
-   stronger than the line's, in the change's color; grey numbers for a line in both versions. */
+   dotted red for a line only in the version before, solid green for one only after; the line's tint under its numbers
+   and code alike, its numbers in the change's color; grey numbers for a line in both versions. */
 .lineRow {
   position: relative;
   display: flex;
@@ -198,16 +197,14 @@
 }
 
 /* The list's hover is painted on its row, under the line's tint: it's laid over the tint too, so a hovered red or
-   green line shows it as any other row does. */
-[role='row']:hover .lineRow[data-marker],
-[role='row']:hover .lineRow[data-marker] .number {
+   green line shows it as any other row does; a selected one keeps the selection alone, as other selected rows do. */
+[role='row']:not([data-selected='true']):hover .lineRow[data-marker] {
   background-image: linear-gradient(var(--bg-hover), var(--bg-hover));
 }
 
 /* A selected line takes the selection's color alone, as the diff's selected line does: its tint would turn it purple
    or teal. Its bar and numbers keep their color. The row's `data-selected` is the list's (`DataTable`). */
-[data-selected='true'] .lineRow[data-marker],
-[data-selected='true'] .lineRow[data-marker] .number {
+[data-selected='true'] .lineRow[data-marker] {
   background: transparent;
 }
 
@@ -251,12 +248,10 @@
 }
 
 .lineRow[data-marker='removed'] .number {
-  background: var(--diff-deletion-line-bg);
   color: var(--diff-deletion);
 }
 
 .lineRow[data-marker='added'] .number {
-  background: var(--diff-addition-line-bg);
   color: var(--diff-addition);
 }
 

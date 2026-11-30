@@ -82,17 +82,15 @@ export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
       id: 'result',
       header: 'Result',
       render: (row) => (
-        <RowGuidesContext.Provider value={ROW_GUIDES}>
-          <FileTreeCell depth={row.kind === 'file' ? 0 : 1} tree folder>
-            {row.kind === 'file' ? <FileResult row={row} /> : <LineResult row={row} />}
-          </FileTreeCell>
-        </RowGuidesContext.Provider>
+        <FileTreeCell depth={row.kind === 'file' ? 0 : 1} tree={false} folder={row.kind === 'file'}>
+          {row.kind === 'file' ? <FileResult row={row} /> : <LineResult row={row} />}
+        </FileTreeCell>
       ),
     },
   ];
 
   return (
-    <div className={styles.pane} onKeyDown={onKeyDown} role="search" aria-label="Find in files" style={{ '--line-number-digits': lineNumberDigits(panel.rows), '--result-row-height': `${ROW_HEIGHT}px` } as CSSProperties}>
+    <div className={styles.pane} onKeyDown={onKeyDown} role="search" aria-label="Find in files" style={{ '--line-number-digits': lineNumberDigits(panel.files), '--result-row-height': `${ROW_HEIGHT}px` } as CSSProperties}>
       <ListToolbar>
         <div className={styles.form}>
           <div className={styles.header}>
@@ -143,6 +141,7 @@ export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
         {panel.search.kind === 'idle' ? (
           <EmptyState icon={<FileSearchCorner size={22} />} title="Search every file" description={`Find text in the ${pluralize(panel.fileCount, 'file')} of this diff. Press Enter to search.`} />
         ) : (
+          <RowGuidesContext.Provider value={ROW_GUIDES}>
           <DataTable
             rows={panel.rows}
             columns={columns}
@@ -156,6 +155,7 @@ export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
             hideHeader
             label="Lines found"
           />
+          </RowGuidesContext.Provider>
         )}
       </div>
     </div>

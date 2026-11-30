@@ -25,4 +25,11 @@ describe("the diff's colors outside Pierre", () => {
     expect(tokens[theme]!['--diff-addition']?.toLowerCase()).toBe(colors['gitDecoration.addedResourceForeground']!.toLowerCase());
     expect(tokens[theme]!['--diff-deletion']?.toLowerCase()).toBe(colors['gitDecoration.deletedResourceForeground']!.toLowerCase());
   });
+
+  it("mix them into the code's background as Pierre mixes a line's tint: 88% light, 80% dark", () => {
+    const style = readFileSync(join(__dirname, '../../../../node_modules/@pierre/diffs/dist/style.js'), 'utf8');
+    expect(style).toMatch(/& \[data-line\],& \[data-no-newline\]\{--mix-light:88%;--mix-dark:80%/);
+    expect(tokens.light['--diff-addition-line-bg']).toContain('88%');
+    expect(tokens.dark['--diff-addition-line-bg']).toContain('80%');
+  });
 });

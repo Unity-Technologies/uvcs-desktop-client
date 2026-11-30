@@ -134,9 +134,8 @@ describe('lineNumbersOf', () => {
 });
 
 describe('lineNumberDigits', () => {
-  it('is the widest line number of the results, in either version', () => {
-    const rows = findResultRows([{ path: 'a.cs', lines: [match({ line: 9 }), match({ side: 'after', line: 20, inBoth: true, beforeLine: 1234 })], bothVersions: true }], new Set(), () => undefined);
-    expect(lineNumberDigits(rows)).toBe(4);
+  it('is the widest line number of the files shown, folded or not, in either version', () => {
+    expect(lineNumberDigits([{ path: 'a.cs', lines: [match({ line: 9 }), match({ side: 'after', line: 20, inBoth: true, beforeLine: 1234 })], bothVersions: true }])).toBe(4);
   });
 
   it('is one with no lines', () => {
@@ -150,6 +149,11 @@ describe('followsAbove', () => {
   it('joins a line to the one above when it comes right after it, in the same version, marked alike', () => {
     expect(rowsOf(match({ side: 'before', line: 27, only: true }), match({ side: 'before', line: 28, only: true }))).toEqual([false, true]);
     expect(rowsOf(match({ line: 5, inBoth: true, beforeLine: 7 }), match({ line: 6, inBoth: true, beforeLine: 8 }))).toEqual([false, true]);
+  });
+
+  it('joins unmarked lines next to each other too, of either version', () => {
+    expect(rowsOf(match({ line: 4 }), match({ line: 5 }))).toEqual([false, true]);
+    expect(rowsOf(match({ side: 'before', line: 4 }), match({ side: 'before', line: 5 }))).toEqual([false, true]);
   });
 
   it('keeps apart lines far apart, of other versions, marked otherwise, or apart in the version before', () => {
