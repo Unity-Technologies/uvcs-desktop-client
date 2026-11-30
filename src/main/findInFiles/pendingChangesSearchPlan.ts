@@ -2,7 +2,7 @@
 // `cm` command from what `cm status` already told of each change: the version after is the file on the workspace's
 // disk, the version before the revision the workspace loaded, where the file had one.
 
-import type { ChangeKind, PendingChange } from '@shared/domain/pendingChanges';
+import { loadedPathOf, type ChangeKind, type PendingChange } from '@shared/domain/pendingChanges';
 import { hasFileType, type SearchedVersion } from './searchPlan';
 
 /** Where a pending change's version is read from. */
@@ -49,6 +49,5 @@ function versionsOf(change: PendingChange): PendingSearchedVersion[] {
   if (kinds.includes('deleted')) return [version('before', { kind: 'removed' }, { onlyVersion: true })];
   if (kinds.includes('locallyDeleted')) return [version('before', { kind: 'loaded', treePath: change.path }, { onlyVersion: true })];
   if (kinds.length > 0 && kinds.every((kind) => SAME_CONTENT_KINDS.has(kind))) return [version('after', { kind: 'disk' }, { bothSides: true })];
-  const treePath = kinds.includes('locallyMoved') ? (change.oldPath ?? change.path) : change.path;
-  return [version('before', { kind: 'loaded', treePath }), version('after', { kind: 'disk' })];
+  return [version('before', { kind: 'loaded', treePath: loadedPathOf(change) }), version('after', { kind: 'disk' })];
 }

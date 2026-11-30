@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isUnchangedCheckout, type PendingChange, loadedPathOf } from './pendingChanges';
+import { isUnchangedCheckout, loadedPathOf, type PendingChange } from './pendingChanges';
 
 function change(kinds: PendingChange['kinds']): PendingChange {
   return { path: 'a.txt', kinds, itemType: 'file', size: 1, lastModified: '' };

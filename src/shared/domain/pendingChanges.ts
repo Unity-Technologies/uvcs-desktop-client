@@ -95,6 +95,14 @@ export function isUnchangedCheckout(change: PendingChange): boolean {
   return change.kinds.length > 0 && change.kinds.every((kind) => kind === 'checkedOut');
 }
 
+/**
+ * Where the workspace's tree holds the revision a change was loaded from: a file moved on disk (`locallyMoved`) at its
+ * old path, as `cm` hasn't moved it; one moved with `cm mv` at its new one, like any other change.
+ */
+export function loadedPathOf(change: Pick<PendingChange, 'path' | 'oldPath' | 'kinds'>): string {
+  return change.kinds.includes('locallyMoved') ? (change.oldPath ?? change.path) : change.path;
+}
+
 export interface CheckinRequest {
   /** What `checkinPathsOf` gives: cm takes everything under each path. */
   paths: string[];
