@@ -108,20 +108,28 @@ export function deleteQuestion(rows: PendingChange[]): { title: string; message:
 }
 
 function deleteWarning(rows: PendingChange[]): string {
-  const one = rows.length === 1;
-  const neverCheckedIn = rows.filter((row) => !hasRevisions(row)).length;
-  if (neverCheckedIn === rows.length) return one ? "It was never checked in, so it can't be restored." : "They were never checked in, so they can't be restored.";
+  const folders = rows.some((row) => row.itemType === 'directory') ? 'A folder goes with everything in it. ' : '';
+  return folders + whatCanComeBack(rows);
+}
 
-  // Undo brings back the revision the workspace loaded, not the edits made since.
+function whatCanComeBack(rows: PendingChange[]): string {
+  const one = rows.length === 1;
+  const neverCheckedIn = rows.filter((row) => !hasRevisions(row));
+  if (neverCheckedIn.length === rows.length) return one ? "It was never checked in, so it can't be restored." : "They were never checked in, so they can't be restored.";
+
+  // Undoing the delete brings back the revision the workspace loaded, not the edits made since.
   const edited = rows.some(hasContentChanges);
-  const restored = neverCheckedIn > 0 ? 'the others' : one ? 'it' : 'them';
-  return [
-    neverCheckedIn > 0 && "Items never checked in can't be restored.",
-    edited && 'Your edits are lost.',
-    `Undo the delete to get ${restored} back${edited ? ', as last checked in' : ''}.`,
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const asCheckedIn = edited ? ', as last checked in' : '';
+  if (neverCheckedIn.length === 0) {
+    const lost = edited ? 'Your edits are lost. ' : '';
+    return `${lost}Undo the changes to get ${one ? 'it' : 'them'} back${asCheckedIn}.`;
+  }
+  const gone =
+    neverCheckedIn.length === 1
+      ? `${fileNameOf(neverCheckedIn[0]!.path)} was never checked in, so it can't be restored.`
+      : `${formatCount(neverCheckedIn.length)} items were never checked in, so they can't be restored.`;
+  const lost = edited ? ' Edited files lose their edits.' : '';
+  return `${gone}${lost} Undo the changes to get the rest back${asCheckedIn}.`;
 }
 
 /**

@@ -183,16 +183,20 @@ describe('deleteQuestion', () => {
   });
 
   it('says undo brings back a checked-in item, without its edits', () => {
-    expect(deleteQuestion([gone]).message).toBe('Undo the delete to get it back.');
-    expect(deleteQuestion([gone, change('src/moved.ts', ['moved'])]).message).toBe('Undo the delete to get them back.');
-    expect(deleteQuestion([edited]).message).toBe('Your edits are lost. Undo the delete to get it back, as last checked in.');
+    expect(deleteQuestion([gone]).message).toBe('Undo the changes to get it back.');
+    expect(deleteQuestion([gone, change('src/moved.ts', ['moved'])]).message).toBe('Undo the changes to get them back.');
+    expect(deleteQuestion([edited]).message).toBe('Your edits are lost. Undo the changes to get it back, as last checked in.');
   });
 
-  it('says what comes back and what does not when the selection mixes them', () => {
-    expect(deleteQuestion([added, gone]).message).toBe("Items never checked in can't be restored. Undo the delete to get the others back.");
-    expect(deleteQuestion([added, edited]).message).toBe(
-      "Items never checked in can't be restored. Your edits are lost. Undo the delete to get the others back, as last checked in.",
+  it('names what never comes back when the selection mixes them', () => {
+    expect(deleteQuestion([added, gone]).message).toBe("new.ts was never checked in, so it can't be restored. Undo the changes to get the rest back.");
+    expect(deleteQuestion([added, change('b.ts', ['added']), edited]).message).toBe(
+      "2 items were never checked in, so they can't be restored. Edited files lose their edits. Undo the changes to get the rest back, as last checked in.",
     );
+  });
+
+  it('says a folder goes with everything in it', () => {
+    expect(deleteQuestion([change('src', ['moved'], 'directory')]).message).toBe('A folder goes with everything in it. Undo the changes to get it back.');
   });
 });
 
