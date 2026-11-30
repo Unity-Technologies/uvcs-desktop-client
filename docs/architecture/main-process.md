@@ -68,6 +68,23 @@ for it (`.github/ISSUE_TEMPLATE/bug_report.yml`, `log-file`). It never leaves th
   a token can be, and reading one needs symbols and tools no user has; the log's `render-process-gone` and
   `child-process-gone` records tell that a process crashed and why.
 
+## Worker threads
+
+CPU work on user input that can't be interrupted runs in a `node:worker_threads` worker: Find in files' matching
+(`WorkerLineMatcher`, `matchWorker`; docs/features/find-in-files.md "Matching"). JavaScript can't stop a regular
+expression mid-run, so on the main process one that backtracks without end would hold every window's commands; in a
+worker, ending the work is ending the worker (`terminate`).
+
+- **Bundled on its own**: the worker's entry is imported as `./matchWorker?modulePath` (`startMatchWorker`), which
+  electron-vite bundles beside `out/main/index.js`; it runs from inside `app.asar`, with no `asarUnpack`. Only that
+  one module imports the `?modulePath` path, so tests never load it: they run the engine in the process
+  (`inProcessMatcher`) and the worker's lifetime with workers of their own (`patternWorker`). The smoke test runs the
+  bundle in both builds ("Find in files, as one types").
+- **Main keeps the rest**: every `cm` call, every read and every rule about them stays on the main process; the worker
+  gets plain data (strings) and answers plain data.
+- **One kept, ended when its work is**: one worker is kept across uses and ended only when the work it's doing stops
+  or runs past its budget; the next use starts another. A worker that fails is logged once and fails its work plainly.
+
 ## Profile pictures (Gravatar)
 
 People show as their initials (`initials`: the first letters of the first two words of the name, or the first two
