@@ -1,5 +1,5 @@
 import type { LinkSignIn, RepositorySignIn, TokenPageChoice, TokenPageTarget } from '@shared/api/issueTrackers';
-import type { BoundProject, BoundProjectsAnswer, DeviceSignIn, IssueRead, IssueSearch, IssueSearchAnswer, IssueTrackerKind, IssueTrackerSetup, TrackerErrorReason, SignInFailure, SignInMethodKind, SignInOutcome, TrackerConnection } from '@shared/domain/issueTrackers';
+import type { BoundProject, BoundProjectsAnswer, BranchNameRule, RepositoryTrackerBinding, DeviceSignIn, IssueRead, IssueSearch, IssueSearchAnswer, IssueTrackerKind, IssueTrackerSetup, TrackerErrorReason, SignInFailure, SignInMethodKind, SignInOutcome, TrackerConnection } from '@shared/domain/issueTrackers';
 import { coveringConnection, needsHostConsent, ownerOf } from '@shared/issueTrackers/connections';
 import type { RepositoryGuid } from '@shared/domain/stableIds';
 import { bindingOf } from '@shared/issueTrackers/issueReferences';
@@ -211,7 +211,17 @@ export class IssueTrackers {
   removeProject(repository: RepositoryGuid, project: string): void {
     const binding = this.bindingOf(repository);
     if (!binding || binding.projects.length < 2 || !binding.projects.includes(project)) return;
-    this.deps.store.bind({ ...binding, projects: binding.projects.filter((kept) => kept !== project) });
+    // The branch rule goes with its project: its numbers would name another project's issues.
+    const { branchNames } = binding;
+    this.deps.store.bind(boundWith(binding, binding.projects.filter((kept) => kept !== project), branchNames?.project === project ? undefined : branchNames));
+    this.announce();
+  }
+
+  /** Reads the repository's branches named `<prefix><number>` as its project's issues, or stops (`null`). */
+  setBranchNames(repository: RepositoryGuid, rule: BranchNameRule | null): void {
+    const binding = this.bindingOf(repository);
+    if (!binding || (rule && (!binding.projects.includes(rule.project) || rule.prefix.trim() === ''))) return;
+    this.deps.store.bind(boundWith(binding, binding.projects, rule ? { prefix: rule.prefix.trim(), project: rule.project } : undefined));
     this.announce();
   }
 
@@ -398,13 +408,19 @@ export class IssueTrackers {
   private async bindProven(connection: StoredConnection, repository: RepositoryGuid | undefined, projects: string[], project: string): Promise<SignInOutcome> {
     try {
       const access = await this.providers[connection.kind].projectAccess(this.connectionHttp(connection), connection, project);
-      if (repository) this.deps.store.bind({ repository, connectionId: connection.id, projects });
+      if (repository) this.deps.store.bind({ repository, connectionId: connection.id, projects, ...this.keptBranchNames(repository, connection.id, projects) });
       this.announce();
       return { kind: 'signedIn', connection: this.withCredential(connection), access };
     } catch (error) {
       this.announce();
       return failed(this.withInstallPage(signInFailureOf(error, connection.server, project), connection));
     }
+  }
+
+  /** The binding's branch rule, kept while it binds the same connection and the rule's project. */
+  private keptBranchNames(repository: RepositoryGuid, connectionId: string, projects: string[]): { branchNames?: BranchNameRule } {
+    const binding = this.bindingOf(repository);
+    return binding?.branchNames && binding.connectionId === connectionId && projects.includes(binding.branchNames.project) ? { branchNames: binding.branchNames } : {};
   }
 
   /** A project the GitHub App's sign-in can't read: installing the app on its owner may be all that's missing. */
@@ -440,4 +456,9 @@ export class IssueTrackers {
   private announce(): void {
     this.deps.changed(this.setup());
   }
+}
+
+/** A binding with these projects and branch rule, none when `branchNames` is undefined. */
+function boundWith(binding: RepositoryTrackerBinding, projects: string[], branchNames: BranchNameRule | undefined): RepositoryTrackerBinding {
+  return { repository: binding.repository, connectionId: binding.connectionId, projects, ...(branchNames && { branchNames }) };
 }

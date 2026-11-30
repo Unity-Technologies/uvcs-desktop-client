@@ -255,6 +255,37 @@ describe('IssueTrackers', () => {
     expect(engine.setup().bindings[0]!.projects).toEqual(['acme/tools']);
   });
 
+  it('keeps a branch rule for a bound project, and clears it', async () => {
+    const { engine } = trackers(SIGNED_IN);
+    await engine.signInWithToken({ repository: REPOSITORY, link: LINK, token: TOKEN });
+    engine.setBranchNames(REPOSITORY, { prefix: ' issue-', project: 'acme/game' });
+    expect(engine.setup().bindings[0]!.branchNames).toEqual({ prefix: 'issue-', project: 'acme/game' });
+    engine.setBranchNames(REPOSITORY, null);
+    expect(engine.setup().bindings[0]).not.toHaveProperty('branchNames');
+  });
+
+  it('refuses a branch rule for a project the repository doesn’t use, or with no word', async () => {
+    const { engine } = trackers(SIGNED_IN);
+    await engine.signInWithToken({ repository: REPOSITORY, link: LINK, token: TOKEN });
+    engine.setBranchNames(REPOSITORY, { prefix: 'issue-', project: 'acme/tools' });
+    engine.setBranchNames(REPOSITORY, { prefix: ' ', project: 'acme/game' });
+    expect(engine.setup().bindings[0]).not.toHaveProperty('branchNames');
+  });
+
+  it('keeps the branch rule as a project is added, and drops it with its project', async () => {
+    const { engine, tracker } = trackers(SIGNED_IN);
+    await engine.signInWithToken({ repository: REPOSITORY, link: LINK, token: TOKEN });
+    engine.setBranchNames(REPOSITORY, { prefix: 'issue-', project: 'acme/game' });
+    tracker.answer({ [GRAPHQL]: SIGNED_IN[GRAPHQL]! });
+    await engine.addProject({ repository: REPOSITORY, link: 'https://github.com/acme/tools/issues/1' });
+    expect(engine.setup().bindings[0]!.branchNames).toEqual({ prefix: 'issue-', project: 'acme/game' });
+    engine.removeProject(REPOSITORY, 'acme/tools');
+    expect(engine.setup().bindings[0]!.branchNames).toEqual({ prefix: 'issue-', project: 'acme/game' });
+    await engine.addProject({ repository: REPOSITORY, link: 'https://github.com/acme/tools/issues/1' });
+    engine.removeProject(REPOSITORY, 'acme/game');
+    expect(engine.setup().bindings[0]).toEqual({ repository: REPOSITORY, connectionId: 'id1', projects: ['acme/tools'] });
+  });
+
   it('searches a repository’s bound projects in one request, of its connection', async () => {
     const { engine, tracker } = trackers(SIGNED_IN);
     await engine.signInWithToken({ repository: REPOSITORY, link: LINK, token: TOKEN });
