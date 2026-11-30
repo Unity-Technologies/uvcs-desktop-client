@@ -90,14 +90,19 @@ export async function deletePrivateFiles(workspacePath: string, changes: Pick<Pe
   );
 }
 
-/** Deletes added items (`cm remove`): off the disk and out of the changes, with no revision to get them back from. */
-export async function deleteAddedItems(workspacePath: string, changes: Pick<PendingChange, 'path'>[]): Promise<void> {
-  const confirmed = await confirm({
-    title: changes.length === 1 ? `Delete ${fileNameOf(changes[0]!.path)}?` : `Delete ${formatCount(changes.length)} items?`,
-    message: changes.length === 1 ? "It was never checked in, so it can't be restored." : "They were never checked in, so they can't be restored.",
-    confirmLabel: 'Delete',
-    danger: true,
-  });
+/** The question before deleting added items, about the rows selected: a Unity `.meta` deleted along isn't one. */
+export function deleteAddedQuestion(rows: Pick<PendingChange, 'path'>[]): { title: string; message: string } {
+  return rows.length === 1
+    ? { title: `Delete ${fileNameOf(rows[0]!.path)}?`, message: "It was never checked in, so it can't be restored." }
+    : { title: `Delete ${formatCount(rows.length)} items?`, message: "They were never checked in, so they can't be restored." };
+}
+
+/**
+ * Deletes added items (`cm remove`): off the disk and out of the changes, with no revision to get them back from.
+ * The question asks about `rows`, the ones the user selected.
+ */
+export async function deleteAddedItems(workspacePath: string, changes: Pick<PendingChange, 'path'>[], rows = changes): Promise<void> {
+  const confirmed = await confirm({ ...deleteAddedQuestion(rows), confirmLabel: 'Delete', danger: true });
   if (!confirmed) return;
 
   await runAction(workspacePlace(workspacePath), "Couldn't delete the items", () =>

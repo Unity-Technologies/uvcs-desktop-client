@@ -17,7 +17,7 @@ vi.mock('../../ui/dialog/prompt', () => import('../../testing/fakeDialogs'));
 import type { PendingChange } from '@shared/domain/pendingChanges';
 import { answerConfirms, askedDialogs } from '../../testing/fakeDialogs';
 import { pressToastAction, shownToasts, watchRefreshes, whereTheWindowIs } from '../../testing/operationOutcome';
-import { absolutePath, addToSourceControl, checkout, deleteAddedItems, deletePrivateFiles, undoChanges, undoChangesLabel } from './pendingChangeOperations';
+import { absolutePath, addToSourceControl, checkout, deleteAddedItems, deleteAddedQuestion, deletePrivateFiles, undoChanges, undoChangesLabel } from './pendingChangeOperations';
 import { BACKUP_SHELVE_COMMENT } from './undoPlan';
 
 const ws = '/ws';
@@ -134,13 +134,14 @@ describe('deleteAddedItems', () => {
     expect(refreshed()).toEqual(['explorer', 'info', 'locks', 'pendingChanges', 'review']);
   });
 
-  it('names one item in its question, and counts several', async () => {
+  it('asks about the rows selected, while it removes their .meta files too', async () => {
     fakeApi.answer('pendingChanges.remove', () => undefined);
+    const asset = { path: 'Assets/New.png' };
 
-    await deleteAddedItems(ws, [{ path: 'src/new.ts' }]);
-    await deleteAddedItems(ws, [{ path: 'a.ts' }, { path: 'b.ts' }]);
+    await deleteAddedItems(ws, [asset, { path: 'Assets/New.png.meta' }], [asset]);
 
-    expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Delete new.ts?', 'Delete 2 items?']);
+    expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Delete New.png?']);
+    expect(fakeApi.argsOf('pendingChanges.remove')).toEqual([[ws, ['Assets/New.png', 'Assets/New.png.meta']]]);
   });
 
   it('deletes nothing unless confirmed', async () => {
@@ -149,6 +150,16 @@ describe('deleteAddedItems', () => {
     await deleteAddedItems(ws, [{ path: 'src/new.ts' }]);
 
     expect(fakeApi.methods()).toEqual([]);
+  });
+});
+
+describe('deleteAddedQuestion', () => {
+  it('names one item and counts several', () => {
+    expect(deleteAddedQuestion([{ path: 'src/new.ts' }])).toEqual({ title: 'Delete new.ts?', message: "It was never checked in, so it can't be restored." });
+    expect(deleteAddedQuestion([{ path: 'a.ts' }, { path: 'b.ts' }])).toEqual({
+      title: 'Delete 2 items?',
+      message: "They were never checked in, so they can't be restored.",
+    });
   });
 });
 

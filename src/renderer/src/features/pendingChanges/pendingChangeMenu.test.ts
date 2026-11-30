@@ -6,6 +6,7 @@ import { SEPARATOR, type Action, type MenuEntry } from '../../lib/actions';
 import { useNavigation } from '../../app/navigation/navigationStore';
 import { itemCopySubmenu, pendingChangeMenu } from './pendingChangeMenu';
 import { useMetaDiffRequests } from './changesMetaDiff';
+import { askedDialogs } from '../../testing/fakeDialogs';
 
 const dialogs = vi.hoisted(() => ({ askedToUndo: [] as unknown[] }));
 vi.mock('./UndoChangesDialog', () => ({
@@ -52,6 +53,7 @@ describe('Delete', () => {
   const added = change('src/New.cs', ['added']);
   const otherAdded = change('src/Other.cs', ['added']);
   const edited = change('src/Map.cs', ['checkedOut', 'changed']);
+  const ids = (menu: MenuEntry[]) => menu.flatMap((entry) => (entry === SEPARATOR ? [] : [entry.id]));
   const deleteEntry = (menu: MenuEntry[]) =>
     menu.find((entry): entry is Action => entry !== SEPARATOR && 'run' in entry && entry.id === 'delete');
 
@@ -65,11 +67,24 @@ describe('Delete', () => {
     expect(deleteEntry(pendingChangeMenu('/ws', [change('src/Draft.cs', ['private'])], []))).toBeUndefined();
   });
 
-  it("deletes only the added items selected, with an added asset's .meta", async () => {
+  it("deletes an added asset's .meta with it, asking about the asset alone", async () => {
     const meta = change('src/New.cs.meta', ['added']);
     const removed = new Promise<unknown[]>((resolve) => fakeApi.answer('pendingChanges.remove', (...args: unknown[]) => resolve(args)));
-    deleteEntry(pendingChangeMenu('/ws', [added, edited], [], { metaOf: (item) => (item === added ? meta : undefined) }))!.run();
+    const menu = pendingChangeMenu('/ws', [added], [], { metaOf: (item) => (item === added ? meta : undefined) });
+    expect(deleteEntry(menu)?.label).toBe('Delete…');
+    deleteEntry(menu)!.run();
     expect(await removed).toEqual(['/ws', ['src/New.cs', 'src/New.cs.meta']]);
+    expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Delete New.cs?']);
+  });
+
+  it('deletes only the added items of a mixed selection, leaving the others to Undo and Move to Trash', async () => {
+    const draft = change('src/Draft.cs', ['private']);
+    const menu = pendingChangeMenu('/ws', [added, edited, draft], []);
+    expect(ids(menu)).toEqual(expect.arrayContaining(['undo', 'trash', 'delete']));
+
+    const removed = new Promise<unknown[]>((resolve) => fakeApi.answer('pendingChanges.remove', (...args: unknown[]) => resolve(args)));
+    deleteEntry(menu)!.run();
+    expect(await removed).toEqual(['/ws', ['src/New.cs']]);
   });
 });
 

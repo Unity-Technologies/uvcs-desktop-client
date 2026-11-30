@@ -81,6 +81,7 @@ export function pendingChangeMenu(
   const privateChanges = acted.filter((change) => categoryOf(change) === 'private');
   const controlledChanges = acted.filter(isControlled);
   const addedChanges = acted.filter((change) => change.kinds.includes('added'));
+  const addedRows = addedChanges.filter((change) => !joinedMetas.has(change));
   const checkoutCandidates = controlledChanges.filter((change) => !change.kinds.includes('checkedOut') && !change.kinds.includes('added'));
   const onDisk = single && existsOnDisk(single);
   const matchSide = single && listed ? matchSideOf(single, listed) : null;
@@ -112,8 +113,8 @@ export function pendingChangeMenu(
       menuAction('undo', () => void undoChanges(workspacePath, controlledChanges), { label: undoChangesLabel(rowCount(controlledChanges)) }),
     privateChanges.length > 0 && menuAction('trash', () => void deletePrivateFiles(workspacePath, privateChanges), { label: `Move to ${TRASH_NAME}…` }),
     addedChanges.length > 0 &&
-      menuAction('delete', () => void deleteAddedItems(workspacePath, addedChanges), {
-        ...(rowCount(addedChanges) > 1 && { label: `Delete ${formatCount(rowCount(addedChanges))} items…` }),
+      menuAction('delete', () => void deleteAddedItems(workspacePath, addedChanges, addedRows), {
+        label: addedRows.length === 1 ? 'Delete…' : `Delete ${formatCount(addedRows.length)} items…`,
       }),
   ]);
 }
