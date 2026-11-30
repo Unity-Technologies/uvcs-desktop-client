@@ -31,10 +31,15 @@ describe('dateRangeLabel', () => {
     expect(dateRangeLabel('last3Months', today, 'en-US')).toBe('Last 3 months');
   });
 
-  it('names picked days, with the year only when it is not this one', () => {
+  it('names picked days in this year without the year', () => {
     expect(dateRangeLabel({ from: '2026-08-17' }, today, 'en-US')).toBe('Since Aug 17');
     expect(dateRangeLabel({ from: '2026-08-17', to: '2026-09-03' }, today, 'en-US')).toBe('Aug 17 – Sep 3');
-    expect(dateRangeLabel({ from: '2025-12-20', to: '2026-01-05' }, today, 'en-US')).toBe('Dec 20, 2025 – Jan 5');
+  });
+
+  it('names the year of both days when any of them is in another year', () => {
+    expect(dateRangeLabel({ from: '2023-02-08' }, today, 'en-US')).toBe('Since Feb 8, 2023');
+    expect(dateRangeLabel({ from: '2023-02-08', to: '2026-11-30' }, today, 'en-US')).toBe('Feb 8, 2023 – Nov 30, 2026');
+    expect(dateRangeLabel({ from: '2024-03-01', to: '2024-06-30' }, today, 'en-US')).toBe('Mar 1, 2024 – Jun 30, 2024');
   });
 
   it('names the first of a month as that day, whatever the time zone', () => {
