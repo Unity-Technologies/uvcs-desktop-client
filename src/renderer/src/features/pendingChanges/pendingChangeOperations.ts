@@ -90,6 +90,22 @@ export async function deletePrivateFiles(workspacePath: string, changes: Pick<Pe
   );
 }
 
+/** Deletes added items (`cm remove`): off the disk and out of the changes, with no revision to get them back from. */
+export async function deleteAddedItems(workspacePath: string, changes: Pick<PendingChange, 'path'>[]): Promise<void> {
+  const confirmed = await confirm({
+    title: changes.length === 1 ? `Delete ${fileNameOf(changes[0]!.path)}?` : `Delete ${formatCount(changes.length)} items?`,
+    message: "They were never checked in, so they can't be restored.",
+    confirmLabel: 'Delete',
+    danger: true,
+  });
+  if (!confirmed) return;
+
+  await runAction(workspacePlace(workspacePath), "Couldn't delete the items", () =>
+    api.pendingChanges.remove(workspacePath, changes.map((change) => change.path)),
+    isAffectedByPendingChangeEdit,
+  );
+}
+
 export function addToSourceControl(workspacePath: string, changes: PendingChange[]): Promise<void | undefined> {
   return runAction(workspacePlace(workspacePath), "Couldn't add the files", () => api.pendingChanges.add(workspacePath, changes.map((change) => change.path)), isAffectedByPendingChangeEdit);
 }
