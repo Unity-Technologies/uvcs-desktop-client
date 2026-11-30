@@ -118,6 +118,16 @@ export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
       </ListToolbar>
       <div ref={resultsRef} className={styles.results}>
         {searching && <div className={styles.progress} style={{ width: `${searchedShare(panel.search) * 100}%` }} />}
+        {panel.rows.length > 0 && (
+          <div className={styles.columns} aria-hidden>
+            <span className={styles.column} data-tip="Line in the version before the change">
+              Bef.
+            </span>
+            <span className={styles.column} data-tip="Line in the version after the change">
+              Aft.
+            </span>
+          </div>
+        )}
         {panel.search.kind === 'idle' ? (
           <EmptyState icon={<FileSearchCorner size={22} />} title="Search every file" description={`Find text in the ${pluralize(panel.fileCount, 'file')} of this diff. Press Enter to search.`} />
         ) : (
@@ -157,16 +167,19 @@ function FileResult({ row }: { row: Extract<FindResultRow, { kind: 'file' }> }) 
 }
 
 /**
- * A line found: its numbers before and after in one box, as a unified diff's two columns, red or green where it's in
- * one version only (its tooltip says which), then its text with the matches marked.
+ * A line found, drawn as the diff draws its lines (`FindInFilesPane.module.css`): the change bar, its numbers before and
+ * after (a dot in a version it isn't in) and its tint for a line in one version only, its tooltip saying which, then
+ * its text with the matches marked.
  */
 function LineResult({ row }: { row: Extract<FindResultRow, { kind: 'line' }> }) {
   const numbers = lineNumbersOf(row.match);
   return (
-    <div className={styles.lineRow} data-tip={row.marker ? MARKER_TIPS[row.marker] : undefined}>
-      <span className={styles.gutter} data-marker={row.marker ?? undefined}>
-        <span className={styles.number}>{numbers.before}</span>
-        <span className={styles.number}>{numbers.after}</span>
+    <div className={styles.lineRow} data-marker={row.marker ?? undefined} data-tip={row.marker ? MARKER_TIPS[row.marker] : undefined}>
+      <span className={styles.number} data-side="before">
+        {numbers.before ?? '·'}
+      </span>
+      <span className={styles.number} data-side="after">
+        {numbers.after ?? '·'}
       </span>
       <span className={styles.text}>
         {lineParts(row.match).map((part, i) =>

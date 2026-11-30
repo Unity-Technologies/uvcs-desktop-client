@@ -1,5 +1,8 @@
 /* Find in files in the diff's files column: the form over the results, as the filter bar stands over the files. */
 .pane {
+  /* A line's number and its heading: room for five digits in the results' small type. */
+  --line-number-width: 40px;
+
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -156,45 +159,90 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A line found, under its file: its number, the diff's mark, its text in the code's font. */
+/* The headings of a line's two numbers, over the results, in line with them. */
+.columns {
+  display: flex;
+  flex: none;
+  padding: 4px 0 2px var(--space-2);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-tertiary);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.column {
+  width: var(--line-number-width);
+  padding-right: var(--space-1);
+  text-align: right;
+}
+
+/* A line found, drawn as the diff draws a line (Pierre's gutter with `diffIndicators: 'bars'`): a bar on its left edge,
+   dotted red for a line only in the version before, solid green for one only after; its numbers on a tint a shade
+   stronger than the line's, in the change's color; grey numbers for a line in both versions. */
 .lineRow {
+  position: relative;
   display: flex;
   align-items: center;
+  align-self: stretch;
   min-width: 0;
-  padding-left: 14px;
   font-family: var(--font-mono);
   font-size: var(--text-sm);
 }
 
-/* The line's numbers before and after in one box, as a unified diff's two columns: quiet for a line in both versions,
-   the diff's red or green for one only in the version before or after. */
-.gutter {
+.lineRow[data-marker='removed'] {
+  background: var(--diff-removed-bg);
+}
+
+.lineRow[data-marker='added'] {
+  background: var(--diff-added-bg);
+}
+
+.lineRow[data-marker]::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+}
+
+.lineRow[data-marker='removed']::before {
+  content: '';
+  background-image: linear-gradient(0deg, var(--diff-removed-bg) 50%, var(--change-deleted) 50%);
+  background-size: 2px 2px;
+}
+
+.lineRow[data-marker='added']::before {
+  content: '';
+  background: var(--change-added);
+}
+
+.number {
   display: flex;
   flex: none;
-  gap: 1ch;
-  margin-right: var(--space-2);
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-sm);
-  background: var(--bg-subtle);
+  align-items: center;
+  align-self: stretch;
+  justify-content: flex-end;
+  width: var(--line-number-width);
+  padding-right: var(--space-1);
   color: var(--text-tertiary);
-  font-size: var(--text-xs);
-  line-height: 18px;
   font-variant-numeric: tabular-nums;
 }
 
-.gutter[data-marker='removed'] {
+.number[data-side='after'] {
+  margin-right: var(--space-2);
+  border-right: 1px solid var(--border-subtle);
+}
+
+.lineRow[data-marker='removed'] .number {
   background: var(--diff-removed-bg);
   color: var(--change-deleted);
 }
 
-.gutter[data-marker='added'] {
+.lineRow[data-marker='added'] .number {
   background: var(--diff-added-bg);
   color: var(--change-added);
-}
-
-.number {
-  min-width: 3ch;
-  text-align: right;
 }
 
 .text {
