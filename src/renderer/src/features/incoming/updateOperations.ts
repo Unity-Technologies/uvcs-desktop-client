@@ -1,3 +1,4 @@
+import type { FileNotUpdated } from '@shared/domain/filesNotUpdated';
 import type { BranchIncomingChanges, IncomingSummary, PartialIncomingChanges, UpdateResolutions } from '@shared/domain/incoming';
 import { spec } from '@shared/domain/specs';
 import { ApiError, api } from '../../api/client';
@@ -9,6 +10,7 @@ import { pluralize } from '../../lib/text';
 import { useToastStore } from '../../ui/toast/toastStore';
 import { useSuccessMomentStore } from '../pendingChanges/successMoment';
 import { changesetsFrom, updatedMessage } from './updatedMessage';
+import { askAboutFilesNotUpdated } from './FilesNotUpdatedDialog';
 import { updateStoppedByConflicts } from './updateFailure';
 import { conflictsIn, type PartialUpdateMerges, type PartialUpdateSelection } from './partialIncomingSelection';
 
@@ -23,16 +25,15 @@ export async function updateToIncoming(workspacePath: string, incoming: BranchIn
     title: 'Updating workspace',
     workspacePath,
     kind: 'update',
-    run: async (operationId) => {
-      await api.workspaces.update(workspacePath, operationId);
-      return true;
-    },
+    run: (operationId) => api.workspaces.update(workspacePath, operationId),
     affects: isAffectedByCheckinOrUpdate,
     success: () => ({ title: updatedMessage(incoming), action: { label: 'View', run: () => viewIncoming(incoming) } }),
     onFailure: explainUpdateConflicts,
   });
-  if (updated === true) showUpdatedMoment(workspacePath, incoming);
-  return updated === true;
+  if (!updated) return false;
+  showUpdatedMoment(workspacePath, incoming);
+  await offerFilesNotUpdated(workspacePath, updated.notUpdated);
+  return true;
 }
 
 /**
@@ -53,10 +54,7 @@ export async function updatePartialToIncoming(workspacePath: string, incoming: P
     workspacePath,
     kind: 'update',
     run: async (operationId) => {
-      if (conflicts.length === 0) {
-        await api.workspaces.update(workspacePath, operationId, paths);
-        return { backupDirectory: null };
-      }
+      if (conflicts.length === 0) return { backupDirectory: null, ...(await api.workspaces.update(workspacePath, operationId, paths)) };
       return api.merge.updatePartialResolvingConflicts(workspacePath, { ...(paths && { paths }), conflicts, resolutions }, operationId);
     },
     affects: isAffectedByCheckinOrUpdate,
@@ -66,8 +64,10 @@ export async function updatePartialToIncoming(workspacePath: string, incoming: P
     }),
     onFailure: explainUpdateConflicts,
   });
-  if (updated) showUpdatedMoment(workspacePath, { branch: incoming.branch, partial: true, headChangeset: incoming.headChangeset, itemCount });
-  return updated !== undefined;
+  if (!updated) return false;
+  showUpdatedMoment(workspacePath, { branch: incoming.branch, partial: true, headChangeset: incoming.headChangeset, itemCount });
+  await offerFilesNotUpdated(workspacePath, updated.notUpdated);
+  return true;
 }
 
 /** Changes shows what the update brought until the next change, as it does after a check-in. */
@@ -111,6 +111,7 @@ export async function shelveBlockedAndUpdate(workspacePath: string, incoming: Br
     onFailure: explainUpdateConflicts,
   });
   if (result?.updated) showUpdatedMoment(workspacePath, incoming);
+  await offerFilesNotUpdated(workspacePath, result?.notUpdated);
   return result !== undefined;
 }
 
@@ -153,5 +154,27 @@ export async function updateResolvingConflicts(workspacePath: string, incoming: 
     onFailure: explainUpdateConflicts,
   });
   if (result) showUpdatedMoment(workspacePath, incoming);
+  await offerFilesNotUpdated(workspacePath, result?.notUpdated);
   return result !== undefined;
+}
+
+/**
+ * Shows the files an update or a switch couldn't write, if any, and takes the way out the user picks: updating again,
+ * which brings them once nothing holds them (and shows what still couldn't be written), or Incoming.
+ */
+export async function offerFilesNotUpdated(workspacePath: string, notUpdated: readonly FileNotUpdated[] | undefined): Promise<void> {
+  if (!notUpdated?.length) return;
+  const choice = await askAboutFilesNotUpdated(notUpdated);
+  if (choice === 'incoming') navigation.goToView('incoming');
+  if (choice !== 'retry') return;
+  const retried = await runOperation({
+    title: 'Updating workspace',
+    workspacePath,
+    kind: 'update',
+    run: (operationId) => api.workspaces.update(workspacePath, operationId),
+    affects: isAffectedByCheckinOrUpdate,
+    success: ({ notUpdated: stillNotUpdated }) => (stillNotUpdated.length > 0 ? null : { title: 'Workspace is up to date' }),
+    onFailure: explainUpdateConflicts,
+  });
+  await offerFilesNotUpdated(workspacePath, retried?.notUpdated);
 }

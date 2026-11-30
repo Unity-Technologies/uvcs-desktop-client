@@ -264,7 +264,7 @@ describe('checkinChanges after the branch moved on (rejected by cm)', () => {
     answerCheckins('rejected', created(44));
     answerSettings();
     fakeApi.answer('merge.incomingChanges', () => incoming());
-    fakeApi.answer('workspaces.update', () => undefined);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
     dialogs.catchUp = 'updateAndCheckin';
 
     expect(await checkinChanges({ workspacePath: ws, ...sending([change('src/a.ts')]), comment: 'Mine' })).toBe(true);
@@ -336,7 +336,7 @@ describe('checkinChanges with "Update & check in" (updateFirst)', () => {
     answerCheckins(created(44));
     answerSettings();
     fakeApi.answer('merge.incomingChanges', () => incoming());
-    fakeApi.answer('workspaces.update', () => undefined);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
 
     expect(await checkinChanges({ workspacePath: ws, ...sending([change('src/a.ts')]), comment: 'x', updateFirst: true })).toBe(true);
 

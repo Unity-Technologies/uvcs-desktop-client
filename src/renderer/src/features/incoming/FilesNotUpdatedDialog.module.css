@@ -1,0 +1,15 @@
+.intro {
+  margin: 0;
+  color: var(--text-primary);
+  line-height: 1.5;
+}
+
+.files {
+  max-height: 280px;
+  margin: 0;
+  padding: var(--space-1) 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}

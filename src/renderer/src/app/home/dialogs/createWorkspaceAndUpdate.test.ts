@@ -24,6 +24,7 @@ describe('createWorkspaceAndUpdate', () => {
     fakeApi.answer('workspaces.update', () => {
       shownWhileUpdating.opened = open.mock.calls.length > 0;
       shownWhileUpdating.card = shownToasts().find((toast) => toast.kind === 'progress')?.title;
+      return { notUpdated: [] };
     });
 
     await createWorkspaceAndUpdate(request, open);
@@ -38,7 +39,7 @@ describe('createWorkspaceAndUpdate', () => {
 
   it('refreshes the workspace list, and in the new workspace what an update changes', async () => {
     fakeApi.answer('workspaces.create', () => created);
-    fakeApi.answer('workspaces.update', () => undefined);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
     queryClient.setQueryData(queryKeys.workspaces, []);
     const refreshed = watchRefreshes(request.path);
 
@@ -77,7 +78,7 @@ describe('createWorkspaceAndUpdate', () => {
   it('asks nothing after creating a standard or dynamic workspace', async () => {
     vi.mocked(openChooseDownloads).mockClear();
     fakeApi.answer('workspaces.create', () => created);
-    fakeApi.answer('workspaces.update', () => undefined);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
 
     await createWorkspaceAndUpdate(request, () => {});
     await createWorkspaceAndUpdate({ ...request, kind: 'dynamic' }, () => {});

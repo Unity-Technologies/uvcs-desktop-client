@@ -5,7 +5,7 @@ import type { PendingChangesOnSwitch, SwitchPreflight } from '@shared/domain/swi
 
 vi.mock('../../features/branches/SwitchWithChangesDialog', () => ({ askSwitchWithChanges: vi.fn() }));
 vi.mock('../../features/incoming/useIncomingSummary', () => ({ recheckIncoming: vi.fn() }));
-vi.mock('../../features/incoming/updateOperations', () => ({ explainUpdateConflicts: vi.fn(() => false), showUpdatedMoment: vi.fn() }));
+vi.mock('../../features/incoming/updateOperations', () => ({ explainUpdateConflicts: vi.fn(() => false), offerFilesNotUpdated: vi.fn(), showUpdatedMoment: vi.fn() }));
 
 import { askSwitchWithChanges } from '../../features/branches/SwitchWithChangesDialog';
 import { incomingChangesFor, incomingChangesKey } from '../../features/incoming/incomingChangesRead';
@@ -185,7 +185,7 @@ describe('updateUnlessUpToDate', () => {
 
   it('updates and shows what came when there is something new', async () => {
     vi.mocked(recheckIncoming).mockResolvedValue(summary(2));
-    fakeApi.answer('workspaces.update', () => undefined);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
 
     await updateUnlessUpToDate(ws);
 
@@ -205,7 +205,7 @@ describe('updateUnlessUpToDate', () => {
   it('updates a partial workspace whose items the branch head changes', async () => {
     const partial: IncomingSummary = { branch: '/main', partial: true, headChangeset: 7, itemCount: 2 };
     vi.mocked(recheckIncoming).mockResolvedValue(partial);
-    fakeApi.answer('workspaces.update', () => undefined);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
 
     await updateUnlessUpToDate(ws);
 
@@ -215,7 +215,7 @@ describe('updateUnlessUpToDate', () => {
 
   it('still updates when the server could not be asked first', async () => {
     vi.mocked(recheckIncoming).mockRejectedValue(new Error('offline'));
-    fakeApi.answer('workspaces.update', () => undefined);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
 
     await updateUnlessUpToDate(ws);
 
@@ -233,7 +233,7 @@ describe('updateUnlessUpToDate', () => {
 
     beforeEach(() => {
       vi.mocked(recheckIncoming).mockResolvedValue(checked);
-      fakeApi.answer('workspaces.update', () => undefined);
+      fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
     });
 
     it('further than the check, with the incoming changes read for the head it found', async () => {

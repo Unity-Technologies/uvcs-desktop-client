@@ -45,7 +45,7 @@ beforeEach(() => useSuccessMomentStore.setState({ moments: {} }));
 
 describe('updateToIncoming', () => {
   it('updates, says what came in and from whom, and shows it in Changes', async () => {
-    fakeApi.answer('workspaces.update', () => undefined);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
 
     expect(await updateToIncoming(ws, twoIn)).toBe(true);
 
@@ -54,7 +54,7 @@ describe('updateToIncoming', () => {
   });
 
   it('refreshes what an update changes, and nothing it leaves alone', async () => {
-    fakeApi.answer('workspaces.update', () => undefined);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
     const refreshed = watchRefreshes(ws);
 
     await updateToIncoming(ws, twoIn);
@@ -63,7 +63,7 @@ describe('updateToIncoming', () => {
   });
 
   it('views one changeset that came in as that changeset, several as the range', async () => {
-    fakeApi.answer('workspaces.update', () => undefined);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
     await updateToIncoming(ws, incoming(changeset(12, 'ana')));
     pressToastAction('Updated to cs:12 · 1 changeset from Ana');
     await updateToIncoming(ws, twoIn);
@@ -117,7 +117,7 @@ describe('updatePartialToIncoming', () => {
   const partialIn = (...paths: string[]): PartialIncomingChanges => ({ branch: '/main', partial: true, headChangeset: 12, items: paths.map(item) });
 
   it('updates, says how many items came from the branch, and shows them in Changes', async () => {
-    fakeApi.answer('workspaces.update', () => undefined);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
 
     expect(await updatePartialToIncoming(ws, partialIn('Code/Ship.cs', 'Code/Hull.cs'))).toBe(true);
 
@@ -127,7 +127,7 @@ describe('updatePartialToIncoming', () => {
   });
 
   it('updates just the paths the checked items need, and counts what they bring', async () => {
-    fakeApi.answer('workspaces.update', () => undefined);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
     const changes = partialIn('Code/Ship.cs', 'Code/Hull.cs', 'Art/sky.png');
 
     expect(await updatePartialToIncoming(ws, changes, { paths: ['Code/Ship.cs'], brought: [changes.items[0]!] })).toBe(true);
@@ -138,7 +138,7 @@ describe('updatePartialToIncoming', () => {
   });
 
   it('does not count the conflicts it brings, which keep the local version', async () => {
-    fakeApi.answer('workspaces.update', () => undefined);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
     const changes = partialIn('Code/Ship.cs', 'Code/Hull.cs', 'Art/sky.png');
     const hull = { ...changes.items[1]!, conflict: true };
 
@@ -176,7 +176,7 @@ describe('updatePartialToIncoming', () => {
   });
 
   it('names no path when the selection brings every item', async () => {
-    fakeApi.answer('workspaces.update', () => undefined);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
     const changes = partialIn('Code/Ship.cs');
 
     await updatePartialToIncoming(ws, changes, { paths: 'all', brought: changes.items });
@@ -185,7 +185,7 @@ describe('updatePartialToIncoming', () => {
   });
 
   it('refreshes what an update changes, and nothing it leaves alone', async () => {
-    fakeApi.answer('workspaces.update', () => undefined);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
     const refreshed = watchRefreshes(ws);
 
     await updatePartialToIncoming(ws, partialIn('Code/Ship.cs'));
