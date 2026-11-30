@@ -301,28 +301,34 @@ describe('findBarRight', () => {
 describe('findSeedOf', () => {
   const find = { query: 'speed', options: ANY_CASE };
 
-  it("takes the text Find in files found, on its lines' side, at the first", () => {
-    expect(findSeedOf(find, { side: 'old', first: 7, last: 7 })).toEqual({ ...find, side: 'deletions', line: 7 });
-    expect(findSeedOf(find, { side: 'new', first: 3, last: 5 })).toEqual({ ...find, side: 'additions', line: 3 });
+  it("marks what Find in files found at the first of its lines, on their side", () => {
+    expect(findSeedOf(find, { side: 'old', first: 7, last: 7 })).toEqual({ ...find, lines: { deletions: 7 } });
+    expect(findSeedOf(find, { side: 'new', first: 3, last: 5 })).toEqual({ ...find, lines: { additions: 3 } });
   });
 
-  it('opens nothing without both a text and lines: a link opens on lines alone', () => {
+  it('marks a line in both versions on both sides', () => {
+    expect(findSeedOf({ ...find, beforeLine: 61 }, { side: 'new', first: 59, last: 59 })).toEqual({ ...find, lines: { deletions: 61, additions: 59 } });
+  });
+
+  it('marks nothing without both a text and lines: a link opens on lines alone', () => {
     expect(findSeedOf(undefined, { side: 'new', first: 3, last: 3 })).toBeNull();
     expect(findSeedOf(find, undefined)).toBeNull();
   });
 });
 
 describe('foundLineMarks', () => {
-  const seed = { query: 'speed', options: ANY_CASE, side: 'deletions' as const, line: 2 };
+  const texts = { deletions: 'x\nmount, repInfo, csetId', additions: 'mount, repInfo, csetId\ny' };
+  const textOf = (side: 'deletions' | 'additions') => texts[side];
+  const seed = (lines: { deletions?: number; additions?: number }) => ({ query: 'repInfo', options: ANY_CASE, lines });
 
-  it('marks every match in the line Find in files opened at, on its side alone', () => {
-    const marks = foundLineMarks(seed, 'speed = 1;\nmaxSpeed = speed;\nspeed');
-    expect([...marks.deletions]).toEqual([[2, [{ start: 3, end: 8 }, { start: 11, end: 16 }]]]);
-    expect(marks.additions.size).toBe(0);
+  it('marks every match in its line on each side it is on', () => {
+    const marks = foundLineMarks(seed({ deletions: 2, additions: 1 }), textOf);
+    expect([...marks.deletions]).toEqual([[2, [{ start: 7, end: 14 }]]]);
+    expect([...marks.additions]).toEqual([[1, [{ start: 7, end: 14 }]]]);
   });
 
-  it('marks nothing past the text, or where the line no longer matches', () => {
-    expect(foundLineMarks(seed, 'one line').deletions.size).toBe(0);
-    expect(foundLineMarks(seed, 'a\nb').deletions.size).toBe(0);
+  it('marks one side alone, and nothing past its text', () => {
+    expect(foundLineMarks(seed({ additions: 1 }), textOf).deletions.size).toBe(0);
+    expect(foundLineMarks(seed({ deletions: 9 }), textOf).deletions.size).toBe(0);
   });
 });

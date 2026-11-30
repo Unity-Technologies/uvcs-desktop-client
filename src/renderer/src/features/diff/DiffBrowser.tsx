@@ -25,7 +25,7 @@ import { useFindInFilesPanel } from '../findInFiles/useFindInFilesPanel';
 import { hotkey } from '../../lib/shortcutRegistry';
 import { useShortcut } from '../../lib/useShortcut';
 import type { SelectedLines } from './selectedLinesStore';
-import type { FindText } from './viewer/codeFind';
+import type { FoundText } from './viewer/codeFind';
 import { pageTextSelection } from './viewer/pierreDom';
 import type { DiffBrowserSlots } from './DiffBrowserLayout';
 import { DIFF_ENTRY_FACTS, DIFF_VIEW_OFFER, diffEntryTones } from './diffEntrySources';
@@ -137,7 +137,7 @@ export function DiffBrowser({ target, entries: diffEntries, initialPath, initial
   };
   const content = useMemo(() => ({ sorted: shown }), [shown]);
   // A line Find in files found: the diff shows it, its Find open on the text, until another file is selected.
-  const [found, setFound] = useState<{ lines: SelectedLines; text: FindText } | null>(null);
+  const [found, setFound] = useState<{ lines: SelectedLines; text: FoundText } | null>(null);
   const findPanel = useFindInFilesPanel({
     place,
     entries: shown,
@@ -146,7 +146,7 @@ export function DiffBrowser({ target, entries: diffEntries, initialPath, initial
     show: (entry, at) => {
       setSelection(singleSelection(diffEntryKey(entry)));
       setMetaShownFor(null);
-      setFound(at && { lines: { path: entry.path, lines: focusedLinesOf(at.match) }, text: at.text });
+      setFound(at && { lines: { path: entry.path, lines: focusedLinesOf(at.match) }, text: { ...at.text, beforeLine: at.match.beforeLine } });
     },
   });
   // ⇧⌘F searches what's selected in the diff, as code editors do; the button opens it as it was left.

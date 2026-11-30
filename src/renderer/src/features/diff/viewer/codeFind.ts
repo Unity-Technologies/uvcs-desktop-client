@@ -73,36 +73,48 @@ export function sideToFind(onlySide: DiffSide | null, pressed: DiffSide | null):
   return onlySide ?? pressed ?? 'additions';
 }
 
-/** A search's text and how it matches: what Find in files hands the diff's Find. */
+/** A search's text and how it matches. */
 export interface FindText {
   query: string;
   options: FindOptions;
 }
 
-/** The text Find in files found at a line of a side, which the diff marks there. */
+/**
+ * What Find in files found at the lines it opened a file on: its text, and for a line in both versions its number in
+ * the version before (`LineMatch.beforeLine`), so both sides mark it.
+ */
+export interface FoundText extends FindText {
+  beforeLine?: number;
+}
+
+/** Where the diff marks what Find in files found: its text, at a line of each side it's on. */
 export interface FindSeed extends FindText {
-  side: DiffSide;
-  line: number;
+  lines: { deletions?: number; additions?: number };
 }
 
 /**
- * What Find in files found where it opened a file: its text, on the lines' side, at the first; null where it opened on
- * none (a link opens on lines alone).
+ * Where the diff marks what Find in files found where it opened a file: at the first of the lines, on their side, and
+ * at the line in the version before too for a line in both; null where it opened on none (a link opens on lines alone).
  */
-export function findSeedOf(find: FindText | undefined, lines: FocusedLines | undefined): FindSeed | null {
-  if (!find || !lines) return null;
-  return { ...find, side: lines.side === 'old' ? 'deletions' : 'additions', line: lines.first };
+export function findSeedOf(found: FoundText | undefined, lines: FocusedLines | undefined): FindSeed | null {
+  if (!found || !lines) return null;
+  const { query, options, beforeLine } = found;
+  if (lines.side === 'old') return { query, options, lines: { deletions: lines.first } };
+  return { query, options, lines: { additions: lines.first, ...(beforeLine !== undefined && { deletions: beforeLine }) } };
 }
 
 /**
- * The marks of what Find in files found at its line (`findSeedOf`), as the list marked them: every match in that line
- * of its side's text, the line as Pierre breaks lines. None past the text's end.
+ * The marks of what Find in files found (`findSeedOf`), as the list marked them: every match in its line of each side,
+ * the lines as Pierre breaks them. None past a side's text.
  */
-export function foundLineMarks(seed: FindSeed, sideText: string): WordMarksByLine {
-  const text = sideText.split(/\r\n|\n|\r/)[seed.line - 1];
-  if (text === undefined) return onSide(seed.side, new Map());
-  const { matches } = findInText(text, seed.query, seed.options);
-  return matchMarks(seed.side, matches.map((match) => ({ ...match, line: seed.line })));
+export function foundLineMarks(seed: FindSeed, textOf: (side: DiffSide) => string): WordMarksByLine {
+  const marksOn = (side: DiffSide): Map<number, MarkRange[]> => {
+    const line = seed.lines[side];
+    const text = line === undefined ? undefined : textOf(side).split(/\r\n|\n|\r/)[line - 1];
+    if (line === undefined || text === undefined) return new Map();
+    return matchMarks(side, findInText(text, seed.query, seed.options).matches.map((match) => ({ ...match, line })))[side];
+  };
+  return { deletions: marksOn('deletions'), additions: marksOn('additions') };
 }
 
 /** Find alone, or Find and replace (the side typed into only: `canReplace`). */
