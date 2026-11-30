@@ -27,8 +27,8 @@ item rows, lists of changed files and file icons. The summary every change respe
     penalties to hundredths).
   - **One filter bar**: every view lays its filters out with `FilterBar`, whose slots fix the order: the text
     (`FilterField`, "Filter <things>", 240px), people, time (`SincePicker`, the presets of `lib/sincePresets`, any time
-    last; the Branch Explorer's `DateRangePicker` also takes picked days), kinds and statuses (`ToggleChip`, `ChoiceChip`, the Branch Explorer's Branches picker, Changesets'
-    `BranchScopeFilter`; a picker's options above its list are `FilterOptions`), then the view's own
+    last; the Branch Explorer's `DateRangePicker` adds picked days), kinds and statuses (`ToggleChip`, `ChoiceChip`,
+    the Branch Explorer's Branches picker, Changesets' `BranchScopeFilter`; a picker's options above its list are `FilterOptions`), then the view's own
     options at the end (layout, the graph's View). The text field is where ⌘F (and / from outside a text field) goes
     while it shows (`listFilter`, in its tooltip and the shortcuts sheet); ↓ goes on to the list and Esc empties it,
     then goes back to the list. Changes' and a diff's file filters take it too (`useChangeFilter(..., true)`); a list

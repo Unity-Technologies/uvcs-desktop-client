@@ -115,7 +115,8 @@ The date chip (`DateRangePicker`) offers every view's presets, then "Since a dat
 for days on a calendar (`pickDays`) and keep them as `PickedDays` (`lib/dateRange`). Picked days are whole days in
 the user's time zone, both ends in: `historyRead` sends them as `sinceDate` and `untilDate`, and `whereClause` ends
 the changesets, merges and labels before midnight of the day after the last (`dayAfter`). Branches are read whole, as
-always; `relevantBranches` keeps those created within the days. A reveal from another view stretches the picked
+always; `relevantBranches` keeps those created within the days. Days that ended before today aren't read again when
+the window comes back, since they can't change (`historyRead`'s `rereadOnFocus`). A reveal from another view stretches the picked
 days to the target's day rather than dropping them for a preset (`nextRelaxation`). The other views keep the presets
 only (`SincePicker`).
 
