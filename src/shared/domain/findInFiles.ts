@@ -33,6 +33,8 @@ export interface LineMatch {
    * one version was searched, as the other wasn't read to tell.
    */
   only?: true;
+  /** Its text is in both versions, told once as the version after's. Never set when one version was searched. */
+  inBoth?: true;
   /** The line, or the part of a long one around its first match (`lineExcerpt`). */
   text: string;
   /** Whether the line goes on before and after `text`. */

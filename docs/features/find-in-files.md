@@ -69,7 +69,8 @@ narrow it), a Unity asset's `.meta` riding on its row aside.
   with how many of its lines matched, its lines under it, foldable (← → or a click). A line shows its number, its text
   in the code's font from a little before its first match (`lineParts`), the matches marked. Searching both versions,
   a line in both is listed once, unmarked, as the diff shows an unchanged line; one only in the version before reads
-  `−` in the diff's red, one only after `+` in its green (`lineMarker`, `MARKER_TIPS`). The words "Before" and "After"
+  `−` in the diff's red, one only after `+` in its green, and each row says which on hover ("In both versions",
+  "Removed by this change", "Added by this change": `lineMarker`, `MARKER_TIPS`). The words "Before" and "After"
   on each row, tried in a mockup, said less than the diff's own marks and left a row in both unexplained.
 - **Opening a result**: selecting a line (a click, ↑ ↓, ↓ from the field) shows its file's diff scrolled to the line
   on its version's side (`focusedLinesOf`), with the diff's own Find open on the text searched, every match in the

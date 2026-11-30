@@ -37,11 +37,11 @@ describe('lineMatches of both versions', () => {
       ],
       query,
       ANY_CASE,
-    ).lines.map(({ side, line, only }) => `${side} ${line}${only ? ' only' : ''}`);
+    ).lines.map(({ side, line, only, inBoth }) => `${side} ${line}${only ? ' only' : ''}${inBoth ? ' both' : ''}`);
 
   it('tells a line in both versions once, as the version after, wherever it moved', () => {
-    expect(tell(AFTER, 'using')).toEqual(['after 1']);
-    expect(tell(AFTER, 'lives')).toEqual(['after 2']);
+    expect(tell(AFTER, 'using')).toEqual(['after 1 both']);
+    expect(tell(AFTER, 'lives')).toEqual(['after 2 both']);
   });
 
   it('tells the lines only in one version as such, the version before first', () => {
@@ -49,7 +49,7 @@ describe('lineMatches of both versions', () => {
   });
 
   it("tells nothing as only in a version when the other couldn't be read", () => {
-    expect(lineMatches([{ side: 'after', text: AFTER }], 'speed', ANY_CASE).lines.every((line) => line.only === undefined)).toBe(true);
+    expect(lineMatches([{ side: 'after', text: AFTER }], 'speed', ANY_CASE).lines.every((line) => line.only === undefined && line.inBoth === undefined)).toBe(true);
   });
 });
 

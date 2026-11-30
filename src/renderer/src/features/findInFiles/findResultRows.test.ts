@@ -34,9 +34,10 @@ describe('findResultRows', () => {
 });
 
 describe('lineMarker', () => {
-  it('marks a line only in one version as the diff marks it, and none in both, or when one version was searched', () => {
+  it('marks a line as the diff marks it: removed, added or unchanged; nothing when one version was searched', () => {
     expect(lineMarker(match({ side: 'before', only: true }))).toBe('removed');
     expect(lineMarker(match({ side: 'after', only: true }))).toBe('added');
+    expect(lineMarker(match({ side: 'after', inBoth: true }))).toBe('unchanged');
     expect(lineMarker(match({ side: 'after' }))).toBeNull();
     expect(lineMarker(match({ side: 'before' }))).toBeNull();
   });

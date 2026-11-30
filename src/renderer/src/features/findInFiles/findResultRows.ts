@@ -7,8 +7,11 @@ export type FindResultRow =
   | { kind: 'file'; key: string; path: string; entry: DiffEntry | undefined; count: number; folded: boolean }
   | { kind: 'line'; key: string; path: string; match: LineMatch; marker: LineMarker };
 
-/** How a line is marked, as the diff marks it: removed (only in the version before), added (only after), or neither. */
-export type LineMarker = 'removed' | 'added' | null;
+/**
+ * How a line is marked, as the diff marks it: removed (only in the version before), added (only after), unchanged (in
+ * both, unmarked as the diff leaves it), or nothing known when one version was searched.
+ */
+export type LineMarker = 'removed' | 'added' | 'unchanged' | null;
 
 /**
  * The results' rows: each file, in the order found, its lines under it unless folded. A file's row names its diff
@@ -36,16 +39,18 @@ export function firstResultKey(rows: readonly FindResultRow[]): string | null {
   return (rows.find((row) => row.kind === 'line') ?? rows[0])?.key ?? null;
 }
 
-/** The diff's mark for a line only in one version; none for one in both, or when one version was searched. */
-export function lineMarker({ side, only }: LineMatch): LineMarker {
+/** The diff's mark for a line: removed or added where it's in one version only, unchanged in both; none when one version was searched. */
+export function lineMarker({ side, only, inBoth }: LineMatch): LineMarker {
+  if (inBoth) return 'unchanged';
   if (!only) return null;
   return side === 'before' ? 'removed' : 'added';
 }
 
-/** What a marked line's marker says, in its tooltip. */
+/** What a line's mark says, in its tooltip: an unchanged line's says so though it shows no sign. */
 export const MARKER_TIPS: Record<Exclude<LineMarker, null>, string> = {
   removed: 'Removed by this change',
   added: 'Added by this change',
+  unchanged: 'In both versions',
 };
 
 /** The lines a result opens the diff on: its line, on its version's side. */

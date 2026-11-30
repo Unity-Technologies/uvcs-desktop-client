@@ -39,7 +39,7 @@ export function lineMatches(versions: readonly ReadVersion[], query: string, opt
       // Told once, as the version after's.
       if (shared && side === 'before') continue;
       const excerpt = lineExcerpt(lines[i]![onLine[0]!.line - 1]!, onLine, side);
-      found.push(inBoth && !shared ? { ...excerpt, only: true } : excerpt);
+      found.push(inBoth ? { ...excerpt, ...(shared ? { inBoth: true as const } : { only: true as const }) } : excerpt);
     }
     if (capped) break;
   }

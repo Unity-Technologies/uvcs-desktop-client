@@ -27,7 +27,7 @@ const SIDES: { value: SearchedSides; label: string; title: string }[] = [
   { value: 'after', label: 'After', title: 'The version after the change' },
 ];
 
-const MARKER_SIGNS = { removed: '−', added: '+' } as const;
+const MARKER_SIGNS = { removed: '−', added: '+', unchanged: '' } as const;
 
 /**
  * Find in files, in the diff's files column (docs/features/find-in-files.md): the text searched and how, what the
@@ -161,9 +161,9 @@ function FileResult({ row }: { row: Extract<FindResultRow, { kind: 'file' }> }) 
 /** A line found: its number, the diff's mark where it's in one version only, and its text with the matches marked. */
 function LineResult({ row }: { row: Extract<FindResultRow, { kind: 'line' }> }) {
   return (
-    <div className={styles.lineRow}>
+    <div className={styles.lineRow} data-tip={row.marker ? MARKER_TIPS[row.marker] : undefined}>
       <span className={styles.number}>{row.match.line}</span>
-      <span className={styles.marker} data-marker={row.marker ?? undefined} data-tip={row.marker ? MARKER_TIPS[row.marker] : undefined}>
+      <span className={styles.marker} data-marker={row.marker ?? undefined}>
         {row.marker && MARKER_SIGNS[row.marker]}
       </span>
       <span className={styles.text}>
