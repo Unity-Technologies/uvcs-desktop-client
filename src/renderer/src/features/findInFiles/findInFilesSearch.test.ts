@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { DiffEntry } from '@shared/domain/diff';
 import type { FileMatches, FindInFilesProgress, LineMatch } from '@shared/domain/findInFiles';
-import { findInFilesStatus, nextFindInFilesSearch, searchedShare, type FindInFilesAction, type FindInFilesSearch } from './findInFilesSearch';
+import { findInFilesStatus, nextFindInFilesSearch, searchableFileCount, searchedShare, searchesAgain, type FindInFilesAction, type FindInFilesSearch } from './findInFilesSearch';
 
 const line = (side: LineMatch['side'], number: number): LineMatch => ({ side, line: number, text: 'speed', cutBefore: false, cutAfter: false, ranges: [{ start: 0, end: 5 }] });
 const progress = (searched: number, total: number, lines = 0, unread = 0): FindInFilesProgress => ({ total, searched, unread, lines });
@@ -44,10 +45,6 @@ describe('nextFindInFilesSearch', () => {
 
     expect(search).toMatchObject({ kind: 'failed', message: 'Not signed in', files: [file('a.cs', line('after', 1))] });
   });
-
-  it('is idle again once cleared', () => {
-    expect(run({ kind: 'started', searchId: 's1', query: 'a' }, { kind: 'cleared' })).toEqual({ kind: 'idle' });
-  });
 });
 
 describe('searchedShare', () => {
@@ -85,5 +82,22 @@ describe('findInFilesStatus', () => {
   it("notes files it couldn't read, and that it shows only the first lines past its most", () => {
     expect(findInFilesStatus(run(started, found, ended(false, false, 2)))?.note).toBe("Some files couldn't be read");
     expect(findInFilesStatus(run(started, found, ended(false, true)))).toEqual({ text: '3+ lines in 2 files', note: 'Showing the first lines found' });
+  });
+});
+
+describe('searchesAgain', () => {
+  it('searches again on a changed option once a search ran, with text in the field', () => {
+    const ran = run({ kind: 'started', searchId: 's1', query: 'speed' });
+    expect(searchesAgain(ran, 'speed')).toBe(true);
+    expect(searchesAgain(ran, 'turn')).toBe(true);
+    expect(searchesAgain(ran, '')).toBe(false);
+    expect(searchesAgain({ kind: 'idle' }, 'speed')).toBe(false);
+  });
+});
+
+describe('searchableFileCount', () => {
+  it('counts the text files a search reads, never folders, binaries, links or xlinks', () => {
+    const entry = (itemType: DiffEntry['itemType']): DiffEntry => ({ status: 'changed', path: itemType, itemType, baseRevisionId: 1, revisionId: 2, repository: 'game@local' });
+    expect(searchableFileCount((['file', 'file', 'binaryFile', 'directory', 'symlink', 'xlink'] as const).map(entry))).toBe(2);
   });
 });

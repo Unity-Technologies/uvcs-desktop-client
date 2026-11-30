@@ -1,7 +1,8 @@
 /* Find in files in the diff's files column: the form over the results, as the filter bar stands over the files. */
 .pane {
-  /* A line's number and its heading: room for five digits in the results' small type. */
-  --line-number-width: 40px;
+  /* A line's number and its heading: as wide as the widest number found (`--line-number-digits`, set from
+     `lineNumberDigits`), in the gutter's small type, as the diff's gutter fits its file's last line. */
+  --line-number-width: calc(var(--line-number-digits, 3) * 1ch + 8px);
 
   display: flex;
   flex: 1;
@@ -159,25 +160,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The headings of a line's two numbers, over the results, in line with them. */
-.columns {
-  display: flex;
-  flex: none;
-  padding: 4px 0 2px var(--space-2);
-  border-bottom: 1px solid var(--border-subtle);
-  color: var(--text-tertiary);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.column {
-  width: var(--line-number-width);
-  padding-right: var(--space-1);
-  text-align: right;
-}
-
 /* A line found, drawn as the diff draws a line (Pierre's gutter with `diffIndicators: 'bars'`): a bar on its left edge,
    dotted red for a line only in the version before, solid green for one only after; its numbers on a tint a shade
    stronger than the line's, in the change's color; grey numbers for a line in both versions. */
@@ -225,8 +207,9 @@
   align-self: stretch;
   justify-content: flex-end;
   width: var(--line-number-width);
-  padding-right: var(--space-1);
+  padding-right: 4px;
   color: var(--text-tertiary);
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 

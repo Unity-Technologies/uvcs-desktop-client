@@ -5,7 +5,7 @@ import type { Place } from '@shared/domain/place';
 import type { FindOptions } from '@shared/textSearch';
 import { EMPTY_SELECTION, singleSelection, type SelectionState } from '../../lib/selection';
 import type { FindText } from '../diff/viewer/codeFind';
-import type { FindInFilesSearch } from './findInFilesSearch';
+import { searchableFileCount, searchesAgain, type FindInFilesSearch } from './findInFilesSearch';
 import { findResultRows, resultKeyAction, searchTextOfSelection, type FindResultRow } from './findResultRows';
 import { useFindInFiles } from './useFindInFiles';
 
@@ -16,7 +16,7 @@ interface FindInFilesPanelOptions {
   /** Whether it shows, in place of the diff's files: kept by the diff, whose filter bar has the button that opens it. */
   open: boolean;
   setOpen: (open: boolean) => void;
-  /** Shows a file's diff: at a line it found, the diff's Find opened on the text searched (`found`), or the file alone. */
+  /** Shows a file's diff: at a line it found, its matches marked with the text searched (`found`), or the file alone. */
   show: (entry: DiffEntry, found: { match: LineMatch; text: FindText } | null) => void;
 }
 
@@ -48,7 +48,7 @@ export interface FindInFilesPanel {
   /** A row's own keys (← →: `resultKeyAction`); true when it took the key. */
   rowKey: (row: FindResultRow, key: string) => boolean;
   toggleFolded: (path: string) => void;
-  /** How many files it would search. */
+  /** How many files it reads: the diff's text files (`searchableFileCount`). */
   fileCount: number;
 }
 
@@ -67,7 +67,7 @@ export function useFindInFilesPanel({ place, entries, open, setOpen, show }: Fin
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [selection, setSelection] = useState<SelectionState>(EMPTY_SELECTION);
   const finder = useFindInFiles(place);
-  // The text the results were found with: what the diff's Find opens on, whatever the field says since.
+  // The text the results were found with: what the diff marks at a line found, whatever the field says since.
   const searched = useRef<FindText | null>(null);
 
   const entryByPath = useMemo(() => new Map(entries.map((entry) => [entry.path, entry])), [entries]);
@@ -107,12 +107,12 @@ export function useFindInFilesPanel({ place, entries, open, setOpen, show }: Fin
     options,
     setOptions: (picked) => {
       setOptionsState(picked);
-      if (finder.search.kind !== 'idle') run({ options: picked });
+      if (searchesAgain(finder.search, query)) run({ options: picked });
     },
     sides,
     setSides: (picked) => {
       setSidesState(picked);
-      if (finder.search.kind !== 'idle') run({ sides: picked });
+      if (searchesAgain(finder.search, query)) run({ sides: picked });
     },
     fileTypes,
     setFileTypes,
@@ -137,6 +137,6 @@ export function useFindInFilesPanel({ place, entries, open, setOpen, show }: Fin
       return true;
     },
     toggleFolded: (path) => setFoldedOf(path, !folded.has(path)),
-    fileCount: entries.length,
+    fileCount: searchableFileCount(entries),
   };
 }

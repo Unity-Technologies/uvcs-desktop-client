@@ -1,10 +1,13 @@
 import { ChevronRight, FileSearchCorner, X } from 'lucide-react';
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import type { SearchedSides } from '@shared/domain/findInFiles';
 import { FindOptionToggles } from '../../components/FindOptionToggles';
 import { ItemPathRow } from '../../components/ItemPathRow';
 import { ListToolbar } from '../../components/ListToolbar';
+import { SHORTCUTS, shortcutKeys } from '@shared/shortcuts/shortcutRegistry';
+import { isMac } from '../../lib/platform';
 import { hotkey } from '../../lib/shortcutRegistry';
+import { matchesShortcut } from '../../lib/shortcuts';
 import { singleSelection } from '../../lib/selection';
 import { pluralize } from '../../lib/text';
 import { Button } from '../../ui/Button';
@@ -15,7 +18,7 @@ import type { Column } from '../../ui/table/column';
 import { DataTable } from '../../ui/table/DataTable';
 import { diffEntryStatus } from '../diff/diffEntrySources';
 import { findInFilesStatus, searchedShare } from './findInFilesSearch';
-import { firstResultKey, lineNumbersOf, lineParts, MARKER_TIPS, type FindResultRow } from './findResultRows';
+import { firstResultKey, lineNumberDigits, lineNumbersOf, lineParts, MARKER_TIPS, type FindResultRow } from './findResultRows';
 import type { FindInFilesPanel } from './useFindInFilesPanel';
 import styles from './FindInFilesPane.module.css';
 
@@ -44,7 +47,7 @@ export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
   }, []);
 
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (event.defaultPrevented || !shortcutKeys(SHORTCUTS.closeFindInFiles, isMac).some((key) => matchesShortcut(event.nativeEvent, key))) return;
     event.preventDefault();
     event.stopPropagation();
     panel.setOpen(false);
@@ -70,7 +73,7 @@ export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
   const columns: Column<FindResultRow>[] = [{ id: 'result', header: 'Result', render: (row) => (row.kind === 'file' ? <FileResult row={row} /> : <LineResult row={row} />) }];
 
   return (
-    <div className={styles.pane} onKeyDown={onKeyDown} role="search" aria-label="Find in files">
+    <div className={styles.pane} onKeyDown={onKeyDown} role="search" aria-label="Find in files" style={{ '--line-number-digits': lineNumberDigits(panel.rows) } as CSSProperties}>
       <ListToolbar>
         <div className={styles.form}>
           <div className={styles.header}>
@@ -118,16 +121,6 @@ export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
       </ListToolbar>
       <div ref={resultsRef} className={styles.results}>
         {searching && <div className={styles.progress} style={{ width: `${searchedShare(panel.search) * 100}%` }} />}
-        {panel.rows.length > 0 && (
-          <div className={styles.columns} aria-hidden>
-            <span className={styles.column} data-tip="Line in the version before the change">
-              Bef.
-            </span>
-            <span className={styles.column} data-tip="Line in the version after the change">
-              Aft.
-            </span>
-          </div>
-        )}
         {panel.search.kind === 'idle' ? (
           <EmptyState icon={<FileSearchCorner size={22} />} title="Search every file" description={`Find text in the ${pluralize(panel.fileCount, 'file')} of this diff. Press Enter to search.`} />
         ) : (

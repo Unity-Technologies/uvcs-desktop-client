@@ -118,3 +118,17 @@ export function searchTextOfSelection(selected: string | null): string | null {
   if (selected === null || selected.trim() === '' || /[\r\n]/.test(selected)) return null;
   return selected;
 }
+
+/**
+ * How many digits the results' line numbers take, the widest of them: the numbers' columns are as wide as that, as
+ * the diff's gutter is as wide as its file's last line. One at least.
+ */
+export function lineNumberDigits(rows: readonly FindResultRow[]): number {
+  let widest = 1;
+  for (const row of rows) {
+    if (row.kind !== 'line') continue;
+    const { before, after } = lineNumbersOf(row.match);
+    widest = Math.max(widest, String(before ?? 0).length, String(after ?? 0).length);
+  }
+  return widest;
+}

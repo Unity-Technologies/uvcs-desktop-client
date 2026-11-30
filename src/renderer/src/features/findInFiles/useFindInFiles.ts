@@ -11,8 +11,6 @@ export interface FindInFiles {
   find: (request: FindInFilesRequest) => void;
   /** Stops the search running; what it found stays. */
   stop: () => void;
-  /** Stops it and forgets what it found. */
-  clear: () => void;
 }
 
 /**
@@ -51,12 +49,7 @@ export function useFindInFiles(place: Place): FindInFiles {
     [place, stop],
   );
 
-  const clear = useCallback(() => {
-    stop();
-    dispatch({ kind: 'cleared' });
-  }, [stop]);
-
   useEffect(() => stop, [stop]);
 
-  return { search, find, stop, clear };
+  return { search, find, stop };
 }

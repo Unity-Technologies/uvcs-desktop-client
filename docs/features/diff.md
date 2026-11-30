@@ -793,7 +793,8 @@ next there) and Ctrl+G elsewhere (where F3 is Find next), from anywhere in the c
 (Ctrl+H) finds and replaces in the text typed into. Every side has the same search, the app's own (`useCodeFind`,
 `CodeFindBar`, every decision in `codeFind`). A click in the code and ⌘F search the side clicked, from the line clicked
 (`findOpening`, `firstMatchFrom`); a diff of one side searches it. ⌘F there never reaches the view's filter of files.
-Find and Replace in the code's menu open it on the side right-clicked.
+Find and Replace in the code's menu open it on the side right-clicked. ⇧⌘F (Ctrl+Shift+F) searches every file of the diff instead:
+docs/features/find-in-files.md.
 
 - **One search.** Pierre's editor has a search panel of its own, over the text typed into only, opened by its keymap.
   The code takes the keys that would open it on their way down, before the editor sees them (`searchKeyMode`, which

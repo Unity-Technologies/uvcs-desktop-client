@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DiffEntry } from '@shared/domain/diff';
 import type { FileMatches, LineMatch } from '@shared/domain/findInFiles';
-import { CUT_PAST, findResultRows, firstResultKey, lineNumbersOf, searchTextOfSelection, focusedLinesOf, lineMarker, lineParts, LEAD_BEFORE_MATCH, resultKeyAction, type FindResultRow } from './findResultRows';
+import { CUT_PAST, findResultRows, lineNumberDigits, firstResultKey, lineNumbersOf, searchTextOfSelection, focusedLinesOf, lineMarker, lineParts, LEAD_BEFORE_MATCH, resultKeyAction, type FindResultRow } from './findResultRows';
 
 const match = (overrides: Partial<LineMatch> = {}): LineMatch => ({ side: 'after', line: 1, text: 'speed', cutBefore: false, cutAfter: false, ranges: [{ start: 0, end: 5 }], ...overrides });
 const PLAYER: DiffEntry = { status: 'changed', path: 'src/Player.cs', itemType: 'file', baseRevisionId: 1, revisionId: 2, repository: 'game@local' };
@@ -130,5 +130,16 @@ describe('lineNumbersOf', () => {
   it('gives a line of a search of one version its number in that one', () => {
     expect(lineNumbersOf(match({ side: 'before', line: 4 }))).toEqual({ before: 4, after: null });
     expect(lineNumbersOf(match({ side: 'after', line: 4 }))).toEqual({ before: null, after: 4 });
+  });
+});
+
+describe('lineNumberDigits', () => {
+  it('is the widest line number of the results, in either version', () => {
+    const rows = findResultRows([{ path: 'a.cs', lines: [match({ line: 9 }), match({ side: 'after', line: 20, inBoth: true, beforeLine: 1234 })] }], new Set(), () => undefined);
+    expect(lineNumberDigits(rows)).toBe(4);
+  });
+
+  it('is one with no lines', () => {
+    expect(lineNumberDigits([])).toBe(1);
   });
 });

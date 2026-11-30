@@ -1,4 +1,5 @@
 import type { FileMatches, FindInFilesOutcome, FindInFilesProgress } from '@shared/domain/findInFiles';
+import type { DiffEntry } from '@shared/domain/diff';
 import { pluralize, pluralizeAtLeast } from '../../lib/text';
 
 /** A search of a diff's files as the window knows it: nothing asked yet, or one asked, with what it found so far. */
@@ -21,8 +22,7 @@ export type FindInFilesAction =
   | { kind: 'started'; searchId: string; query: string }
   | { kind: 'found'; searchId: string; found: FileMatches[]; progress: FindInFilesProgress }
   | { kind: 'ended'; searchId: string; outcome: FindInFilesOutcome }
-  | { kind: 'failed'; searchId: string; message: string }
-  | { kind: 'cleared' };
+  | { kind: 'failed'; searchId: string; message: string };
 
 const NO_PROGRESS: FindInFilesProgress = { total: 0, searched: 0, unread: 0, lines: 0 };
 
@@ -32,7 +32,6 @@ const NO_PROGRESS: FindInFilesProgress = { total: 0, searched: 0, unread: 0, lin
  * version in the next batch) gaining its lines.
  */
 export function nextFindInFilesSearch(search: FindInFilesSearch, action: FindInFilesAction): FindInFilesSearch {
-  if (action.kind === 'cleared') return { kind: 'idle' };
   if (action.kind === 'started') return { kind: 'searching', searchId: action.searchId, query: action.query, files: [], progress: NO_PROGRESS, capped: false };
   if (search.kind === 'idle' || search.searchId !== action.searchId) return search;
   if (action.kind === 'failed') return { ...search, kind: 'failed', message: action.message };
@@ -70,4 +69,17 @@ export function findInFilesStatus(search: FindInFilesSearch): { text: string; no
   if (search.kind === 'searching') return { text: found ? `Searching… ${found}` : 'Searching…', note };
   if (search.kind === 'stopped') return { text: found ? `Stopped · ${found}` : 'Stopped', note };
   return { text: found ?? `No lines match “${search.query}”`, note };
+}
+
+/**
+ * Whether changing how the search matches, or which versions it reads, searches again: once a search ran, with the
+ * text in the field; a click on an option is deliberate, where typing never searches.
+ */
+export function searchesAgain(search: FindInFilesSearch, query: string): boolean {
+  return search.kind !== 'idle' && query !== '';
+}
+
+/** How many of the diff's files a search reads: its text files, never a folder, a binary, a link or an xlink. */
+export function searchableFileCount(entries: readonly DiffEntry[]): number {
+  return entries.filter((entry) => entry.itemType === 'file').length;
 }

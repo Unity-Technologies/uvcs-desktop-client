@@ -69,13 +69,15 @@ interface DiffBrowserProps {
    * links): a page's diff does; one in a dialog over the page doesn't, or closing it would leave the page's unnamed.
    */
   publishes?: boolean;
+  /** Whether it offers Find in files: a page's diff does; one in a dialog doesn't, where ⇧⌘F can't reach it (`windowShortcutMayRun`). */
+  findsInFiles?: boolean;
 }
 
 /**
  * A list of changed files next to the diff of the selected one, in one layout from the first frame on: placeholder
  * rows while the files are read, and "No differences" beside an empty list.
  */
-export function DiffBrowser({ target, entries: diffEntries, initialPath, initialLines, slots, publishes = true }: DiffBrowserProps) {
+export function DiffBrowser({ target, entries: diffEntries, initialPath, initialLines, slots, publishes = true, findsInFiles = true }: DiffBrowserProps) {
   const place = usePlace();
   const reading = diffEntries === undefined;
   const readEntries = diffEntries ?? NO_ENTRIES;
@@ -118,7 +120,7 @@ export function DiffBrowser({ target, entries: diffEntries, initialPath, initial
   const [findOpen, setFindOpen] = useState(false);
   const actions = (
     <>
-      <FindInFilesButton onClick={() => setFindOpen(true)} />
+      {findsInFiles && <FindInFilesButton onClick={() => setFindOpen(true)} />}
       <ReviewModeButton place={place} />
     </>
   );
@@ -136,7 +138,7 @@ export function DiffBrowser({ target, entries: diffEntries, initialPath, initial
     review.showAll();
   };
   const content = useMemo(() => ({ sorted: shown }), [shown]);
-  // A line Find in files found: the diff shows it, its Find open on the text, until another file is selected.
+  // A line Find in files found: the diff shows it selected, its matches marked, until another file is selected.
   const [found, setFound] = useState<{ lines: SelectedLines; text: FoundText } | null>(null);
   const findPanel = useFindInFilesPanel({
     place,
@@ -150,7 +152,7 @@ export function DiffBrowser({ target, entries: diffEntries, initialPath, initial
     },
   });
   // ⇧⌘F searches what's selected in the diff, as code editors do; the button opens it as it was left.
-  useShortcut(hotkey('findInFiles'), () => findPanel.openOn(pageTextSelection(slots.diff)?.text ?? null));
+  useShortcut(hotkey('findInFiles'), () => findPanel.openOn(pageTextSelection(slots.diff)?.text ?? null), findsInFiles);
   const { rows, tree, toggleCollapsed, folding } = useGroupedFileTree(content, entries, diffEntryKey, folderListScope(placeId(place), `diff:${JSON.stringify(target)}`), DIFF_ENTRY_FACTS, selection.anchor);
   const workspaceRepository = usePlaceRepository();
   // A folder or a status group the keyboard (or a click) is on.

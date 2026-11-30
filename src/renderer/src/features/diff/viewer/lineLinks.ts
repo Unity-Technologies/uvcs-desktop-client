@@ -29,7 +29,7 @@ export interface LineLinks {
 
 export const LineLinksContext = createContext<LineLinks | null>(null);
 
-/** What the diff's Find opens on in the file of `path`, with its lines (`focusIn`). */
+/** What Find in files found in the file of `path`, at its lines (`focusIn`): marked there. */
 export function focusFindIn(lineLinks: LineLinks | null, path: string): FoundText | undefined {
   return lineLinks?.focus?.path === path ? (lineLinks.focusFind ?? undefined) : undefined;
 }

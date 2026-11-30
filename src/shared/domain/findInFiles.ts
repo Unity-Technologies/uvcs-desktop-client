@@ -29,7 +29,7 @@ export interface LineMatch {
   /** One-based, in that version. */
   line: number;
   /**
-   * Its text is in this version only (`linesInBoth`): removed by the change (before) or added (after). Never set when
+   * Its text is in this version only (`pairedLines`): removed by the change (before) or added (after). Never set when
    * one version was searched, as the other wasn't read to tell.
    */
   only?: true;

@@ -71,13 +71,15 @@ and the results: opening it again shows them as they were. It searches the files
 - **The status**: what was found as it comes ("Searching… 32 lines in 3 files", a thin bar for how far it went, Stop),
   then the count, "Stopped · …" or "No lines match"; and "Some files couldn't be read" (`findInFilesStatus`).
 - **The results** (`findResultRows`): each file as the diff's list shows it (its icon, path and status, `ItemPathRow`)
-  with how many of its lines matched, its lines under it, foldable (← → or a click). A line shows its numbers before
-  and after in one box, as a unified diff's two columns (`lineNumbersOf`): both for a line in both versions, on grey;
-  the number before alone, on the diff's red, for a line only before; the number after alone, on its green, for a line
-  only after; and says which on hover ("In both versions", "Removed by this change", "Added by this change":
-  `lineMarker`, `MARKER_TIPS`). Then its text in the code's font, from its start unless its first match is far into it
-  (`lineParts`), the matches marked. Tried and dropped: the words "Before" and "After" on each row, which left a row
-  in both unexplained; a `−` or `+` beside one number, and two number columns over a tinted row, both more cluttered.
+  with how many of its lines matched, its lines under it, foldable (← → or a click). A line is drawn as the diff draws
+  one (Pierre's gutter with `diffIndicators: 'bars'`): its numbers before and after (`lineNumbersOf`, a dot in a
+  version it isn't in), in columns as wide as the widest number found (`lineNumberDigits`), grey for a line in both
+  versions; for a line only before, a dotted red bar, red numbers and the red tint; only after, a solid green bar,
+  green numbers and the green tint; and says which on hover ("In both versions", "Removed by this change", "Added by
+  this change": `lineMarker`, `MARKER_TIPS`). Then its text in the code's font, from its start unless its first match
+  is far into it (`lineParts`), the matches marked. Tried and dropped, in a mockup and in the app: the words "Before"
+  and "After" on each row, which left a row in both unexplained; a `−` or `+` beside one number; numbers in a small
+  box; `=`, `−`, `+` signs and "Bef." and "Aft." headings, which took the narrow column's room from the text.
 - **Opening a result**: selecting a line (a click, ↑ ↓, ↓ from the field) shows its file's diff scrolled to the line
   on its version's side, selected as a link's lines are (`focusedLinesOf`), its matches marked in the search's color,
   on both sides for a line in both (`findSeedOf`, `foundLineMarks`, `useFoundLineMarks`); the keyboard stays on the
