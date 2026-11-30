@@ -77,11 +77,16 @@ item rows, lists of changed files and file icons. The summary every change respe
     the same kind of column are built alike (`ui/table/columnFilterKinds`: `textFilter`, `userFilter`, `dateFilter`…).
     **Every new column filters**: `Column` requires `filter`, so a titled table's column without one doesn't compile.
     The only columns without one are those of a table without titles (`hideHeader`, its `HeaderlessColumn`s: nowhere to
-    click) and a column of buttons (`ActionsColumn`: no value). The checks live in the `DataTable` for as long as it's
-    mounted; the view's own filters don't know them. A column that filters never hides on a narrow table
-    (`visibleColumns`). In a tree (`filterTree`, a `ColumnFilterTree`) a row also stays while a row below it does, or
-    while it's folded, since what it holds may match (Files, the Branches tree). When the checks hide every row, the
-    table says "No matching …" with Clear filters, which unchecks them.
+    click) and a column of buttons (`ActionsColumn`), which is only for a column that holds no value. The checks live
+    in the `DataTable` for as long as it's mounted; the view's own filters don't know them. Dates are grouped as of one
+    moment per filtering (`ColumnFilter.valueOf`'s `now`). A column that filters never hides on a narrow table
+    (`visibleColumns`). A selected row the checks hide leaves the selection (`selectionWithout`), so the details and the
+    menu never act on a row out of sight. In a tree (`filterTree`, a `ColumnFilterTree`) a row also stays while a row
+    below it does, or while it's folded, since what it holds may match (Files' `FILE_TREE_FILTER`, the Branches tree's
+    `BRANCH_FILTER_TREE`); ← and → move through the rows shown (`onRowKeyDown`'s `shownRows`). When the checks hide
+    every row, the table says "No matching <label>" with Clear filters, which unchecks them (`tableNoticeOf`). The
+    arrow, like the title that sorts, is for the pointer: the keyboard stays on the rows, and the view's own filter bar
+    is the keyboard's way to filter.
   - **Counts and empty lists**: the header counts what shows, "12 of 340" while filters hide some of what was read
     (`shownCount`). A list its filters empty says "No matching <things>" with Clear filters (`NoMatches`), which
     empties the text, shows everyone and turns the kinds off (`clear`, `isFiltering`); the time range stays, and the

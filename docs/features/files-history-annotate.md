@@ -11,8 +11,9 @@ or the whole view with the details hidden), it shows Size, Type, Status, Changes
 order as it grows (each column's `hideBelow` in `FileTreeTable`); the comment is the selected item's, above its diff.
 A changed file's size and date are on disk; Type names a file by its extension ("PNG file"); Status leaves an
 unchanged item's cell empty, so the few that changed stand out, though its filter offers Unchanged (`fileColumns`).
-A repository's tree has no Status. Each column filters from its title (docs/architecture/lists.md "Column
-filters"), the name by its first letter; folders not yet unfolded stay while filtering, as they may hold a match. A file shows one diff, the most telling for its status
+A repository's tree has no Status (`fileTreeColumnsShown`). Each column filters from its title
+(docs/architecture/lists.md "Column filters"), the name by its first letter; folders not yet unfolded stay while
+filtering, as they may hold a match (`FILE_TREE_FILTER`). A file shows one diff, the most telling for its status
 (`itemComparison`), its toolbar saying what it compares: a pending change against the loaded revision as in Changes
 ("Your changes · vs cs:12": editable, discards), an up-to-date file's last change against its parent revision (the
 listing names it, as History's `parentRevision` finds first: "Last change · cs:12 on /main by Ana · 2 days ago ·
