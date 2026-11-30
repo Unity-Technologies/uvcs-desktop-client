@@ -28,7 +28,7 @@ Each feature area's own rules live in `docs/features/`:
 | Doc                                     | Covers                                                                         |
 | --------------------------------------- | ------------------------------------------------------------------------------ |
 | `features/diff.md`                      | Comparing two branches, changesets or labels, editing, the code's menu, discarding, stepping through changes, expanding a diff to the whole window, comparison methods, line breaks, images, review marks, highlighting memory |
-| `features/find-in-files.md`             | Finding text in every file of a diff: what it reads and how cheaply (the disk, the session's downloads, batched `cm cat`), matching, streaming and stopping |
+| `features/find-in-files.md`             | Finding text in every file of a diff or of the pending changes: what it reads and how cheaply (the disk, the session's downloads, batched `cm cat`), matching, streaming and stopping |
 | `features/model-diff.md`                | 3D models (FBX, OBJ, glTF): reading them as Unity imports them, what changed in Unity's terms, the 3D view, materials and textures where each version is, the disk or the repository at its point (`api.unityAssets`) |
 | `features/merge.md`                     | The merge page, conflict resolution, external merge tools, finishing a task    |
 | `features/incoming.md`                  | Incoming: changesets and their files, conflicts with your changes, updating    |

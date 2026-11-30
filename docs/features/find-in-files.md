@@ -1,8 +1,11 @@
 # Find in files
 
-Finding text in the files of a diff (a changeset's, a branch's, a shelve's, a range's or a review's): every line where
-it appears, in the version before the change, after it, or both. The diff's own Find (`useCodeFind`, docs/features/diff.md)
-searches the one file shown; this searches all of them.
+Finding text in the files of a diff (a changeset's, a branch's, a shelve's, a range's or a review's), or in the
+workspace's pending changes (Changes, "In Changes" below): every line where it appears, in the version before the
+change, after it, or both. The diff's own Find (`useCodeFind`, docs/features/diff.md) searches the one file shown; this
+searches all of them. Both run the same engine (`findInFiles`: each kind plans its reads, `diffSearch` or
+`pendingChangesSearch`, and one loop reads, matches and streams them) and show the same pane (`FindInFilesPane`, fed
+each list's files by `SearchedFiles`: `diffSearchedFiles`, `changesSearchedFiles`).
 
 ## What it costs, and why it's read this way
 
@@ -59,6 +62,9 @@ would keep the app responsive and let Stop end it; it isn't done yet.
 (`useFindInFiles`, `nextFindInFilesSearch`), and resolves with how it ended. Stopping (Stop, a new search, leaving the
 diff, the window closing) asks for no other batch and drops what the batch being read sends; the `cm cat` already
 running finishes into the session's downloads, where the next search finds it, so nothing downloaded is wasted.
+The search's answer (the call's reply) and its batches (`filesFound` events) reach the window by different ways, and a
+fast search's answer may come before its last batch: a batch after its search ended done is kept
+(`nextFindInFilesSearch`), as it was sent before the answer; one after Stop is dropped.
 
 ## Where it is, and what it shows
 
@@ -101,3 +107,50 @@ and the results: opening it again shows them as they were. It searches the files
 Why the files column, not a panel under the diff as the official client has: the results are files with lines under
 them, which is what that column shows, and the diff keeps its height while they're read beside it. A bottom panel,
 shown in the same mockup, took the diff's room exactly when its matches are being read.
+
+## In Changes
+
+Find in files searches the pending changes the list shows (its filter and review mode narrow them; a Unity asset's
+`.meta` rides on its row aside) with the same pane, keys and results as a diff's: it takes the list's column while open,
+check-in panel included (`useChangesFindInFiles`, in `PendingChangesPanes`), ⇧⌘F or the button on the list's filter
+bar opens it, a line found selects its change and shows its diff at the line, marked (`changeLineLinks`), and Esc
+gives the list back with that change selected. The request names its files as pending changes
+(`FindInFilesScope`, `kind: 'pendingChanges'`), a second kind of the same call: the streaming, stopping, events and
+results are the diff's, and only what is read differs.
+
+**What it reads** (`pendingChangesSearchPlan`, decided from what `cm status` told, with no command):
+
+- **The version after is the file on the workspace's disk**, read with no command. A file past `MAX_TEXT_BYTES` is
+  passed over without reading it (a project's textures and models), and one that turns out binary is passed over
+  too, not counted as unread (`SearchedVersion.textUnknown`): `cm status` doesn't tell text from binary.
+- **The version before is the revision the workspace loaded**, where the workspace's tree holds the file. Which
+  revision that is, `cm status` doesn't print, so one `cm ls <file> <file> …` of every file read asks it
+  (`WorkspaceCopies.loadedRevisions`, `loadedRevisionsListingArgs`; more only past a command line): its revision, size,
+  hash and whether it's text, and for a checkout (listed as revision -1) the one it was checked out from
+  (`parentrevid`). A binary or one too large is never downloaded. Each is then read as a diff's are: from this
+  session's downloads, else downloaded with its batch in one `cm cat` (`RevisionDownloads`). A changed file's
+  revision is never on the disk, so the first search downloads them; the next reads them again with no download, and
+  asks only the `cm ls` again.
+- **A file removed with `cm rm`** is no longer in the workspace's tree, which `cm ls` can't list: one `cm fileinfo` of
+  every such file and its folder (`removedItemsArgs`, `removedItemSpecs`, the rule of the diff's own read,
+  `removedItemSpec`) names its loaded revision, read in one `cm cat` of those asked together (`RemovedRevisions`,
+  through `RevisionCat`). Only when the search holds one.
+
+So a search sends one `cm ls`, one `cm fileinfo` if a removed file is searched, and `cm cat`s for the versions before
+not downloaded yet; a search of files with no version before (added, private) or whose versions are one (below) sends
+none.
+
+**Each kind of change:**
+
+- **Changed, checked out and changed, replaced, hidden changed**: both versions, paired as a diff's lines are.
+- **Added, copied, private, ignored**: the disk alone, every line added (green).
+- **Deleted from the disk** (`locallyDeleted`): the revision loaded alone, every line removed (red); the tree still
+  holds it. **Removed with `cm rm`** (`deleted`): the same, named through its folder.
+- **Moved**: the revision loaded where the tree holds the file: at its new path after `cm mv`, at its old path after a
+  move on the disk (`locallyMoved`), as its diff reads it (`changeDiffSources`).
+- **Checked out with no edits, or moved alone**: the two versions are one; the disk is read once, its lines in both.
+- **Folders, links and xlinks**: never read.
+
+**Files that change while it searches**: each file on the disk is read once, as its batch comes, and searched as it
+was then; nothing watches it. A file written after its batch shows its lines as they were, and the next search reads
+it again. A search is short, and searching again is one Enter.
