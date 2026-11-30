@@ -13,6 +13,11 @@ describe('changeDiffSources', () => {
     expect(changeDiffSources(change(['moved', 'changed']))).toEqual({ original: loaded, modified: onDisk });
   });
 
+  it("compares a file moved on disk with the revision loaded at its old path, where the workspace's tree still has it", () => {
+    const moved: PendingChange = { ...change(['locallyMoved']), oldPath: 'src/old.ts' };
+    expect(changeDiffSources(moved)).toEqual({ original: { kind: 'workspaceBase', path: 'src/old.ts' }, modified: onDisk });
+  });
+
   it('shows a file with no revision yet as all new', () => {
     for (const kinds of [['added'], ['private'], ['ignored'], ['cloaked']] as PendingChange['kinds'][]) {
       expect(changeDiffSources(change(kinds))).toEqual({ original: nothing, modified: onDisk });
