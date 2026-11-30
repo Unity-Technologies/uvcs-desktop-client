@@ -10,7 +10,8 @@ import {
   pauseRepeats,
   resultsOnScreen,
   SEARCH_ON_ENTER,
-  TOO_SLOW,
+  TOO_SLOW_FILES,
+  TOO_SLOW_PATTERN,
   sameSearch,
   searchedShare,
   typedQuery,
@@ -223,12 +224,31 @@ describe('what Stop, a hold or a cleared field keep', () => {
     expect(SEARCH_ON_ENTER).toBe('Too much to search as you type. Press Enter to search.');
   });
 
-  it('says why a search ended early: a pattern too slow, a matcher that failed', () => {
-    const endedBy = (why: 'tooSlow' | 'matcherFailed') =>
-      nextFindInFilesSearch(before, { kind: 'ended', searchId: 's1', outcome: { progress: progress(1, 2, 1), stopped: false, capped: false, fitsInDownloads: true, endedBy: why } });
+  it('says why a search ended early: a pattern too slow, plain text too slow, a matcher that failed', () => {
+    const endedBy = (why: 'tooSlow' | 'matcherFailed', regex = true) =>
+      run(
+        { kind: 'started', searchId: 's9', text: { query: 'a+', options: { matchCase: false, wholeWord: false, regex } } },
+        { kind: 'ended', searchId: 's9', outcome: { progress: progress(1, 2), stopped: false, capped: false, fitsInDownloads: true, endedBy: why } },
+      );
 
-    expect(findInFilesStatus(endedBy('tooSlow'))?.text).toBe(TOO_SLOW);
+    expect(findInFilesStatus(endedBy('tooSlow'))).toEqual({ text: TOO_SLOW_PATTERN, note: null });
+    expect(findInFilesStatus(endedBy('tooSlow', false))?.text).toBe(TOO_SLOW_FILES);
     expect(findInFilesStatus(endedBy('matcherFailed'))?.text).toBe(MATCHER_FAILED);
+  });
+
+  it('keeps the count of the lines a search listed before it ended early, and Press Enter first', () => {
+    const ended = run(
+      { kind: 'started', searchId: 's9', text: { query: 'a+', options: { matchCase: false, wholeWord: false, regex: true } } },
+      { kind: 'found', searchId: 's9', found: [first], progress: progress(1, 2, 1) },
+      { kind: 'ended', searchId: 's9', outcome: { progress: progress(1, 2, 1), stopped: false, capped: false, fitsInDownloads: true, endedBy: 'tooSlow' } },
+    );
+    expect(findInFilesStatus(ended)).toEqual({ text: '1 line in 1 file', note: TOO_SLOW_PATTERN });
+
+    const tooLarge = run(
+      { kind: 'started', searchId: 's9', text: text('a') },
+      { kind: 'ended', searchId: 's9', outcome: { progress: progress(1, 2), stopped: false, capped: false, fitsInDownloads: false, endedBy: 'tooSlow' } },
+    );
+    expect(findInFilesStatus(tooLarge)?.note).toBe(SEARCH_ON_ENTER);
   });
 });
 

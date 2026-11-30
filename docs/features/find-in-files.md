@@ -36,7 +36,7 @@ counted (`FindInFilesProgress.unread`, "Some files couldn't be searched") and th
 
 ## Matching
 
-The text is matched in the main process with the diff's own rule (`findInText`, `shared/textSearch.ts`): literally or
+The text is matched with the diff's own rule (`findInText`, `shared/textSearch.ts`): literally or
 as a regular expression, matching case or not, whole words or not, line by line as Pierre breaks lines (LF, CRLF, a
 lone CR), so the line and characters a result names are the ones the diff marks. Each line matched is one result,
 however many matches it holds (`lineMatches`). With both versions of a file read, each line is paired by its text with
@@ -59,13 +59,14 @@ and reads every byte, so every `cm` rule stays there; it sends the worker each f
 transferred cost about the same) and gets its `LineMatch`es back (`matchWorkerProtocol`). One worker is kept across
 searches, and ended only when the search whose file it's matching stops (Stop, a new search replacing it, the pane or
 the page closing) or the file takes past `MATCH_BUDGET_MS` (3 seconds; most files take a few milliseconds); the next
-file starts another. A file past its time ends the search (`FindInFilesOutcome.endedBy`, "This regular expression
-takes too long to search": `TOO_SLOW`), as the pattern would take as long on every other file. A worker that fails
-(it can't start, it runs out of memory) fails the file it was matching and ends the search ("Couldn't search the
-files. Try again.": `MATCHER_FAILED`), so no other worker starts for that search; why it failed goes to the console
-and the log file once (`WorkerLineMatcher`'s `log`). The worker is bundled on its own (electron-vite's `?modulePath`, `startMatchWorker`) and runs
-from inside `app.asar`. Tests run the engine with `inProcessMatcher`, and the worker's lifetime with workers of their
-own (`patternWorker`): only the app's build makes the bundle.
+file starts another. A file past its time ends the search (`FindInFilesOutcome.endedBy`: "This regular expression is
+too slow to search. Try a simpler one.", `TOO_SLOW_PATTERN`; "These files take too long to search.",
+`TOO_SLOW_FILES`, for plain text), as the pattern would take as long on every other file. A worker that fails (it
+can't start, it runs out of memory) fails the file it was matching and ends the search ("Couldn't search the files.
+Try again.": `MATCHER_FAILED`), so no other worker starts for that search; why it failed goes to the console and the
+log file once per app run (`WorkerLineMatcher`'s `log`). The worker is bundled on its own (electron-vite's
+`?modulePath`, `startMatchWorker`) and runs from inside `app.asar`. Tests run the engine with `inProcessMatcher`, and
+the worker's lifetime with workers of their own (`patternWorker`): only the app's build makes the bundle.
 
 ## What's kept, and for how long
 
@@ -143,18 +144,22 @@ and the results: opening it again shows them as they were. It searches the files
   before, removed or in both; After, those after, added or in both) and the file types. Typing in the text or the
   file types searches once typing pauses (`SEARCH_PAUSE_MS`, 300 ms; `asYouTypeStep`); Enter and a changed option
   search at once. An emptied text clears the results. A regular expression typed halfway searches nothing, and the
-  status says "Not a valid regular expression" (`typedQuery`, `INVALID_PATTERN`). The results on screen stay until
-  the next search finds its first line, or ends with none (`resultsOnScreen`, `previous`), with the text they were found with, which a line selected marks: nothing blanks or flashes
-  between two searches, and a search stopped before a line of its own (Stop, Esc, leaving the view) leaves them. A diff whose revisions are more than the downloads keep (`FindInFilesOutcome.fitsInDownloads`,
-  past `MAX_KEPT_BYTES`) would download again on every pause what the cap let go: once a search says so, typing no
-  longer searches and the status says to press Enter (`SEARCH_ON_ENTER`, before any other note, and not while the
-  search Enter started runs), until a search that fits (fewer file types) ends; emptying the field forgets nothing of
-  it. Only what was downloaded counts: a revision the workspace's disk served (`RevisionDownloads.readFrom`'s `fromDisk`)
-  counts for nothing.
+  status says "Not a valid regular expression" (`typedQuery`, `INVALID_PATTERN`). A pause repeating the search asked
+  last asks nothing while that one runs or after it ran to its end; one stopped, failed or ended early is asked again
+  (`pauseRepeats`). The results on screen stay until the next search finds its first line, or ends with none
+  (`resultsOnScreen`, `previous`), with the text they were found with, which a line selected marks: nothing blanks or
+  flashes between two searches, and a search stopped before a line of its own (Stop, Esc, leaving the view) leaves
+  them. A diff whose revisions are more than the downloads keep (`FindInFilesOutcome.fitsInDownloads`, past
+  `MAX_KEPT_BYTES`) would download again on every pause what the cap let go: once a search says so, typing no longer
+  searches and the status says to press Enter (`SEARCH_ON_ENTER`, before any other note, and not while the search
+  Enter started runs), until a search that fits (fewer file types) runs to its end (`ranToEnd`: one stopped, capped or
+  ended early keeps the hold); emptying the field forgets nothing of it. Only what was downloaded counts: a revision
+  the workspace's disk served (`RevisionDownloads.readFrom`'s `fromDisk`) counts for nothing.
 - **The status**: what was found as it comes ("Searching… 32 lines in 3 files", a thin bar for how far it went, Stop),
   then the count, "Stopped · …" or "No lines match"; "Searching…" alone while the results are still the search's
-  before; "Some files couldn't be searched" (unreadable, binary or too large); or why it ended early (`TOO_SLOW`,
-  `MATCHER_FAILED`: `findInFilesStatus`).
+  before; "Some files couldn't be searched" (unreadable, binary or too large); or why it ended early
+  (`TOO_SLOW_PATTERN`, `TOO_SLOW_FILES`, `MATCHER_FAILED`), after the count of the lines it listed, the note to
+  press Enter first (`findInFilesStatus`).
 - **The results** (`findResultRows`): each file as the diff's list shows it (its icon, path and status, `ItemPathRow`)
   with how many of its lines matched, its lines under it, foldable (← → or a click). A line is drawn as the diff draws
   one (Pierre's gutter with `diffIndicators: 'bars'`): its numbers before and after when both versions were read

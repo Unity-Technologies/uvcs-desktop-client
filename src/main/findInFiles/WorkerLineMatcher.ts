@@ -35,7 +35,7 @@ interface WorkerLineMatcherOptions {
   /** Starts a worker running `matchWorker`. */
   startWorker: () => MatchWorker;
   budgetMs?: number;
-  /** Tells why a worker failed (the console and the log file), once: a worker that can't start fails every time. */
+  /** Tells why a worker failed (the console and the log file), once per app run: one that can't start fails every time. */
   log?: (text: string) => void;
 }
 

@@ -145,7 +145,10 @@ export function typedQuery(query: string, options: FindOptions): TypedQuery {
 export const INVALID_PATTERN = 'Not a valid regular expression';
 
 /** What the status line says of a search ended at a file its pattern took too long on. */
-export const TOO_SLOW = 'This regular expression takes too long to search';
+export const TOO_SLOW_PATTERN = 'This regular expression is too slow to search. Try a simpler one.';
+
+/** What the status line says of a search ended at a file too long to match with plain text (a huge file). */
+export const TOO_SLOW_FILES = 'These files take too long to search.';
 
 /** What the status line says of a search the matcher failed in. */
 export const MATCHER_FAILED = "Couldn't search the files. Try again.";
@@ -167,7 +170,6 @@ export function findInFilesStatus(
 ): { text: string; note: string | null } | null {
   if (typed === 'invalid') return { text: INVALID_PATTERN, note: null };
   if (search.kind === 'idle' || search.kind === 'failed') return null;
-  if (search.kind === 'done' && search.endedBy) return { text: search.endedBy === 'tooSlow' ? TOO_SLOW : MATCHER_FAILED, note: null };
   const lines = shown.reduce((sum, file) => sum + file.lines.length, 0);
   const found = lines === 0 ? null : `${pluralizeAtLeast(lines, search.capped, 'line')} in ${pluralize(shown.length, 'file')}`;
   // What to do comes first; not while the search Enter started runs.
@@ -175,7 +177,15 @@ export function findInFilesStatus(
   const note = hold ?? (search.progress.unread > 0 ? "Some files couldn't be searched" : search.capped ? 'Showing the first lines found' : null);
   if (search.kind === 'searching') return { text: found && search.previous === null ? `Searching… ${found}` : 'Searching…', note };
   if (search.kind === 'stopped') return { text: found ? `Stopped · ${found}` : 'Stopped', note };
+  // Ended early: why, after the lines it listed if any; what to do (press Enter) comes first all the same.
+  if (search.endedBy) return found ? { text: found, note: hold ?? endedByText(search) } : { text: endedByText(search), note: hold };
   return { text: found ?? `No lines match “${search.text.query}”`, note };
+}
+
+/** Why a search ended early, in the status line's words: a pattern too slow (or plain text, on a huge file), a failure. */
+function endedByText(search: Extract<FindInFilesSearch, { searchId: string }>): string {
+  if (search.endedBy === 'matcherFailed') return MATCHER_FAILED;
+  return search.text.options.regex ? TOO_SLOW_PATTERN : TOO_SLOW_FILES;
 }
 
 /**
