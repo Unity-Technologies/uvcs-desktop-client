@@ -19,6 +19,11 @@ describe('historyRead', () => {
     expect(historyRead('anyTime', false, now)).toEqual({ query: { sinceDate: undefined, includeHidden: false }, rereadOnFocus: false });
   });
 
+  it('re-reads picked days only while they reach today: days that ended do not change', () => {
+    expect(historyRead({ from: '2026-08-17', to: '2026-09-24' }, false, now).rereadOnFocus).toBe(false);
+    expect(historyRead({ from: '2026-08-17', to: '2026-09-25' }, false, now).rereadOnFocus).toBe(true);
+  });
+
   it('asks the same for the same range read on the same day, so the history is shared', () => {
     expect(historyRead('lastMonth', false, new Date(2026, 8, 25, 9)).query).toEqual(historyRead('lastMonth', false, new Date(2026, 8, 25, 18)).query);
   });

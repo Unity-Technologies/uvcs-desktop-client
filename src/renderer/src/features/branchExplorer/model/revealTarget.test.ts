@@ -46,6 +46,7 @@ describe('nextRelaxation', () => {
 
   it('loads all history when the picked days hold the target already, or its date is unknown', () => {
     expect(nextRelaxation({ ...open, dateRange: { from: '2026-08-01' } }, '2026-09-20', now)).toEqual({ kind: 'widenDates', dateRange: 'anyTime' });
+    expect(nextRelaxation({ ...open, dateRange: { from: '2026-08-01', to: '2026-08-31' } }, '2026-08-15', now)).toEqual({ kind: 'widenDates', dateRange: 'anyTime' });
     expect(nextRelaxation({ ...open, dateRange: { from: '2026-08-01' } }, undefined, now)).toEqual({ kind: 'widenDates', dateRange: 'anyTime' });
   });
 
