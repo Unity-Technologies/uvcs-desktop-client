@@ -38,18 +38,37 @@ describe('trackerHeader and accountLines', () => {
 });
 
 describe('projectRows', () => {
+  const NO_BRANCH_RULE = { kind: 'jiraCloud' as const, rule: undefined, naming: null };
+  const naming = { prefix: 'scm', sample: 'SCM1009636', number: '1009636' };
+
   it('shows each project’s key, its name and counts once read, and offers removing one only while another stays', () => {
     const answer = { kind: 'read' as const, projects: [{ project: 'VCS', access: { project: 'VCS', name: 'Version Control', openIssues: 214, assignedToYou: 6 } }, { project: 'OPS' }] };
-    expect(projectRows(['VCS', 'OPS'], answer)).toEqual([
+    expect(projectRows(['VCS', 'OPS'], answer, NO_BRANCH_RULE)).toEqual([
       { project: 'VCS', label: 'VCS', name: 'Version Control', counts: '214 open · 6 assigned to you', removeLabel: 'Remove VCS' },
       { project: 'OPS', label: 'OPS', removeLabel: 'Remove OPS' },
     ]);
-    expect(projectRows(['VCS'], undefined)).toEqual([{ project: 'VCS', label: 'VCS' }]);
+    expect(projectRows(['VCS'], undefined, NO_BRANCH_RULE)).toEqual([{ project: 'VCS', label: 'VCS' }]);
+  });
+
+  it('offers the branch names’ habit on every project, whose issues its numbers may be, until a rule is kept', () => {
+    expect(projectRows(['VCS', 'OPS'], undefined, { ...NO_BRANCH_RULE, naming }).map((row) => row.branchNames)).toEqual([
+      { kind: 'suggestion', words: 'Branches like SCM1009636 are VCS-1009636', rule: { prefix: 'scm', project: 'VCS' }, useLabel: 'Read branches like SCM1009636 as VCS-1009636' },
+      { kind: 'suggestion', words: 'Branches like SCM1009636 are OPS-1009636', rule: { prefix: 'scm', project: 'OPS' }, useLabel: 'Read branches like SCM1009636 as OPS-1009636' },
+    ]);
+  });
+
+  it('shows the rule kept on its project’s row, removable, and offers nothing more', () => {
+    const rows = projectRows(['VCS', 'OPS'], undefined, { kind: 'jiraCloud', rule: { prefix: 'scm', project: 'OPS' }, naming });
+    expect(rows.map((row) => row.branchNames)).toEqual([undefined, { kind: 'rule', words: 'Branches scm1234 → OPS-1234', removeLabel: 'Stop reading scm1234 as OPS-1234' }]);
+  });
+
+  it('names a GitHub repository’s issue as GitHub does', () => {
+    expect(projectRows(['acme/game'], undefined, { kind: 'github', rule: { prefix: 'issue-', project: 'acme/game' }, naming: null })[0]!.branchNames).toMatchObject({ words: 'Branches issue-1234 → acme/game#1234' });
   });
 
   it('leaves out a name that only repeats the key, and counts the tracker didn’t give', () => {
     const answer = { kind: 'read' as const, projects: [{ project: 'acme/game', access: { project: 'acme/game', name: 'Acme/Game', openIssues: 42 } }] };
-    expect(projectRows(['acme/game'], answer)).toEqual([{ project: 'acme/game', label: 'acme/game', counts: '42 open' }]);
+    expect(projectRows(['acme/game'], answer, { ...NO_BRANCH_RULE, kind: 'github' })).toEqual([{ project: 'acme/game', label: 'acme/game', counts: '42 open' }]);
   });
 });
 
@@ -67,7 +86,7 @@ describe('projectsSectionWords', () => {
 
 describe('projectsExplained', () => {
   it('says what the projects are for, with a reference as it would be written', () => {
-    expect(projectsExplained('jiraCloud', ['VCS', 'OPS'])).toBe("Keys like VCS-123 in this repository's comments show as chips with the issue's title and status.");
+    expect(projectsExplained('jiraCloud', ['VCS', 'OPS'])).toBe("Keys like VCS-123 in this repository's comments show as chips with the issue's title and status. Branches named for one show it in their details.");
     expect(projectsExplained('github', ['acme/game'])).toBe("#123 and links to its issues in this repository's comments show as chips with the issue's title and status.");
     expect(projectsExplained('github', ['acme/game', 'acme/tools'])).toBe("acme/game#123 and links to their issues in this repository's comments show as chips with the issue's title and status.");
   });

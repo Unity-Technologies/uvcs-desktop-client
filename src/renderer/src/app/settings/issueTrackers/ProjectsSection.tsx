@@ -1,6 +1,6 @@
 import { Plus, X } from 'lucide-react';
-import { useState, type KeyboardEvent } from 'react';
-import type { BoundProjectsAnswer, IssueTrackerKind } from '@shared/domain/issueTrackers';
+import { Fragment, useState, type KeyboardEvent } from 'react';
+import type { BoundProjectsAnswer, BranchNameRule, IssueTrackerKind } from '@shared/domain/issueTrackers';
 import type { RepositoryGuid } from '@shared/domain/stableIds';
 import { TRACKER_GRAMMARS } from '@shared/issueTrackers/trackerGrammars';
 import { api } from '../../../api/client';
@@ -11,7 +11,9 @@ import { addProjectReady, connectFailureWords, linkReadBack, type FailureWords }
 import { SignInProblem } from './SignInProblem';
 import { choiceOf, trackerChoiceCard } from './trackerChoices';
 import { LinkReadBackLine } from './LinkReadBackLine';
-import { projectRows, projectsExplained, projectsSectionWords } from './trackerCardContent';
+import { projectRows, projectsExplained, projectsSectionWords, type BranchNamesLine } from './trackerCardContent';
+import { useBranchNaming } from './useBranchNaming';
+import { useIssueReferences } from '../../../components/issues/useIssueTrackers';
 import styles from './IssueTrackerPane.module.css';
 
 interface ProjectsSectionProps {
@@ -19,6 +21,7 @@ interface ProjectsSectionProps {
   kind: IssueTrackerKind;
   projects: readonly string[];
   answer: BoundProjectsAnswer | undefined;
+  branchNames: BranchNameRule | undefined;
 }
 
 /**
@@ -26,27 +29,50 @@ interface ProjectsSectionProps {
  * and counts once read (`projectRows`), removable while another stays; "Add a project" under them, by a link to one
  * of its issues.
  */
-export function ProjectsSection({ repository, kind, projects, answer }: ProjectsSectionProps) {
+export function ProjectsSection({ repository, kind, projects, answer, branchNames }: ProjectsSectionProps) {
   const words = projectsSectionWords(kind);
-  const rows = projectRows(projects, answer);
+  const naming = useBranchNaming(branchNames === undefined, useIssueReferences());
+  const rows = projectRows(projects, answer, { kind, rule: branchNames, naming });
   return (
     <div className={styles.section}>
       <h3 className={styles.sectionTitle}>{words.title}</h3>
       <p className={styles.intro}>{projectsExplained(kind, projects)}</p>
       <ul className={styles.list}>
         {rows.map((row) => (
-          <li key={row.project} className={styles.listRow}>
-            <div className={styles.listText}>
-              <span className={styles.key}>{row.label}</span>
-              {row.name && <span className={styles.listName}>{row.name}</span>}
-              {row.counts && <span className={styles.listDetail}>{row.counts}</span>}
-            </div>
-            {row.removeLabel && <IconButton className={styles.rowAction} size="small" icon={<X size={13} />} label={row.removeLabel} onClick={() => void api.issueTrackers.removeProject(repository, row.project)} />}
-          </li>
+          <Fragment key={row.project}>
+            <li className={styles.listRow}>
+              <div className={styles.listText}>
+                <span className={styles.key}>{row.label}</span>
+                {row.name && <span className={styles.listName}>{row.name}</span>}
+                {row.counts && <span className={styles.listDetail}>{row.counts}</span>}
+              </div>
+              {row.removeLabel && <IconButton className={styles.rowAction} size="small" icon={<X size={13} />} label={row.removeLabel} onClick={() => void api.issueTrackers.removeProject(repository, row.project)} />}
+            </li>
+            {row.branchNames && <BranchNamesRow repository={repository} line={row.branchNames} />}
+          </Fragment>
         ))}
       </ul>
       <AddProject repository={repository} kind={kind} words={words} />
     </div>
+  );
+}
+
+/**
+ * A project row's second line: the branch rule kept, removable on hover as a project is; or the habit the branch
+ * names show, with Use it, which keeps it as the rule.
+ */
+function BranchNamesRow({ repository, line }: { repository: RepositoryGuid; line: BranchNamesLine }) {
+  return (
+    <li className={`${styles.listRow} ${styles.branchNamesRow}`}>
+      <span className={styles.branchNames}>{line.words}</span>
+      {line.kind === 'rule' ? (
+        <IconButton className={styles.rowAction} size="small" icon={<X size={13} />} label={line.removeLabel} onClick={() => void api.issueTrackers.setBranchNames(repository, null)} />
+      ) : (
+        <Button size="small" variant="ghost" aria-label={line.useLabel} onClick={() => void api.issueTrackers.setBranchNames(repository, line.rule)}>
+          Use it
+        </Button>
+      )}
+    </li>
   );
 }
 

@@ -24,6 +24,7 @@ export function createIssueTrackersService({ issueTrackers }: ServiceContext): I
     useConnection: (request) => issueTrackers.useConnection(request),
     addProject: (request) => issueTrackers.addProject(request),
     removeProject: async (repository, project) => issueTrackers.removeProject(repository, project),
+    setBranchNames: async (repository, rule) => issueTrackers.setBranchNames(repository, rule),
     readProjects: (repository) => issueTrackers.readProjects(repository),
     disconnect: async (repository) => issueTrackers.disconnect(repository),
     signOut: async (connectionId) => issueTrackers.signOut(connectionId),

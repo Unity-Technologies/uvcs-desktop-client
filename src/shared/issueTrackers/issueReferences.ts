@@ -1,5 +1,6 @@
 import type { IssueTrackerKind, RepositoryTrackerBinding, TrackerConnection } from '../domain/issueTrackers';
 import type { RepositoryGuid } from '../domain/stableIds';
+import { branchIssueReader } from './branchIssues';
 import { githubKeyParts } from './grammars/github';
 import { JIRA_KEY } from './grammars/jiraKeys';
 import { TRACKER_GRAMMARS } from './trackerGrammars';
@@ -28,6 +29,8 @@ export interface IssueReferenceReader {
    * a number when one project is bound; else null.
    */
   keyTyped(typed: string): string | null;
+  /** The issue a branch is for, from its name (`branchIssueReader`): `VCS-12-fix`, or `scm12` by the binding's rule. */
+  issueOfBranch(branchName: string): string | null;
 }
 
 export function issueReferenceReader(binding: RepositoryTrackerBinding, connection: TrackerConnection): IssueReferenceReader {
@@ -68,6 +71,7 @@ export function issueReferenceReader(binding: RepositoryTrackerBinding, connecti
       const key = JIRA_KEY.exec(typed.toUpperCase());
       return key && projects.includes(key[1]!) ? key[0] : null;
     },
+    issueOfBranch: branchIssueReader(connection.kind, projects, binding.branchNames),
   };
 }
 

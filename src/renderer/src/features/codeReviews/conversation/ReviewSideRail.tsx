@@ -3,7 +3,10 @@ import { FileDiff } from 'lucide-react';
 import type { CodeReview } from '@shared/domain/codeReview';
 import { navigation } from '../../../app/navigation/navigationStore';
 import { reviewDetailsSections } from '../reviewDetailsSections';
+import { useBranchIssue } from '../../../components/issues/useBranchIssue';
+import { reviewedBranchOf } from '../mergeRequestState';
 import { BranchAttributesSection } from './BranchAttributesSection';
+import { IssueRailSection } from './IssueRailSection';
 import { NotificationsSection } from './NotificationsSection';
 import { ReviewersSection } from './ReviewersSection';
 import type { OpenItem } from './threadPick';
@@ -20,15 +23,17 @@ interface ReviewSideRailProps {
 }
 
 /**
- * Beside the conversation: who reviews it and the status each gave, the change requests and questions still open,
+ * Beside the conversation: the issue its branch is for, who reviews it and the status each gave, the change requests and questions still open,
  * whether the user gets its emails, and the reviewed branch's attributes (`reviewDetailsSections`).
  */
 export function ReviewSideRail({ review, open, onPick }: ReviewSideRailProps) {
   // Its own per page: a review may show in two views kept mounted (`KeptView`).
   const titleId = useId();
   const { branchAttributes } = reviewDetailsSections(review);
+  const issue = useBranchIssue(reviewedBranchOf(review));
   return (
     <aside className={styles.rail}>
+      {issue && <IssueRailSection issue={issue} shownAbove={review.title} />}
       <ReviewersSection review={review} />
       <section className={styles.railSection} aria-labelledby={titleId}>
         <h2 id={titleId} className={styles.railTitle}>

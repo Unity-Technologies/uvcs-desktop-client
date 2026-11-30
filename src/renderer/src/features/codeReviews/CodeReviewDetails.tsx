@@ -18,7 +18,9 @@ import { changeableDestinationOf } from './changeableDestination';
 import { DestinationPicker } from './DestinationPicker';
 import { describeTarget, reviewDiffTarget } from './reviewTarget';
 import { CodeReviewStatusBadge } from './CodeReviewStatusBadge';
-import { reviewedChangesOf, reviewNoun } from './mergeRequestState';
+import { reviewedBranchOf, reviewedChangesOf, reviewNoun } from './mergeRequestState';
+import { IssueDetailsSection } from '../../components/issues/IssueDetailsSection';
+import { useBranchIssue } from '../../components/issues/useBranchIssue';
 import { MergeRequestStateBadge } from './MergeRequestStateBadge';
 import { reviewStatusCellOf } from './reviewStatusCell';
 import { ReviewCommentCounts } from './ReviewCommentCounts';
@@ -37,6 +39,7 @@ export function CodeReviewDetails({ review, menu }: { review: CodeReview; menu: 
   const status = reviewStatusCellOf(review);
   // Where it merges changes from its chip while it can, as in its page's headline.
   const changeable = changeableDestinationOf(review);
+  const issue = useBranchIssue(reviewedBranchOf(review));
 
   return (
     <DetailsPanel
@@ -84,6 +87,7 @@ export function CodeReviewDetails({ review, menu }: { review: CodeReview; menu: 
         )
       }
     >
+      {issue && <IssueDetailsSection issue={issue} shownAbove={review.title} />}
       {sections.review && (
         <DetailsSection title="Review">
           <ReviewStanding standing={sections.review} />

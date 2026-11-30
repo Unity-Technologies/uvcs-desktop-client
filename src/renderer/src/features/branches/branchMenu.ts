@@ -7,6 +7,8 @@ import type { MenuEntry } from '../../lib/actions';
 import { groupedMenu } from '../../lib/menuGroups';
 import { hotkey } from '../../lib/shortcutRegistry';
 import { copySubmenu, type CopyTexts } from '../../components/copyMenu';
+import { openIssueAction } from '../../components/issues/openIssueAction';
+import type { IssueReferenceReader } from '@shared/issueTrackers/issueReferences';
 import { serverMergeLabel } from '../../components/mergeMenuLabels';
 import { offersMerges, offersServerMerges, type MenuPlace } from '../../components/mergesOffered';
 import { menuAction, type MenuHost } from '../../components/menuWords';
@@ -38,10 +40,11 @@ import { branchHeadOrigin } from './branchHeadOrigin';
 import { openCreateBranchDialog } from './CreateBranchDialog';
 
 /** What a branch is copied as, first what ⌘C copies: `/main/task`, `br:/main/task`, `br:/main/task@repo@server`. */
-export function branchCopyTexts(place: Place, branch: Pick<BranchInfo, 'name' | 'comment' | 'repository'>): CopyTexts {
+export function branchCopyTexts(place: Place, branch: Pick<BranchInfo, 'name' | 'comment' | 'repository'>, issue?: string | null): CopyTexts {
   return {
     name: branch.name,
     link: linkCopyText(place, branch.repository, { object: { kind: 'branch', name: branch.name } }),
+    issue,
     spec: spec.branch(branch.name),
     fullSpec: branch.repository && `${spec.branch(branch.name)}@${branch.repository}`,
     comment: branch.comment.trim(),
@@ -51,6 +54,8 @@ export function branchCopyTexts(place: Place, branch: Pick<BranchInfo, 'name' | 
 /** Where a branch menu shows, and the branch the workspace is on (none for a repository explored without one). */
 export interface BranchMenuContext extends MenuPlace {
   currentBranch: string | undefined;
+  /** The place's tracker (`useIssueReferences`), which reads the issue a branch's name says it's for; none without one. */
+  issues: IssueReferenceReader | undefined;
 }
 
 /**
@@ -72,10 +77,12 @@ export function branchMenu(context: BranchMenuContext, branches: BranchInfo[], h
   const visible = branches.filter((branch) => !branch.isHidden);
   // What makes no sense on the branch the workspace is on stays in its place, disabled: every branch menu has one shape.
   const onCurrent = isCurrent ? { disabled: true, disabledReason: 'The workspace is already on this branch' } : {};
+  const issue = (single && context.issues?.issueOfBranch(single.name)) || null;
 
   return groupedMenu([
     single && menuAction('diff', () => diffBranch(single)),
     single && menuAction('diffInNewWindow', () => openInNewWindow(branchDiffPage(single))),
+    issue !== null && context.issues && openIssueAction(context.issues, issue),
     single && workspacePath !== null && menuAction('switch', () => void switchToBranch(workspacePath, single.name), { label: 'Switch to this branch', ...onCurrent }),
     single && workspacePath !== null && menuAction('taskWorkspace', () => openTaskWorkspaceDialog({ workspacePath, branch: single.name }), onCurrent),
     single && merges && menuAction('merge', () => mergeFromBranch(single.name), onCurrent),
@@ -89,7 +96,7 @@ export function branchMenu(context: BranchMenuContext, branches: BranchInfo[], h
     single && menuAction('compare', () => void diffWithAnotherBranch(single), { label: 'Compare with another branch…' }),
     single && !host.inBranchExplorer && menuAction('showInBranchExplorer', () => showInBranchExplorer({ kind: 'branch', name: single.name, date: single.date })),
     toolsSubmenu(place, branches.map(toolSubject.branch)),
-    single && copySubmenu('Branch', branchCopyTexts(place, single), { shortcut: hotkey('listCopy'), linkShortcut: hotkey('copyLink') }),
+    single && copySubmenu('Branch', branchCopyTexts(place, single, issue), { shortcut: hotkey('listCopy'), linkShortcut: hotkey('copyLink') }),
     single && menuAction('rename', () => void renameBranch(place, single), { shortcut: hotkey('rename') }),
     single && menuAction('permissions', () => openObjectPermissions(place, 'branch', single)),
     visible.length > 0 &&

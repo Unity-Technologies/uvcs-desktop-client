@@ -1,4 +1,5 @@
 import { GitBranchPlus } from 'lucide-react';
+import { useIssueReferences } from '../../components/issues/useIssueTrackers';
 import { useMemo } from 'react';
 import { workspacePlace } from '@shared/domain/place';
 import type { Branch } from '@shared/domain/branch';
@@ -23,6 +24,7 @@ export function BranchSwitcher({ workspace, onDone }: { workspace: WorkspaceInfo
   const branches = branchesQuery.data;
   const recentGuids = useRecentBranchGuids(workspace.path);
   const currentBranch = branchWorkedOn(workspace.selector);
+  const issues = useIssueReferences();
   const groups = useMemo(() => branchSwitcherGroups(branches ?? [], recentGuids), [branches, recentGuids]);
 
   const pick = (branch: Branch): void => {
@@ -39,7 +41,7 @@ export function BranchSwitcher({ workspace, onDone }: { workspace: WorkspaceInfo
       onPick={pick}
       reviews={{ place: workspacePlace(workspace.path), leave: onDone }}
       // Actions close the popup first (dialogs and pages open without it on top); copying keeps it open.
-      menu={(branch) => runningFirst(branchMenu({ place: workspacePlace(workspace.path), workspaceKind: workspace.kind, currentBranch }, [branch]), onDone, COPY_ENTRY_IDS)}
+      menu={(branch) => runningFirst(branchMenu({ place: workspacePlace(workspace.path), workspaceKind: workspace.kind, currentBranch, issues }, [branch]), onDone, COPY_ENTRY_IDS)}
       action={
         <Button
           size="small"

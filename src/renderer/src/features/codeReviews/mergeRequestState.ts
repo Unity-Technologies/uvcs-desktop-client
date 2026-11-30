@@ -90,6 +90,11 @@ export function reviewedChangesOf({ target, mergeRequest }: Pick<CodeReview, 'ta
   return mergeRequest ? { kind: 'merge', source: target.branch, destination: mergeRequest.destination } : { kind: 'branch', branch: target.branch };
 }
 
+/** The branch a review is of (a merge request's source), whose name may say which issue it's for; none for a changeset or a shelve. */
+export function reviewedBranchOf({ target }: Pick<CodeReview, 'target'>): string | undefined {
+  return target.kind === 'branch' ? target.branch : undefined;
+}
+
 /** A review's Changes in one line, the branches whole: what the Merge requests list filters it by. */
 export function reviewedChangesText(review: Pick<CodeReview, 'target' | 'mergeRequest'>): string {
   const changes = reviewedChangesOf(review);

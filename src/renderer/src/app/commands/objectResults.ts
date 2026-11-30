@@ -1,3 +1,4 @@
+import type { IssueReferenceReader } from '@shared/issueTrackers/issueReferences';
 import { workspacePlace } from '@shared/domain/place';
 import { Archive, File, Folder, GitBranch, GitCommitVertical, MessageSquareCode, Tag } from 'lucide-react';
 import type { Place } from '@shared/domain/place';
@@ -58,6 +59,8 @@ export interface ResultContext {
   workspaceOn?: WorkspaceSelector;
   changelists: Changelist[];
   changeAt: (path: string) => PendingChange | undefined;
+  /** The place's tracker, which reads the issue a branch is for (`BranchMenuContext.issues`). */
+  issues: IssueReferenceReader | undefined;
 }
 
 /** A workspace's file or pending change, from the lists only a workspace has (`paletteGroups`). */
@@ -167,7 +170,7 @@ export function branchResult(branch: Branch, context: ResultContext, match: Obje
     quality: branch.isHidden && shown.quality !== undefined ? lowered(shown.quality, HIDDEN_BRANCH_PENALTY) : shown.quality,
     isCurrent: branch.name === currentBranch,
     isHidden: branch.isHidden,
-    menu: () => branchMenu({ place: context.place, workspaceKind: context.workspaceKind, currentBranch }, [branch]),
+    menu: () => branchMenu({ place: context.place, workspaceKind: context.workspaceKind, currentBranch, issues: context.issues }, [branch]),
     run: () => diffBranch(branch),
   };
 }

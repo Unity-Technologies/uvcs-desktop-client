@@ -151,6 +151,8 @@ export const MENU_WORDS = {
   openVersion: word('open', Layers, 'Open version'),
   reveal: word('open', FolderSearch, REVEAL_LABEL),
   openInFileManager: word('open', FolderSearch, OPEN_IN_FILE_MANAGER_LABEL),
+  // The issue a branch is for, in the browser: the words name it and its tracker ("Open VCS-12 in Jira").
+  openIssue: word('open', ExternalLink),
 
   // What it does to the workspace or to the object.
   // Text typed into (`codeMenu`): its edits undone and redone, as the editor's keys do.

@@ -1,4 +1,4 @@
-import { ArrowDownToLine, CodeXml, Copy, FolderDown, FolderGit2, FolderSearch, HardDriveDownload, Pause, Play, SquareTerminal } from 'lucide-react';
+import { ArrowDownToLine, CodeXml, Copy, ExternalLink, FolderDown, FolderGit2, FolderSearch, HardDriveDownload, Pause, Play, SquareTerminal } from 'lucide-react';
 import { useMemo } from 'react';
 import { defaultEditor, defaultTerminal, useExternalApps } from '../../components/externalApps/externalApps';
 import { openInEditor } from '../../components/externalApps/externalAppOperations';
@@ -13,6 +13,10 @@ import { useWorkspaceInfo, useWorkspacePath } from '../workspace/useWorkspace';
 import { copyWorkspacePath, openTerminalIn, openWorkspaceInFileManager } from '../workspace/workspaceShellActions';
 import { downloadWholeBranch, updateUnlessUpToDate } from './workspaceOperations';
 import { useKeymap } from '../../lib/keymapStore';
+import { useIssueReferences } from '../../components/issues/useIssueTrackers';
+import { branchWorkedOn } from '../../components/workingObject';
+import { TRACKER_GRAMMARS } from '@shared/issueTrackers/trackerGrammars';
+import { openIssue, openIssueLabel } from '../../components/issues/openIssueAction';
 
 /** Commands only a workspace has, beside every place's (`usePlaceCommands`): its files on disk, updating them, choosing which it downloads (`choosesDownloads`) and downloading the whole branch (`downloadsWholeBranch`). */
 export function useWorkspaceCommands(): void {
@@ -26,6 +30,10 @@ export function useWorkspaceCommands(): void {
   const apps = useExternalApps();
   const editor = defaultEditor(apps);
   const terminal = defaultTerminal(apps);
+  // The issue the branch the workspace is on is for, as its name says: opened from anywhere, with no branch selected.
+  const issues = useIssueReferences();
+  const branch = branchWorkedOn(selector);
+  const issue = (branch && issues?.issueOfBranch(branch)) || null;
 
   const keymap = useKeymap();
   const commands = useMemo<Command[]>(
@@ -69,6 +77,18 @@ export function useWorkspaceCommands(): void {
               icon: HardDriveDownload,
               keywords: ['standard', 'full', 'convert', 'partial', 'download', 'everything'],
               run: () => void downloadWholeBranch(workspacePath, selector),
+            },
+          ]
+        : []),
+      ...(issue && issues
+        ? [
+            {
+              id: 'workspace.openIssue',
+              group: 'Workspace',
+              label: openIssueLabel(issues, issue),
+              icon: ExternalLink,
+              keywords: ['issue', 'task', 'ticket', 'branch', TRACKER_GRAMMARS[issues.kind].name.toLowerCase()],
+              run: () => openIssue(issues, issue),
             },
           ]
         : []),
@@ -117,7 +137,7 @@ export function useWorkspaceCommands(): void {
         run: () => copyWorkspacePath(workspacePath),
       },
     ],
-    [keymap, workspacePath, offersDownloads, offersWholeBranch, selector, autoRefresh, updateSettings, editor, terminal],
+    [keymap, workspacePath, offersDownloads, offersWholeBranch, selector, autoRefresh, updateSettings, editor, terminal, issue, issues],
   );
 
   useCommands(commands);
