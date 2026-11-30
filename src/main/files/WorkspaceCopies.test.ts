@@ -353,6 +353,25 @@ describe('WorkspaceCopies.learnHeld: what the workspace holds at many files, ask
     expect(fake.lines()).toHaveLength(1);
   });
 
+  it('keeps what it told for the files read first past its most folders, so their reads ask nothing', async () => {
+    const workspace = await workspaceWith({ 'src/Player.cs': PLAYER, 'ai/Enemy.cs': ENEMY, 'ai/Boss.cs': 'edited' });
+    const fake = fakeCmClient({ ls: LISTED });
+    const copies = new WorkspaceCopies({ cm: fake.cm, maxToldFolders: 1 });
+
+    await copies.learnHeld(workspace, ['src/Player.cs', 'ai/Enemy.cs', 'ai/Boss.cs']);
+    await copies.read(workspace, asked('src/Player.cs', 39));
+
+    expect(fake.lines()).toHaveLength(1);
+  });
+
+  it('asks once when two searches ask at once: the second waits for what the first tells', async () => {
+    const { workspace, fake, copies } = await setUp();
+
+    await Promise.all([copies.learnHeld(workspace, ['src/Player.cs', 'ai/Enemy.cs']), copies.learnHeld(workspace, ['src/Player.cs', 'ai/Enemy.cs'])]);
+
+    expect(fake.lines()).toHaveLength(1);
+  });
+
   it('tells nothing when the listing fails: each read asks its folder as before', async () => {
     const { workspace, fake, copies } = await setUp(cmFails('Error: The item is not in the workspace.'));
 

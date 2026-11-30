@@ -1,7 +1,8 @@
 // The workspace's own copies of revisions (ARCHITECTURE.md "Server budget", "Revisions on disk"): every revision a
 // view reads is looked for on the workspace's disk before it is downloaded with `cm cat`. Which file, which revision:
 // the revision's path and id. Does the disk have that file, and is it that revision, unchanged? The workspace tells
-// which revision it loaded at the path, and its size and hash (`cm ls`, one listing per folder), and the file's bytes
+// which revision it loaded at the path, and its size and hash (`cm ls`: one listing per folder, or one of every file a
+// search reads, `learnHeld`), and the file's bytes
 // must have that size and MD5. Then the disk's bytes are read; otherwise the revision is downloaded. Content decides,
 // never status: a file changed, being written, checked out (revision -1) or holding another revision is downloaded.
 
@@ -35,17 +36,27 @@ const MAX_DISK_HASHES = 10_000;
 const MAX_LISTED_REVISIONS = 50_000;
 /** The workspace folders whose listing is kept, the latest asked kept. */
 const MAX_LISTED_FOLDERS = 500;
+/**
+ * The folders whose paths the workspace told what it holds at, the latest told kept: a search of a big diff's files
+ * (`learnHeld`) tells thousands of folders at once, which its reads ask about next.
+ */
+const MAX_TOLD_FOLDERS = 5000;
 
 interface WorkspaceCopiesOptions {
   /** Lists a workspace folder when a read's revision isn't known yet; without it, only what was remembered tells. */
   cm?: Pick<CmClient, 'queryRecords'>;
   /** The most listed revisions remembered; tests pass a few. */
   maxListed?: number;
+  /** `MAX_TOLD_FOLDERS`; tests pass a few. */
+  maxToldFolders?: number;
 }
 
 export class WorkspaceCopies {
   private readonly cm: Pick<CmClient, 'queryRecords'> | undefined;
   private readonly maxListed: number;
+  private readonly maxToldFolders: number;
+  /** The `learnHeld` under way in each workspace: another one waits for it, and asks only what it didn't tell. */
+  private readonly learning = new Map<string, Promise<void>>();
   /**
    * The hashes of disk files, by path, size and time written: a file known to differ from a revision isn't read again
    * for it until it changes. A match is always hashed again, on the bytes returned.
@@ -66,7 +77,8 @@ export class WorkspaceCopies {
   /** The repository specs the listings name, one copy each (`kept`). */
   private readonly repositories = new OwnCopies();
 
-  constructor({ cm, maxListed = MAX_LISTED_REVISIONS }: WorkspaceCopiesOptions = {}) {
+  constructor({ cm, maxListed = MAX_LISTED_REVISIONS, maxToldFolders = MAX_TOLD_FOLDERS }: WorkspaceCopiesOptions = {}) {
+    this.maxToldFolders = maxToldFolders;
     this.cm = cm;
     this.maxListed = maxListed;
   }
@@ -154,21 +166,37 @@ export class WorkspaceCopies {
    * as it always does.
    */
   async learnHeld(workspacePath: string, paths: Iterable<string>): Promise<void> {
+    const asked = [...paths];
+    const before = this.learning.get(workspacePath) ?? Promise.resolve();
+    const learning = before.then(() => this.learnHeldNow(workspacePath, asked));
+    this.learning.set(workspacePath, learning);
+    try {
+      await learning;
+    } finally {
+      if (this.learning.get(workspacePath) === learning) this.learning.delete(workspacePath);
+    }
+  }
+
+  private async learnHeldNow(workspacePath: string, paths: readonly string[]): Promise<void> {
     if (!this.cm) return;
-    const unknown = [...new Set([...paths].flatMap((path) => workspacePathOf(path) ?? []))].filter((path) => !this.isTold(workspacePath, path));
+    const unknown = [...new Set(paths.flatMap((path) => workspacePathOf(path) ?? []))].filter((path) => !this.isTold(workspacePath, path));
     const onDisk = await Promise.all(unknown.map((path) => stat(workspaceFileOf(workspacePath, path)).then((stats) => stats.isFile(), () => false)));
     const asked = unknown.filter((_, i) => onDisk[i]);
     if (asked.length === 0) return;
     const listedAt = this.generationOf(workspacePath);
     const pathOf = new Map(asked.map((path) => [toAbsolutePath(workspacePath, path), path]));
+    const told: string[] = [];
     for (const { args, files: absoluteFiles } of workspaceFilesListingArgs([...pathOf.keys()])) {
       const files = await this.cm.queryRecords(args, readWorkspaceListedItem, { cwd: workspacePath }).catch(() => null);
       if (!files) continue;
       this.rememberHeld(workspacePath, files, listedAt);
-      // Listed with no revision (a checkout): the workspace told it holds none of those asked there.
-      this.markTold(workspacePath, absoluteFiles.map((file) => pathOf.get(file)!), listedAt);
+      told.push(...absoluteFiles.map((file) => pathOf.get(file)!));
     }
+    // Listed with no revision (a checkout): the workspace told it holds none of those asked there. Told last to first,
+    // so the folders read first stay told the longest, past `maxToldFolders`.
+    this.markTold(workspacePath, told.reverse(), listedAt);
   }
+
 
   /** Whether the workspace told which revision it holds at the path, or its folder's listing is kept or under way. */
   private isTold(workspacePath: string, path: string): boolean {
@@ -181,7 +209,7 @@ export class WorkspaceCopies {
     if (listedAt !== this.generationOf(workspacePath)) return;
     for (const path of paths) {
       const folder = folderKey(workspacePath, folderOf(path));
-      keepLatest(this.held, folder, (this.held.get(folder) ?? new Set<string>()).add(path), MAX_LISTED_FOLDERS);
+      keepLatest(this.held, folder, (this.held.get(folder) ?? new Set<string>()).add(path), this.maxToldFolders);
     }
   }
 
