@@ -6,7 +6,8 @@ import { sendEventsToCaller } from '../ipc/sendEvent';
 import type { ServiceContext } from './ServiceContext';
 
 export function createFindInFilesService({ cm, revisionCat, revisionDownloads, workspaceCopies }: Pick<ServiceContext, 'cm' | 'revisionCat' | 'revisionDownloads' | 'workspaceCopies'>): FindInFilesApi {
-  const readers = { downloads: revisionDownloads, copies: workspaceCopies, removed: new RemovedRevisions(cm, revisionCat) };
+  const removed = new RemovedRevisions(cm, revisionCat, (workspacePath) => workspaceCopies.generationOf(workspacePath));
+  const readers = { downloads: revisionDownloads, copies: workspaceCopies, removed };
   /** The searches running, by id: stopped by `stop`, or as their window goes. */
   const searches = new Map<string, AbortController>();
 
