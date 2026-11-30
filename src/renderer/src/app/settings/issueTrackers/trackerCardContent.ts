@@ -1,4 +1,5 @@
-import type { BoundProjectsAnswer, IssueTrackerKind, ProjectAccess, TrackerConnection } from '@shared/domain/issueTrackers';
+import type { BoundProjectsAnswer, BranchNameRule, IssueTrackerKind, ProjectAccess, TrackerConnection } from '@shared/domain/issueTrackers';
+import { issueKeyIn, type BranchNaming } from '@shared/issueTrackers/branchIssues';
 import { TRACKER_GRAMMARS } from '@shared/issueTrackers/trackerGrammars';
 import { needsSignIn } from '@shared/issueTrackers/connections';
 import { hostOf, trackerKindName } from './connectFlow';
@@ -45,19 +46,44 @@ export interface ProjectRow {
   counts?: string;
   /** Only when another project stays: the last one goes with Disconnect. */
   removeLabel?: string;
+  /** How the repository's branch names number this project's issues, or the habit seen in them, offered. */
+  branchNames?: BranchNamesLine;
 }
 
-export function projectRows(projects: readonly string[], answer: BoundProjectsAnswer | undefined): ProjectRow[] {
+/**
+ * The project row's second line (docs/features/issue-trackers.md, "A branch's issue"): the rule kept ("Branches
+ * scm1234 → VCS-1234", removable), or the habit the branch names show, offered with Use it ("Branches like scm1009636
+ * are VCS-1009636"). Shown only when there's one of them, so a repository whose names write their keys sees no line.
+ */
+export type BranchNamesLine =
+  | { kind: 'rule'; words: string; removeLabel: string }
+  | { kind: 'suggestion'; words: string; rule: BranchNameRule; useLabel: string };
+
+/** The row of `project` holding the rule, or the first one the habit seen would be offered on. */
+function branchNamesLine(kind: IssueTrackerKind, projects: readonly string[], project: string, rule: BranchNameRule | undefined, naming: BranchNaming | null): BranchNamesLine | undefined {
+  if (rule) return rule.project === project ? { kind: 'rule', words: `Branches ${rule.prefix}1234 → ${issueKeyIn(kind, project, '1234')}`, removeLabel: `Stop reading ${rule.prefix}1234 as ${issueKeyIn(kind, project, '1234')}` } : undefined;
+  if (!naming || project !== projects[0]) return undefined;
+  const key = issueKeyIn(kind, project, naming.number);
+  return { kind: 'suggestion', words: `Branches like ${naming.sample} are ${key}`, rule: { prefix: naming.prefix, project }, useLabel: `Read branches like ${naming.sample} as ${key}` };
+}
+
+export function projectRows(
+  projects: readonly string[],
+  answer: BoundProjectsAnswer | undefined,
+  branches: { kind: IssueTrackerKind; rule: BranchNameRule | undefined; naming: BranchNaming | null },
+): ProjectRow[] {
   const read = new Map(answer?.kind === 'read' ? answer.projects.flatMap((bound) => (bound.access ? [[bound.project, bound.access] as const] : [])) : []);
   return projects.map((project) => {
     const access = read.get(project);
     const counts = access && countWords(access);
+    const branchNames = branchNamesLine(branches.kind, projects, project, branches.rule, branches.naming);
     return {
       project,
       label: project,
       ...(access && access.name.toLowerCase() !== project.toLowerCase() && { name: access.name }),
       ...(counts && { counts }),
       ...(projects.length > 1 && { removeLabel: `Remove ${project}` }),
+      ...(branchNames && { branchNames }),
     };
   });
 }
@@ -71,7 +97,7 @@ function countWords(access: ProjectAccess): string | undefined {
 /** What the projects are for, with what a reference to them looks like. */
 export function projectsExplained(kind: IssueTrackerKind, projects: readonly string[]): string {
   const first = projects[0] ?? (kind === 'github' ? 'owner/repo' : 'PROJ');
-  if (kind !== 'github') return `Keys like ${first}-123 in this repository's comments show as chips with the issue's title and status.`;
+  if (kind !== 'github') return `Keys like ${first}-123 in this repository's comments and branch names show as chips with the issue's title and status.`;
   const references = projects.length === 1 ? '#123 and links to its issues' : `${first}#123 and links to their issues`;
   return `${references} in this repository's comments show as chips with the issue's title and status.`;
 }

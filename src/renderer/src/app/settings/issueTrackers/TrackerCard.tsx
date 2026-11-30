@@ -97,7 +97,7 @@ export function TrackerCard({ repository, connected, onChange }: TrackerCardProp
         </div>
         {connected.sessionOnly && <p className={styles.note}>{connected.sessionOnly}</p>}
       </div>
-      <ProjectsSection repository={repository} kind={connection.kind} projects={connected.projectKeys} answer={projects.data} />
+      <ProjectsSection repository={repository} kind={connection.kind} projects={connected.projectKeys} answer={projects.data} branchNames={connected.branchNames} />
     </section>
   );
 }

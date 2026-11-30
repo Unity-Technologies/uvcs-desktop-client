@@ -33,3 +33,38 @@ function lastPart(branchName: string): string {
   return branchName.split('/').filter(Boolean).at(-1) ?? branchName;
 }
 
+
+/** A team's branch naming that a rule could read: its word as the names write it most (`scm`), and one name as a sample. */
+export interface BranchNaming {
+  prefix: string;
+  sample: string;
+  number: string;
+}
+
+/** A name that is a word and a number: `scm1234`, `SCM1234-fix`. */
+const WORD_AND_NUMBER = /^([A-Za-z]+)([1-9]\d*)(?!\d)/;
+
+/** How few names of one word make a habit worth offering, and the share of the names read they must be. */
+const BRANCH_NAMING_MIN_NAMES = 3;
+const BRANCH_NAMING_MIN_SHARE = 0.25;
+
+/**
+ * The word most of a repository's branch names put before a number (`scm` of `scm1234`, in any case), when it's a
+ * habit: at least `BRANCH_NAMING_MIN_NAMES` names and a quarter of those read. Offered as a rule, never applied by
+ * itself: a number alone could be any project's. Its sample is the first such name, as the list orders them.
+ */
+export function suggestedBranchNaming(branchNames: readonly string[]): BranchNaming | null {
+  const byWord = new Map<string, { count: number; first: RegExpExecArray }>();
+  for (const name of branchNames) {
+    const match = WORD_AND_NUMBER.exec(lastPart(name));
+    if (!match) continue;
+    const word = match[1]!.toLowerCase();
+    const seen = byWord.get(word);
+    byWord.set(word, seen ? { ...seen, count: seen.count + 1 } : { count: 1, first: match });
+  }
+  let best: [string, { count: number; first: RegExpExecArray }] | undefined;
+  for (const entry of byWord) if (!best || entry[1].count > best[1].count) best = entry;
+  if (!best || best[1].count < BRANCH_NAMING_MIN_NAMES || best[1].count < branchNames.length * BRANCH_NAMING_MIN_SHARE) return null;
+  const [prefix, { first }] = best;
+  return { prefix, sample: `${first[1]}${first[2]}`, number: first[2]! };
+}

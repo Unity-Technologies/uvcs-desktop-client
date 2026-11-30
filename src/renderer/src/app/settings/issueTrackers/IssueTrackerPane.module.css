@@ -400,3 +400,23 @@
 .field {
   width: 100%;
 }
+
+/* A project's branch rule, or the habit its branch names show: a quiet second line of the project's row. */
+.listRow + .branchNamesRow {
+  border-top: none;
+}
+
+.branchNamesRow {
+  min-height: 30px;
+  padding-top: 0;
+}
+
+.branchNames {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
