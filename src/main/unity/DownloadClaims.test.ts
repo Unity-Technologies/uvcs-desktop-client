@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DownloadClaims, goneFromPendingChanges, ofScope, ofWindow, pendingChangeHolder, type DownloadHolder, type WindowHolder } from './downloadClaims';
+import { DownloadClaims, goneFromPendingChanges, ofScope, ofWindow, pendingChangeHolder, type DownloadHolder, type WindowHolder } from './DownloadClaims';
 
 const page = (windowId: number, scope: string): WindowHolder => ({ kind: 'window', windowId, scope });
 const changes = (path: string, windowId = 1): DownloadHolder => pendingChangeHolder(page(windowId, 'changes'), '/wk', path);

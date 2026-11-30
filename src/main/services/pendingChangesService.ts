@@ -31,7 +31,7 @@ import { moveArgs } from '../files/moveItems';
 import { toAbsolutePaths, workspaceFileOf } from '../files/workspacePaths';
 import { addFilterRules } from '../workspace/filterRuleFile';
 import { readPendingChanges } from '../workspace/readPendingChanges';
-import { goneFromPendingChanges } from '../unity/downloadClaims';
+import { goneFromPendingChanges } from '../unity/DownloadClaims';
 import { BINARY_SNIFF_BYTES, looksBinary } from '../files/fileContent';
 import { listNarrowingDown } from '../workspace/listNarrowingDown';
 import { measureMoveSimilarities, type FileGlance } from '../workspace/moveSimilarities';

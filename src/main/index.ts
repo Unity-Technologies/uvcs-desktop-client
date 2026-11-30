@@ -36,7 +36,7 @@ import { createServices } from './services/createServices';
 import { RepositoryPathSearch } from './files/RepositoryPathSearch';
 import { RepositoryTrees } from './unity/RepositoryTrees';
 import { RevisionDownloads } from './unity/RevisionDownloads';
-import { WindowDownloads } from './services/windowDownloads';
+import { WindowDownloads } from './services/WindowDownloads';
 import { CommandLogRelay } from './startup/commandLogRelay';
 import { openFirstWindow, readFirstScreenAhead, type FirstScreenRead } from './startup/firstWindow';
 import { handleLaunchRequests, isTheRunningApp, launchNamesAFolder } from './startup/launchRequests';

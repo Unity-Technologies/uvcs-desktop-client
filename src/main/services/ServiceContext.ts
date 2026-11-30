@@ -21,7 +21,7 @@ import type { AppUpdates } from '../update/AppUpdates';
 import type { RepositoryPathSearch } from '../files/RepositoryPathSearch';
 import type { RepositoryTrees } from '../unity/RepositoryTrees';
 import type { RevisionDownloads } from '../unity/RevisionDownloads';
-import type { WindowDownloads } from './windowDownloads';
+import type { WindowDownloads } from './WindowDownloads';
 import type { WorkspaceWatchers } from '../watch/WorkspaceWatchers';
 import type { HandedOverDiffs } from '../window/HandedOverDiffs';
 import type { WorkspaceWindows } from '../window/WorkspaceWindows';

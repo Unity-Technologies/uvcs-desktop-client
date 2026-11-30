@@ -3,7 +3,7 @@
 // longer needs it (`api.downloads.release`), and all at once as the window goes.
 
 import { currentCaller } from '../ipc/caller';
-import { ofScope, ofWindow, type WindowHolder } from '../unity/downloadClaims';
+import { ofScope, ofWindow, type WindowHolder } from '../unity/DownloadClaims';
 import type { RevisionDownloads } from '../unity/RevisionDownloads';
 
 /** A call from no window (the main process's own, a test): web contents are numbered from 1. */

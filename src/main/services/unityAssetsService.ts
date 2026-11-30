@@ -33,8 +33,8 @@ import { ProjectAssetIndex, type ProjectFiles } from '../unity/ProjectAssetIndex
 import { TreeListingError, type AssetTreeView } from '../unity/RepositoryAssetTree';
 import type { RepositoryTrees } from '../unity/RepositoryTrees';
 import type { RevisionDownloads } from '../unity/RevisionDownloads';
-import type { WindowDownloads } from './windowDownloads';
-import { holderId, type DownloadHolder } from '../unity/downloadClaims';
+import type { WindowDownloads } from './WindowDownloads';
+import { holderId, type DownloadHolder } from '../unity/DownloadClaims';
 import { preferredMatches, searchedFolders, textureCandidates } from '../unity/textureSearch';
 import { listsPsdImporter, loadsPackagesFromOutside, packageListsOf } from '../unity/unityPackages';
 import { unityProjectFound, type UnityProject } from '../unity/unityProject';

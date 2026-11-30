@@ -4,7 +4,7 @@ import type { FileMatches, FindInFilesProgress, FindInFilesRequest } from '@shar
 import { repositoryPlace, workspacePlace, type Place } from '@shared/domain/place';
 import type { RevisionFile } from '../files/WorkspaceCopies';
 import { MAX_MATCHES } from '@shared/textSearch';
-import type { WindowHolder } from '../unity/downloadClaims';
+import type { WindowHolder } from '../unity/DownloadClaims';
 import { findInFiles, READS_PER_BATCH, type FindInFilesReaders } from './findInFiles';
 
 const WORKSPACE = workspacePlace('/work/game');

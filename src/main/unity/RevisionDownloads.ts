@@ -22,7 +22,7 @@ import type { CatRevision } from '../files/RevisionCat';
 import { MAX_MODEL_BYTES } from '../files/fileContent';
 import { SessionFolder } from '../files/SessionFolder';
 import { contentHashOf, WorkspaceCopies, type RevisionFile } from '../files/WorkspaceCopies';
-import { DownloadClaims, type DownloadHolder } from './downloadClaims';
+import { DownloadClaims, type DownloadHolder } from './DownloadClaims';
 
 /**
  * The session's downloads folders, under the OS's temp folder, named with the process that owns them

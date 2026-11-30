@@ -12,7 +12,7 @@ import { RevisionDownloads } from '../unity/RevisionDownloads';
 import { BRANCH_TREE_LIFE_MS, MAX_DOWNLOADED_AHEAD_BYTES, MAX_UNITY_ASSET_LOOKUPS, UNKNOWN_TEXTURE_BYTES } from '@shared/domain/unityAssets';
 import { RepositoryTrees } from '../unity/RepositoryTrees';
 import { createUnityAssetsService } from './unityAssetsService';
-import { WindowDownloads } from './windowDownloads';
+import { WindowDownloads } from './WindowDownloads';
 
 // The Materials look at a version's point of the repository (`AssetsPoint` `repository`): what `cm ls --tree` lists
 // there, never the workspace's disk, whose files may be another revision's or not there at all.

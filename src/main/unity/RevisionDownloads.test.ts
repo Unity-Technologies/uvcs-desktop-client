@@ -11,7 +11,7 @@ import { WorkspaceCopies, type RevisionFile } from '../files/WorkspaceCopies';
 import { repositoryPlace, workspacePlace, type Place } from '@shared/domain/place';
 import { MAX_DOWNLOADED_AHEAD_BYTES } from '@shared/domain/unityAssets';
 import { batchesOf, MAX_BATCH_BYTES, MAX_KEPT_BYTES, RevisionDownloads } from './RevisionDownloads';
-import { ofScope, pendingChangeHolder, type WindowHolder } from './downloadClaims';
+import { ofScope, pendingChangeHolder, type WindowHolder } from './DownloadClaims';
 
 /** A page of a window, which holds what it reads. */
 const HOLDER: WindowHolder = { kind: 'window', windowId: 1, scope: 'page' };

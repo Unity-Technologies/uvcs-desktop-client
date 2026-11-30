@@ -27,7 +27,7 @@ import { createFindInFilesService } from './findInFilesService';
 import { createPendingChangesService } from './pendingChangesService';
 import type { SwitchContext } from './ServiceContext';
 import { serviceContext } from './testing/serviceContext';
-import { WindowDownloads } from './windowDownloads';
+import { WindowDownloads } from './WindowDownloads';
 
 const md5 = (text: string) => createHash('md5').update(text).digest('base64');
 

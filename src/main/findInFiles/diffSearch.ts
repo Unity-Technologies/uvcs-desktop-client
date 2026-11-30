@@ -1,7 +1,7 @@
 import type { DiffEntry } from '@shared/domain/diff';
 import type { Place } from '@shared/domain/place';
 import type { WorkspaceCopies } from '../files/WorkspaceCopies';
-import type { DownloadHolder } from '../unity/downloadClaims';
+import type { DownloadHolder } from '../unity/DownloadClaims';
 import type { RevisionDownloads } from '../unity/RevisionDownloads';
 import { searchPlan, type SearchedRevision } from './searchPlan';
 import type { VersionsSearch } from './versionsSearch';

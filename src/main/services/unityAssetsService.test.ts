@@ -11,7 +11,7 @@ import type { WorkspaceFilesListener } from '../watch/WorkspaceWatchers';
 import { fakeCmClient } from '../cm/testing/fakeCmClient';
 import { RepositoryTrees } from '../unity/RepositoryTrees';
 import { createUnityAssetsService } from './unityAssetsService';
-import { WindowDownloads } from './windowDownloads';
+import { WindowDownloads } from './WindowDownloads';
 
 const BARK_GUID = '6d1e0c9b8a7f4e3d2c1b0a9f8e7d6c5b';
 const MAT_GUID = '0f2b6c1e9a8d4b3c8e7f6a5b4c3d2e1f';
