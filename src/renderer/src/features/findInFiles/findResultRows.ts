@@ -31,6 +31,11 @@ function lineKey(path: string, { side, line }: LineMatch): string {
   return `line\0${path}\0${side}\0${line}`;
 }
 
+/** The row ↓ goes to from the search field: the first line found, else the first file; none without results. */
+export function firstResultKey(rows: readonly FindResultRow[]): string | null {
+  return (rows.find((row) => row.kind === 'line') ?? rows[0])?.key ?? null;
+}
+
 /** The diff's mark for a line only in one version; none for one in both, or when one version was searched. */
 export function lineMarker({ side, only }: LineMatch): LineMarker {
   if (!only) return null;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DiffEntry } from '@shared/domain/diff';
 import type { FileMatches, LineMatch } from '@shared/domain/findInFiles';
-import { findResultRows, focusedLinesOf, lineMarker, lineParts, LEAD_BEFORE_MATCH, resultKeyAction, type FindResultRow } from './findResultRows';
+import { findResultRows, firstResultKey, focusedLinesOf, lineMarker, lineParts, LEAD_BEFORE_MATCH, resultKeyAction, type FindResultRow } from './findResultRows';
 
 const match = (overrides: Partial<LineMatch> = {}): LineMatch => ({ side: 'after', line: 1, text: 'speed', cutBefore: false, cutAfter: false, ranges: [{ start: 0, end: 5 }], ...overrides });
 const PLAYER: DiffEntry = { status: 'changed', path: 'src/Player.cs', itemType: 'file', baseRevisionId: 1, revisionId: 2, repository: 'game@local' };
@@ -86,5 +86,15 @@ describe('lineParts', () => {
 
   it('says where the main process cut the line', () => {
     expect(lineParts({ text: 'speed', ranges: [{ start: 0, end: 5 }], cutBefore: true, cutAfter: true }).map((part) => part.text)).toEqual(['…', 'speed', '…']);
+  });
+});
+
+describe('firstResultKey', () => {
+  it('goes to the first line found, else the first file, else nowhere', () => {
+    const rows = findResultRows(FILES, new Set(), entryOf);
+    expect(firstResultKey(rows)).toBe(rows[1]!.key);
+    const folded = findResultRows(FILES, new Set(['src/Player.cs', 'src/Gone.cs']), entryOf);
+    expect(firstResultKey(folded)).toBe(folded[0]!.key);
+    expect(firstResultKey([])).toBeNull();
   });
 });

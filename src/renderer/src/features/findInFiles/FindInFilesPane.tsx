@@ -5,6 +5,7 @@ import { FindOptionToggles } from '../../components/FindOptionToggles';
 import { ItemPathRow } from '../../components/ItemPathRow';
 import { ListToolbar } from '../../components/ListToolbar';
 import { hotkey } from '../../lib/shortcutRegistry';
+import { singleSelection } from '../../lib/selection';
 import { pluralize } from '../../lib/text';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
@@ -14,7 +15,7 @@ import type { Column } from '../../ui/table/column';
 import { DataTable } from '../../ui/table/DataTable';
 import { diffEntryStatus } from '../diff/diffEntrySources';
 import { findInFilesStatus, searchedShare } from './findInFilesSearch';
-import { lineParts, MARKER_TIPS, type FindResultRow } from './findResultRows';
+import { firstResultKey, lineParts, MARKER_TIPS, type FindResultRow } from './findResultRows';
 import type { FindInFilesPanel } from './useFindInFilesPanel';
 import styles from './FindInFilesPane.module.css';
 
@@ -51,10 +52,21 @@ export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
     panel.setOpen(false);
   };
 
+  const resultsRef = useRef<HTMLDivElement>(null);
+
+  // Enter searches; ↓ goes down into the results, on the first line found, as the palette's field goes into its list.
   const onQueryKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
-    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      panel.find();
+      return;
+    }
+    const first = event.key === 'ArrowDown' ? firstResultKey(panel.rows) : null;
+    if (first === null) return;
     event.preventDefault();
-    panel.find();
+    panel.select(singleSelection(first));
+    resultsRef.current?.querySelector<HTMLElement>('[data-main-focus]')?.focus();
   };
 
   const columns: Column<FindResultRow>[] = [{ id: 'result', header: 'Result', render: (row) => (row.kind === 'file' ? <FileResult row={row} /> : <LineResult row={row} />) }];
@@ -106,7 +118,7 @@ export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
           {panel.search.kind === 'failed' && <div className={styles.failure}>{panel.search.message}</div>}
         </div>
       </ListToolbar>
-      <div className={styles.results}>
+      <div ref={resultsRef} className={styles.results}>
         {searching && <div className={styles.progress} style={{ width: `${searchedShare(panel.search) * 100}%` }} />}
         {panel.search.kind === 'idle' ? (
           <EmptyState icon={<FileSearch size={22} />} title="Search every file" description={`Find text in the ${pluralize(panel.fileCount, 'file')} of this diff. Press Enter to search.`} />
