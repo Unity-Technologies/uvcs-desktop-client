@@ -417,6 +417,28 @@ describe('Find in files in Changes, against cm', () => {
     expect(outcome.progress).toMatchObject({ searched: 8, unread: 0 });
   });
 
+  it("asks cm ls once for a change it can't list (not in the workspace's tree), not at every pause", async () => {
+    const { workspace, fake, service } = await setUpChanges({ listed: cmFails('The item /Assets/Player.cs is not in the workspace tree.') });
+    const changed = [change('Assets/Player.cs', ['changed'])];
+
+    await service.find(workspacePlace(workspace), changesRequest(changed), 'search-1', 'changes');
+    await service.find(workspacePlace(workspace), { ...changesRequest(changed), query: 'spe' }, 'search-2', 'changes');
+
+    expect(fake.commands.filter(({ args }) => args[0] === 'ls')).toHaveLength(1);
+  });
+
+  it('asks cm ls once for searches started together, as pauses close together start them', async () => {
+    const { workspace, fake, service } = await setUpChanges();
+    const changed = [change('Assets/Player.cs', ['changed'])];
+
+    await Promise.all([
+      service.find(workspacePlace(workspace), changesRequest(changed), 'search-1', 'changes'),
+      service.find(workspacePlace(workspace), { ...changesRequest(changed), query: 'spe' }, 'search-2', 'changes'),
+    ]);
+
+    expect(fake.commands.filter(({ args }) => args[0] === 'ls')).toHaveLength(1);
+  });
+
   it('lists the revisions loaded again once the workspace changed (a checkout, an edit, an operation)', async () => {
     const { workspace, fake, copies, service } = await setUpChanges();
     const changed = [change('Assets/Player.cs', ['changed'])];
