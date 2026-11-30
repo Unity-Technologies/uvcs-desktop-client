@@ -77,6 +77,22 @@ export function hasRevisions(change: PendingChange): boolean {
   return isControlled(change) && categoryOf(change) !== 'added';
 }
 
+const DELETABLE_CATEGORIES: ChangeCategory[] = ['added', 'changed', 'moved', 'deleted'];
+
+/** Kinds whose delete can't be checked in: one already deleted, and a merge's replaced item, whose delete was never tried. */
+const UNDELETABLE_KINDS: ChangeKind[] = ['deleted', 'replaced'];
+
+/**
+ * Whether deleting the item (`cm remove`) leaves a delete to check in: an added, edited, moved (in the app or on disk)
+ * or locally deleted item. A move made on disk is deleted at its old path, so it needs one. Not a change a pending
+ * merge brought, whose delete was never tried.
+ */
+export function canBeDeleted(change: PendingChange): boolean {
+  if (change.mergeInfo !== undefined || change.kinds.some((kind) => UNDELETABLE_KINDS.includes(kind))) return false;
+  if (change.kinds.includes('locallyMoved') && change.oldPath === undefined) return false;
+  return DELETABLE_CATEGORIES.includes(categoryOf(change));
+}
+
 /** Changes that are checked in by default. Ignored, cloaked and hidden files are only shown for reference. */
 export function isCheckinCandidate(change: PendingChange): boolean {
   return !['ignored', 'cloaked', 'hidden'].includes(categoryOf(change));

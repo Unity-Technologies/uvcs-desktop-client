@@ -129,3 +129,10 @@ describe('fileMenu: showing the file beside the tree', () => {
     expect(filesDetailsHidden()).toBe(false);
   });
 });
+
+describe('fileMenu: Delete', () => {
+  it('names one item alone, and counts several', () => {
+    expect(entryIn(menuOf([item('src/main.c')]), 'delete')?.label).toBe('Delete…');
+    expect(entryIn(menuOf([item('src/main.c'), item('src/util.c'), item('lib', 'directory')]), 'delete')?.label).toBe('Delete 3 items…');
+  });
+});

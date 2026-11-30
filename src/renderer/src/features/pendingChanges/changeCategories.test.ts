@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChangeKind, PendingChange } from '@shared/domain/pendingChanges';
-import { categoryOf, hasRevisions, isShelvable, matchesBranch, showsNoEdits } from './changeCategories';
+import { canBeDeleted, categoryOf, hasRevisions, isShelvable, matchesBranch, showsNoEdits } from './changeCategories';
 
 const change = (...kinds: ChangeKind[]): PendingChange => ({ path: 'a.txt', kinds, itemType: 'file', size: 1, lastModified: '' });
 
@@ -71,5 +71,31 @@ describe('hasRevisions', () => {
     expect(hasRevisions(change('added'))).toBe(false);
     expect(hasRevisions(change('copied'))).toBe(false);
     expect(hasRevisions(change('private'))).toBe(false);
+  });
+});
+
+describe('canBeDeleted', () => {
+  it('holds for items whose delete a checkin can take: added, edited, deleted from disk, moved', () => {
+    const deletable: ChangeKind[][] = [
+      ['added'], ['copied'], ['checkedOut'], ['checkedOut', 'changed'], ['changed'], ['hiddenChanged', 'changed'], ['locallyDeleted'], ['moved'], ['moved', 'changed'],
+    ];
+    for (const kinds of deletable) expect(canBeDeleted(change(...kinds)), kinds.join()).toBe(true);
+    expect(canBeDeleted({ ...change('moved'), itemType: 'directory' })).toBe(true);
+  });
+
+  it('holds for a move made on disk, deleted at its old path', () => {
+    expect(canBeDeleted({ ...change('locallyMoved'), oldPath: 'b.txt' })).toBe(true);
+    expect(canBeDeleted({ ...change('locallyMoved', 'changed'), oldPath: 'b.txt' })).toBe(true);
+    expect(canBeDeleted(change('locallyMoved'))).toBe(false);
+  });
+
+  it('fails for items already deleted or not under version control', () => {
+    const kept: ChangeKind[][] = [['deleted'], ['moved', 'deleted'], ['private'], ['ignored'], ['cloaked'], ['hiddenChanged']];
+    for (const kinds of kept) expect(canBeDeleted(change(...kinds)), kinds.join()).toBe(false);
+  });
+
+  it('fails for what a pending merge brought, whose delete was never tried', () => {
+    expect(canBeDeleted(change('replaced'))).toBe(false);
+    expect(canBeDeleted({ ...change('changed'), mergeInfo: 'Merge from 2' })).toBe(false);
   });
 });
