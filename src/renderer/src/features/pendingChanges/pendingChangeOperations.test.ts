@@ -148,8 +148,18 @@ describe('deleteChanges', () => {
     await deleteChanges(ws, toDelete([change('src/new.ts', ['added'])], [change('notes.txt', ['private'])]));
 
     expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Delete 2 items?']);
-    expect(fakeApi.methods()).toEqual(['system.moveToTrash', 'pendingChanges.remove']);
+    expect(fakeApi.methods()).toEqual(['pendingChanges.remove', 'system.moveToTrash']);
     expect(fakeApi.argsOf('system.moveToTrash')).toEqual([[['/ws/notes.txt']]]);
+  });
+
+  it('sends nothing to the trash when the delete fails', async () => {
+    fakeApi.answer('pendingChanges.remove', () => {
+      throw new Error('locked');
+    });
+
+    await deleteChanges(ws, toDelete([change('src/new.ts', ['added'])], [change('notes.txt', ['private'])]));
+
+    expect(fakeApi.methods()).toEqual(['pendingChanges.remove']);
   });
 
   it('asks about the rows selected, while it removes their .meta files too', async () => {
@@ -218,9 +228,10 @@ describe('deleteQuestion', () => {
     expect(deleteQuestion([edited]).message).toBe('Your edits are lost. Undo the changes to get it back, as last checked in.');
   });
 
-  it('keeps quiet about edits to a file moved on disk, which go to the trash with it', () => {
+  it('says a file moved on disk goes to the trash, edits and all', () => {
     const renamed: PendingChange = { ...change('src/hero.ts', ['locallyMoved', 'changed']), oldPath: 'src/player.ts' };
-    expect(deleteQuestion([renamed]).message).toBe('Undo the changes to get it back.');
+    expect(deleteQuestion([renamed]).message).toBe(`It goes to the ${TRASH_NAME}, where you can restore it.`);
+    expect(deleteQuestion([renamed, gone]).message).toBe(`hero.ts goes to the ${TRASH_NAME}, where you can restore it. Undo the changes to get the rest back.`);
   });
 
   it('names what never comes back when the selection mixes them', () => {
@@ -236,7 +247,7 @@ describe('deleteQuestion', () => {
     expect(deleteQuestion([draft, change('b.txt', ['private'])]).message).toBe(`They go to the ${TRASH_NAME}, where you can restore them.`);
     expect(deleteQuestion([draft, added]).message).toBe(`notes.txt goes to the ${TRASH_NAME}, where you can restore it. new.ts was never checked in, so it can't be restored.`);
     expect(deleteQuestion([draft, change('b.txt', ['private']), edited]).message).toBe(
-      `2 private items go to the ${TRASH_NAME}, where you can restore them. Edited files lose their edits. Undo the changes to get the rest back, as last checked in.`,
+      `2 items go to the ${TRASH_NAME}, where you can restore them. Edited files lose their edits. Undo the changes to get the rest back, as last checked in.`,
     );
   });
 

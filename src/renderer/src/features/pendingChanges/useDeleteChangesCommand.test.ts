@@ -20,12 +20,12 @@ describe('deleteChangesCommand', () => {
   });
 
   it('deletes the files selected, sending private ones to the trash', async () => {
-    fakeApi.answer('system.moveToTrash', () => undefined);
-    const removed = new Promise<unknown[]>((resolve) => fakeApi.answer('pendingChanges.remove', (...args: unknown[]) => resolve(args)));
+    fakeApi.answer('pendingChanges.remove', () => undefined);
+    const trashed = new Promise<unknown[]>((resolve) => fakeApi.answer('system.moveToTrash', (...args: unknown[]) => resolve(args)));
     const command = deleteChangesCommand('/ws', [change('src/New.cs', ['added']), change('src/Map.cs', ['changed']), change('Draft.cs', ['private'])]);
     expect(command.disabled).toBe(false);
     command.run();
-    expect(await removed).toEqual(['/ws', ['src/New.cs', 'src/Map.cs']]);
-    expect(fakeApi.argsOf('system.moveToTrash')).toEqual([[['/ws/Draft.cs']]]);
+    expect(await trashed).toEqual([['/ws/Draft.cs']]);
+    expect(fakeApi.argsOf('pendingChanges.remove')).toEqual([['/ws', ['src/New.cs', 'src/Map.cs']]]);
   });
 });

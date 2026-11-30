@@ -75,11 +75,11 @@ describe('Delete', () => {
     const menu = pendingChangeMenu('/ws', [renamed], []);
     expect(deleteEntry(menu)?.label).toBe('Delete…');
 
-    fakeApi.answer('system.moveToTrash', () => undefined);
-    const removed = new Promise<unknown[]>((resolve) => fakeApi.answer('pendingChanges.remove', (...args: unknown[]) => resolve(args)));
+    fakeApi.answer('pendingChanges.remove', () => undefined);
+    const trashed = new Promise<unknown[]>((resolve) => fakeApi.answer('system.moveToTrash', (...args: unknown[]) => resolve(args)));
     deleteEntry(menu)!.run();
-    expect(await removed).toEqual(['/ws', ['src/Weapon.cs']]);
-    expect(fakeApi.argsOf('system.moveToTrash')).toEqual([[['/ws/src/Gun.cs']]]);
+    expect(await trashed).toEqual([['/ws/src/Gun.cs']]);
+    expect(fakeApi.argsOf('pendingChanges.remove')).toEqual([['/ws', ['src/Weapon.cs']]]);
   });
 
   it("deletes an added asset's .meta with it, asking about the asset alone", async () => {
@@ -98,11 +98,11 @@ describe('Delete', () => {
     expect(deleteEntry(menu)?.label).toBe('Delete 3 items…');
     expect(deleteEntry(pendingChangeMenu('/ws', [draft], []))?.label).toBe('Delete…');
 
-    fakeApi.answer('system.moveToTrash', () => undefined);
-    const removed = new Promise<unknown[]>((resolve) => fakeApi.answer('pendingChanges.remove', (...args: unknown[]) => resolve(args)));
+    fakeApi.answer('pendingChanges.remove', () => undefined);
+    const trashed = new Promise<unknown[]>((resolve) => fakeApi.answer('system.moveToTrash', (...args: unknown[]) => resolve(args)));
     deleteEntry(menu)!.run();
-    expect(await removed).toEqual(['/ws', ['src/New.cs', 'src/Map.cs']]);
-    expect(fakeApi.argsOf('system.moveToTrash')).toEqual([[['/ws/src/Draft.cs']]]);
+    expect(await trashed).toEqual([['/ws/src/Draft.cs']]);
+    expect(fakeApi.argsOf('pendingChanges.remove')).toEqual([['/ws', ['src/New.cs', 'src/Map.cs']]]);
   });
 });
 
