@@ -16,7 +16,7 @@ export interface FindInFiles {
 /**
  * A search of a diff's files or the pending changes (`findInFiles.find`), run only when asked (each costs the server
  * the versions not read yet), its matches shown as they come (`filesFound`). Leaving them stops it: what it was
- * downloading is kept for its page or Changes (`scope`), for the next search, until they close.
+ * downloading is kept for the page, or the place's views (this visit) (`scope`), for the next search, until they end.
  */
 export function useFindInFiles(place: Place, scope: string): FindInFiles {
   const [search, dispatch] = useReducer(nextFindInFilesSearch, { kind: 'idle' });

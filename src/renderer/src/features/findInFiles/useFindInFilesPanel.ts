@@ -74,7 +74,7 @@ export function useFindInFilesPanel<T>({ place, files: searched, open, setOpen, 
   const [fileTypes, setFileTypes] = useState('');
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [selection, setSelection] = useState<SelectionState>(EMPTY_SELECTION);
-  // What it downloads is kept for the page around, or Changes (`DownloadsScopeContext`).
+  // What it downloads is kept for the page, or the place's views (this visit) (`DownloadsScopeContext`).
   const finder = useFindInFiles(place, useDownloadsScope());
   // The text the results were found with: what the diff marks at a line found, whatever the field says since.
   const searchedText = useRef<FindText | null>(null);

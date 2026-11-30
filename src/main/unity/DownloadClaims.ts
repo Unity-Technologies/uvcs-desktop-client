@@ -27,6 +27,8 @@ export class DownloadClaims {
    * Each window's life as far as downloads go: its page's generation, the scopes it ended in it (a page's is never
    * named again, so they're kept until the generation ends), and whether it closed. What a holder of an ended scope,
    * an older generation or a closed window claims is never kept: work asked before the end and landing after it.
+   * It grows only within a window's life, on purpose: a generation's ended scopes go with it, a closed window keeps
+   * a few fields so its late claims stay refused.
    */
   private readonly windows = new Map<number, { generation: number; ended: Set<string>; closed: boolean }>();
 
