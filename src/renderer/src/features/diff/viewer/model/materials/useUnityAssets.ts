@@ -4,6 +4,7 @@ import { foundFileKey, type UnityAssetsAnswer, type UnityAssetsRequest } from '@
 import { api } from '../../../../../api/client';
 import { IMMUTABLE_QUERY } from '../../../../../app/queryClient';
 import { queryKeys } from '../../../../../api/queryKeys';
+import { useDownloadsScope } from '../../../../../app/navigation/downloadsScopes';
 import { findStaleTime, materialFiles, uniqueFiles, uniqueRequests } from './assetAnswers';
 import { readUnityMaterial, type UnityMaterial } from './unityMaterial';
 
@@ -28,12 +29,13 @@ export function useUnityMaterials(
   answers: (UnityAssetsAnswer | null | undefined)[],
   requests: (UnityAssetsRequest | null)[],
 ): (Map<string, UnityMaterial | null> | undefined)[] {
+  const scope = useDownloadsScope();
   const files = uniqueFiles(materialFiles(answers, requests).flat().flatMap(({ file }) => (file ? [file] : [])), foundFileKey);
   const reads = useQueries({
     queries: files.map((file) => ({
       // Keyed by the version of the file found: a disk file written again is found anew, with its new time.
       queryKey: queryKeys.inWorkspace(workspacePath, 'unityAsset', foundFileKey(file)),
-      queryFn: () => api.unityAssets.read(workspacePath, file),
+      queryFn: () => api.unityAssets.read(workspacePath, file, scope),
       staleTime: Number.POSITIVE_INFINITY,
       meta: IMMUTABLE_QUERY,
     })),

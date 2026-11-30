@@ -7,6 +7,7 @@ import { useShortcut } from '../../lib/useShortcut';
 import { pageTextSelection } from '../diff/viewer/pierreDom';
 import { focusedLinesOf } from '../findInFiles/findResultRows';
 import { useFindInFilesPanel, type FindInFilesPanel } from '../findInFiles/useFindInFilesPanel';
+import { changesDownloadsScope } from '../../app/navigation/downloadsScopes';
 import { changesSearchedFiles } from './changesSearchedFiles';
 import { keepsFound, type FoundLine } from './changesLineFocus';
 
@@ -37,6 +38,7 @@ export function useChangesFindInFiles({ workspacePath, changes, select, shownPat
   const place = useMemo(() => workspacePlace(workspacePath), [workspacePath]);
   const panel = useFindInFilesPanel({
     place,
+    scope: changesDownloadsScope(workspacePath),
     files,
     open,
     setOpen,

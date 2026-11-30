@@ -7,6 +7,7 @@ import { AppErrorBoundary } from './app/errors/AppErrorBoundary';
 import { reportUnexpectedErrors } from './app/errors/reportUnexpectedErrors';
 import { guardUnloading } from './app/navigation/leaveGuard';
 import { reportShownView } from './app/navigation/reportShownView';
+import { releaseDownloadsOfClosedPages } from './app/navigation/releaseDownloadsOfClosedPages';
 import { isSettingUpCm, useCmRuntimeStore } from './app/cmSetup/cmRuntimeStore';
 import { prefetchStartupQueries } from './app/startup/prefetchStartupQueries';
 import { openPageWindowFromAddress } from './app/pageWindow/openPageWindowFromAddress';
@@ -40,6 +41,8 @@ trackPointerReturnFocus();
 // colors, which its store put aside as the imports above read it; the sync remotes; the home projects), handed over
 // once, or at the next start when the settings can't take it now.
 void bringStoredWindowSettings();
+// What a page downloaded (Find in files, a model's textures) goes as it closes.
+releaseDownloadsOfClosedPages();
 // A page window shows one page of its workspace: no view to report, nor a first screen to read ahead.
 if (!openPageWindowFromAddress()) {
   openPlaceFromAddress();
