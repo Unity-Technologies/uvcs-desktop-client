@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TreeItem } from '@shared/domain/explorer';
-import { itemBranch, itemChangeset, itemCreator, itemDate, itemSize, itemStatusWords, itemTypeName } from './fileColumns';
+import { fileTreeColumnsShown, itemBranch, itemChangeset, itemCreator, itemDate, itemSize, itemStatusWords, itemTypeName } from './fileColumns';
 import type { ItemStatus } from './itemStatus';
 
 const file = {
@@ -76,5 +76,14 @@ describe('the revision columns', () => {
   it('name the shelve of a shelve’s revision, which has no changeset or branch', () => {
     const shelved = { ...file, changeset: null, shelveId: 7, branch: '' } as TreeItem;
     expect([itemChangeset(shelved), itemBranch(shelved)]).toEqual(['Shelve 7', null]);
+  });
+});
+
+describe('fileTreeColumnsShown', () => {
+  const columns = [{ id: 'name' }, { id: 'status' }, { id: 'date' }];
+
+  it('shows the Status column in a workspace’s tree, and none in a repository’s', () => {
+    expect(fileTreeColumnsShown(columns, true).map((column) => column.id)).toEqual(['name', 'status', 'date']);
+    expect(fileTreeColumnsShown(columns, false).map((column) => column.id)).toEqual(['name', 'date']);
   });
 });

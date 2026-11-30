@@ -13,7 +13,17 @@ import { cellText } from '../../ui/table/cellText';
 import { dateFilter, nameFilter, sizeFilter, textFilter, userFilter } from '../../ui/table/columnFilterKinds';
 import { UserLabel } from '../../ui/Avatar';
 import { formatSize } from '../../lib/formatDate';
-import { itemBranch, itemChangeset, itemCreator, itemDate, itemSize, itemStatusWords, itemTypeName } from './fileColumns';
+import {
+  fileTreeColumnsShown,
+  itemBranch,
+  itemChangeset,
+  itemCreator,
+  itemDate,
+  itemSize,
+  itemStatusWords,
+  itemTypeName,
+  STATUS_COLUMN_ID,
+} from './fileColumns';
 import { DataTable } from '../../ui/table/DataTable';
 import { TableSkeleton } from '../../ui/table/TableSkeleton';
 import { FILE_TREE_FILTER, fileTreeArrowRows, indentOf, type FileTreeRow } from './fileTreeRows';
@@ -35,7 +45,7 @@ import { iconTypeOf } from './xlinkItem';
  * date, and the tree is narrow beside a diff. Hiding the details shows them all.
  */
 const NAME_COLUMN = { id: 'name', header: 'Name' } as const;
-const STATUS_COLUMN = { id: 'status', header: 'Status', width: 110, secondary: true, hideBelow: 720 } as const;
+const STATUS_COLUMN = { id: STATUS_COLUMN_ID, header: 'Status', width: 110, secondary: true, hideBelow: 720 } as const;
 const DATE_COLUMN = { id: 'date', header: 'Modified', width: 112, secondary: true, hideBelow: 420 } as const;
 const SIZE_COLUMN = { id: 'size', header: 'Size', width: 80, align: 'end', secondary: true, hideBelow: 520 } as const;
 const TYPE_COLUMN = { id: 'type', header: 'Type', width: 120, secondary: true, hideBelow: 620 } as const;
@@ -93,7 +103,7 @@ export function FileTreeTable({
   onGoToFile,
 }: FileTreeTableProps) {
   const status = (row: FileTreeRow): ItemStatus | null => statusOf?.(row.item) ?? null;
-  const columns: Column<FileTreeRow>[] = [
+  const allColumns: Column<FileTreeRow>[] = [
     {
       ...NAME_COLUMN,
       filter: nameFilter((row) => row.item.name),
@@ -108,16 +118,11 @@ export function FileTreeTable({
         />
       ),
     },
-    // A repository's tree has nothing pending: no status to show.
-    ...(statusOf
-      ? [
-          {
-            ...STATUS_COLUMN,
-            filter: { valueOf: (row: FileTreeRow) => itemStatusWords(row.item, status(row)) },
-            render: (row: FileTreeRow) => status(row) && cellText(itemStatusWords(row.item, status(row))),
-          },
-        ]
-      : []),
+    {
+      ...STATUS_COLUMN,
+      filter: { valueOf: (row) => itemStatusWords(row.item, status(row)) },
+      render: (row) => status(row) && cellText(itemStatusWords(row.item, status(row))),
+    },
     {
       ...DATE_COLUMN,
       filter: dateFilter((row) => itemDate(row.item, status(row))),
@@ -157,6 +162,7 @@ export function FileTreeTable({
       },
     },
   ];
+  const columns = fileTreeColumnsShown(allColumns, statusOf !== undefined);
 
   const onRowKeyDown = (event: React.KeyboardEvent, row: FileTreeRow, moveBy: (step: number) => void, shownRows: readonly FileTreeRow[]): void => {
     // ⌘P and ⌘F are the view's, anywhere in it; the tree adds Go to file's plain key (/), which a text field would type.
@@ -187,6 +193,7 @@ export function FileTreeTable({
       revealCount={reveal?.asked}
       rowHeight={28}
       filterTree={FILE_TREE_FILTER}
+      label="Files"
     />
   );
 }

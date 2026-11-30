@@ -1,6 +1,13 @@
 import type { TreeItem } from '@shared/domain/explorer';
 import type { ItemStatus } from './itemStatus';
 
+export const STATUS_COLUMN_ID = 'status';
+
+/** The tree's columns: a repository's tree, where nothing is pending, has no Status column. */
+export function fileTreeColumnsShown<C extends { id: string }>(columns: readonly C[], hasPendingStatus: boolean): C[] {
+  return columns.filter((column) => hasPendingStatus || column.id !== STATUS_COLUMN_ID);
+}
+
 /**
  * What the Files tree's columns show for an item, and filter it by. An item with no pending change is Unchanged: its
  * cell stays empty, so the few that changed stand out, but its filter still offers it.
