@@ -364,6 +364,21 @@ describe('WorkspaceCopies.learnHeld: what the workspace holds at many files, ask
     expect(fake.lines()).toHaveLength(1);
   });
 
+  it("reads from the disk a revision told whose listing was let go since (past its most listed), listing its folder again", async () => {
+    const workspace = await workspaceWith({ 'src/Player.cs': PLAYER, 'ai/Enemy.cs': ENEMY, 'ai/Boss.cs': 'edited' });
+    // `cm ls` of the src folder lists its one file; of the files, all three.
+    const srcFolder = formatOutput(['src/Player.cs', 'txt', 40, hashOf(PLAYER), PLAYER.length, 'rep:game@local']);
+    const fake = fakeCmClient({ ls: ({ args }) => (args[1] === join(workspace, 'src') ? srcFolder : LISTED) });
+    const copies = new WorkspaceCopies({ cm: fake.cm, maxListed: 1 });
+    await copies.learnHeld(workspace, ['src/Player.cs', 'ai/Enemy.cs', 'ai/Boss.cs']);
+
+    expect((await copies.read(workspace, asked('src/Player.cs', 40)))?.toString()).toBe(PLAYER);
+    expect(fake.lines()).toHaveLength(2);
+    // Another revision there is still answered with no command.
+    expect(await copies.read(workspace, asked('ai/Enemy.cs', 30))).toBeNull();
+    expect(fake.lines()).toHaveLength(2);
+  });
+
   it('asks once when two searches ask at once: the second waits for what the first tells', async () => {
     const { workspace, fake, copies } = await setUp();
 

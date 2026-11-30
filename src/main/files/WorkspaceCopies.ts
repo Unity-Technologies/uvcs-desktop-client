@@ -66,10 +66,12 @@ export class WorkspaceCopies {
   private readonly listed = new Map<string, RevisionFile>();
   /**
    * The paths the workspace told which revision it holds at, by folder (`folderKey`), the latest told last: its own
-   * listings (the Files view's, a history's `cm ls` of its file, a folder's). A path known here answers any other
-   * revision with no command. By folder, so a change forgets one folder's at once.
+   * listings (the Files view's, a history's `cm ls` of its file, a folder's, a search's `learnHeld`), each with the
+   * revision told (`revisionKeyOf`), or null for none (a checkout). A path known here answers any other revision with no
+   * command; the revision told, its listing let go meanwhile (past `maxListed`), is listed again. By folder, so a change
+   * forgets one folder's at once.
    */
-  private readonly held = new Map<string, Set<string>>();
+  private readonly held = new Map<string, Map<string, string | null>>();
   /** The workspace folders listed (or being listed), by workspace and folder, until the workspace changes. */
   private readonly listedFolders = new Map<string, Promise<void>>();
   /** How many times each workspace was seen to change (`generationOf`). */
@@ -124,7 +126,11 @@ export class WorkspaceCopies {
   rememberHeld(workspacePath: string, files: Iterable<RevisionFile>, listedAt = this.generationOf(workspacePath)): void {
     const valid = [...this.kept(files)];
     this.keepListed(workspacePath, valid);
-    this.markTold(workspacePath, valid.map((file) => file.path), listedAt);
+    this.markTold(
+      workspacePath,
+      valid.map((file) => [file.path, revisionKeyOf(file.revision)]),
+      listedAt,
+    );
   }
 
   /**
@@ -185,15 +191,16 @@ export class WorkspaceCopies {
     if (asked.length === 0) return;
     const listedAt = this.generationOf(workspacePath);
     const pathOf = new Map(asked.map((path) => [toAbsolutePath(workspacePath, path), path]));
-    const told: string[] = [];
+    const told: [string, string | null][] = [];
     for (const { args, files: absoluteFiles } of workspaceFilesListingArgs([...pathOf.keys()])) {
       const files = await this.cm.queryRecords(args, readWorkspaceListedItem, { cwd: workspacePath }).catch(() => null);
       if (!files) continue;
-      this.rememberHeld(workspacePath, files, listedAt);
-      told.push(...absoluteFiles.map((file) => pathOf.get(file)!));
+      this.keepListed(workspacePath, this.kept(files));
+      const revisions = new Map([...validFiles(files)].map((file) => [file.path, revisionKeyOf(file.revision)]));
+      // Listed with no revision (a checkout): the workspace told it holds none there.
+      told.push(...absoluteFiles.map((file): [string, string | null] => [pathOf.get(file)!, revisions.get(pathOf.get(file)!) ?? null]));
     }
-    // Listed with no revision (a checkout): the workspace told it holds none of those asked there. Told last to first,
-    // so the folders read first stay told the longest, past `maxToldFolders`.
+    // Told last to first, so the folders read first stay told the longest, past `maxToldFolders`.
     this.markTold(workspacePath, told.reverse(), listedAt);
   }
 
@@ -204,12 +211,12 @@ export class WorkspaceCopies {
     return this.held.get(folder)?.has(path) === true || this.listedFolders.has(folder);
   }
 
-  /** Marks the paths as told what the workspace holds there, when the listing that told is still current. */
-  private markTold(workspacePath: string, paths: readonly string[], listedAt: number): void {
+  /** Marks the paths as told the revision the workspace holds there, when the listing that told is still current. */
+  private markTold(workspacePath: string, told: readonly (readonly [string, string | null])[], listedAt: number): void {
     if (listedAt !== this.generationOf(workspacePath)) return;
-    for (const path of paths) {
+    for (const [path, revision] of told) {
       const folder = folderKey(workspacePath, folderOf(path));
-      keepLatest(this.held, folder, (this.held.get(folder) ?? new Set<string>()).add(path), this.maxToldFolders);
+      keepLatest(this.held, folder, (this.held.get(folder) ?? new Map<string, string | null>()).set(path, revision), this.maxToldFolders);
     }
   }
 
@@ -243,8 +250,10 @@ export class WorkspaceCopies {
     if (path === null) return null;
     const key = heldKey(workspacePath, path, file.revision);
     const known = this.listed.get(key) ?? null;
-    // The workspace told what it holds there: this revision (`known`), or another.
-    if (known || this.held.get(folderKey(workspacePath, folderOf(path)))?.has(path) || !this.cm) return known;
+    const told = this.held.get(folderKey(workspacePath, folderOf(path)))?.get(path);
+    // The workspace told what it holds there: this revision (`known`), or another, or none. The revision told whose
+    // listing was let go is listed again.
+    if (known || (told !== undefined && told !== revisionKeyOf(file.revision)) || !this.cm) return known;
     const onDisk = await stat(workspaceFileOf(workspacePath, path)).then((stats) => stats.isFile(), () => false);
     if (!onDisk) return null;
     await this.listFolder(workspacePath, folderOf(path));
@@ -379,6 +388,11 @@ function folderKey(workspacePath: string, folder: string): string {
  */
 function heldKey(workspacePath: string, path: string, revision: RevisionRef): string {
   return `${workspacePath}\0${path}\0${revision.revisionId}\0${revision.repository}`;
+}
+
+/** A revision as `held` keeps the one told: its id in its repository, by its whole spec (`heldKey`). */
+function revisionKeyOf({ revisionId, repository }: RevisionRef): string {
+  return `${revisionId}\0${repository}`;
 }
 
 function diskKey(path: string, size: number, modified: number): string {
