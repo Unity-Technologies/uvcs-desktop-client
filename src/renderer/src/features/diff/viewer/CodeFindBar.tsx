@@ -3,7 +3,8 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { hotkey } from '../../../lib/shortcutRegistry';
 import { IconButton } from '../../../ui/IconButton';
 import { Tooltip } from '../../../ui/Tooltip';
-import { findBarKeyAction, type FindBarField, type FindOptions } from './codeFind';
+import type { FindOptions } from '@shared/textSearch';
+import { findBarKeyAction, type FindBarField } from './codeFind';
 import type { CodeFindBarModel } from './useCodeFind';
 import styles from './CodeFindBar.module.css';
 
