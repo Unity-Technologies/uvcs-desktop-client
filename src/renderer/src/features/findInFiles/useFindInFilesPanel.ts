@@ -86,7 +86,7 @@ export function useFindInFilesPanel({ place, entries, open, setOpen, show }: Fin
     searched.current = text;
     setFolded(new Set());
     setSelection(EMPTY_SELECTION);
-    finder.find({ ...text, fileTypes, entries: [...entries] });
+    finder.find({ ...text, fileTypes, files: { kind: 'diff', entries: [...entries] } });
   };
 
   const select = (next: SelectionState): void => {

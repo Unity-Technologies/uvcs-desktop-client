@@ -7,10 +7,10 @@ import type { FileMatches, FindInFilesOutcome, FindInFilesProgress, FindInFilesR
 import { MAX_FOUND_LINES } from '@shared/domain/findInFiles';
 import type { Place } from '@shared/domain/place';
 import { looksBinary, MAX_TEXT_BYTES } from '../files/fileContent';
-import type { WorkspaceCopies } from '../files/WorkspaceCopies';
-import type { RevisionDownloads } from '../unity/RevisionDownloads';
+import { diffSearch, type DiffSearchReaders } from './diffSearch';
 import { lineMatches, type ReadVersion } from './lineMatches';
-import { fileTypesOf, searchPlan, type SearchedRevision } from './searchPlan';
+import { fileTypesOf, type SearchedVersion } from './searchPlan';
+import type { VersionBytes, VersionsSearch } from './versionsSearch';
 
 /**
  * The versions read as one batch: as many as one `cm cat` downloads (`RevisionDownloads`' `MAX_BATCH_BYTES` of
@@ -19,10 +19,7 @@ import { fileTypesOf, searchPlan, type SearchedRevision } from './searchPlan';
  */
 export const READS_PER_BATCH = 64;
 
-export interface FindInFilesReaders {
-  downloads: Pick<RevisionDownloads, 'read'>;
-  copies: Pick<WorkspaceCopies, 'learnHeld'>;
-}
+export type FindInFilesReaders = DiffSearchReaders;
 
 export interface FindInFilesRun {
   /** Stops it: the person stopped it, started another, or closed the window. What's downloading still lands in the session's downloads. */
@@ -34,37 +31,47 @@ export interface FindInFilesRun {
 }
 
 /**
- * Searches the versions of `request.entries` the request asks for (`searchPlan`), batch after batch. A version that
- * can't be read (purged, gone, a failed download) or that isn't text (binary, past `MAX_TEXT_BYTES`) counts as
- * unread and the search goes on. Resolves with how it ended; never rejects for a file.
+ * Searches the files the request names (`request.files`): a diff's (`diffSearch`). Resolves with how it ended; never
+ * rejects for a file.
  */
 export async function findInFiles(place: Place, request: FindInFilesRequest, readers: FindInFilesReaders, run: FindInFilesRun): Promise<FindInFilesOutcome> {
-  const plan = request.query === '' ? [] : searchPlan(request.entries, fileTypesOf(request.fileTypes));
+  const fileTypes = fileTypesOf(request.fileTypes);
+  if (request.files.kind === 'pendingChanges') return searchVersions({ plan: [], prepare: async () => undefined, readBatch: () => [] }, request, run);
+  return searchVersions(diffSearch(place, request.files.entries, fileTypes, readers), request, run);
+}
+
+/**
+ * Searches the search's versions batch after batch, once what they need is asked (`prepare`). A version that can't be
+ * read (purged, gone, a failed download) or that isn't text (binary, past `MAX_TEXT_BYTES`) counts as unread and the
+ * search goes on, but for one only reading tells (`textUnknown`), which is passed over.
+ */
+async function searchVersions<V extends SearchedVersion>(search: VersionsSearch<V>, request: FindInFilesRequest, run: FindInFilesRun): Promise<FindInFilesOutcome> {
+  const plan = request.query === '' ? [] : search.plan;
   const progress: FindInFilesProgress = { total: plan.length, searched: 0, unread: 0, lines: 0 };
   const maxLines = run.maxLines ?? MAX_FOUND_LINES;
   const ended = (stopped: boolean, capped = false): FindInFilesOutcome => ({ progress: { ...progress }, stopped, capped });
   if (plan.length === 0) return ended(false);
 
-  if (place.kind === 'workspace') await readers.copies.learnHeld(place.workspacePath, plan.map((read) => read.diskPath));
+  await search.prepare();
   // Stopped while the workspace was asked: no batch is downloaded for it.
   if (run.signal.aborted) return ended(true);
   const batches = batchesOf(plan);
-  let next: Promise<Buffer | null>[] | null = askBatch(place, batches[0]!.flat(), readers);
+  let next: Promise<VersionBytes>[] | null = search.readBatch(batches[0]!.flat());
   for (let i = 0; i < batches.length; i++) {
     if (run.signal.aborted) return ended(true);
-    const reads: Promise<Buffer | null>[] = next!;
-    next = i + 1 < batches.length ? askBatch(place, batches[i + 1]!.flat(), readers) : null;
+    const reads: Promise<VersionBytes>[] = next!;
+    next = i + 1 < batches.length ? search.readBatch(batches[i + 1]!.flat()) : null;
     const found: FileMatches[] = [];
-    let read = 0;
+    let asked = 0;
     for (const file of batches[i]!) {
       const versions: ReadVersion[] = [];
-      for (const revision of file) {
-        const bytes = await untilAborted(reads[read++]!, run.signal);
+      for (const version of file) {
+        const bytes = await untilAborted(reads[asked++]!, run.signal);
         if (run.signal.aborted) return ended(true);
         progress.searched++;
-        const text = bytes === null ? null : textOf(bytes);
-        if (text === null) progress.unread++;
-        else versions.push({ side: revision.side, text, ...(revision.onlyVersion && { onlyVersion: true as const }), ...(revision.bothSides && { bothSides: true as const }) });
+        const read = textOf(bytes ?? 'unreadable');
+        if (read.kind === 'text') versions.push({ side: version.side, text: read.text, ...(version.onlyVersion && { onlyVersion: true as const }), ...(version.bothSides && { bothSides: true as const }) });
+        else if (read.kind === 'unreadable' || !version.textUnknown) progress.unread++;
       }
       const matched = lineMatches(versions, request.query, request.options, maxLines - progress.lines);
       if (matched.lines.length > 0) found.push({ path: file[0]!.path, lines: matched.lines, bothVersions: versions.length === 2 || file[0]!.bothSides === true });
@@ -84,9 +91,9 @@ export async function findInFiles(place: Place, request: FindInFilesRequest, rea
  * The plan in batches of about `READS_PER_BATCH` versions, a file's versions always in the same batch, grouped: its
  * matches are told once both are read (`lineMatches`).
  */
-function batchesOf(plan: readonly SearchedRevision[]): SearchedRevision[][][] {
-  const batches: SearchedRevision[][][] = [];
-  let batch: SearchedRevision[][] = [];
+function batchesOf<V extends SearchedVersion>(plan: readonly V[]): V[][][] {
+  const batches: V[][][] = [];
+  let batch: V[][] = [];
   let reads = 0;
   for (const revision of plan) {
     const last = batch.at(-1);
@@ -107,18 +114,11 @@ function batchesOf(plan: readonly SearchedRevision[]): SearchedRevision[][][] {
   return batches;
 }
 
-/**
- * Asks for every version of the batch at once, so `RevisionDownloads` downloads those the disk hasn't in one `cm cat`.
- * A version that can't be read is null.
- */
-function askBatch(place: Place, batch: readonly SearchedRevision[], { downloads }: FindInFilesReaders): Promise<Buffer | null>[] {
-  return batch.map((read) => downloads.read(place, { path: read.diskPath, revision: read.revision, hash: null, size: -1 }).catch(() => null));
-}
-
-/** The bytes as text, as the diff reads them (`toFileContent`); null for a binary or one too large to diff. */
-function textOf(bytes: Buffer): string | null {
-  if (bytes.length > MAX_TEXT_BYTES || looksBinary(bytes)) return null;
-  return bytes.toString('utf8');
+/** The bytes as text, as the diff reads them (`toFileContent`); `notText` for a binary or one too large to diff. */
+function textOf(bytes: VersionBytes): { kind: 'text'; text: string } | { kind: 'unreadable' | 'notText' } {
+  if (typeof bytes === 'string') return { kind: bytes };
+  if (bytes.length > MAX_TEXT_BYTES || looksBinary(bytes)) return { kind: 'notText' };
+  return { kind: 'text', text: bytes.toString('utf8') };
 }
 
 /** The promise's value, or null as soon as the signal aborts. */

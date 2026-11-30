@@ -5,22 +5,31 @@ import type { DiffEntry } from '@shared/domain/diff';
 import type { MatchSide } from '@shared/domain/findInFiles';
 import type { RevisionRef } from '@shared/domain/revision';
 
-/** One revision a search reads, and where its matches are told. */
-export interface SearchedRevision {
-  /** The file's path in the diff, which its matches are told under. */
+/** One version of a file a search reads, and where its matches are told: of a diff, or of the pending changes. */
+export interface SearchedVersion {
+  /** The file's path in its list, which its matches are told under. */
   path: string;
-  /** Where the workspace's disk may hold this revision: the path the file had on that side (a moved file's old one before). */
-  diskPath: string;
-  revision: RevisionRef;
-  /** The side its matches are told on: a revision on both sides (a move alone) is told as the one after. */
+  /** The side its matches are told on: a version that is both sides (a move alone) is told as the one after. */
   side: MatchSide;
   /**
    * The file is only in this version: added (after) or deleted (before), so every line of it is, as the diff paints
    * the whole file green or red.
    */
   onlyVersion?: true;
-  /** Its two sides are this one revision (a move alone, a change of its permissions alone): every line is in both. */
+  /** Its two sides are this one version (a move alone, a change of its permissions alone): every line is in both. */
   bothSides?: true;
+  /**
+   * Whether it holds text is known only once read (a workspace's file): one that turns out binary or too large to
+   * diff is passed over, as the diff shows it, never counted as unread.
+   */
+  textUnknown?: true;
+}
+
+/** One revision of a diff's file a search reads. */
+export interface SearchedRevision extends SearchedVersion {
+  /** Where the workspace's disk may hold this revision: the path the file had on that side (a moved file's old one before). */
+  diskPath: string;
+  revision: RevisionRef;
 }
 
 /**
@@ -62,7 +71,7 @@ export function fileTypesOf(typed: string): string[] {
 }
 
 /** Whether the file's name ends with one of the types, in any case; any file when there are none. */
-function hasFileType(path: string, fileTypes: readonly string[]): boolean {
+export function hasFileType(path: string, fileTypes: readonly string[]): boolean {
   if (fileTypes.length === 0) return true;
   const name = path.toLowerCase();
   return fileTypes.some((type) => name.endsWith(type));
