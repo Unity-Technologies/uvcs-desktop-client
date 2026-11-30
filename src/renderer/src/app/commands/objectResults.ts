@@ -60,7 +60,7 @@ export interface ResultContext {
   changelists: Changelist[];
   changeAt: (path: string) => PendingChange | undefined;
   /** The place's tracker, which reads the issue a branch is for (`BranchMenuContext.issues`). */
-  issues?: IssueReferenceReader;
+  issues: IssueReferenceReader | undefined;
 }
 
 /** A workspace's file or pending change, from the lists only a workspace has (`paletteGroups`). */

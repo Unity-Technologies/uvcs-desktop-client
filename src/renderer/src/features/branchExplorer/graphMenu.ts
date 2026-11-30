@@ -32,7 +32,7 @@ interface GraphMenuContext extends MenuPlace {
   /** The branches moved in the repository shown: a branch's Position submenu moves it. */
   positions: BranchPositions | null;
   /** The place's tracker, which reads the issue a branch is for (`BranchMenuContext.issues`). */
-  issues?: IssueReferenceReader;
+  issues: IssueReferenceReader | undefined;
 }
 
 /**

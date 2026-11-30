@@ -55,7 +55,7 @@ export function branchCopyTexts(place: Place, branch: Pick<BranchInfo, 'name' | 
 export interface BranchMenuContext extends MenuPlace {
   currentBranch: string | undefined;
   /** The place's tracker (`useIssueReferences`), which reads the issue a branch's name says it's for; none without one. */
-  issues?: IssueReferenceReader;
+  issues: IssueReferenceReader | undefined;
 }
 
 /**

@@ -25,7 +25,7 @@ const LOADING: MenuEntry[] = [{ id: 'loading', label: 'Loading…', disabled: tr
  * The top bar's menu of what the workspace is on: that object's own menu, the one its list and the Branch Explorer
  * show. A shelve there is treated as someone else's: the pill doesn't know whose it is, and deleting stays in the lists.
  */
-export function workingObjectMenu(workspace: WorkspaceInfo, object: WorkingObject | undefined, issues?: IssueReferenceReader): MenuEntry[] {
+export function workingObjectMenu(workspace: WorkspaceInfo, object: WorkingObject | undefined, issues: IssueReferenceReader | undefined): MenuEntry[] {
   const currentBranch = branchWorkedOn(workspace.selector);
   const place = workspacePlace(workspace.path);
   const workspaceKind = workspace.kind;

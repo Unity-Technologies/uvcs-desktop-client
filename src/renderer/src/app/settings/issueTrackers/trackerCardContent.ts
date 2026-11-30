@@ -60,7 +60,7 @@ export type BranchNamesLine =
   | { kind: 'suggestion'; words: string; rule: BranchNameRule; useLabel: string };
 
 /** The row of `project` holding the rule; or, with none kept, every row offers the habit seen, as its numbers may be any project's. */
-function branchNamesLine(kind: IssueTrackerKind, projects: readonly string[], project: string, rule: BranchNameRule | undefined, naming: BranchNaming | null): BranchNamesLine | undefined {
+function branchNamesLine(kind: IssueTrackerKind, project: string, rule: BranchNameRule | undefined, naming: BranchNaming | null): BranchNamesLine | undefined {
   if (rule) return rule.project === project ? { kind: 'rule', words: `Branches ${rule.prefix}1234 → ${issueKeyIn(kind, project, '1234')}`, removeLabel: `Stop reading ${rule.prefix}1234 as ${issueKeyIn(kind, project, '1234')}` } : undefined;
   if (!naming) return undefined;
   const key = issueKeyIn(kind, project, naming.number);
@@ -76,7 +76,7 @@ export function projectRows(
   return projects.map((project) => {
     const access = read.get(project);
     const counts = access && countWords(access);
-    const branchNames = branchNamesLine(branches.kind, projects, project, branches.rule, branches.naming);
+    const branchNames = branchNamesLine(branches.kind, project, branches.rule, branches.naming);
     return {
       project,
       label: project,
