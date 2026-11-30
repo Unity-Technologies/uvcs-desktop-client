@@ -235,7 +235,9 @@
 .number[data-side='after'],
 .number[data-last] {
   margin-right: var(--space-2);
-  border-right: 1px solid var(--border-subtle);
+  /* The diff's gap between its numbers and its code (Pierre's `--diffs-gap-style`): the code's background, seen only
+     across a red or green line. */
+  border-right: 2px solid var(--bg-surface);
 }
 
 .lineRow[data-marker='removed'] .number {
