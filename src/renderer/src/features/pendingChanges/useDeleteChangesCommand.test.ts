@@ -16,14 +16,16 @@ describe('deleteChangesCommand', () => {
 
   it('is disabled, so the key does nothing, with nothing to delete selected', () => {
     expect(deleteChangesCommand('/ws', []).disabled).toBe(true);
-    expect(deleteChangesCommand('/ws', [change('src/Map.cs', ['locallyMoved']), change('Draft.cs', ['private'])]).disabled).toBe(true);
+    expect(deleteChangesCommand('/ws', [change('src/Map.cs', ['locallyMoved']), change('src/Old.cs', ['deleted'])]).disabled).toBe(true);
   });
 
-  it('deletes the files selected that a checkin can delete, leaving private ones', async () => {
+  it('deletes the files selected, sending private ones to the trash', async () => {
+    fakeApi.answer('system.moveToTrash', () => undefined);
     const removed = new Promise<unknown[]>((resolve) => fakeApi.answer('pendingChanges.remove', (...args: unknown[]) => resolve(args)));
     const command = deleteChangesCommand('/ws', [change('src/New.cs', ['added']), change('src/Map.cs', ['changed']), change('Draft.cs', ['private'])]);
     expect(command.disabled).toBe(false);
     command.run();
     expect(await removed).toEqual(['/ws', ['src/New.cs', 'src/Map.cs']]);
+    expect(fakeApi.argsOf('system.moveToTrash')).toEqual([[['/ws/Draft.cs']]]);
   });
 });

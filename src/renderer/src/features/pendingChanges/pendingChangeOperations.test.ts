@@ -19,6 +19,7 @@ import { answerConfirms, askedDialogs } from '../../testing/fakeDialogs';
 import { pressToastAction, shownToasts, watchRefreshes, whereTheWindowIs } from '../../testing/operationOutcome';
 import { absolutePath, addToSourceControl, changesToDelete, checkout, deleteChanges, deleteQuestion, deletePrivateFiles, undoChanges, undoChangesLabel } from './pendingChangeOperations';
 import { BACKUP_SHELVE_COMMENT } from './undoPlan';
+import { TRASH_NAME } from '../../lib/platform';
 
 const ws = '/ws';
 const change = (path: string, kinds: PendingChange['kinds'], itemType: PendingChange['itemType'] = 'file'): PendingChange => ({ path, kinds, itemType, size: 1, lastModified: '' });
@@ -124,21 +125,34 @@ describe('deletePrivateFiles', () => {
 });
 
 describe('deleteChanges', () => {
+  const toDelete = (removed: PendingChange[], trashed: PendingChange[] = [], rows = [...removed, ...trashed]) => ({ removed, trashed, rows });
+
   it('removes the items from version control once confirmed, and refreshes the workspace', async () => {
     fakeApi.answer('pendingChanges.remove', () => undefined);
     const refreshed = watchRefreshes(ws);
 
-    await deleteChanges(ws, [change('src/new.ts', ['added']), change('assets', ['added'], 'directory')]);
+    await deleteChanges(ws, toDelete([change('src/new.ts', ['added']), change('assets', ['added'], 'directory')]));
 
     expect(fakeApi.argsOf('pendingChanges.remove')).toEqual([[ws, ['src/new.ts', 'assets']]]);
     expect(refreshed()).toEqual(['explorer', 'info', 'locks', 'pendingChanges', 'review']);
+  });
+
+  it('moves private items to the trash by their full paths, after one question for the whole selection', async () => {
+    fakeApi.answer('system.moveToTrash', () => undefined);
+    fakeApi.answer('pendingChanges.remove', () => undefined);
+
+    await deleteChanges(ws, toDelete([change('src/new.ts', ['added'])], [change('notes.txt', ['private'])]));
+
+    expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Delete 2 items?']);
+    expect(fakeApi.methods()).toEqual(['system.moveToTrash', 'pendingChanges.remove']);
+    expect(fakeApi.argsOf('system.moveToTrash')).toEqual([[['/ws/notes.txt']]]);
   });
 
   it('asks about the rows selected, while it removes their .meta files too', async () => {
     fakeApi.answer('pendingChanges.remove', () => undefined);
     const asset = change('Assets/New.png', ['added']);
 
-    await deleteChanges(ws, [asset, change('Assets/New.png.meta', ['added'])], [asset]);
+    await deleteChanges(ws, toDelete([asset, change('Assets/New.png.meta', ['added'])], [], [asset]));
 
     expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Delete New.png?']);
     expect(fakeApi.argsOf('pendingChanges.remove')).toEqual([[ws, ['Assets/New.png', 'Assets/New.png.meta']]]);
@@ -147,7 +161,7 @@ describe('deleteChanges', () => {
   it('deletes nothing unless confirmed', async () => {
     answerConfirms(false);
 
-    await deleteChanges(ws, [change('src/new.ts', ['added'])]);
+    await deleteChanges(ws, toDelete([change('src/new.ts', ['added'])], [change('notes.txt', ['private'])]));
 
     expect(fakeApi.methods()).toEqual([]);
   });
@@ -156,16 +170,18 @@ describe('deleteChanges', () => {
 describe('changesToDelete', () => {
   const asset = change('Assets/New.png', ['added']);
   const meta = change('Assets/New.png.meta', ['added']);
-  const metaOf = (item: PendingChange) => (item === asset ? meta : undefined);
+  const draft = change('Assets/Draft.png', ['private']);
+  const draftMeta = change('Assets/Draft.png.meta', ['private']);
+  const metaOf = (item: PendingChange) => (item === asset ? meta : item === draft ? draftMeta : undefined);
 
-  it('takes the changes a checkin can delete, with their .meta, and counts only the rows selected', () => {
+  it('takes what a checkin can delete and the private items, with their .meta, and counts only the rows selected', () => {
     const edited = change('src/a.ts', ['checkedOut', 'changed']);
-    const picked = changesToDelete([asset, edited, change('notes.txt', ['private']), change('src/b.ts', ['locallyMoved'])], metaOf);
-    expect(picked).toEqual({ changes: [asset, meta, edited], rows: [asset, edited] });
+    const picked = changesToDelete([asset, edited, draft, change('src/b.ts', ['locallyMoved'])], metaOf);
+    expect(picked).toEqual({ removed: [asset, meta, edited], trashed: [draft, draftMeta], rows: [asset, edited, draft] });
   });
 
   it('takes nothing from a selection with nothing to delete', () => {
-    expect(changesToDelete([change('src/a.ts', ['deleted']), change('notes.txt', ['private'])])).toEqual({ changes: [], rows: [] });
+    expect(changesToDelete([change('src/a.ts', ['deleted']), change('src/b.ts', ['locallyMoved'])])).toEqual({ removed: [], trashed: [], rows: [] });
   });
 });
 
@@ -192,6 +208,16 @@ describe('deleteQuestion', () => {
     expect(deleteQuestion([added, gone]).message).toBe("new.ts was never checked in, so it can't be restored. Undo the changes to get the rest back.");
     expect(deleteQuestion([added, change('b.ts', ['added']), edited]).message).toBe(
       "2 items were never checked in, so they can't be restored. Edited files lose their edits. Undo the changes to get the rest back, as last checked in.",
+    );
+  });
+
+  it('says private items can be restored from the trash', () => {
+    const draft = change('notes.txt', ['private']);
+    expect(deleteQuestion([draft])).toEqual({ title: 'Delete notes.txt?', message: `It goes to the ${TRASH_NAME}, where you can restore it.` });
+    expect(deleteQuestion([draft, change('b.txt', ['private'])]).message).toBe(`They go to the ${TRASH_NAME}, where you can restore them.`);
+    expect(deleteQuestion([draft, added]).message).toBe(`notes.txt goes to the ${TRASH_NAME}, where you can restore it. new.ts was never checked in, so it can't be restored.`);
+    expect(deleteQuestion([draft, change('b.txt', ['private']), edited]).message).toBe(
+      `2 private items go to the ${TRASH_NAME}, where you can restore them. Edited files lose their edits. Undo the changes to get the rest back, as last checked in.`,
     );
   });
 

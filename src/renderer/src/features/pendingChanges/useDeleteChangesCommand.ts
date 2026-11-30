@@ -16,7 +16,7 @@ export function deleteChangesCommand(workspacePath: string, selected: PendingCha
     icon: Trash2,
     shortcut: hotkey('deleteFile'),
     disabled: deletable.rows.length === 0,
-    run: () => deletable.rows.length > 0 && void deleteChanges(workspacePath, deletable.changes, deletable.rows),
+    run: () => deletable.rows.length > 0 && void deleteChanges(workspacePath, deletable),
   };
 }
 

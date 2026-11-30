@@ -54,7 +54,6 @@ describe('Delete', () => {
   const added = change('src/New.cs', ['added']);
   const otherAdded = change('src/Other.cs', ['added']);
   const edited = change('src/Map.cs', ['checkedOut', 'changed']);
-  const ids = (menu: MenuEntry[]) => menu.flatMap((entry) => (entry === SEPARATOR ? [] : [entry.id]));
   const deleteEntry = (menu: MenuEntry[]) =>
     menu.find((entry): entry is Action => entry !== SEPARATOR && 'run' in entry && entry.id === 'delete');
 
@@ -67,10 +66,9 @@ describe('Delete', () => {
     expect(deleteEntry(pendingChangeMenu('/ws', [added, otherAdded, edited], []))?.label).toBe('Delete 3 items…');
   });
 
-  it('is not offered on items already deleted, moved only on disk, or private', () => {
+  it('is not offered on items already deleted or moved only on disk', () => {
     expect(deleteEntry(pendingChangeMenu('/ws', [change('src/Old.cs', ['deleted'])], []))).toBeUndefined();
     expect(deleteEntry(pendingChangeMenu('/ws', [change('src/Gun.cs', ['locallyMoved'])], []))).toBeUndefined();
-    expect(deleteEntry(pendingChangeMenu('/ws', [change('src/Draft.cs', ['private'])], []))).toBeUndefined();
   });
 
   it("deletes an added asset's .meta with it, asking about the asset alone", async () => {
@@ -83,14 +81,17 @@ describe('Delete', () => {
     expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Delete New.cs?']);
   });
 
-  it('leaves the private items of a mixed selection to Move to Trash', async () => {
+  it('is the one entry that deletes private items too, sending them to the trash', async () => {
     const draft = change('src/Draft.cs', ['private']);
     const menu = pendingChangeMenu('/ws', [added, edited, draft], []);
-    expect(ids(menu)).toEqual(expect.arrayContaining(['undo', 'trash', 'delete']));
+    expect(deleteEntry(menu)?.label).toBe('Delete 3 items…');
+    expect(deleteEntry(pendingChangeMenu('/ws', [draft], []))?.label).toBe('Delete…');
 
+    fakeApi.answer('system.moveToTrash', () => undefined);
     const removed = new Promise<unknown[]>((resolve) => fakeApi.answer('pendingChanges.remove', (...args: unknown[]) => resolve(args)));
     deleteEntry(menu)!.run();
     expect(await removed).toEqual(['/ws', ['src/New.cs', 'src/Map.cs']]);
+    expect(fakeApi.argsOf('system.moveToTrash')).toEqual([[['/ws/src/Draft.cs']]]);
   });
 });
 

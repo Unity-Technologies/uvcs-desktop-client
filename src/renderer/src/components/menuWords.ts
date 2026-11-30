@@ -312,7 +312,6 @@ export const MENU_WORDS = {
 
   // What undoes or deletes it.
   undo: word('danger', Undo2, undefined, true),
-  trash: word('danger', Trash2, undefined, true),
   remove: word('danger', X, undefined, true),
   delete: word('danger', Trash2, 'Delete…', true),
 } satisfies Record<string, MenuWord>;

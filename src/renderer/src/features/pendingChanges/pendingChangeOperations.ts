@@ -10,7 +10,7 @@ import { withMetas } from '../../lib/unityMetaPairs';
 import { fileNameOf, formatCount, pluralize } from '../../lib/text';
 import { confirm } from '../../ui/dialog/confirm';
 import { toast } from '../../ui/toast/toastStore';
-import { canBeDeleted, existsOnDisk, hasContentChanges, hasRevisions, isControlled, isShelvable } from './changeCategories';
+import { canBeDeleted, categoryOf, existsOnDisk, hasContentChanges, hasRevisions, isControlled, isShelvable } from './changeCategories';
 import type { MatchSide } from './moveMatches';
 import { matchedMessage } from './moveMatchWords';
 import { pickMoveMatch } from './MoveMatchDialog';
@@ -91,14 +91,26 @@ export async function deletePrivateFiles(workspacePath: string, changes: Pick<Pe
   );
 }
 
-/**
- * What deleting the selected changes acts on: the ones a checkin can delete, with their Unity `.meta` (`changes`), and
- * the rows the user selected among them (`rows`), which a joined `.meta` isn't.
- */
-export function changesToDelete(selected: PendingChange[], metaOf: (change: PendingChange) => PendingChange | undefined = () => undefined) {
+/** What deleting the selected changes acts on: the items `cm remove` deletes, the private ones the trash takes, and the rows selected. */
+export interface ChangesToDelete {
+  removed: PendingChange[];
+  trashed: PendingChange[];
+  /** The rows the user selected among them, which a joined Unity `.meta` isn't. */
+  rows: PendingChange[];
+}
+
+/** Takes the selected changes a checkin can delete and the private ones, each with its Unity `.meta`. */
+export function changesToDelete(selected: PendingChange[], metaOf: (change: PendingChange) => PendingChange | undefined = () => undefined): ChangesToDelete {
   const joinedMetas = new Set(selected.map(metaOf));
-  const changes = withMetas(selected, metaOf).filter(canBeDeleted);
-  return { changes, rows: changes.filter((change) => !joinedMetas.has(change)) };
+  const acted = withMetas(selected, metaOf);
+  const removed = acted.filter(canBeDeleted);
+  const trashed = acted.filter(isPrivate);
+  const rows = acted.filter((change) => (canBeDeleted(change) || isPrivate(change)) && !joinedMetas.has(change));
+  return { removed, trashed, rows };
+}
+
+function isPrivate(change: PendingChange): boolean {
+  return categoryOf(change) === 'private';
 }
 
 /** The question before deleting, about the rows selected (a Unity `.meta` deleted along isn't one): what can't come back. */
@@ -109,41 +121,58 @@ export function deleteQuestion(rows: PendingChange[]): { title: string; message:
 
 function deleteWarning(rows: PendingChange[]): string {
   const folders = rows.some((row) => row.itemType === 'directory') ? 'A folder goes with everything in it. ' : '';
-  return folders + whatCanComeBack(rows);
+  const trashed = rows.filter(isPrivate);
+  const removed = rows.filter((row) => !isPrivate(row));
+  if (trashed.length === 0) return folders + afterRemovingAll(removed);
+  if (removed.length === 0) return folders + toTrash(trashed, true);
+  return `${folders}${toTrash(trashed, false)} ${afterRemovingSome(removed)}`;
 }
 
-function whatCanComeBack(rows: PendingChange[]): string {
-  const one = rows.length === 1;
-  const neverCheckedIn = rows.filter((row) => !hasRevisions(row));
-  if (neverCheckedIn.length === rows.length) return one ? "It was never checked in, so it can't be restored." : "They were never checked in, so they can't be restored.";
+/** Private items go to the trash: `alone` says "it" or "they", since nothing else was named. */
+function toTrash(trashed: PendingChange[], alone: boolean): string {
+  const one = trashed.length === 1;
+  if (alone) return one ? `It goes to the ${TRASH_NAME}, where you can restore it.` : `They go to the ${TRASH_NAME}, where you can restore them.`;
+  return one
+    ? `${fileNameOf(trashed[0]!.path)} goes to the ${TRASH_NAME}, where you can restore it.`
+    : `${formatCount(trashed.length)} private items go to the ${TRASH_NAME}, where you can restore them.`;
+}
 
-  // Undoing the delete brings back the revision the workspace loaded, not the edits made since.
-  const edited = rows.some(hasContentChanges);
-  const asCheckedIn = edited ? ', as last checked in' : '';
-  if (neverCheckedIn.length === 0) {
-    const lost = edited ? 'Your edits are lost. ' : '';
-    return `${lost}Undo the changes to get ${one ? 'it' : 'them'} back${asCheckedIn}.`;
+function afterRemovingAll(removed: PendingChange[]): string {
+  const one = removed.length === 1;
+  const neverCheckedIn = removed.filter((row) => !hasRevisions(row));
+  if (neverCheckedIn.length === removed.length) return one ? "It was never checked in, so it can't be restored." : "They were never checked in, so they can't be restored.";
+  if (neverCheckedIn.length > 0) return afterRemovingSome(removed);
+  const edited = removed.some(hasContentChanges);
+  return `${edited ? 'Your edits are lost. ' : ''}Undo the changes to get ${one ? 'it' : 'them'} back${edited ? ', as last checked in' : ''}.`;
+}
+
+/** What comes back of items `cm remove` deletes, beside others already named: those never checked in by name or count, "the rest" for the others. */
+function afterRemovingSome(removed: PendingChange[]): string {
+  const neverCheckedIn = removed.filter((row) => !hasRevisions(row));
+  const sentences: string[] = [];
+  if (neverCheckedIn.length === 1) sentences.push(`${fileNameOf(neverCheckedIn[0]!.path)} was never checked in, so it can't be restored.`);
+  if (neverCheckedIn.length > 1) sentences.push(`${formatCount(neverCheckedIn.length)} items were never checked in, so they can't be restored.`);
+  if (neverCheckedIn.length < removed.length) {
+    // Undoing the delete brings back the revision the workspace loaded, not the edits made since.
+    const edited = removed.some(hasContentChanges);
+    if (edited) sentences.push('Edited files lose their edits.');
+    sentences.push(`Undo the changes to get the rest back${edited ? ', as last checked in' : ''}.`);
   }
-  const gone =
-    neverCheckedIn.length === 1
-      ? `${fileNameOf(neverCheckedIn[0]!.path)} was never checked in, so it can't be restored.`
-      : `${formatCount(neverCheckedIn.length)} items were never checked in, so they can't be restored.`;
-  const lost = edited ? ' Edited files lose their edits.' : '';
-  return `${gone}${lost} Undo the changes to get the rest back${asCheckedIn}.`;
+  return sentences.join(' ');
 }
 
 /**
- * Deletes items (`cm remove`): off the disk, and a delete to check in. One never checked in has no revision to get it
- * back from. The question asks about `rows`, the ones the user selected.
+ * Deletes the selected changes after one question: private items go to the trash, and the others are deleted with
+ * `cm remove`, off the disk and a delete to check in. One never checked in has no revision to get it back from.
  */
-export async function deleteChanges(workspacePath: string, changes: PendingChange[], rows = changes): Promise<void> {
+export async function deleteChanges(workspacePath: string, { removed, trashed, rows }: ChangesToDelete): Promise<void> {
   const confirmed = await confirm({ ...deleteQuestion(rows), confirmLabel: 'Delete', danger: true });
   if (!confirmed) return;
 
-  await runAction(workspacePlace(workspacePath), "Couldn't delete the items", () =>
-    api.pendingChanges.remove(workspacePath, changes.map((change) => change.path)),
-    isAffectedByPendingChangeEdit,
-  );
+  await runAction(workspacePlace(workspacePath), "Couldn't delete the items", async () => {
+    if (trashed.length > 0) await api.system.moveToTrash(trashed.map((change) => absolutePath(workspacePath, change.path)));
+    if (removed.length > 0) await api.pendingChanges.remove(workspacePath, removed.map((change) => change.path));
+  }, isAffectedByPendingChangeEdit);
 }
 
 export function addToSourceControl(workspacePath: string, changes: PendingChange[]): Promise<void | undefined> {
