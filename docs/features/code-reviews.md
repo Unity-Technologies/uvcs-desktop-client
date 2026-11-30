@@ -751,10 +751,14 @@ read (`useReviewConversation`): no other `cm` read, but the earlier versions of 
   the header naming the move and the subtitle "after changeset N made it a move of X", `replacedHistoryOf`; with no
   move in the review's diff, or that read failing, the plain comparison, saying why it may read the same: compared with
   the version commented on, it read "No content changes", as if nothing applied it), or
-  the review's newest version (its whole diff's, never a changeset's). A view waits for the diff it reads, says so when
+  the review's newest version (its whole diff's, never a changeset's; when that is the version commented on, the file
+  unchanged since, the thread alone under "This file hasn't changed since then", `unchangedSince`: compared with
+  itself, it read "No content changes", the thread nowhere). A view waits for the diff it reads, says so when
   that read fails, and why it has nothing to compare otherwise (`contextComparisonState`). Every **Applied** pill (the
-  code, the Comments panel, the conversation) opens it on How it was applied, and every **Discarded** pill (and **Answered** in the Comments panel, whose cards show no
-  replies) on Since then, the request against the newest version beside the reply that discarded it (`HeaderPill`'s `context`); the tag
+  code, the Comments panel, the conversation) opens it on How it was applied, and every **Discarded** pill on Since then, the request against the newest version beside the reply that discarded it
+  (`HeaderPill`'s `context`, `pillContextView`). **Answered** in the Comments panel, whose cards show no replies, opens on
+  How it was answered when its answer names a changeset, else on When commented: the code the question asked about, as
+  it was, beside its answer. The tag
   opens it on When commented. No
   separate "See in context" button: beside the tag and the pill, a third control opening the same dialog read as
   something else. Its one button leads to the code (`contextFooterAction`): **Open changeset N**, for a request applied on a branch,

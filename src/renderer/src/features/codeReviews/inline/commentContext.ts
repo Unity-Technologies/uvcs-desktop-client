@@ -162,6 +162,9 @@ export function contextMissingText(thread: LineThread, view: ContextView): strin
   return view === 'since' && appliedIn !== undefined ? `Changeset ${appliedIn} didn't change this file` : "Couldn't find the diff it was written on";
 }
 
+/** What "Since then" says above the thread when the file hasn't changed since (`unchangedSince`). */
+export const UNCHANGED_SINCE_TEXT = "This file hasn't changed since then";
+
 /** The dialog's title: the file's name and the lines the thread is on. */
 export function contextTitle(thread: LineThread): string {
   return `${locationText(thread.root.anchor).file}, ${rangeWordsInline(thread.root.anchor)}`;
@@ -187,6 +190,26 @@ export function contextDescription(thread: LineThread, view: ContextView, { file
   if (movedFrom !== undefined) return `${lines}, after changeset ${appliedIn} made it a move of ${fileNameOf(movedFrom)}`;
   if (thread.state.kind === 'answered') return `${lines} ${asItWas}, against changeset ${appliedIn}, which answered it`;
   return fileInChangeset ? `${lines} ${asItWas}, against changeset ${appliedIn}, which applied it` : `${lines}, marked applied in changeset ${appliedIn}`;
+}
+
+/**
+ * Which view a settled thread's pill opens the dialog on: how a changeset settled it, when one did (How it was applied,
+ * How it was answered); the code a question asked about, as it was, beside its answer, when it was answered in words:
+ * the answer is about that code, not what became of it; what was done since for anything else (a discarded change
+ * request, beside the reply that discarded it).
+ */
+export function pillContextView(thread: Pick<ReviewThread, 'state'>): ContextView {
+  if (settlingChangeset(thread) !== undefined) return 'since';
+  return thread.state.kind === 'answered' ? 'commented' : 'since';
+}
+
+/**
+ * Which view a step through the settled threads opens a thread on (`threadId`): the one its own pill opens
+ * (`pillContextView`); what was done since while the threads are still being read.
+ */
+export function stepContextView(threads: readonly ReviewThread[] | undefined, threadId: number): ContextView {
+  const thread = threads?.find((candidate) => candidate.root.id === threadId);
+  return thread ? pillContextView(thread) : 'since';
 }
 
 /**
