@@ -7,6 +7,8 @@ import { ViewShownContext } from '../../lib/viewShown';
 import { PageFrame } from './PageFrame';
 import { viewLayerShown } from './viewLayer';
 import styles from './PlaceLayout.module.css';
+import { DownloadsScopeContext, placeDownloadsScope, WINDOW_DOWNLOADS_SCOPE } from '../navigation/downloadsScopes';
+import { useSession } from '../workspace/sessionStore';
 
 interface KeptViewProps {
   view: ViewId;
@@ -25,6 +27,8 @@ interface KeptViewProps {
 export const KeptView = memo(function KeptView({ view, pages, drawsTop }: KeptViewProps) {
   useKeymap();
   const View = viewDefinition(view).component;
+  const placeVisit = useSession((state) => state.placeVisit);
+  const placeScope = placeVisit ? placeDownloadsScope(placeVisit) : WINDOW_DOWNLOADS_SCOPE;
   const top = pages.at(-1);
   const listShown = viewLayerShown(top);
 
@@ -33,7 +37,10 @@ export const KeptView = memo(function KeptView({ view, pages, drawsTop }: KeptVi
       {/* The view stays mounted under its pages so going back keeps its scroll and selection. */}
       <div className={styles.layer} hidden={!listShown}>
         <ViewShownContext.Provider value={listShown}>
-          <View />
+          {/* What a view downloads (Changes' searches, a details panel's model) is kept for this visit of the place. */}
+          <DownloadsScopeContext.Provider value={placeScope}>
+            <View />
+          </DownloadsScopeContext.Provider>
         </ViewShownContext.Provider>
       </div>
       {top && drawsTop && <PageFrame key={pages.length} page={top} view={view} previous={pages.at(-2)} />}

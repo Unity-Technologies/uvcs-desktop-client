@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { repositoryPlace, workspacePlace } from '@shared/domain/place';
-import { carryDownloadsScope, changesDownloadsScope, endedScopes, openDownloadsScopes, pageDownloadsScope } from './downloadsScopes';
+import { carryDownloadsScope, endedScopes, openDownloadsScopes, pageDownloadsScope, placeDownloadsScope } from './downloadsScopes';
 import { NO_KEPT_VIEWS } from './keptViews';
 import type { Page } from './pages';
 
@@ -24,15 +23,6 @@ describe('pageDownloadsScope', () => {
   });
 });
 
-describe('changesDownloadsScope', () => {
-  it('names each time a place opens on its own: a workspace opened again is another scope', () => {
-    const place = workspacePlace('/wk');
-
-    expect(changesDownloadsScope(place)).toBe(changesDownloadsScope(place));
-    expect(changesDownloadsScope(workspacePlace('/wk'))).not.toBe(changesDownloadsScope(place));
-  });
-});
-
 describe('openDownloadsScopes', () => {
   it('holds every page the window still has: shown, under another, kept under another view, a merge set aside', () => {
     const pages = [diff(1), diff(2), diff(3)];
@@ -43,18 +33,16 @@ describe('openDownloadsScopes', () => {
         kept: { stacks: { branches: [pages[2]!] }, recent: ['branches'] },
         merge: { id: 1, page: merge, workspacePath: '/wk', settled: false },
       },
-      repositoryPlace('game@local'),
+      null,
     );
 
     expect(open).toEqual(new Set([...pages, merge].map(pageDownloadsScope)));
   });
 
-  it('holds Changes of the workspace shown, and none for a repository explored or the home screen', () => {
+  it("holds the place's views for this visit, and none on the home screen", () => {
     const none = { pages: [], kept: NO_KEPT_VIEWS, merge: null };
-    const workspace = workspacePlace('/wk');
 
-    expect(openDownloadsScopes(none, workspace)).toEqual(new Set([changesDownloadsScope(workspace)]));
-    expect(openDownloadsScopes(none, repositoryPlace('game@local'))).toEqual(new Set());
+    expect(openDownloadsScopes(none, 'visit 1')).toEqual(new Set([placeDownloadsScope('visit 1')]));
     expect(openDownloadsScopes(none, null)).toEqual(new Set());
   });
 });

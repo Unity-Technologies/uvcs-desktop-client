@@ -56,6 +56,8 @@ interface RevisionDownloadsOptions {
   isRunning?: (pid: number) => boolean;
   /** Deletes the session's folder as the app quits; tests pass one that fails, as Windows may (a file held). */
   removeFolder?: (folder: string) => void;
+  /** Deletes a download no one holds; tests pass one that takes its time. */
+  deleteFile?: (file: string) => Promise<void>;
 }
 
 /** What a download reads: its file's path (for errors), size and hash where known, and its `cm cat` spec. */
@@ -92,6 +94,7 @@ export class RevisionDownloads {
   /** The most bytes of downloads kept (`MAX_KEPT_BYTES`, a few in a test). */
   readonly maxKeptBytes: number;
   private readonly schedule: (run: () => void) => void;
+  private readonly deleteFile: (file: string) => Promise<void>;
   /** Every deletion asked so far: what a release resolves with. */
   private deleting: Promise<void> = Promise.resolve();
   /** Who needs each download kept: one no one holds is deleted. */
@@ -108,7 +111,18 @@ export class RevisionDownloads {
   private checking = 0;
   private scheduled = false;
 
-  constructor({ cm, copies = new WorkspaceCopies(), tempFolder, maxKeptBytes = MAX_KEPT_BYTES, schedule = (run) => void setImmediate(run), pid, isRunning, removeFolder }: RevisionDownloadsOptions) {
+  constructor({
+    cm,
+    copies = new WorkspaceCopies(),
+    tempFolder,
+    maxKeptBytes = MAX_KEPT_BYTES,
+    schedule = (run) => void setImmediate(run),
+    pid,
+    isRunning,
+    removeFolder,
+    deleteFile = (file) => rm(file, { force: true }),
+  }: RevisionDownloadsOptions) {
+    this.deleteFile = deleteFile;
     this.sessionFolder = new SessionFolder({ prefix: FOLDER_PREFIX, tempFolder, pid, isRunning, removeFolder });
     this.cm = cm;
     this.copies = copies;
@@ -221,7 +235,7 @@ export class RevisionDownloads {
    * Resolves once every file asked to be deleted so far is.
    */
   release(test: (holder: DownloadHolder) => boolean): Promise<void> {
-    return this.deleteUnclaimed(this.claims.release(test));
+    return this.letGoOf(this.claims.release(test));
   }
 
   /**
@@ -232,6 +246,21 @@ export class RevisionDownloads {
     if (fresh) void this.deleteUnclaimed(this.claims.unclaim(holder, key));
   }
 
+  /** A window's page or view `scope` ended: what it held goes, and nothing it asks for from now on is kept. */
+  endScope(windowId: number, generation: number, scope: string): Promise<void> {
+    return this.letGoOf(this.claims.endScope(windowId, generation, scope));
+  }
+
+  /** A window's page loaded again (Reload): what its earlier generations held goes, and nothing they ask for is kept. */
+  startGeneration(windowId: number, generation: number): Promise<void> {
+    return this.letGoOf(this.claims.startGeneration(windowId, generation));
+  }
+
+  /** A window closed: what it held goes, and nothing it asks for from now on is kept. */
+  closeWindow(windowId: number): Promise<void> {
+    return this.letGoOf(this.claims.closeWindow(windowId));
+  }
+
   private claim(holder: DownloadHolder, key: string): Promise<void> {
     return this.deleteUnclaimed(this.claims.claim(holder, key));
   }
@@ -239,9 +268,15 @@ export class RevisionDownloads {
   /** Deletes the kept downloads among `keys` that no one holds; those still downloading are checked as they land. */
   private deleteUnclaimed(keys: readonly string[]): Promise<void> {
     const unclaimed = keys.filter((key) => !this.claims.isClaimed(key) && !this.downloading.has(key));
-    // Forgotten at once, deleted in a while: what's resolved is every deletion asked so far, this one's and those before.
-    const deleted = unclaimed.map((key) => this.forget(key, true));
-    this.deleting = Promise.all([this.deleting, ...deleted]).then(() => undefined);
+    // Forgotten at once, deleted in a while: what's resolved is these deletions alone; `deleting` keeps every one.
+    const deleted = Promise.all(unclaimed.map((key) => this.forget(key, true))).then(() => undefined);
+    this.deleting = Promise.all([this.deleting, deleted]).then(() => undefined);
+    return deleted;
+  }
+
+  /** Lets go of what `unclaimed` names, resolving once every deletion asked so far is done: what a release answers. */
+  private letGoOf(unclaimed: readonly string[]): Promise<void> {
+    void this.deleteUnclaimed(unclaimed);
     return this.deleting;
   }
 
@@ -365,7 +400,7 @@ export class RevisionDownloads {
     if (!kept) return;
     this.kept.delete(key);
     this.keptBytes -= kept.size;
-    if (deleteFile) await rm(kept.target, { force: true }).catch(() => undefined);
+    if (deleteFile) await this.deleteFile(kept.target).catch(() => undefined);
   }
 }
 

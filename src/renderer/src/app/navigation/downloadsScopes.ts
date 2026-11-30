@@ -1,11 +1,10 @@
 // What a window's pages and views downloaded to read (Find in files, a model's materials) is kept for them by the main
 // process while they're open (docs/features/find-in-files.md "What's kept, and for how long"). Each names its
 // downloads with a scope of its own, never named again once it ended (the main process keeps nothing read under it
-// after): a page's, each time it opens; Changes', each time its place opens; and the window's for what's read outside
-// both. A page's scope ends as the page closes, wherever it was kept (`releaseDownloadsOfClosedPages`).
+// after): a page's, each time it opens; the place's views', each visit of the place (`placeVisit`); and the window's,
+// on the home screen. A page's scope ends as the page closes, wherever it was kept (`releaseDownloadsOfClosedPages`).
 
 import { createContext, useContext } from 'react';
-import type { Place } from '@shared/domain/place';
 import type { KeptViews } from './keptViews';
 import type { MergeInProgress } from './mergeInProgress';
 import type { Page } from './pages';
@@ -15,8 +14,6 @@ export const WINDOW_DOWNLOADS_SCOPE = 'window';
 
 /** Each page's scope, by the page as the navigation holds it: a page opened again is another page, with another scope. */
 const pageScopes = new WeakMap<Page, string>();
-/** Each place's Changes scope, by the place as the session holds it: opened again, it's another place. */
-const changesScopes = new WeakMap<Place, string>();
 
 /** A page's scope: its own, unique across windows and reloads, so one ended is never named again. */
 export function pageDownloadsScope(page: Page): string {
@@ -33,11 +30,12 @@ export function carryDownloadsScope(from: Page | undefined, to: Page): void {
   if (from && from !== to) pageScopes.set(to, pageDownloadsScope(from));
 }
 
-/** Changes' scope while the window shows `place`: what its searches and model diffs downloaded. */
-export function changesDownloadsScope(place: Place): string {
-  let scope = changesScopes.get(place);
-  if (scope === undefined) changesScopes.set(place, (scope = `changes:${crypto.randomUUID()}`));
-  return scope;
+/**
+ * The place's views' scope for one visit of it (`placeVisit`): what Changes' searches, and model diffs outside a page,
+ * downloaded. It ends as the window opens another place or the home screen.
+ */
+export function placeDownloadsScope(placeVisit: string): string {
+  return `place:${placeVisit}`;
 }
 
 /** What the window's navigation holds: the pages it shows, those its other views keep, and a merge set aside. */
@@ -48,13 +46,13 @@ export interface OpenPages {
 }
 
 /**
- * The scopes the window has open: every page it still has (shown, kept under another view, a merge set aside) and
- * Changes of the workspace it shows. A page under another isn't drawn, but Back shows it again, its downloads kept.
+ * The scopes the window has open: every page it still has (shown, kept under another view, a merge set aside) and its
+ * place's views, this visit. A page under another isn't drawn, but Back shows it again, its downloads kept.
  */
-export function openDownloadsScopes({ pages, kept, merge }: OpenPages, place: Place | null): Set<string> {
+export function openDownloadsScopes({ pages, kept, merge }: OpenPages, placeVisit: string | null): Set<string> {
   const all = [...pages, ...Object.values(kept.stacks).flat(), ...(merge ? [merge.page] : [])];
   const scopes = new Set(all.map(pageDownloadsScope));
-  if (place?.kind === 'workspace') scopes.add(changesDownloadsScope(place));
+  if (placeVisit !== null) scopes.add(placeDownloadsScope(placeVisit));
   return scopes;
 }
 

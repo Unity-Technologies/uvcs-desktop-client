@@ -1,7 +1,7 @@
 import { CheckCircle2 } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import type { PendingChange } from '@shared/domain/pendingChanges';
-import { usePlace, useWorkspaceInfo, useWorkspacePath } from '../../app/workspace/useWorkspace';
+import { useWorkspaceInfo, useWorkspacePath } from '../../app/workspace/useWorkspace';
 import { branchWorkedOn } from '../../components/workingObject';
 import { useDiffExpanded } from '../../components/diffExpansionStore';
 import { EmptyState } from '../../ui/EmptyState';
@@ -15,23 +15,10 @@ import { usePendingReview } from './review/usePendingReview';
 import { SuccessEmptyState } from './SuccessEmptyState';
 import { isMomentOver, useSuccessMomentStore } from './successMoment';
 import { usePendingChanges } from './usePendingChanges';
-import { changesDownloadsScope, DownloadsScopeContext } from '../../app/navigation/downloadsScopes';
 
 const NO_CHANGES: PendingChange[] = [];
 
-/**
- * Changes, its search's and model diffs' downloads kept while the window shows its workspace
- * (`changesDownloadsScope`).
- */
 export function PendingChangesView() {
-  return (
-    <DownloadsScopeContext.Provider value={changesDownloadsScope(usePlace())}>
-      <PendingChangesContent />
-    </DownloadsScopeContext.Provider>
-  );
-}
-
-function PendingChangesContent() {
   const workspacePath = useWorkspacePath();
   const { data: workspace, dataUpdatedAt: workspaceReadAt } = useWorkspaceInfo();
   const { data: snapshot, isFetching, isPlaceholderData, dataUpdatedAt, error } = usePendingChanges();

@@ -9,7 +9,7 @@ import { inProcessMatcher, type LineMatcher } from './lineMatcher';
 import { findInFiles, READS_PER_BATCH, type FindInFilesReaders } from './findInFiles';
 
 const WORKSPACE = workspacePlace('/work/game');
-const PAGE: WindowHolder = { kind: 'window', windowId: 1, scope: 'page' };
+const PAGE: WindowHolder = { kind: 'window', windowId: 1, generation: 0, scope: 'page' };
 /** Who a search reads for, where it matches and what the downloads keep: a page, in the process, a gigabyte. */
 const ENGINE = { holder: PAGE, matcher: inProcessMatcher, maxKeptBytes: 1024 ** 3 };
 

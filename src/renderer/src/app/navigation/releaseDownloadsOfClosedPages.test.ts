@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fakeApi } from '../../testing/fakeWindow';
 import { useSession } from '../workspace/sessionStore';
-import { changesDownloadsScope, pageDownloadsScope } from './downloadsScopes';
+import { pageDownloadsScope, placeDownloadsScope } from './downloadsScopes';
 import { NO_KEPT_VIEWS } from './keptViews';
 import { navigation, useNavigation } from './navigationStore';
 import type { Page } from './pages';
@@ -20,7 +20,7 @@ beforeEach(() => {
 afterEach(() => {
   stop();
   useNavigation.setState({ view: 'changes', pages: [], kept: NO_KEPT_VIEWS, merge: null });
-  useSession.setState({ place: null, workspacePath: null });
+  useSession.setState({ place: null, workspacePath: null, placeVisit: null });
 });
 
 const released = () => fakeApi.argsOf('downloads.release').map(([scope]) => scope);
@@ -65,14 +65,28 @@ describe('releaseDownloadsOfClosedPages', () => {
     expect(released()).toEqual([]);
   });
 
-  it("releases Changes' downloads and every page the views kept when the window opens another place", () => {
-    const place = useSession.getState().place!;
+  it("releases the place's downloads and every page the views kept when the window opens another place", () => {
+    const visit = useSession.getState().placeVisit!;
     const kept = diff(1);
     navigation.openPage(kept);
     navigation.returnToView('branches');
 
     useSession.getState().openWorkspace('/other');
 
-    expect(released().sort()).toEqual([changesDownloadsScope(place), pageDownloadsScope(kept)].sort());
+    expect(released().sort()).toEqual([placeDownloadsScope(visit), pageDownloadsScope(kept)].sort());
+  });
+
+  it('keeps the place’s downloads when the window opens the workspace it already shows (start-up, recents, the switcher)', () => {
+    useSession.getState().openWorkspace('/wk');
+
+    expect(released()).toEqual([]);
+  });
+
+  it('releases the place’s downloads once the window went home, even back to the same workspace', () => {
+    const visit = useSession.getState().placeVisit!;
+    useSession.getState().goHome();
+    useSession.getState().openWorkspace('/wk');
+
+    expect(released()).toEqual([placeDownloadsScope(visit)]);
   });
 });
