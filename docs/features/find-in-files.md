@@ -215,8 +215,9 @@ So a first search sends one `cm ls`, one `cm fileinfo` if a removed file is sear
 before; the next sends nothing until the workspace changes, when it sends the `cm ls` and the `cm fileinfo` again. A
 search of files with no version before (added, private) or whose versions are one (below) sends none. What the `cm ls`
 told is kept by `WorkspaceCopies.loadedRevisions` until the workspace changes (`generationOf`: a checkout, an edit,
-an operation), as typing runs one search per pause; only the paths it hasn't listed are asked, and a listing that
-failed is never kept.
+an operation), as typing runs one search per pause; only the paths it hasn't listed are asked, one listing at a time
+(searches close together wait for the one under way). A path a listing failed on is known to have no revision until
+the workspace changes: `cm` fails a listing for a path its tree hasn't, which would otherwise be asked at every pause.
 
 **Each kind of change:**
 
