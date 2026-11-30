@@ -189,7 +189,11 @@ export function PendingChangesPanes({ workspacePath, workspace, snapshot, nothin
   const find = useChangesFindInFiles({
     workspacePath,
     changes: shownRows,
-    select: (change) => selectAfterLeaving(selection, singleSelection(changeKey(change)), setSelection),
+    select: (change, selected) =>
+      selectAfterLeaving(selection, singleSelection(changeKey(change)), (next) => {
+        setSelection(next);
+        selected();
+      }),
     shownPath: focused?.path,
     diff: diffSlot,
   });

@@ -7,14 +7,17 @@ import { pageTextSelection } from '../diff/viewer/pierreDom';
 import { focusedLinesOf } from '../findInFiles/findResultRows';
 import { useFindInFilesPanel, type FindInFilesPanel } from '../findInFiles/useFindInFilesPanel';
 import { changesSearchedFiles } from './changesSearchedFiles';
-import type { FoundLine } from './changesLineFocus';
+import { keepsFound, type FoundLine } from './changesLineFocus';
 
 interface ChangesFindInFilesOptions {
   workspacePath: string;
   /** The changes the list shows, in its order: what a search reads. */
   changes: readonly PendingChange[];
-  /** Selects a change in the list, so its diff shows. */
-  select: (change: PendingChange) => void;
+  /**
+   * Selects a change in the list, so its diff shows, then calls `selected`: once any unsaved edits of the diff on
+   * screen were settled (`selectAfterLeaving`), or never if the person stayed.
+   */
+  select: (change: PendingChange, selected: () => void) => void;
   /** The path of the change whose diff shows: a line found in another file stops being marked. */
   shownPath: string | undefined;
   /** Where the diff is drawn: ⇧⌘F searches the text selected there. */
@@ -36,13 +39,11 @@ export function useChangesFindInFiles({ workspacePath, changes, select, shownPat
     files,
     open,
     setOpen,
-    show: (change, at) => {
-      select(change);
-      setFound(at && { lines: { path: change.path, lines: focusedLinesOf(at.match) }, text: { ...at.text, beforeLine: at.match.beforeLine } });
-    },
+    show: (change, at) =>
+      select(change, () => setFound(at && { lines: { path: change.path, lines: focusedLinesOf(at.match) }, text: { ...at.text, beforeLine: at.match.beforeLine } })),
   });
   useShortcut(hotkey('findInFiles'), () => panel.openOn(pageTextSelection(diff.current)?.text ?? null));
   // Adjusted while rendering: another change shown drops the marks, so coming back leaves its diff where it was.
-  if (found && shownPath !== undefined && found.lines.path !== shownPath) setFound(null);
+  if (found && !keepsFound(found, shownPath)) setFound(null);
   return { panel, found };
 }

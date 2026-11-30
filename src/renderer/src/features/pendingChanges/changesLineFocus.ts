@@ -67,3 +67,20 @@ export function changeLineLinks(path: string, requested: FocusedLines | undefine
   if (found?.lines.path === path) return { focus: found.lines, focusFind: found.text, publishes: false };
   return { focus: requested ? { path, lines: requested } : null, publishes: false };
 }
+
+/**
+ * Whether the line found stays marked with `shownPath`'s change on screen: while its change shows, or no change shows
+ * yet. Once another change shows, it goes, so coming back leaves that diff where it was. Set only once its change is
+ * selected (`useChangesFindInFiles`), after any unsaved edits were settled.
+ */
+export function keepsFound(found: FoundLine, shownPath: string | undefined): boolean {
+  return shownPath === undefined || found.lines.path === shownPath;
+}
+
+/**
+ * The asset whose `.meta` diff shows instead of it, once a line was found: a line found in the asset shows the asset,
+ * whatever the toggle said; anything else leaves the toggle as it is.
+ */
+export function metaShownWithFound(metaShownFor: string | null, found: FoundLine | null, assetPath: string): string | null {
+  return found?.lines.path === assetPath ? null : metaShownFor;
+}

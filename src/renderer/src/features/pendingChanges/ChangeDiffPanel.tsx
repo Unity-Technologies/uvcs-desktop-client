@@ -15,7 +15,7 @@ import { ONLY_MOVED } from '../diff/viewer/movedFrom';
 import { SinceReviewButton } from '../review/SinceReviewButton';
 import { describeKinds } from './changeCategories';
 import { changeDiffSources } from './changeDiffSources';
-import { changeLineLinks, useRequestedLineFocus, type FoundLine } from './changesLineFocus';
+import { changeLineLinks, metaShownWithFound, useRequestedLineFocus, type FoundLine } from './changesLineFocus';
 import { diffedItem } from '../../lib/unityMetaPairs';
 import { useMetaShownFor } from './changesMetaDiff';
 import { MetaDiffButton } from '../../components/MetaDiffButton';
@@ -37,6 +37,13 @@ interface ChangeDiffPanelProps {
 export function ChangeDiffPanel({ workspacePath, change: asset, meta, reviewMark, title: ownTitle, found = null }: ChangeDiffPanelProps) {
   // Per asset, like "Since review": its menu's "Open .meta diff" or the toggle shows the meta, until another asset shows.
   const [metaShownFor, setMetaShownFor] = useMetaShownFor(workspacePath, asset.path);
+  // A line found in the asset shows the asset, not its `.meta`: adjusted while rendering, once per line found.
+  const [foundSeen, setFoundSeen] = useState(found);
+  if (found !== foundSeen) {
+    setFoundSeen(found);
+    const shownFor = metaShownWithFound(metaShownFor, found, asset.path);
+    if (shownFor !== metaShownFor) setMetaShownFor(shownFor);
+  }
   const change = diffedItem(asset, meta, metaShownFor);
   const showsMeta = change !== asset;
   // Per file: "Since review" is a way to look at one file, not a mode that follows the selection.
