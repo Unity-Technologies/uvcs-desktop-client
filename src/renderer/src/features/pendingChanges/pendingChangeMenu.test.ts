@@ -6,6 +6,8 @@ import { SEPARATOR, type Action, type MenuEntry } from '../../lib/actions';
 import { useNavigation } from '../../app/navigation/navigationStore';
 import { itemCopySubmenu, pendingChangeMenu } from './pendingChangeMenu';
 import { useMetaDiffRequests } from './changesMetaDiff';
+import { askedDialogs } from '../../testing/fakeDialogs';
+import { hotkey } from '../../lib/shortcutRegistry';
 
 const dialogs = vi.hoisted(() => ({ askedToUndo: [] as unknown[] }));
 vi.mock('./UndoChangesDialog', () => ({
@@ -14,6 +16,7 @@ vi.mock('./UndoChangesDialog', () => ({
     return null;
   },
 }));
+vi.mock('../../ui/dialog/confirm', () => import('../../testing/fakeDialogs'));
 
 describe('itemCopySubmenu', () => {
   // Right-clicking 50,000 selected changes joined every path twice, full and relative, before the menu showed. What
@@ -43,6 +46,63 @@ describe('Search matches', () => {
     expect(offers(pendingChangeMenu('/ws', listed, [], { listed }))).toBe(false);
     expect(offers(pendingChangeMenu('/ws', [change('src/Map.cs', ['changed'])], [], { listed }))).toBe(false);
     expect(offers(pendingChangeMenu('/ws', [deleted], []))).toBe(false);
+  });
+});
+
+describe('Delete', () => {
+  const change = (path: string, kinds: ChangeKind[]): PendingChange => ({ path, kinds, itemType: 'file', size: 0, lastModified: '' });
+  const added = change('src/New.cs', ['added']);
+  const otherAdded = change('src/Other.cs', ['added']);
+  const edited = change('src/Map.cs', ['checkedOut', 'changed']);
+  const deleteEntry = (menu: MenuEntry[]) =>
+    menu.find((entry): entry is Action => entry !== SEPARATOR && 'run' in entry && entry.id === 'delete');
+
+  it('is offered on items a checkin can delete, counting them when there are several', () => {
+    expect(deleteEntry(pendingChangeMenu('/ws', [added], []))?.label).toBe('Delete…');
+    expect(deleteEntry(pendingChangeMenu('/ws', [added], []))?.shortcut).toBe(hotkey('deleteFile'));
+    expect(deleteEntry(pendingChangeMenu('/ws', [edited], []))?.label).toBe('Delete…');
+    expect(deleteEntry(pendingChangeMenu('/ws', [change('src/Old.cs', ['locallyDeleted'])], []))?.label).toBe('Delete…');
+    expect(deleteEntry(pendingChangeMenu('/ws', [change('src/Gun.cs', ['moved'])], []))?.label).toBe('Delete…');
+    expect(deleteEntry(pendingChangeMenu('/ws', [added, otherAdded, edited], []))?.label).toBe('Delete 3 items…');
+  });
+
+  it('is not offered on items already deleted', () => {
+    expect(deleteEntry(pendingChangeMenu('/ws', [change('src/Old.cs', ['deleted'])], []))).toBeUndefined();
+  });
+
+  it('deletes a file renamed on disk at its old name, and sends it to the trash from its new one', async () => {
+    const renamed: PendingChange = { ...change('src/Gun.cs', ['locallyMoved']), oldPath: 'src/Weapon.cs' };
+    const menu = pendingChangeMenu('/ws', [renamed], []);
+    expect(deleteEntry(menu)?.label).toBe('Delete…');
+
+    fakeApi.answer('pendingChanges.remove', () => undefined);
+    const trashed = new Promise<unknown[]>((resolve) => fakeApi.answer('system.moveToTrash', (...args: unknown[]) => resolve(args)));
+    deleteEntry(menu)!.run();
+    expect(await trashed).toEqual([['/ws/src/Gun.cs']]);
+    expect(fakeApi.argsOf('pendingChanges.remove')).toEqual([['/ws', ['src/Weapon.cs']]]);
+  });
+
+  it("deletes an added asset's .meta with it, asking about the asset alone", async () => {
+    const meta = change('src/New.cs.meta', ['added']);
+    const removed = new Promise<unknown[]>((resolve) => fakeApi.answer('pendingChanges.remove', (...args: unknown[]) => resolve(args)));
+    const menu = pendingChangeMenu('/ws', [added], [], { metaOf: (item) => (item === added ? meta : undefined) });
+    expect(deleteEntry(menu)?.label).toBe('Delete…');
+    deleteEntry(menu)!.run();
+    expect(await removed).toEqual(['/ws', ['src/New.cs', 'src/New.cs.meta']]);
+    expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Delete New.cs?']);
+  });
+
+  it('is the one entry that deletes private items too, sending them to the trash', async () => {
+    const draft = change('src/Draft.cs', ['private']);
+    const menu = pendingChangeMenu('/ws', [added, edited, draft], []);
+    expect(deleteEntry(menu)?.label).toBe('Delete 3 items…');
+    expect(deleteEntry(pendingChangeMenu('/ws', [draft], []))?.label).toBe('Delete…');
+
+    fakeApi.answer('pendingChanges.remove', () => undefined);
+    const trashed = new Promise<unknown[]>((resolve) => fakeApi.answer('system.moveToTrash', (...args: unknown[]) => resolve(args)));
+    deleteEntry(menu)!.run();
+    expect(await trashed).toEqual([['/ws/src/Draft.cs']]);
+    expect(fakeApi.argsOf('pendingChanges.remove')).toEqual([['/ws', ['src/New.cs', 'src/Map.cs']]]);
   });
 });
 

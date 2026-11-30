@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Branch } from '@shared/domain/branch';
 import { readGrowthWhenDoubled } from '@shared/testing/countedReads';
-import { buildBranchTree, sortBranchesByName } from './branchTree';
+import type { Column } from '../../ui/table/column';
+import { textFilter } from '../../ui/table/columnFilterKinds';
+import { rowsShownByColumnFilters } from '../../ui/table/columnFilters';
+import { BRANCH_FILTER_TREE, buildBranchTree, sortBranchesByName, type BranchTreeRow } from './branchTree';
 
 function branch(name: string, parent = ''): Branch {
   return { id: 0, name, parent, comment: '', owner: '', date: '', headChangeset: 0, guid: name, repository: '' };
@@ -49,5 +52,23 @@ describe('buildBranchTree', () => {
     const chain = (count: number) => Array.from({ length: count }, (_, index) => branch(`/b${index}`, index > 0 ? `/b${index - 1}` : ''));
     expect(readGrowthWhenDoubled(1_000, siblings, (branches) => buildBranchTree(branches, new Set()))).toBeLessThan(2.05);
     expect(readGrowthWhenDoubled(500, chain, (branches) => buildBranchTree(branches, new Set()))).toBeLessThan(2.05);
+  });
+});
+
+describe('BRANCH_FILTER_TREE', () => {
+  const owned = (name: string, parent: string, owner: string): Branch => ({ ...branch(name, parent), owner });
+  const team = [owned('/main', '', 'ana'), owned('/main/task-1', '/main', 'bo'), owned('/main/task-1/sub', '/main/task-1', 'cy'), owned('/main/task-2', '/main', 'bo')];
+  const OWNER: Column<BranchTreeRow> = { id: 'owner', header: 'Owner', render: () => null, filter: textFilter((row) => row.branch.owner) };
+  const shown = (collapsed: string[]): string[] =>
+    rowsShownByColumnFilters(buildBranchTree(sortBranchesByName(team), new Set(collapsed)), [OWNER], { owner: ['cy'] }, new Date(2026, 0, 1), BRANCH_FILTER_TREE).map(
+      (row) => row.branch.name,
+    );
+
+  it('keeps the branches leading to a match', () => {
+    expect(shown([])).toEqual(['/main', '/main/task-1', '/main/task-1/sub']);
+  });
+
+  it('keeps a collapsed branch, whose children may match', () => {
+    expect(shown(['/main/task-1'])).toEqual(['/main', '/main/task-1']);
   });
 });

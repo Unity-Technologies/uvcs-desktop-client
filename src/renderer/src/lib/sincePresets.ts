@@ -18,8 +18,13 @@ export function sinceDateFor(preset: SincePreset, now = new Date()): string | un
 
   const since = new Date(now);
   since.setDate(since.getDate() - days);
+  return localDay(since);
+}
+
+/** The `YYYY-MM-DD` day `date` falls on where the user is. */
+export function localDay(date: Date): string {
   const pad = (value: number): string => String(value).padStart(2, '0');
-  return `${since.getFullYear()}-${pad(since.getMonth() + 1)}-${pad(since.getDate())}`;
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 export function sincePresetLabel(preset: SincePreset): string {

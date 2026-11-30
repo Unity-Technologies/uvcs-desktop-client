@@ -1,5 +1,6 @@
 import type { Branch } from '@shared/domain/branch';
 import { naturalCompare } from '../../lib/naturalCompare';
+import type { ColumnFilterTree } from '../../ui/table/columnFilters';
 
 export interface BranchTreeRow {
   branch: Branch;
@@ -7,6 +8,9 @@ export interface BranchTreeRow {
   hasChildren: boolean;
   collapsed: boolean;
 }
+
+/** A folded branch may hold children the column filters look for: it stays, as do the branches leading to a match. */
+export const BRANCH_FILTER_TREE: ColumnFilterTree<BranchTreeRow> = { depthOf: (row) => row.depth, isFolded: (row) => row.hasChildren && row.collapsed };
 
 /** Branches in the order the tree lists siblings, as people read names; sort once, then filter keeps the order. */
 export function sortBranchesByName(branches: readonly Branch[]): Branch[] {

@@ -14,7 +14,7 @@ import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { IconButton } from '../../ui/IconButton';
 import { SegmentedControl } from '../../ui/SegmentedControl';
-import type { Column } from '../../ui/table/column';
+import type { HeaderlessColumn } from '../../ui/table/column';
 import { DataTable } from '../../ui/table/DataTable';
 import { findInFilesStatus, searchedShare } from './findInFilesSearch';
 import { type ShownVersions, firstResultKey, lineNumberDigits, lineParts, MARKER_TIPS, type FindResultRow } from './findResultRows';
@@ -76,7 +76,7 @@ export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
   };
 
   // Each file and its lines as a tree's rows: its lines a level in, the guide down from its chevron as other trees draw it.
-  const columns: Column<FindResultRow>[] = [
+  const columns: HeaderlessColumn<FindResultRow>[] = [
     {
       id: 'result',
       header: 'Result',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commentCountsSortValue, commentCountsText } from './commentCounts';
+import { commentCountsBucket, commentCountsSortValue, commentCountsText } from './commentCounts';
 
 describe('commentCountsText', () => {
   it('counts the comments and says how many are open', () => {
@@ -19,5 +19,13 @@ describe('commentCountsSortValue', () => {
 
   it('then sorts by the number of comments', () => {
     expect(commentCountsSortValue({ commentCount: 5, openIssueCount: 1 })).toBeGreaterThan(commentCountsSortValue({ commentCount: 4, openIssueCount: 1 }));
+  });
+});
+
+describe('commentCountsBucket', () => {
+  it('filters by whether comments are still open, then by whether there are any', () => {
+    expect(commentCountsBucket({ commentCount: 3, openIssueCount: 1 })).toBe('Some open');
+    expect(commentCountsBucket({ commentCount: 3, openIssueCount: 0 })).toBe('All resolved');
+    expect(commentCountsBucket({ commentCount: 0, openIssueCount: 0 })).toBeNull();
   });
 });

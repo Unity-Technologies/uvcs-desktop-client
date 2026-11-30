@@ -18,7 +18,8 @@ import { FilterField } from '../../ui/FilterField';
 import { UserLabel } from '../../ui/Avatar';
 import { matchesWordFilter } from '../../lib/matchesAllWords';
 import { userFilterTexts } from '../../lib/userName';
-import type { Column } from '../../ui/table/column';
+import type { ActionsColumn, Column } from '../../ui/table/column';
+import { dateFilter, textFilter, userFilter } from '../../ui/table/columnFilterKinds';
 import { DataTable } from '../../ui/table/DataTable';
 import { TableSkeleton } from '../../ui/table/TableSkeleton';
 import { SkeletonBar } from '../../ui/Skeleton';
@@ -129,16 +130,25 @@ export function RepositorySyncPanel({ localRepository }: { localRepository: stri
 const branchName = (branch: Branch): string => branch.name;
 
 const BRANCH_COLUMNS: Column<Branch>[] = [
-  { id: 'name', header: 'Branch', grow: 2, render: (branch) => <PathLabel path={branch.name} />, sortValue: branchName },
-  { id: 'owner', header: 'Created by', grow: 1, render: (branch) => <UserLabel user={branch.owner} /> },
-  { id: 'date', header: 'Created', width: 130, secondary: true, render: (branch) => <RelativeTime date={branch.date} />, sortValue: (branch) => branch.date },
+  { id: 'name', header: 'Branch', grow: 2, render: (branch) => <PathLabel path={branch.name} />, sortValue: branchName, filter: textFilter(branchName) },
+  { id: 'owner', header: 'Created by', grow: 1, render: (branch) => <UserLabel user={branch.owner} />, filter: userFilter((branch) => branch.owner) },
+  {
+    id: 'date',
+    header: 'Created',
+    width: 130,
+    secondary: true,
+    render: (branch) => <RelativeTime date={branch.date} />,
+    sortValue: (branch) => branch.date,
+    filter: dateFilter((branch) => branch.date),
+  },
 ];
 
 /** Each row's Push and Pull buttons, enabled once there is a remote to sync with. */
-function syncActionsColumn(remote: string | null, sync: BranchSync): Column<Branch> {
+function syncActionsColumn(remote: string | null, sync: BranchSync): ActionsColumn<Branch> {
   return {
     id: 'actions',
     header: '',
+    actions: true,
     width: 180,
     align: 'end',
     render: (branch) => (

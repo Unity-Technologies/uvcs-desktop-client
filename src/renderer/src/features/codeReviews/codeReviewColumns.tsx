@@ -6,14 +6,15 @@ import { UserLabel } from '../../ui/Avatar';
 import { Highlight } from '../../ui/Highlight';
 import { RelativeTime } from '../../ui/RelativeTime';
 import type { Column } from '../../ui/table/column';
-import { commentCountsSortValue } from './commentCounts';
+import { commentFilter, dateFilter, userFilter, usersFilter } from '../../ui/table/columnFilterKinds';
+import { commentCountsBucket, commentCountsSortValue } from './commentCounts';
 import { ReviewCommentCounts } from './ReviewCommentCounts';
 import { REVIEWERS_COLUMN_WIDTH } from './reviewers';
 import { ReviewerStack } from './ReviewerStack';
-import { reviewedChangesOf, reviewedChangesTip } from './mergeRequestState';
+import { reviewedChangesOf, reviewedChangesText, reviewedChangesTip } from './mergeRequestState';
 import { MergeRequestStateIcon } from './MergeRequestStateIcon';
 import { MergeVerdictIcon } from './MergeVerdictIcon';
-import { reviewStatusCellOf } from './reviewStatusCell';
+import { reviewStatusCellOf, reviewStatusWords } from './reviewStatusCell';
 import { ReviewStatusIcon } from './ReviewStatusIcon';
 import { waitingForMe, waitingForMeTip } from './waitingForMe';
 import styles from './codeReviewColumns.module.css';
@@ -57,10 +58,17 @@ export function codeReviewColumns(user: string | undefined): Column<CodeReview>[
         </>
       ),
       sortValue: (review) => review.title.toLowerCase(),
+      filter: commentFilter((review) => review.title),
     },
     // Where it stands, an icon in a column of its own right after the title, so the marks line up: no header, as the
     // icon names itself by its tooltip.
-    { id: 'standing', header: '', width: STANDING_COLUMN_WIDTH, render: (review) => <ReviewStatusMark review={review} /> },
+    {
+      id: 'standing',
+      header: '',
+      width: STANDING_COLUMN_WIDTH,
+      render: (review) => <ReviewStatusMark review={review} />,
+      filter: { valueOf: reviewStatusWords, name: 'Status' },
+    },
     {
       id: 'reviewers',
       header: 'Reviewers',
@@ -68,6 +76,7 @@ export function codeReviewColumns(user: string | undefined): Column<CodeReview>[
       hideBelow: 700,
       render: (review) => <ReviewerStack reviewers={review.reviewers} />,
       sortValue: (review) => review.reviewers.map((reviewer) => reviewer.name).join(','),
+      filter: usersFilter((review) => review.reviewers.map((reviewer) => reviewer.name)),
     },
     {
       id: 'comments',
@@ -76,6 +85,7 @@ export function codeReviewColumns(user: string | undefined): Column<CodeReview>[
       hideBelow: 760,
       render: (review) => <ReviewCommentCounts review={review} />,
       sortValue: commentCountsSortValue,
+      filter: { valueOf: commentCountsBucket },
     },
     {
       id: 'target',
@@ -85,8 +95,17 @@ export function codeReviewColumns(user: string | undefined): Column<CodeReview>[
       secondary: true,
       hideBelow: 900,
       render: (review) => <ReviewedChanges review={review} />,
+      filter: { valueOf: reviewedChangesText },
     },
-    { id: 'owner', header: 'Author', grow: 1, hideBelow: 900, render: (review) => <UserLabel user={review.owner} />, sortValue: (review) => review.owner },
+    {
+      id: 'owner',
+      header: 'Author',
+      grow: 1,
+      hideBelow: 900,
+      render: (review) => <UserLabel user={review.owner} />,
+      sortValue: (review) => review.owner,
+      filter: userFilter((review) => review.owner),
+    },
     {
       id: 'lastActivity',
       header: 'Last activity',
@@ -94,6 +113,7 @@ export function codeReviewColumns(user: string | undefined): Column<CodeReview>[
       secondary: true,
       render: (review) => <RelativeTime date={review.lastActivity} />,
       sortValue: (review) => review.lastActivity,
+      filter: dateFilter((review) => review.lastActivity),
     },
   ];
 }

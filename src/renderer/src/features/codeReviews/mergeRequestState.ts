@@ -90,6 +90,13 @@ export function reviewedChangesOf({ target, mergeRequest }: Pick<CodeReview, 'ta
   return mergeRequest ? { kind: 'merge', source: target.branch, destination: mergeRequest.destination } : { kind: 'branch', branch: target.branch };
 }
 
+/** A review's Changes in one line, the branches whole: what the Merge requests list filters it by. */
+export function reviewedChangesText(review: Pick<CodeReview, 'target' | 'mergeRequest'>): string {
+  const changes = reviewedChangesOf(review);
+  if (changes.kind === 'merge') return `${changes.source} → ${changes.destination}`;
+  return changes.kind === 'branch' ? changes.branch : changes.text;
+}
+
 /**
  * The tooltip of a review's Changes, which show branches by their names alone: a sentence naming the whole branches,
  * which also tells apart two of one name. Who asks for the merge is the review's author; a merged request names no one,

@@ -4,6 +4,7 @@ import { Avatar, UserLabel } from '../ui/Avatar';
 import { Highlight } from '../ui/Highlight';
 import { RelativeTime } from '../ui/RelativeTime';
 import type { Column } from '../ui/table/column';
+import { commentFilter, dateFilter, textFilter, userFilter } from '../ui/table/columnFilterKinds';
 import styles from './historyColumns.module.css';
 
 /**
@@ -29,7 +30,14 @@ const HIDE_AVATAR_BELOW = 480;
 const HIDE_DATE_BELOW = 360;
 
 export function avatarColumn<Row extends HistoryRow>({ alwaysShown = false }: { alwaysShown?: boolean } = {}): Column<Row> {
-  return { id: 'avatar', header: '', width: 34, hideBelow: alwaysShown ? undefined : HIDE_AVATAR_BELOW, render: (row) => <Avatar user={row.owner} size={20} /> };
+  return {
+    id: 'avatar',
+    header: '',
+    width: 34,
+    hideBelow: alwaysShown ? undefined : HIDE_AVATAR_BELOW,
+    render: (row) => <Avatar user={row.owner} size={20} />,
+    filter: { ...userFilter((row) => row.owner), name: 'Author' },
+  };
 }
 
 /** The number, in mono; `marker` adds something after it (the changeset loaded in the workspace). */
@@ -39,6 +47,7 @@ export function numberColumn<Row extends HistoryRow>(header: string, marker?: (r
     header,
     width: 84,
     sortValue: (row) => row.id,
+    filter: textFilter((row) => row.id),
     render: (row) => (
       <span className={styles.numberCell}>
         <span className={styles.number}>
@@ -56,6 +65,7 @@ export function commentColumn<Row extends HistoryRow>(chips?: (row: Row) => Reac
     id: 'comment',
     header: 'Comment',
     grow: 3,
+    filter: commentFilter((row) => row.comment),
     render: (row) => (
       <span className={styles.commentCell}>
         {chips?.(row)}
@@ -67,7 +77,10 @@ export function commentColumn<Row extends HistoryRow>(chips?: (row: Row) => Reac
   };
 }
 
-/** A short secondary column (a branch, a base changeset): clipped, whole in its tooltip when it doesn't fit. */
+/**
+ * A short secondary column (a branch, a base changeset): clipped, whole in its tooltip when it doesn't fit, and filtered
+ * by the whole value.
+ */
 export function secondaryColumn<Row extends HistoryRow>(
   id: string,
   header: string,
@@ -80,6 +93,7 @@ export function secondaryColumn<Row extends HistoryRow>(
     secondary: true,
     hideBelow: HIDE_SECONDARY_BELOW,
     sortValue,
+    filter: textFilter(tip ?? text),
     render: (row) => (
       <span className={styles.clipped} data-tip-overflow data-tip={(tip ?? text)(row)}>
         <Highlight text={text(row)} />
@@ -89,7 +103,15 @@ export function secondaryColumn<Row extends HistoryRow>(
 }
 
 export function authorColumn<Row extends HistoryRow>(): Column<Row> {
-  return { id: 'owner', header: 'Author', width: 150, hideBelow: HIDE_AUTHOR_BELOW, sortValue: (row) => row.owner, render: (row) => <UserLabel user={row.owner} avatar={false} /> };
+  return {
+    id: 'owner',
+    header: 'Author',
+    width: 150,
+    hideBelow: HIDE_AUTHOR_BELOW,
+    sortValue: (row) => row.owner,
+    filter: userFilter((row) => row.owner),
+    render: (row) => <UserLabel user={row.owner} avatar={false} />,
+  };
 }
 
 export function dateColumn<Row extends HistoryRow>(): Column<Row> {
@@ -100,6 +122,7 @@ export function dateColumn<Row extends HistoryRow>(): Column<Row> {
     secondary: true,
     hideBelow: HIDE_DATE_BELOW,
     sortValue: (row) => row.date,
+    filter: dateFilter((row) => row.date),
     render: (row) => <RelativeTime date={row.date} />,
   };
 }

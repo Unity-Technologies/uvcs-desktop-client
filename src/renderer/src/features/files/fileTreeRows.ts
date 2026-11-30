@@ -1,6 +1,7 @@
 import type { TreeItem } from '@shared/domain/explorer';
 import { matchesAllWords } from '../../lib/matchesAllWords';
 import type { TreeArrowRow } from '../../lib/treeArrowMove';
+import type { ColumnFilterTree } from '../../ui/table/columnFilters';
 
 export interface FileTreeRow {
   item: TreeItem;
@@ -44,6 +45,12 @@ export function buildFileTreeRows({ childrenByDirectory, expanded, filter = '', 
   if (root.expanded) visit('', 1);
   return rows;
 }
+
+/** Folders not unfolded, or still being listed, may hold what the column filters look for: they stay. */
+export const FILE_TREE_FILTER: ColumnFilterTree<FileTreeRow> = {
+  depthOf: (row) => row.depth,
+  isFolded: (row) => row.item.itemType === 'directory' && (!row.isExpanded || row.isLoading),
+};
 
 /** The rows as ← and → see them (`treeArrowMove`). */
 export function fileTreeArrowRows(rows: readonly FileTreeRow[]): TreeArrowRow[] {

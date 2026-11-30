@@ -75,6 +75,14 @@ function range(orderedKeys: readonly string[], from: string, to: string): string
   return orderedKeys.slice(Math.min(start, end), Math.max(start, end) + 1);
 }
 
+/** The selection without the `hidden` rows; the anchor moves to the first row still selected when it was hidden. */
+export function selectionWithout(state: SelectionState, hidden: ReadonlySet<string>): SelectionState {
+  const selected = new Set([...state.selected].filter((key) => !hidden.has(key)));
+  if (selected.size === state.selected.size) return state;
+  const anchor = state.anchor !== null && selected.has(state.anchor) ? state.anchor : ([...selected][0] ?? null);
+  return { selected, anchor };
+}
+
 /**
  * The row to select once the selected one is gone (deleted, hidden, filtered out): the first one after it that is still
  * shown, else the last one before it, so the selection stays where the user was. The first row when it was never shown.
