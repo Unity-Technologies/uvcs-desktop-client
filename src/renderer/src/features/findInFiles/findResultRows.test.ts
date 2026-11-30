@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import type { DiffEntry } from '@shared/domain/diff';
+import type { FileMatches, LineMatch } from '@shared/domain/findInFiles';
+import { findResultRows, focusedLinesOf, lineMarker, lineParts, LEAD_BEFORE_MATCH, resultKeyAction, type FindResultRow } from './findResultRows';
+
+const match = (overrides: Partial<LineMatch> = {}): LineMatch => ({ side: 'after', line: 1, text: 'speed', cutBefore: false, cutAfter: false, ranges: [{ start: 0, end: 5 }], ...overrides });
+const PLAYER: DiffEntry = { status: 'changed', path: 'src/Player.cs', itemType: 'file', baseRevisionId: 1, revisionId: 2, repository: 'game@local' };
+const FILES: FileMatches[] = [
+  { path: 'src/Player.cs', lines: [match({ side: 'before', line: 3, only: true }), match({ line: 4 })] },
+  { path: 'src/Gone.cs', lines: [match({ line: 9 })] },
+];
+const entryOf = (path: string) => (path === PLAYER.path ? PLAYER : undefined);
+const shape = (rows: FindResultRow[]) => rows.map((row) => (row.kind === 'file' ? `file ${row.path} ${row.count}${row.folded ? ' folded' : ''}` : `  ${row.match.side} ${row.match.line} ${row.marker ?? '-'}`));
+
+describe('findResultRows', () => {
+  it('lists each file, then its lines with their marks', () => {
+    expect(shape(findResultRows(FILES, new Set(), entryOf))).toEqual(['file src/Player.cs 2', '  before 3 removed', '  after 4 -', 'file src/Gone.cs 1', '  after 9 -']);
+  });
+
+  it("hides a folded file's lines, keeping its count", () => {
+    expect(shape(findResultRows(FILES, new Set(['src/Player.cs']), entryOf))).toEqual(['file src/Player.cs 2 folded', 'file src/Gone.cs 1', '  after 9 -']);
+  });
+
+  it("names each file's diff entry, for its icon and status", () => {
+    const [player, , , gone] = findResultRows(FILES, new Set(), entryOf);
+    expect(player).toMatchObject({ entry: PLAYER });
+    expect(gone).toMatchObject({ entry: undefined });
+  });
+
+  it('keys every row apart, a line by its file, version and number', () => {
+    const keys = findResultRows([{ path: 'a.cs', lines: [match({ side: 'before', line: 1, only: true }), match({ side: 'after', line: 1, only: true })] }], new Set(), () => undefined).map((row) => row.key);
+    expect(new Set(keys).size).toBe(3);
+  });
+});
+
+describe('lineMarker', () => {
+  it('marks a line only in one version as the diff marks it, and none in both, or when one version was searched', () => {
+    expect(lineMarker(match({ side: 'before', only: true }))).toBe('removed');
+    expect(lineMarker(match({ side: 'after', only: true }))).toBe('added');
+    expect(lineMarker(match({ side: 'after' }))).toBeNull();
+    expect(lineMarker(match({ side: 'before' }))).toBeNull();
+  });
+});
+
+describe('focusedLinesOf', () => {
+  it("opens the diff on the line, on its version's side", () => {
+    expect(focusedLinesOf(match({ side: 'before', line: 7 }))).toEqual({ side: 'old', first: 7, last: 7 });
+    expect(focusedLinesOf(match({ side: 'after', line: 8 }))).toEqual({ side: 'new', first: 8, last: 8 });
+  });
+});
+
+describe('resultKeyAction', () => {
+  const [file, line] = findResultRows(FILES, new Set(), entryOf);
+  const [foldedFile] = findResultRows(FILES, new Set(['src/Player.cs']), entryOf);
+
+  it('folds a file with ←, and unfolds it with →', () => {
+    expect(resultKeyAction(file!, 'ArrowLeft')).toEqual({ kind: 'fold', path: 'src/Player.cs', folded: true });
+    expect(resultKeyAction(foldedFile!, 'ArrowRight')).toEqual({ kind: 'fold', path: 'src/Player.cs', folded: false });
+    expect(resultKeyAction(foldedFile!, 'ArrowLeft')).toBeNull();
+    expect(resultKeyAction(file!, 'ArrowRight')).toBeNull();
+  });
+
+  it("goes from a line up to its file with ←, and leaves every other key to the list", () => {
+    expect(resultKeyAction(line!, 'ArrowLeft')).toEqual({ kind: 'select', key: file!.key });
+    expect(resultKeyAction(line!, 'ArrowDown')).toBeNull();
+  });
+});
+
+describe('lineParts', () => {
+  it('sets the matches apart', () => {
+    expect(lineParts({ text: 'speed = maxSpeed;', ranges: [{ start: 0, end: 5 }, { start: 11, end: 16 }], cutBefore: false, cutAfter: false })).toEqual([
+      { text: 'speed', matched: true },
+      { text: ' = max', matched: false },
+      { text: 'Speed', matched: true },
+      { text: ';', matched: false },
+    ]);
+  });
+
+  it('starts a little before a match far into the line, saying it was cut', () => {
+    const text = `${'x'.repeat(100)}speed`;
+    const parts = lineParts({ text, ranges: [{ start: 100, end: 105 }], cutBefore: false, cutAfter: false });
+    expect(parts[0]).toEqual({ text: '…', matched: false });
+    expect(parts[1]!.text).toHaveLength(LEAD_BEFORE_MATCH);
+    expect(parts[2]).toEqual({ text: 'speed', matched: true });
+  });
+
+  it('says where the main process cut the line', () => {
+    expect(lineParts({ text: 'speed', ranges: [{ start: 0, end: 5 }], cutBefore: true, cutAfter: true }).map((part) => part.text)).toEqual(['…', 'speed', '…']);
+  });
+});
