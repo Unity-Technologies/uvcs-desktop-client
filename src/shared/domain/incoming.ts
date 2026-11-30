@@ -1,3 +1,4 @@
+import type { UpdateOutcome } from './filesNotUpdated';
 import type { Changeset } from './changeset';
 import type { DiffEntry } from './diff';
 import type { FileConflictResolution } from './merge';
@@ -166,13 +167,13 @@ export interface PartialMergeUpdate {
   resolutions: UpdateResolutions;
 }
 
-export interface UpdateResult {
+export interface UpdateResult extends UpdateOutcome {
   /** Where the local versions of the conflicting files were saved before updating. */
   backupDirectory: string | null;
 }
 
 /** The locally changed files the branch deleted or moved, shelved so the workspace could update. */
-export interface ShelvedForUpdate {
+export interface ShelvedForUpdate extends UpdateOutcome {
   shelveId: number;
   count: number;
   /** False when other files still need merging: the workspace waits for them in Incoming. */

@@ -8,6 +8,7 @@ import type { OperationContext } from '../operations/OperationTracker';
 import { shelvedContents } from './pendingSnapshot';
 import { changesPutBackError, failureReason } from './putShelvedChangesBack';
 import { readPendingSnapshot } from './readPendingChanges';
+import { runUpdating } from './runUpdating';
 import { selectorObjectRef } from './selectorObjectRef';
 import type { ShelveFlowDependencies } from './shelveFlowDependencies';
 import { newShelveRecord, NO_TARGET } from './shelveRecord';
@@ -51,16 +52,15 @@ export async function shelveBlockedAndUpdate(
   // From here on the changes live in the shelve: a failure puts them back.
   try {
     await cm.query(onLinksThemselves('undo', ...toAbsolutePaths(workspacePath, incoming.blockedPaths)), { cwd: workspacePath });
-    if (unresolvedConflicts(incoming.conflicts, resolutions).length > 0) return { ...result, updated: false, backupDirectory: null };
+    if (unresolvedConflicts(incoming.conflicts, resolutions).length > 0) return { ...result, updated: false, backupDirectory: null, notUpdated: [] };
 
     context.beginStep('Updating', 2, 2);
     if (incoming.conflicts.length > 0) {
       // The blocking files are undone: what came in, read before shelving, is all the update has to merge.
       return { ...result, updated: true, ...(await updateMergingConflicts(cm, workspacePath, [updateCommand(kind)], incoming.conflicts, resolutions ?? {}, deps.backupsRoot, context)) };
     }
-    const { args, readProgress } = updateCommand(kind);
-    await cm.execute(args, { cwd: workspacePath, onOutputLine: context.progressOf(readProgress) });
-    return { ...result, updated: true, backupDirectory: null };
+    const notUpdated = await runUpdating(cm, workspacePath, updateCommand(kind), { progressOf: context.progressOf });
+    return { ...result, updated: true, backupDirectory: null, notUpdated };
   } catch (error) {
     throw await changesPutBackError(deps, workspacePath, record, `Couldn't update: ${failureReason(error)}`, context);
   }

@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { app } from 'electron';
 import type { CreateWorkspaceRequest, WatchCoverage, WorkspacesApi } from '@shared/api/workspaces';
+import type { FileNotUpdated, UpdateOutcome } from '@shared/domain/filesNotUpdated';
 import type { SwitchResult, WholeBranchChangesAction } from '@shared/domain/switchWithChanges';
 import type { PartialRule, WorkspaceInfo, WorkspaceKind, WorkspaceSummary } from '@shared/domain/workspace';
 import { recordFormat } from '../cm/formatRecords';
@@ -24,6 +25,7 @@ import { checkNewWorkspaceFolder } from '../files/newWorkspaceFolder';
 import { callerId } from '../ipc/caller';
 import { kindDependencies } from '../workspace/shelveFlowDependencies';
 import { readTrayRuns } from '../system/uvcsTray';
+import { runUpdating } from '../workspace/runUpdating';
 import { readSwitchPreflight } from '../workspace/switchPreflight';
 import { downloadWholeBranch, switchWithChanges } from '../workspace/switchWithChanges';
 import type { ServiceContext, SwitchContext } from './ServiceContext';
@@ -100,13 +102,13 @@ export function createWorkspacesService(
   }
 
   /** `paths` (a partial workspace's) update one batch after the other: a stop leaves the later batches as they were. */
-  function update(workspacePath: string, operationId: string, paths?: readonly string[]): Promise<void> {
-    return operations.run(operationId, async ({ signal, progressOf }) => {
+  function update(workspacePath: string, operationId: string, paths?: readonly string[]): Promise<UpdateOutcome> {
+    return operations.run(operationId, async (context) => {
       try {
         const commands: ProgressingCommand[] = paths ? partialUpdateCommands(paths) : [updateCommand(await kindOf(workspacePath))];
-        for (const { args, readProgress } of commands) {
-          await cm.execute(args, { cwd: workspacePath, signal, onOutputLine: progressOf(readProgress) });
-        }
+        const notUpdated: FileNotUpdated[] = [];
+        for (const command of commands) notUpdated.push(...(await runUpdating(cm, workspacePath, command, context)));
+        return { notUpdated };
       } catch (error) {
         if (error instanceof CmError && error.message.includes('--dontmerge')) throw error.withMessage(UPDATE_NEEDS_MERGE);
         throw error;
@@ -129,11 +131,10 @@ export function createWorkspacesService(
     return coverage;
   }
 
-  function switchNewWorkspace(workspacePath: string, targetSpec: string, operationId: string): Promise<void> {
-    return operations.run(operationId, async ({ signal, progressOf }) => {
-      const { args, readProgress } = switchCommand(targetSpec, await kindOf(workspacePath));
-      await cm.execute(args, { cwd: workspacePath, signal, onOutputLine: progressOf(readProgress) });
-    });
+  function switchNewWorkspace(workspacePath: string, targetSpec: string, operationId: string): Promise<UpdateOutcome> {
+    return operations.run(operationId, async (context) => ({
+      notUpdated: await runUpdating(cm, workspacePath, switchCommand(targetSpec, await kindOf(workspacePath)), context),
+    }));
   }
 
   /**

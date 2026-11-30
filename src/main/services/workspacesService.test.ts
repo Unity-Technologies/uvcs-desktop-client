@@ -287,6 +287,16 @@ describe('update', () => {
     });
   });
 
+  it('names the files it couldn’t write, as an update that did the rest', async () => {
+    const held = join(WORKSPACE, 'Art', 'Ship.png');
+    const inUse = `The process cannot access the file '${held}' because it is being used by another process.`;
+    const { service } = workspaces({ ...WORKSPACE_NAMES, update: cmFails(`Unity VCS is updating your workspace. Wait a moment, please...\nError updating '${held}': ${inUse}\n`) });
+
+    expect(await service.update(WORKSPACE, 'op-1')).toEqual({
+      notUpdated: [{ path: 'Art/Ship.png', reason: 'inUse', message: 'The process cannot access the file because it is being used by another process.' }],
+    });
+  });
+
   it('keeps any other failure as cm reported it', async () => {
     const { service } = workspaces({ ...WORKSPACE_NAMES, update: cmFails('Error: The server is unreachable.') });
 

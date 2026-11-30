@@ -1,3 +1,4 @@
+import type { FileNotUpdated } from '@shared/domain/filesNotUpdated';
 import type { PendingChangesSnapshot } from '@shared/domain/pendingChanges';
 import type { WorkspaceKind } from '@shared/domain/workspace';
 import type { PartialSwitchDisabledReason, PendingChangesAction, SwitchChangesAction, SwitchResult, SwitchShelveRecord, WholeBranchChangesAction } from '@shared/domain/switchWithChanges';
@@ -64,8 +65,9 @@ export async function switchWithChanges(
   const kind = await deps.kindOf(workspacePath);
   assertPartialCanSwitch(kind, targetSpec, workspace);
   const snapshot = await readPendingSnapshot(deps.cm, workspacePath);
-  const result = await switchFrom(deps, workspacePath, { ...workspace, kind, switchesAs: kind }, snapshot, targetSpec, action, context);
-  return { ...result, renamedPrivates: await privatesRenamedBySwitch(deps.cm, workspacePath, snapshot) };
+  const switching: SwitchingWorkspace = { ...workspace, kind, switchesAs: kind, notUpdated: [] };
+  const result = await switchFrom(deps, workspacePath, switching, snapshot, targetSpec, action, context);
+  return { ...result, renamedPrivates: await privatesRenamedBySwitch(deps.cm, workspacePath, snapshot), notUpdated: switching.notUpdated };
 }
 
 /**
@@ -86,16 +88,17 @@ export async function downloadWholeBranch(
   if ((await deps.kindOf(workspacePath)) !== 'partial') throw new Error(ALREADY_WHOLE);
   const snapshot = await readPendingSnapshot(deps.cm, workspacePath);
   const ownBranch = selectorPlace(workspace.selector).spec;
-  const result = await switchFrom(deps, workspacePath, { ...workspace, kind: 'partial', switchesAs: 'standard' }, snapshot, ownBranch, action, context);
-  return { ...result, renamedPrivates: await privatesRenamedBySwitch(deps.cm, workspacePath, snapshot) };
+  const switching: SwitchingWorkspace = { ...workspace, kind: 'partial', switchesAs: 'standard', notUpdated: [] };
+  const result = await switchFrom(deps, workspacePath, switching, snapshot, ownBranch, action, context);
+  return { ...result, renamedPrivates: await privatesRenamedBySwitch(deps.cm, workspacePath, snapshot), notUpdated: switching.notUpdated };
 }
 
 /**
  * What the switch knows of the workspace: where it is, how it holds its files (`kind`, which `cm` shelves its changes)
  * and how it switches (`switchesAs`, which `cm` switches it and merges its changes back). They differ only as a partial
- * workspace downloads its whole branch (`downloadWholeBranch`).
+ * workspace downloads its whole branch (`downloadWholeBranch`). `notUpdated` gathers the files the switch couldn't write.
  */
-type SwitchingWorkspace = WorkspaceIdentity & { kind: WorkspaceKind; switchesAs: WorkspaceKind };
+type SwitchingWorkspace = WorkspaceIdentity & { kind: WorkspaceKind; switchesAs: WorkspaceKind; notUpdated: FileNotUpdated[] };
 
 function assertPartialCanSwitch(kind: WorkspaceKind, targetSpec: string, workspace: WorkspaceIdentity): void {
   if (kind !== 'partial') return;
@@ -187,7 +190,7 @@ async function shelveChanges(
  */
 async function switchWorkspace(deps: SwitchDependencies, workspacePath: string, workspace: SwitchingWorkspace, targetSpec: string, context: OperationContext): Promise<void> {
   try {
-    await runSwitch(deps.cm, workspacePath, targetSpec, workspace.switchesAs, context);
+    workspace.notUpdated.push(...(await runSwitch(deps.cm, workspacePath, targetSpec, workspace.switchesAs, context)));
   } finally {
     if (workspace.switchesAs !== workspace.kind) deps.forgetKind(workspacePath);
   }
