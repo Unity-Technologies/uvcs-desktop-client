@@ -21,6 +21,7 @@ import type { AppUpdates } from '../update/AppUpdates';
 import type { RepositoryPathSearch } from '../files/RepositoryPathSearch';
 import type { RepositoryTrees } from '../unity/RepositoryTrees';
 import type { RevisionDownloads } from '../unity/RevisionDownloads';
+import type { WindowDownloads } from './windowDownloads';
 import type { WorkspaceWatchers } from '../watch/WorkspaceWatchers';
 import type { HandedOverDiffs } from '../window/HandedOverDiffs';
 import type { WorkspaceWindows } from '../window/WorkspaceWindows';
@@ -45,10 +46,12 @@ export interface ServiceContext {
   /** Revisions saved with `cm cat`, the ones asked together in one command (`RevisionCat`). */
   revisionCat: RevisionCat;
   /**
-   * Revisions downloaded in batches and kept for the session: what the Materials look reads at a version's point, and
-   * what Find in files searches (`findInFiles`).
+   * Revisions downloaded in batches and kept while something holds them: what the Materials look reads at a version's
+   * point, and what Find in files searches (`findInFiles`).
    */
   revisionDownloads: RevisionDownloads;
+  /** What each window's pages and views downloaded, held for them until they let go or the window goes (`WindowDownloads`). */
+  windowDownloads: WindowDownloads;
   /** The repository's trees at the points a model viewer reads, listed once each and shared (`RepositoryTrees`). */
   repositoryTrees: RepositoryTrees;
   /** A repository's files found by name, its trees listed once per changeset into the session's files (`RepositoryPathSearch`). */

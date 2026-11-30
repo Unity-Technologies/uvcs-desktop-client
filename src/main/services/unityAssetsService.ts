@@ -33,6 +33,7 @@ import { ProjectAssetIndex, type ProjectFiles } from '../unity/ProjectAssetIndex
 import { TreeListingError, type AssetTreeView } from '../unity/RepositoryAssetTree';
 import type { RepositoryTrees } from '../unity/RepositoryTrees';
 import type { RevisionDownloads } from '../unity/RevisionDownloads';
+import type { WindowDownloads } from './windowDownloads';
 import { preferredMatches, searchedFolders, textureCandidates } from '../unity/textureSearch';
 import { listsPsdImporter, loadsPackagesFromOutside, packageListsOf } from '../unity/unityPackages';
 import { unityProjectFound, type UnityProject } from '../unity/unityProject';
@@ -43,6 +44,8 @@ interface UnityAssetsContext {
   /** The repository's trees at the points looked at, shared with the reads of a model's files beside it. */
   trees: Pick<RepositoryTrees, 'at'>;
   downloads: Pick<RevisionDownloads, 'read' | 'fetch'>;
+  /** The window's page or view each file is read for, which holds it (`WindowDownloads`). */
+  windowDownloads: Pick<WindowDownloads, 'holderOf'>;
   platform?: NodeJS.Platform;
   /** The disk as the project indexes read it; tests count the reads. */
   filesOf?: (workspacePath: string) => ProjectFiles;
@@ -52,7 +55,7 @@ interface UnityAssetsContext {
 
 type FileStats = Pick<Stats, 'size' | 'mtimeMs'> & { isFile(): boolean };
 
-export function createUnityAssetsService({ watchers, trees, downloads, platform = process.platform, filesOf = diskProjectFiles, statOf = stat }: UnityAssetsContext): UnityAssetsApi {
+export function createUnityAssetsService({ watchers, trees, downloads, windowDownloads, platform = process.platform, filesOf = diskProjectFiles, statOf = stat }: UnityAssetsContext): UnityAssetsApi {
   /** Each project's index by workspace, kept while the watcher sees every change of the workspace. */
   const indexes = new Map<string, Map<string, ProjectAssetIndex>>();
   watchers.listen({
@@ -184,14 +187,14 @@ export function createUnityAssetsService({ watchers, trees, downloads, platform 
   }
 
   /** A file found's bytes: the disk's, or its revision's (`RevisionDownloads`); null for a disk file no longer there. */
-  async function read(workspacePath: string, file: FoundFile): Promise<Uint8Array | null> {
+  async function read(workspacePath: string, file: FoundFile, scope: string): Promise<Uint8Array | null> {
     const path = pathInWorkspace(file);
     let bytes: Buffer | null;
     if (file.stored === 'disk') {
       bytes = await readDiskFile(workspaceFileOf(workspacePath, path));
     } else {
       refuseUnlikelyRevision(file.revision);
-      bytes = await downloads.read(workspacePlace(workspacePath), { path, revision: file.revision, hash: file.hash, size: file.size });
+      bytes = await downloads.read(workspacePlace(workspacePath), { path, revision: file.revision, hash: file.hash, size: file.size }, windowDownloads.holderOf(scope));
     }
     // A plain Uint8Array: IPC copies it as binary.
     return bytes && new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -201,7 +204,7 @@ export function createUnityAssetsService({ watchers, trees, downloads, platform 
    * The repository's revisions among the files downloaded in one batch (`RevisionDownloads.fetch`), at most
    * `MAX_DOWNLOADED_AHEAD_BYTES` of them; a disk file needs nothing.
    */
-  async function download(workspacePath: string, files: FoundFile[]): Promise<void> {
+  async function download(workspacePath: string, files: FoundFile[], scope: string): Promise<void> {
     if (files.length > MAX_UNITY_ASSET_LOOKUPS) throw new Error('Too many files to download at once');
     if (files.reduce((bytes, file) => bytes + downloadedAheadBytesOf(file), 0) > MAX_DOWNLOADED_AHEAD_BYTES) throw new Error('Asked for more than is downloaded ahead at once');
     const revisions = files.flatMap((file) => {
@@ -210,7 +213,8 @@ export function createUnityAssetsService({ watchers, trees, downloads, platform 
       return [{ path: pathInWorkspace(file), revision: file.revision, hash: file.hash, size: file.size }];
     });
     // Each read that follows tells its own failure.
-    await Promise.all(revisions.map((revision) => downloads.fetch(workspacePlace(workspacePath), revision).catch(() => undefined)));
+    const holder = windowDownloads.holderOf(scope);
+    await Promise.all(revisions.map((revision) => downloads.fetch(workspacePlace(workspacePath), revision, holder).catch(() => undefined)));
   }
 
   return { find, read, download };

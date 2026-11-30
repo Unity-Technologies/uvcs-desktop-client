@@ -5,14 +5,19 @@ import { currentCaller } from '../ipc/caller';
 import { sendEventsToCaller } from '../ipc/sendEvent';
 import type { ServiceContext } from './ServiceContext';
 
-export function createFindInFilesService({ cm, revisionDownloads, workspaceCopies }: Pick<ServiceContext, 'cm' | 'revisionDownloads' | 'workspaceCopies'>): FindInFilesApi {
+export function createFindInFilesService({
+  cm,
+  revisionDownloads,
+  workspaceCopies,
+  windowDownloads,
+}: Pick<ServiceContext, 'cm' | 'revisionDownloads' | 'workspaceCopies' | 'windowDownloads'>): FindInFilesApi {
   const removed = new RemovedRevisions(cm, (workspacePath) => workspaceCopies.generationOf(workspacePath));
   const readers = { downloads: revisionDownloads, copies: workspaceCopies, removed };
   /** The searches running, by id: stopped by `stop`, or as their window goes. */
   const searches = new Map<string, AbortController>();
 
   return {
-    async find(place, request, searchId) {
+    async find(place, request, searchId, scope) {
       const stop = new AbortController();
       // The window is named now: what a search sends may come in another call's async context (a shared download).
       const sendToCaller = sendEventsToCaller();
@@ -22,6 +27,7 @@ export function createFindInFilesService({ cm, revisionDownloads, workspaceCopie
       searches.set(searchId, stop);
       try {
         return await findInFiles(place, request, readers, {
+          holder: windowDownloads.holderOf(scope),
           signal: stop.signal,
           onFound: (found, progress) => sendToCaller('filesFound', { searchId, found, progress }),
         });

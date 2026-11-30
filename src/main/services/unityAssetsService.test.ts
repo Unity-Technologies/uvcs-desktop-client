@@ -11,6 +11,7 @@ import type { WorkspaceFilesListener } from '../watch/WorkspaceWatchers';
 import { fakeCmClient } from '../cm/testing/fakeCmClient';
 import { RepositoryTrees } from '../unity/RepositoryTrees';
 import { createUnityAssetsService } from './unityAssetsService';
+import { WindowDownloads } from './windowDownloads';
 
 const BARK_GUID = '6d1e0c9b8a7f4e3d2c1b0a9f8e7d6c5b';
 const MAT_GUID = '0f2b6c1e9a8d4b3c8e7f6a5b4c3d2e1f';
@@ -32,8 +33,8 @@ const WORKSPACE = { kind: 'workspace' } as const;
 
 /** A service for the disk alone: any \`cm\` command fails the test (\`fakeCmClient\` answers none), and nothing downloads. */
 function onDisk(cm = fakeCmClient().cm) {
-  const downloads = { read: () => Promise.reject(new Error('Nothing downloads on the disk')), fetch: () => Promise.reject(new Error('Nothing downloads on the disk')) };
-  return { trees: new RepositoryTrees({ cm, downloads }), downloads };
+  const downloads = { read: () => Promise.reject(new Error('Nothing downloads on the disk')), fetch: () => Promise.reject(new Error('Nothing downloads on the disk')), release: async () => undefined };
+  return { trees: new RepositoryTrees({ cm, downloads }), downloads, windowDownloads: new WindowDownloads(downloads) };
 }
 
 const meta = (guid: string): string => `fileFormatVersion: 2\nguid: ${guid}\nTextureImporter:\n  serializedVersion: 13\n`;
