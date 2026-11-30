@@ -1,3 +1,4 @@
+import type { IssueReferenceReader } from '@shared/issueTrackers/issueReferences';
 import { workspacePlace } from '@shared/domain/place';
 import type { Branch } from '@shared/domain/branch';
 import type { Changeset } from '@shared/domain/changeset';
@@ -24,13 +25,13 @@ const LOADING: MenuEntry[] = [{ id: 'loading', label: 'Loading…', disabled: tr
  * The top bar's menu of what the workspace is on: that object's own menu, the one its list and the Branch Explorer
  * show. A shelve there is treated as someone else's: the pill doesn't know whose it is, and deleting stays in the lists.
  */
-export function workingObjectMenu(workspace: WorkspaceInfo, object: WorkingObject | undefined): MenuEntry[] {
+export function workingObjectMenu(workspace: WorkspaceInfo, object: WorkingObject | undefined, issues?: IssueReferenceReader): MenuEntry[] {
   const currentBranch = branchWorkedOn(workspace.selector);
   const place = workspacePlace(workspace.path);
   const workspaceKind = workspace.kind;
   switch (object?.kind) {
     case 'branch':
-      return branchMenu({ place, workspaceKind, currentBranch }, [object.branch]);
+      return branchMenu({ place, workspaceKind, currentBranch, issues }, [object.branch]);
     case 'changeset':
       return changesetMenu({ place, workspaceKind, loadedChangeset: workspace.loadedChangeset, loadedBranch: object.changeset.branch }, [object.changeset]);
     case 'label':

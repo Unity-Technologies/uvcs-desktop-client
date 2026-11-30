@@ -1,4 +1,5 @@
 import { EyeOff, GitBranch, GitBranchPlus, List, ListTree } from 'lucide-react';
+import { useIssueReferences } from '../../components/issues/useIssueTrackers';
 import { useMemo } from 'react';
 import type { Branch } from '@shared/domain/branch';
 import { useRenameCommand } from '../../app/commands/useRenameCommand';
@@ -54,7 +55,8 @@ export function BranchesView() {
   const [selection, setSelection] = useViewSelection('branches');
 
   const currentBranch = branchWorkedOn(workspace?.selector);
-  const menuPlace = { place, workspaceKind: workspace?.kind, currentBranch };
+  const issues = useIssueReferences();
+  const menuPlace = { place, workspaceKind: workspace?.kind, currentBranch, issues };
   // The tree lists siblings by name: sorted once per read, so typing a filter only filters.
   const listed = useMemo(() => (layout === 'tree' ? sortBranchesByName(branches ?? []) : (branches ?? [])), [layout, branches]);
   const matching = useMemo(() => filterBranches(listed, search, (owner) => matchesPeople(people, me, owner)), [listed, search, people, me]);

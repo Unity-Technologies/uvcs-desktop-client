@@ -1,3 +1,4 @@
+import type { IssueReferenceReader } from '@shared/issueTrackers/issueReferences';
 import type { CodeReviewSummary } from '@shared/domain/codeReview';
 import { navigation } from '../../app/navigation/navigationStore';
 import type { MenuEntry } from '../../lib/actions';
@@ -30,6 +31,8 @@ interface GraphMenuContext extends MenuPlace {
   selections: GraphSelections;
   /** The branches moved in the repository shown: a branch's Position submenu moves it. */
   positions: BranchPositions | null;
+  /** The place's tracker, which reads the issue a branch is for (`BranchMenuContext.issues`). */
+  issues?: IssueReferenceReader;
 }
 
 /**
@@ -88,9 +91,9 @@ function graphChangesetMenu(id: number, { place, workspaceKind, layout, currentB
   return withEntries(menu, [layout.nodes.has(changeset.parent) && menuAction('parent', () => goToChangeset(changeset.parent))]);
 }
 
-function graphBranchMenu(lane: Lane, { place, workspaceKind, layout, currentBranch, repository, goToChangeset, showRelatedTo, positions }: GraphMenuContext, host: MenuHost): MenuEntry[] {
+function graphBranchMenu(lane: Lane, { place, workspaceKind, layout, currentBranch, repository, goToChangeset, showRelatedTo, positions, issues }: GraphMenuContext, host: MenuHost): MenuEntry[] {
   const { branch, baseChangeset } = lane;
-  const menu = branchMenu({ place, workspaceKind, currentBranch }, [{ ...branch, repository }], host);
+  const menu = branchMenu({ place, workspaceKind, currentBranch, issues }, [{ ...branch, repository }], host);
   return withEntries(menu, [
     layout.nodes.has(branch.headChangeset) && menuAction('head', () => goToChangeset(branch.headChangeset)),
     baseChangeset !== null && menuAction('base', () => goToChangeset(baseChangeset)),
@@ -105,12 +108,12 @@ function graphBranchMenu(lane: Lane, { place, workspaceKind, layout, currentBran
  * one object (its parent, head, base) aren't for several.
  */
 function selectionMenu(selections: GraphSelections, context: GraphMenuContext, host: MenuHost): MenuEntry[] {
-  const { place, workspaceKind, layout, currentBranch, loadedChangeset, repository } = context;
+  const { place, workspaceKind, layout, currentBranch, loadedChangeset, repository, issues } = context;
   const lead = selections.at(-1)!;
   if (lead.kind === 'branch') {
     const lanes = selections.flatMap((selection) => (selection.kind === 'branch' ? present(layout.lanesByBranch.get(selection.name)) : []));
     const branches = lanes.map(({ branch }) => ({ ...branch, repository }));
-    return withEntries(branchMenu({ place, workspaceKind, currentBranch }, branches, host), [menuSubmenu('position', branchPositionEntries(layout, lanes, context.positions))]);
+    return withEntries(branchMenu({ place, workspaceKind, currentBranch, issues }, branches, host), [menuSubmenu('position', branchPositionEntries(layout, lanes, context.positions))]);
   }
   if (lead.kind === 'changeset' && lead.label !== undefined) {
     return labelMenu({ place, workspaceKind }, selections.flatMap((selection) => present(selectedLabel(layout, selection, repository ?? ''))), host);

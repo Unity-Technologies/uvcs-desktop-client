@@ -1,4 +1,5 @@
 import { GitGraph } from 'lucide-react';
+import { useIssueReferences } from '../../components/issues/useIssueTrackers';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShowInFollowingWindow } from '../../app/pageWindow/useShowInFollowingWindow';
 import { DetailsToggleButton } from '../../components/DetailsToggleButton';
@@ -74,6 +75,7 @@ export function BranchExplorerView() {
   const place = usePlace();
   const { data: workspace } = useWorkspaceInfo();
   const placeRepository = usePlaceRepository();
+  const issues = useIssueReferences();
   // What the Branch Explorer keeps per repository is read and written by its GUID only once it's known.
   const repositoryGuid = usePlaceRepositoryGuid();
   const { data, isPending, isFetching, isPlaceholderData, error } = useBranchExplorerData();
@@ -256,6 +258,7 @@ export function BranchExplorerView() {
       revealCreatedBranch,
       selections: selectionsRef.current,
       positions,
+      issues,
     });
 
   const select = (target: GraphTarget | null, gesture: SelectGesture): void => {

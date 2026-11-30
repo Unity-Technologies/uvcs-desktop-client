@@ -1,4 +1,6 @@
 import { fakeApi } from '../testing/fakeWindow';
+import { issueReferenceReader } from '@shared/issueTrackers/issueReferences';
+import { repositoryGuidFor } from '@shared/testing/stableIdsFor';
 import { commentMenu } from '../features/codeReviews/conversation/commentMenu';
 import { statusCommentMenu } from '../features/codeReviews/conversation/statusCommentMenu';
 import { reviewCommentCopyTexts } from '../features/codeReviews/conversation/commentLink';
@@ -656,6 +658,37 @@ describe('one menu per object, the same everywhere', () => {
     // The one exception (docs/architecture/renderer.md "Menus"): the palette's searches don't name a branch, so it can't switch to it.
     expectOnlyAdds(codeReviewResult(asSearched, resultContext).menu!(), withoutAction(inView, 'switch'));
     expectOnlyAdds(codeReviewResult(changesetReview, resultContext).menu!(), codeReviewMenu(workspacePlace(ws), [changesetReview], workspace.selector));
+  });
+});
+
+describe("A branch's issue", () => {
+  const tracker = issueReferenceReader(
+    { repository: repositoryGuidFor(1), connectionId: 'c1', projects: ['VCS'], branchNames: { prefix: 'scm', project: 'VCS' } },
+    { id: 'c1', kind: 'jiraCloud', server: 'https://acme.atlassian.net', account: { id: 'a', name: 'Ana' }, signInMethod: 'token', access: 'read', credential: 'kept' },
+  );
+  const issueBranch = { ...branch, name: '/main/SCM1009636' };
+  const menuOf = (branches: Branch[], issues = tracker) => branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main', issues }, branches);
+
+  it('opens the issue a branch’s name says it is for, in the browser, among what opens elsewhere', async () => {
+    const open = topEntries(menuOf([issueBranch])).find((entry) => entry.id === 'openIssue') as Action;
+    expect(open.label).toBe('Open VCS-1009636 in Jira');
+    fakeApi.answer('system.openExternal', async () => undefined);
+    open.run();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(fakeApi.calls()).toContainEqual({ method: 'system.openExternal', args: ['https://acme.atlassian.net/browse/VCS-1009636'] });
+  });
+
+  it('offers no issue for a name that names none, for several branches, or without a tracker', () => {
+    const offers = (menu: MenuEntry[]) => topEntries(menu).some((entry) => entry.id === 'openIssue');
+    expect(offers(menuOf([branch]))).toBe(false);
+    expect(offers(menuOf([issueBranch, { ...issueBranch, name: '/main/scm12' }]))).toBe(false);
+    expect(offers(branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main' }, [issueBranch]))).toBe(false);
+  });
+
+  it('copies the issue’s key after the branch’s link', () => {
+    const copy = topEntries(menuOf([issueBranch])).find((entry) => isSubmenu(entry) && entry.id === 'copy') as Submenu;
+    expect(copy.entries.map((entry) => entry.id)).toEqual(['copy.name', 'copy.link', 'copy.issue', 'copy.spec', 'copy.fullSpec', 'copy.comment']);
+    expect(copy.entries.find((entry) => entry.id === 'copy.issue')).toMatchObject({ label: 'Issue', detail: 'VCS-1009636' });
   });
 });
 

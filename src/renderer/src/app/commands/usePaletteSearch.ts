@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useIssueReferences } from '../../components/issues/useIssueTrackers';
 import { placeId, type Place } from '@shared/domain/place';
 import { useServerAccount } from '../account/accounts';
 import { serverOfPlace } from '../workspace/placeOrigin';
@@ -86,6 +87,7 @@ export function usePaletteSearch(shown: Place | null, query: string, scope: Pale
       scope,
     );
 
+  const issues = useIssueReferences();
   const groups = useMemo(() => {
     if (!enabled) return [];
     const changeByPath = new Map(changes.map((change) => [change.path, change]));
@@ -99,6 +101,7 @@ export function usePaletteSearch(shown: Place | null, query: string, scope: Pale
       workspaceOn: workspace.data?.selector,
       changelists: pendingChanges.data?.changelists ?? [],
       changeAt: (changePath) => changeByPath.get(changePath),
+      issues,
     };
     return paletteGroups({
       scope,
@@ -138,6 +141,7 @@ export function usePaletteSearch(shown: Place | null, query: string, scope: Pale
     serverTerm,
     workspace.data,
     me,
+    issues,
     people,
     recentBranches,
     pendingChanges.data,

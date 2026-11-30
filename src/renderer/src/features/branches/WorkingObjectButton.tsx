@@ -1,4 +1,5 @@
 import * as Popover from '@radix-ui/react-popover';
+import { useIssueReferences } from '../../components/issues/useIssueTrackers';
 import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { useRunningOperationOfKind } from '../../app/operations/runningOperationsStore';
@@ -56,6 +57,7 @@ export function WorkingObjectButton() {
   const workingObject = useWorkingObject(workspace, menuWanted);
   const wantMenu = (): void => setMenuWanted(true);
   const mergeRequest = useWorkspaceMergeRequest();
+  const issues = useIssueReferences();
   const branchName = (
     <span className={styles.name}>
       <PathLabel path={title ?? ''} fitContent maxWidth={TEXT_MAX_WIDTH} tooltip={false} />
@@ -64,7 +66,7 @@ export function WorkingObjectButton() {
 
   return (
     <Popover.Root open={isOpen} onOpenChange={setOpen}>
-      <ActionContextMenu entries={() => (workspace ? workingObjectMenu(workspace, workingObject) : [])}>
+      <ActionContextMenu entries={() => (workspace ? workingObjectMenu(workspace, workingObject, issues) : [])}>
         <Popover.Trigger asChild>
           <ToolbarPill
             onPointerEnter={wantMenu}
