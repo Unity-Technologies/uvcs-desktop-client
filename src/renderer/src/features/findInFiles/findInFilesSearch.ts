@@ -45,7 +45,7 @@ function withFound(files: readonly FileMatches[], found: readonly FileMatches[])
   for (const file of found) {
     const at = merged.findIndex((one) => one.path === file.path);
     if (at === -1) merged.push(file);
-    else merged[at] = { path: file.path, lines: [...merged[at]!.lines, ...file.lines] };
+    else merged[at] = { ...merged[at]!, lines: [...merged[at]!.lines, ...file.lines] };
   }
   return merged;
 }

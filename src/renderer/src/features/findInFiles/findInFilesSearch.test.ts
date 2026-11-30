@@ -5,7 +5,7 @@ import { findInFilesStatus, nextFindInFilesSearch, searchableFileCount, searched
 
 const line = (side: LineMatch['side'], number: number): LineMatch => ({ side, line: number, text: 'speed', cutBefore: false, cutAfter: false, ranges: [{ start: 0, end: 5 }] });
 const progress = (searched: number, total: number, lines = 0, unread = 0): FindInFilesProgress => ({ total, searched, unread, lines });
-const file = (path: string, ...lines: LineMatch[]): FileMatches => ({ path, lines });
+const file = (path: string, ...lines: LineMatch[]): FileMatches => ({ path, lines, bothVersions: true });
 
 function run(...actions: FindInFilesAction[]): FindInFilesSearch {
   return actions.reduce(nextFindInFilesSearch, { kind: 'idle' } as FindInFilesSearch);

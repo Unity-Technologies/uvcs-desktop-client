@@ -67,7 +67,7 @@ export async function findInFiles(place: Place, request: FindInFilesRequest, rea
         else versions.push({ side: revision.side, text, ...(revision.onlyVersion && { onlyVersion: true as const }) });
       }
       const matched = lineMatches(versions, request.query, request.options, maxLines - progress.lines);
-      if (matched.lines.length > 0) found.push({ path: file[0]!.path, lines: matched.lines });
+      if (matched.lines.length > 0) found.push({ path: file[0]!.path, lines: matched.lines, bothVersions: versions.length === 2 });
       progress.lines += matched.lines.length;
       // Past the most lines, or past the most matches a version is read for: it shows the first ones and says so.
       if (matched.capped || progress.lines >= maxLines) {

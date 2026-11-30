@@ -56,6 +56,11 @@ export interface FileMatches {
   /** The file's path in the diff (`DiffEntry.path`), which the list selects it by. */
   path: string;
   lines: LineMatch[];
+  /**
+   * Both its versions were read, so its lines have a number in each: an added or deleted file, or one searched in one
+   * version, has its lines' numbers in that version alone.
+   */
+  bothVersions: boolean;
 }
 
 /** How far a search went. */

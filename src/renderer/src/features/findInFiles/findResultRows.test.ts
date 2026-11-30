@@ -6,8 +6,8 @@ import { CUT_PAST, findResultRows, lineNumberDigits, firstResultKey, lineNumbers
 const match = (overrides: Partial<LineMatch> = {}): LineMatch => ({ side: 'after', line: 1, text: 'speed', cutBefore: false, cutAfter: false, ranges: [{ start: 0, end: 5 }], ...overrides });
 const PLAYER: DiffEntry = { status: 'changed', path: 'src/Player.cs', itemType: 'file', baseRevisionId: 1, revisionId: 2, repository: 'game@local' };
 const FILES: FileMatches[] = [
-  { path: 'src/Player.cs', lines: [match({ side: 'before', line: 3, only: true }), match({ line: 4 })] },
-  { path: 'src/Gone.cs', lines: [match({ line: 9 })] },
+  { path: 'src/Player.cs', lines: [match({ side: 'before', line: 3, only: true }), match({ line: 4 })], bothVersions: true },
+  { path: 'src/Gone.cs', lines: [match({ line: 9 })], bothVersions: false },
 ];
 const entryOf = (path: string) => (path === PLAYER.path ? PLAYER : undefined);
 const shape = (rows: FindResultRow[]) => rows.map((row) => (row.kind === 'file' ? `file ${row.path} ${row.count}${row.folded ? ' folded' : ''}` : `  ${row.match.side} ${row.match.line} ${row.marker ?? '-'}`));
@@ -28,7 +28,7 @@ describe('findResultRows', () => {
   });
 
   it('keys every row apart, a line by its file, version and number', () => {
-    const keys = findResultRows([{ path: 'a.cs', lines: [match({ side: 'before', line: 1, only: true }), match({ side: 'after', line: 1, only: true })] }], new Set(), () => undefined).map((row) => row.key);
+    const keys = findResultRows([{ path: 'a.cs', lines: [match({ side: 'before', line: 1, only: true }), match({ side: 'after', line: 1, only: true })], bothVersions: true }], new Set(), () => undefined).map((row) => row.key);
     expect(new Set(keys).size).toBe(3);
   });
 });
@@ -121,21 +121,21 @@ describe('searchTextOfSelection', () => {
 });
 
 describe('lineNumbersOf', () => {
-  it("gives a line its number in each version it's in, as a unified diff's two columns do", () => {
-    expect(lineNumbersOf(match({ side: 'after', line: 21, inBoth: true, beforeLine: 23 }))).toEqual({ before: 23, after: 21 });
-    expect(lineNumbersOf(match({ side: 'before', line: 130, only: true }))).toEqual({ before: 130, after: null });
-    expect(lineNumbersOf(match({ side: 'after', line: 28, only: true }))).toEqual({ before: null, after: 28 });
+  it("gives a line its number in each version when both were read, as a unified diff's two columns do", () => {
+    expect(lineNumbersOf(match({ side: 'after', line: 21, inBoth: true, beforeLine: 23 }), true)).toEqual({ columns: 2, before: 23, after: 21 });
+    expect(lineNumbersOf(match({ side: 'before', line: 130, only: true }), true)).toEqual({ columns: 2, before: 130, after: null });
+    expect(lineNumbersOf(match({ side: 'after', line: 28, only: true }), true)).toEqual({ columns: 2, before: null, after: 28 });
   });
 
-  it('gives a line of a search of one version its number in that one', () => {
-    expect(lineNumbersOf(match({ side: 'before', line: 4 }))).toEqual({ before: 4, after: null });
-    expect(lineNumbersOf(match({ side: 'after', line: 4 }))).toEqual({ before: null, after: 4 });
+  it('gives its one number when one version was read: an added or deleted file, a search of one version', () => {
+    expect(lineNumbersOf(match({ side: 'after', line: 33, only: true }), false)).toEqual({ columns: 1, line: 33 });
+    expect(lineNumbersOf(match({ side: 'before', line: 4 }), false)).toEqual({ columns: 1, line: 4 });
   });
 });
 
 describe('lineNumberDigits', () => {
   it('is the widest line number of the results, in either version', () => {
-    const rows = findResultRows([{ path: 'a.cs', lines: [match({ line: 9 }), match({ side: 'after', line: 20, inBoth: true, beforeLine: 1234 })] }], new Set(), () => undefined);
+    const rows = findResultRows([{ path: 'a.cs', lines: [match({ line: 9 }), match({ side: 'after', line: 20, inBoth: true, beforeLine: 1234 })], bothVersions: true }], new Set(), () => undefined);
     expect(lineNumberDigits(rows)).toBe(4);
   });
 

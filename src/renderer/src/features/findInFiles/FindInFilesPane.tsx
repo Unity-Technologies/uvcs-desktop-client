@@ -18,7 +18,7 @@ import type { Column } from '../../ui/table/column';
 import { DataTable } from '../../ui/table/DataTable';
 import { diffEntryStatus } from '../diff/diffEntrySources';
 import { findInFilesStatus, searchedShare } from './findInFilesSearch';
-import { firstResultKey, lineNumberDigits, lineNumbersOf, lineParts, MARKER_TIPS, type FindResultRow } from './findResultRows';
+import { firstResultKey, lineNumberDigits, lineParts, MARKER_TIPS, type FindResultRow } from './findResultRows';
 import type { FindInFilesPanel } from './useFindInFilesPanel';
 import styles from './FindInFilesPane.module.css';
 
@@ -169,15 +169,23 @@ function FileResult({ row }: { row: Extract<FindResultRow, { kind: 'file' }> }) 
  * its text with the matches marked.
  */
 function LineResult({ row }: { row: Extract<FindResultRow, { kind: 'line' }> }) {
-  const numbers = lineNumbersOf(row.match);
+  const { numbers } = row;
   return (
     <div className={styles.lineRow} data-marker={row.marker ?? undefined} data-tip={row.marker ? MARKER_TIPS[row.marker] : undefined}>
-      <span className={styles.number} data-side="before">
-        {numbers.before ?? '·'}
-      </span>
-      <span className={styles.number} data-side="after">
-        {numbers.after ?? '·'}
-      </span>
+      {numbers.columns === 2 ? (
+        <>
+          <span className={styles.number} data-side="before">
+            {numbers.before ?? '·'}
+          </span>
+          <span className={styles.number} data-side="after">
+            {numbers.after ?? '·'}
+          </span>
+        </>
+      ) : (
+        <span className={styles.number} data-side={row.match.side} data-last>
+          {numbers.line}
+        </span>
+      )}
       <span className={styles.text}>
         {lineParts(row.match).map((part, i) =>
           part.matched ? (

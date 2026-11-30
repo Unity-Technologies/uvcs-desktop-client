@@ -5,7 +5,7 @@ import type { FocusedLines } from '../../app/navigation/pages';
 /** A row of Find in files' results: a file, as the diff's list shows it, or one of its lines under it. */
 export type FindResultRow =
   | { kind: 'file'; key: string; path: string; entry: DiffEntry | undefined; count: number; folded: boolean }
-  | { kind: 'line'; key: string; path: string; match: LineMatch; marker: LineMarker };
+  | { kind: 'line'; key: string; path: string; match: LineMatch; marker: LineMarker; numbers: LineNumbers };
 
 /**
  * How a line is marked, as the diff marks it: removed (only in the version before), added (only after), unchanged (in
@@ -22,7 +22,7 @@ export function findResultRows(files: readonly FileMatches[], folded: ReadonlySe
     const isFolded = folded.has(file.path);
     const header: FindResultRow = { kind: 'file', key: fileKey(file.path), path: file.path, entry: entryOf(file.path), count: file.lines.length, folded: isFolded };
     if (isFolded) return [header];
-    return [header, ...file.lines.map((match): FindResultRow => ({ kind: 'line', key: lineKey(file.path, match), path: file.path, match, marker: lineMarker(match) }))];
+    return [header, ...file.lines.map((match): FindResultRow => ({ kind: 'line', key: lineKey(file.path, match), path: file.path, match, marker: lineMarker(match), numbers: lineNumbersOf(match, file.bothVersions) }))];
   });
 }
 
@@ -47,12 +47,16 @@ export function lineMarker({ side, only, inBoth }: LineMatch): LineMarker {
 }
 
 /**
- * A line's number in each version, as a unified diff's two columns show them: none in a version it isn't in, or that
- * wasn't searched.
+ * A line's numbers as the diff's gutter shows them: one in each version when both were read (none in a version it
+ * isn't in, drawn as a dot), as a unified diff's two columns; its one number when only one version was (an added or
+ * deleted file, or a search of one version), as the diff of an added file has one column.
  */
-export function lineNumbersOf({ side, line, beforeLine }: LineMatch): { before: number | null; after: number | null } {
-  if (side === 'before') return { before: line, after: null };
-  return { before: beforeLine ?? null, after: line };
+export type LineNumbers = { columns: 2; before: number | null; after: number | null } | { columns: 1; line: number };
+
+export function lineNumbersOf({ side, line, beforeLine }: LineMatch, bothVersions: boolean): LineNumbers {
+  if (!bothVersions) return { columns: 1, line };
+  if (side === 'before') return { columns: 2, before: line, after: null };
+  return { columns: 2, before: beforeLine ?? null, after: line };
 }
 
 /** What a line's mark says, in its tooltip: an unchanged line's says so though it shows no sign. */
@@ -127,8 +131,8 @@ export function lineNumberDigits(rows: readonly FindResultRow[]): number {
   let widest = 1;
   for (const row of rows) {
     if (row.kind !== 'line') continue;
-    const { before, after } = lineNumbersOf(row.match);
-    widest = Math.max(widest, String(before ?? 0).length, String(after ?? 0).length);
+    const numbers = row.numbers.columns === 2 ? [row.numbers.before, row.numbers.after] : [row.numbers.line];
+    widest = Math.max(widest, ...numbers.map((number) => String(number ?? 0).length));
   }
   return widest;
 }

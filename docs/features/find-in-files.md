@@ -76,8 +76,9 @@ and the results: opening it again shows them as they were. It searches the files
   then the count, "Stopped · …" or "No lines match"; and "Some files couldn't be read" (`findInFilesStatus`).
 - **The results** (`findResultRows`): each file as the diff's list shows it (its icon, path and status, `ItemPathRow`)
   with how many of its lines matched, its lines under it, foldable (← → or a click). A line is drawn as the diff draws
-  one (Pierre's gutter with `diffIndicators: 'bars'`): its numbers before and after (`lineNumbersOf`, a dot in a
-  version it isn't in), in columns as wide as the widest number found (`lineNumberDigits`), grey for a line in both
+  one (Pierre's gutter with `diffIndicators: 'bars'`): its numbers before and after when both versions were read
+  (`lineNumbersOf`, `FileMatches.bothVersions`, a dot in a version it isn't in), else its one number, as the diff of an
+  added file has one column, in columns as wide as the widest number found (`lineNumberDigits`), grey for a line in both
   versions; for a line only before, a dotted red bar, red numbers and the red tint; only after, a solid green bar,
   green numbers and the green tint; and says which on hover ("In both versions", "Removed by this change", "Added by
   this change": `lineMarker`, `MARKER_TIPS`). Then its text in the code's font, from its start unless its first match
