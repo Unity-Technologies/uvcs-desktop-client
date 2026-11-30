@@ -14,7 +14,7 @@ import type { PendingChange } from '@shared/domain/pendingChanges';
 import { repositoryPlace, workspacePlace } from '@shared/domain/place';
 import { formatOutput } from '../cm/testing/cmOutput';
 import { catReadsOf, fakeCat } from '../cm/testing/fakeCat';
-import { fakeCmClient } from '../cm/testing/fakeCmClient';
+import { cmFails, fakeCmClient, type CmAnswer } from '../cm/testing/fakeCmClient';
 import { RevisionCat } from '../files/RevisionCat';
 import { WorkspaceCopies } from '../files/WorkspaceCopies';
 import { RevisionDownloads } from '../unity/RevisionDownloads';
@@ -123,7 +123,7 @@ describe('Find in files in Changes, against cm', () => {
    * (checked out from 30), New.cs added, Same.cs checked out with no edits, Old.cs deleted from the disk (loaded at 40),
    * README.md removed with cm rm. `cm ls` and `cm fileinfo` answer as cm prints them.
    */
-  async function setUpChanges(listed?: string) {
+  async function setUpChanges({ listed, removed }: { listed?: CmAnswer; removed?: CmAnswer } = {}) {
     const workspace = await mkdtemp(join(tmpdir(), 'find-in-changes-wk-'));
     await mkdir(join(workspace, 'Assets'));
     await writeFile(join(workspace, 'Assets', 'Player.cs'), 'float speed = 2;');
@@ -136,10 +136,10 @@ describe('Find in files in Changes, against cm', () => {
       ['Assets/Old.cs', 'txt', 40, md5(LOADED['revid:40@game@local']!), 13, 'rep:game@local', -1],
     );
     const fileinfo = formatOutput(['/', '/', 'False', 'game@local', 11, 'dir'], ['/README.md', '/README.md', 'False', '', 2, 'txt']);
-    const fake = fakeCmClient({ ls: listed ?? ls, fileinfo, cat: fakeCat((spec) => LOADED[spec]) });
+    const fake = fakeCmClient({ ls: listed ?? ls, fileinfo: removed ?? fileinfo, cat: fakeCat((spec) => LOADED[spec]) });
     const copies = new WorkspaceCopies({ cm: fake.cm });
     const downloads = new RevisionDownloads({ cm: fake.cm, copies, tempFolder: await mkdtemp(join(tmpdir(), 'find-in-changes-session-')), pid: 100, isRunning: () => false });
-    return { workspace, fake, service: serviceOver(fake.cm, copies, downloads) };
+    return { workspace, fake, copies, service: serviceOver(fake.cm, copies, downloads) };
   }
 
   const CHANGES = [
@@ -173,18 +173,58 @@ describe('Find in files in Changes, against cm', () => {
     expect(outcome.progress).toEqual({ total: 2, searched: 2, unread: 0, lines: 2 });
   });
 
-  it('downloads nothing a second time: another search lists the revisions loaded again, and reads what the first downloaded', async () => {
+  it('downloads nothing a second time: another search lists the revisions loaded again, and reads what the first downloaded, removed files too', async () => {
     const { workspace, fake, service } = await setUpChanges();
-    const changes = CHANGES.filter((one) => !one.kinds.includes('deleted'));
-    await service.find(workspacePlace(workspace), changesRequest(changes), 'search-1');
+    await service.find(workspacePlace(workspace), changesRequest(CHANGES), 'search-1');
+    const first = fake.commands.length;
 
-    await service.find(workspacePlace(workspace), { ...changesRequest(changes), query: 'int' }, 'search-2');
+    const outcome = await service.find(workspacePlace(workspace), { ...changesRequest(CHANGES), query: 'int' }, 'search-2');
 
-    expect(fake.commands.map(({ args }) => args[0])).toEqual(['ls', 'cat', 'ls']);
+    expect(fake.commands.slice(first).map(({ args }) => args[0])).toEqual(['ls']);
+    expect(outcome.progress).toMatchObject({ searched: 8, unread: 0 });
+  });
+
+  it('asks again which revision a removed file was loaded from once the workspace changed', async () => {
+    const { workspace, fake, service, copies } = await setUpChanges();
+    const removed = [change('README.md', ['deleted'])];
+    await service.find(workspacePlace(workspace), changesRequest(removed), 'search-1');
+    copies.forgetListings(workspace);
+
+    await service.find(workspacePlace(workspace), changesRequest(removed), 'search-2');
+
+    expect(fake.commands.map(({ args }) => args[0])).toEqual(['fileinfo', 'cat', 'fileinfo']);
+  });
+
+  it("counts a removed file unread when cm fileinfo fails, and searches the others", async () => {
+    const { workspace, service } = await setUpChanges({ removed: cmFails('Error: the server is unreachable.') });
+
+    const outcome = await service.find(workspacePlace(workspace), changesRequest([change('README.md', ['deleted']), change('Assets/New.cs', ['added'])]), 'search-1');
+
+    expect(outcome.progress).toEqual({ total: 2, searched: 2, unread: 1, lines: 1 });
+  });
+
+  it("asks a file moved on disk's loaded revision at its old path, as the workspace's tree has it", async () => {
+    const { workspace, fake, service } = await setUpChanges({
+      listed: formatOutput(['Assets/Old.cs', 'txt', 40, md5(LOADED['revid:40@game@local']!), 13, 'rep:game@local', -1]),
+    });
+
+    const outcome = await service.find(workspacePlace(workspace), changesRequest([change('Assets/New.cs', ['locallyMoved'], { oldPath: 'Assets/Old.cs' })]), 'search-1');
+
+    const ls = fake.commands.find(({ args }) => args[0] === 'ls')!;
+    expect(ls.args[1]).toBe(join(workspace, 'Assets', 'Old.cs'));
+    expect(outcome.progress).toEqual({ total: 2, searched: 2, unread: 0, lines: 2 });
+  });
+
+  it('counts a file gone from the disk since the changes were read as unread', async () => {
+    const { workspace, service } = await setUpChanges();
+
+    const outcome = await service.find(workspacePlace(workspace), changesRequest([change('Assets/Gone.cs', ['added'])]), 'search-1');
+
+    expect(outcome.progress).toEqual({ total: 1, searched: 1, unread: 1, lines: 0 });
   });
 
   it('passes over a binary file, reading neither its version before nor its whole file', async () => {
-    const { workspace, fake, service } = await setUpChanges(formatOutput(['Assets/Skin.png', 'bin', 12, md5('png'), 3, 'rep:game@local', -1]));
+    const { workspace, fake, service } = await setUpChanges({ listed: formatOutput(['Assets/Skin.png', 'bin', 12, md5('png'), 3, 'rep:game@local', -1]) });
     await writeFile(join(workspace, 'Assets', 'Skin.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x00]));
 
     const outcome = await service.find(workspacePlace(workspace), changesRequest([change('Assets/Skin.png', ['changed'])]), 'search-1');
