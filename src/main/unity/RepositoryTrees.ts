@@ -4,7 +4,8 @@
 // glTF's `.bin`) and the model beside a `.meta` (`contentService.read`, `readBeside`), each checked, where it says
 // whose it is (`beside`), against what its folder's listing has at that file's own path. A file beside the model is
 // found in its folder's children (`cm ls` without `-R`), or in a listing with everything below it the look asked
-// first; a file the tree hasn't costs no command.
+// first; a file the tree hasn't costs no command. The `.meta` files a tree downloads are kept while the tree is
+// (`DownloadHolder`'s `tree`): it keeps what it read of them, and a tree listed again reads them again.
 
 import { placeId, type Place } from '@shared/domain/place';
 import { BRANCH_TREE_LIFE_MS } from '@shared/domain/unityAssets';
@@ -17,6 +18,7 @@ import type { RevisionFile } from '../files/WorkspaceCopies';
 import type { ProjectAssetIndex } from './ProjectAssetIndex';
 import { RepositoryAssetTree } from './RepositoryAssetTree';
 import type { RevisionDownloads } from './RevisionDownloads';
+import type { DownloadHolder } from './downloadClaims';
 
 /** A point's tree, when it was listed first, and the project indexes read over it (by project, model folder and side). */
 export interface KeptTree {
@@ -30,7 +32,7 @@ const KEPT_TREES = 8;
 
 interface RepositoryTreesOptions {
   cm: Pick<CmClient, 'queryRecords' | 'executeRecords'>;
-  downloads: Pick<RevisionDownloads, 'read'>;
+  downloads: Pick<RevisionDownloads, 'read' | 'release'>;
   platform?: NodeJS.Platform;
   /** The time, which a branch head's tree is kept for. */
   now?: () => number;
@@ -42,7 +44,7 @@ export class RepositoryTrees {
   /** The repository specs the listings name, one copy each (`ownItems`). */
   private readonly repositories = new OwnCopies();
   private readonly cm: Pick<CmClient, 'queryRecords' | 'executeRecords'>;
-  private readonly downloads: Pick<RevisionDownloads, 'read'>;
+  private readonly downloads: Pick<RevisionDownloads, 'read' | 'release'>;
   private readonly platform: NodeJS.Platform;
   private readonly now: () => number;
 
@@ -63,6 +65,8 @@ export class RepositoryTrees {
     const kept = this.trees.get(key);
     this.trees.delete(key);
     if (kept && (at.startsWith('cs:') || this.now() - kept.since < BRANCH_TREE_LIFE_MS)) return this.trees.set(key, kept), kept;
+    if (kept) this.letGo(key);
+    const holder: DownloadHolder = { kind: 'tree', tree: key };
     const source = {
       // A folder's children are quick to list, in a pooled `cm shell`; a subtree, however small it looks, may be a
       // whole project, in a process of its own (`executeRecords`), never holding a shell other reads wait for.
@@ -74,15 +78,21 @@ export class RepositoryTrees {
           (error: unknown) => (isNotInTreeError(error) ? null : Promise.reject(error)),
         );
       },
-      read: (file: Parameters<RevisionDownloads['read']>[1], mayDownload: () => boolean) => this.downloads.read(place, file, mayDownload),
+      read: (file: Parameters<RevisionDownloads['read']>[1], mayDownload: () => boolean) => this.downloads.read(place, file, holder, mayDownload),
     };
     const fresh = { tree: new RepositoryAssetTree(source, this.platform), since: this.now(), indexes: new Map<string, ProjectAssetIndex>() };
     this.trees.set(key, fresh);
     for (const oldest of this.trees.keys()) {
       if (this.trees.size <= KEPT_TREES) break;
       this.trees.delete(oldest);
+      this.letGo(oldest);
     }
     return fresh;
+  }
+
+  /** The tree no longer kept lets go of the files it downloaded. */
+  private letGo(key: string): void {
+    void this.downloads.release((holder) => holder.kind === 'tree' && holder.tree === key);
   }
 
   /**

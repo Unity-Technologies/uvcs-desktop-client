@@ -1,11 +1,13 @@
 // Find in files (docs/features/find-in-files.md): the text of a diff's files, or of the pending changes', searched in
 // the main process, its matches sent to the window as each batch of files is searched. `cm` searches no content, so
 // each version is read: from the workspace's disk where it holds it, else from what this session already downloaded,
-// else downloaded with the rest of its batch in one `cm cat` (`RevisionDownloads`, which keeps it for the next search).
+// else downloaded with the rest of its batch in one `cm cat` (`RevisionDownloads`, which keeps it for the next search
+// while the page or view that searched is open: `FindInFilesRun.holder`).
 
 import type { FileMatches, FindInFilesOutcome, FindInFilesProgress, FindInFilesRequest } from '@shared/domain/findInFiles';
 import { MAX_FOUND_LINES } from '@shared/domain/findInFiles';
 import type { Place } from '@shared/domain/place';
+import type { WindowHolder } from '../unity/downloadClaims';
 import { looksBinary, MAX_TEXT_BYTES } from '../files/fileContent';
 import { diffSearch, type DiffSearchReaders } from './diffSearch';
 import { lineMatches, type ReadVersion } from './lineMatches';
@@ -29,6 +31,8 @@ export interface FindInFilesRun {
   onFound: (found: FileMatches[], progress: FindInFilesProgress) => void;
   /** The most lines kept: `MAX_FOUND_LINES`, a few in a test. */
   maxLines?: number;
+  /** Who it reads for: the window's page or Changes, which hold what it downloads for their next searches. */
+  holder: WindowHolder;
 }
 
 /**
@@ -37,8 +41,8 @@ export interface FindInFilesRun {
  */
 export async function findInFiles(place: Place, request: FindInFilesRequest, readers: FindInFilesReaders, run: FindInFilesRun): Promise<FindInFilesOutcome> {
   const fileTypes = fileTypesOf(request.fileTypes);
-  if (request.files.kind === 'pendingChanges') return searchVersions(pendingChangesSearch(place, request.files.changes, fileTypes, readers), request, run);
-  return searchVersions(diffSearch(place, request.files.entries, fileTypes, readers), request, run);
+  if (request.files.kind === 'pendingChanges') return searchVersions(pendingChangesSearch(place, request.files.changes, fileTypes, readers, run.holder), request, run);
+  return searchVersions(diffSearch(place, request.files.entries, fileTypes, readers, run.holder), request, run);
 }
 
 /**

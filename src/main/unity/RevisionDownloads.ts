@@ -2,8 +2,10 @@
 // cheaply as the server allows (docs/features/model-diff.md, "Materials"): from the workspace's disk when its file
 // there has the revision's content (the hash `cm ls` listed), else downloaded with every other read asked at once in
 // one `cm cat <spec>;<file> <spec>;<file> …`, which downloads them in one batch. What was downloaded is kept for the
-// session in a folder of its own under the OS's temp folder, the latest `MAX_KEPT_BYTES` of it, and deleted as the
-// app quits (`dispose`), or as the next one starts after a crash (`removeLeftOvers`; both `SessionFolder`'s).
+// session in a folder of its own under the OS's temp folder while something needs it: each read names who it reads for
+// (`DownloadHolder`: a page, a pending change, a repository's tree), and a download goes as its last holder lets go of
+// it (`release`). Whatever holds them, the latest `MAX_KEPT_BYTES` are kept at most, and they're all deleted as the app
+// quits (`dispose`), or as the next one starts after a crash (`removeLeftOvers`; both `SessionFolder`'s).
 // Find in files reads its revisions the same way (docs/features/find-in-files.md), a removed file's named by its spec
 // alone (`readSpec`), kept with the others.
 
@@ -20,6 +22,7 @@ import type { CatRevision } from '../files/RevisionCat';
 import { MAX_MODEL_BYTES } from '../files/fileContent';
 import { SessionFolder } from '../files/SessionFolder';
 import { contentHashOf, WorkspaceCopies, type RevisionFile } from '../files/WorkspaceCopies';
+import { DownloadClaims, type DownloadHolder } from './downloadClaims';
 
 /**
  * The session's downloads folders, under the OS's temp folder, named with the process that owns them
@@ -27,7 +30,7 @@ import { contentHashOf, WorkspaceCopies, type RevisionFile } from '../files/Work
  * beside the installed one, each with its profile), so the owner, never "any other", tells.
  */
 const FOLDER_PREFIX = 'uvcs-revisions-';
-/** The most bytes of downloads kept for the session; the oldest go first. */
+/** The most bytes of downloads kept, however many hold them; the oldest go first. */
 export const MAX_KEPT_BYTES = 1024 * 1024 * 1024;
 /**
  * The most bytes one `cm cat` downloads (by the sizes listed): bigger batches cost fewer round trips, smaller ones
@@ -88,6 +91,8 @@ export class RevisionDownloads {
   private downloads = 0;
   private readonly maxKeptBytes: number;
   private readonly schedule: (run: () => void) => void;
+  /** Who needs each download kept: one no one holds is deleted. */
+  private readonly claims = new DownloadClaims();
   /** Downloaded files by revision, oldest first, with their sizes. */
   private readonly kept = new Map<string, { target: string; size: number }>();
   private keptBytes = 0;
@@ -110,15 +115,19 @@ export class RevisionDownloads {
 
   /**
    * The revision's bytes: the disk's file where it has them, else downloaded (once), if `mayDownload` says so (a
-   * budget). Rejects when it can't be read.
+   * budget), and kept while `holder` holds it. Rejects when it can't be read.
    */
-  async read(place: Place, file: RevisionFile, mayDownload: () => boolean = () => true): Promise<Buffer> {
-    return this.whileChecking(async (doneChecking) => {
+  async read(place: Place, file: RevisionFile, holder: DownloadHolder, mayDownload: () => boolean = () => true): Promise<Buffer> {
+    const key = keyOf(file.revision);
+    const claimed = this.claim(holder, key);
+    const bytes = await this.whileChecking(async (doneChecking) => {
       // Only a workspace has a disk holding revisions.
       const onDisk = place.kind === 'workspace' ? await this.copies.read(place.workspacePath, file) : null;
       if (onDisk) return onDisk;
-      return this.readDownloaded(place, file, catRevisionOf(file), keyOf(file.revision), mayDownload, doneChecking);
+      return this.readDownloaded(place, file, catRevisionOf(file), key, mayDownload, doneChecking);
     });
+    await claimed;
+    return bytes;
   }
 
   /**
@@ -126,19 +135,33 @@ export class RevisionDownloads {
    * others asked at once in one `cm cat`, and kept as any download, in the session's folder. Never from a workspace's
    * disk, which is told by revision ids. Rejects when it can't be read.
    */
-  async readSpec(place: Place, revision: SpecRevision): Promise<Buffer> {
+  async readSpec(place: Place, revision: SpecRevision, holder: DownloadHolder): Promise<Buffer> {
     const file: DownloadedFile = { path: revision.path, hash: null, size: -1 };
     const cat = { spec: revision.spec, repository: revision.repository };
-    return this.whileChecking((doneChecking) => this.readDownloaded(place, file, cat, `spec\0${revision.spec}`, () => true, doneChecking));
+    const key = `spec\0${revision.spec}`;
+    const claimed = this.claim(holder, key);
+    const bytes = await this.whileChecking((doneChecking) => this.readDownloaded(place, file, cat, key, () => true, doneChecking));
+    await claimed;
+    return bytes;
   }
 
-  /** A revision's bytes from this session's downloads, else downloaded (once), if `mayDownload` says so. */
+  /**
+   * A revision's bytes from this session's downloads, else downloaded (once), if `mayDownload` says so. Its read
+   * claimed it as it was asked, before anything was awaited: a holder that lets go later finds it among its claims, and
+   * a download in flight that every holder let go of meanwhile is deleted once read.
+   */
   private async readDownloaded(place: Place, file: DownloadedFile, cat: CatRevision, key: string, mayDownload: () => boolean, doneChecking: () => void): Promise<Buffer> {
+    const bytes = await this.readKeptOrDownloaded(place, file, cat, key, mayDownload, doneChecking);
+    await this.deleteUnclaimed([key]);
+    return bytes;
+  }
+
+  private async readKeptOrDownloaded(place: Place, file: DownloadedFile, cat: CatRevision, key: string, mayDownload: () => boolean, doneChecking: () => void): Promise<Buffer> {
     const kept = this.kept.get(key);
     if (kept) {
       const bytes = await readFile(kept.target).catch(() => null);
       if (bytes) return this.touch(key, kept), bytes;
-      this.forget(key);
+      void this.forget(key);
     }
     if (this.failedFetches.has(key)) throw this.failedFetches.get(key);
     if (!this.downloading.has(key) && !mayDownload()) throw new Error(`${file.path} is past what is downloaded for one lookup`);
@@ -146,10 +169,11 @@ export class RevisionDownloads {
     if (file.size > MAX_MODEL_BYTES) throw new Error(`${file.path} is too large to read`);
     const downloaded = this.download(place, file, cat, key);
     doneChecking();
-    // A batch bigger than what is kept may let go of a download before its read reads it: it's downloaded again.
+    // A batch bigger than what is kept may let go of a download before its read reads it: it's downloaded again, while
+    // someone holds it (one let go by all was deleted for that).
     return await readCapped(await downloaded).catch(async (error: unknown) => {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      this.forget(key);
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || !this.claims.isClaimed(key)) throw error;
+      void this.forget(key);
       return readCapped(await this.download(place, file, cat, key));
     });
   }
@@ -163,22 +187,45 @@ export class RevisionDownloads {
    * when read; one let go of meanwhile (other downloads past the budget) is downloaded again by its read, alone. A
    * revision past what is read is left for the read to refuse.
    */
-  async fetch(place: Place, file: RevisionFile): Promise<void> {
+  async fetch(place: Place, file: RevisionFile, holder: DownloadHolder): Promise<void> {
     const key = keyOf(file.revision);
     this.failedFetches.delete(key);
-    return this.whileChecking(async (doneChecking) => {
+    const claimed = this.claim(holder, key);
+    await this.whileChecking(async (doneChecking) => {
       if (place.kind === 'workspace' && (await this.copies.has(place.workspacePath, file))) return;
       const kept = this.kept.get(key);
       if (kept) return this.touch(key, kept);
       if (file.size > MAX_MODEL_BYTES) return;
       const downloaded = this.download(place, file, catRevisionOf(file), key);
       doneChecking();
-      await downloaded.catch((error: unknown) => {
-        if (this.failedFetches.size >= MAX_FAILED_FETCHES) this.failedFetches.clear();
-        this.failedFetches.set(key, error);
-        throw error;
-      });
+      await downloaded.then(
+        () => this.deleteUnclaimed([key]),
+        (error: unknown) => {
+          if (this.failedFetches.size >= MAX_FAILED_FETCHES) this.failedFetches.clear();
+          this.failedFetches.set(key, error);
+          throw error;
+        },
+      );
     });
+    await claimed;
+  }
+
+  /**
+   * Lets go of every claim of the holders `test` picks (a page closed, a window gone, changes no longer pending), and
+   * deletes the downloads no one holds any more. One still downloading is deleted once it lands and its reads read it.
+   */
+  release(test: (holder: DownloadHolder) => boolean): Promise<void> {
+    return this.deleteUnclaimed(this.claims.release(test));
+  }
+
+  private claim(holder: DownloadHolder, key: string): Promise<void> {
+    return this.deleteUnclaimed(this.claims.claim(holder, key));
+  }
+
+  /** Deletes the kept downloads among `keys` that no one holds; those still downloading are checked as they land. */
+  private async deleteUnclaimed(keys: readonly string[]): Promise<void> {
+    const unclaimed = keys.filter((key) => !this.claims.isClaimed(key) && !this.downloading.has(key));
+    await Promise.all(unclaimed.map((key) => this.forget(key, true)));
   }
 
   /**
@@ -281,12 +328,12 @@ export class RevisionDownloads {
   }
 
   private keep(key: string, file: { target: string; size: number }): void {
-    this.forget(key);
+    void this.forget(key);
     this.kept.set(key, file);
     this.keptBytes += file.size;
     for (const oldest of this.kept.keys()) {
       if (this.keptBytes <= this.maxKeptBytes || oldest === key) break;
-      this.forget(oldest, true);
+      void this.forget(oldest, true);
     }
   }
 
@@ -295,12 +342,13 @@ export class RevisionDownloads {
     this.kept.set(key, file);
   }
 
-  private forget(key: string, deleteFile = false): void {
+  /** Forgets a download, deleting its file if asked: resolves once it's deleted. */
+  private async forget(key: string, deleteFile = false): Promise<void> {
     const kept = this.kept.get(key);
     if (!kept) return;
     this.kept.delete(key);
     this.keptBytes -= kept.size;
-    if (deleteFile) void rm(kept.target, { force: true }).catch(() => undefined);
+    if (deleteFile) await rm(kept.target, { force: true }).catch(() => undefined);
   }
 }
 

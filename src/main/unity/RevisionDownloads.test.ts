@@ -11,6 +11,10 @@ import { WorkspaceCopies, type RevisionFile } from '../files/WorkspaceCopies';
 import { repositoryPlace, workspacePlace, type Place } from '@shared/domain/place';
 import { MAX_DOWNLOADED_AHEAD_BYTES } from '@shared/domain/unityAssets';
 import { batchesOf, MAX_BATCH_BYTES, MAX_KEPT_BYTES, RevisionDownloads } from './RevisionDownloads';
+import { ofScope, pendingChangeHolder, type WindowHolder } from './downloadClaims';
+
+/** A page of a window, which holds what it reads. */
+const HOLDER: WindowHolder = { kind: 'window', windowId: 1, scope: 'page' };
 
 const md5 = (text: string) => createHash('md5').update(text).digest('base64');
 
@@ -33,9 +37,9 @@ async function setUp(maxKeptBytes?: number) {
 describe('RevisionDownloads', () => {
   it('downloads the revisions asked at once in one cm cat, in a process of its own, and each only once', async () => {
     const { workspace, fake, downloads, text } = await setUp();
-    expect(await Promise.all([text(downloads.read(workspacePlace(workspace), file(1))), text(downloads.read(workspacePlace(workspace), file(2))), text(downloads.read(workspacePlace(workspace), file(1)))])).toEqual(['bark v1', 'leaves v2', 'bark v1']);
+    expect(await Promise.all([text(downloads.read(workspacePlace(workspace), file(1), HOLDER)), text(downloads.read(workspacePlace(workspace), file(2), HOLDER)), text(downloads.read(workspacePlace(workspace), file(1), HOLDER))])).toEqual(['bark v1', 'leaves v2', 'bark v1']);
     expect(fake.commands.map((command) => [command.via, command.args.length])).toEqual([['execute', 3]]);
-    expect(await text(downloads.read(workspacePlace(workspace), file(2)))).toBe('leaves v2');
+    expect(await text(downloads.read(workspacePlace(workspace), file(2), HOLDER))).toBe('leaves v2');
     expect(fake.commands).toHaveLength(1);
   });
 
@@ -44,9 +48,9 @@ describe('RevisionDownloads', () => {
     await mkdir(join(workspace, 'Art'));
     await writeFile(join(workspace, 'Art', 'same.png'), 'bark v1');
     await writeFile(join(workspace, 'Art', 'edited.png'), 'bark v9');
-    expect(await text(downloads.read(workspacePlace(workspace), file(1, 'Art/same.png', md5('bark v1'), 7)))).toBe('bark v1');
+    expect(await text(downloads.read(workspacePlace(workspace), file(1, 'Art/same.png', md5('bark v1'), 7), HOLDER))).toBe('bark v1');
     expect(fake.commands).toEqual([]);
-    expect(await text(downloads.read(workspacePlace(workspace), file(1, 'Art/edited.png', md5('bark v1'), 7)))).toBe('bark v1');
+    expect(await text(downloads.read(workspacePlace(workspace), file(1, 'Art/edited.png', md5('bark v1'), 7), HOLDER))).toBe('bark v1');
     expect(fake.linesVia('execute')).toHaveLength(1);
   });
 
@@ -57,30 +61,30 @@ describe('RevisionDownloads', () => {
     const fake = fakeCmClient({ ls: formatOutput(['Art/bark.png', 'bin', 1, md5('bark v1'), 7, 'rep:eco@local']), cat: catAnswer });
     const downloads = new RevisionDownloads({ cm: fake.cm, copies: new WorkspaceCopies({ cm: fake.cm }), tempFolder: await mkdtemp(join(tmpdir(), 'revisions-session-')), pid: 100, isRunning: () => false });
 
-    expect((await downloads.read(workspacePlace(workspace), file(1, 'Art/bark.png'))).toString()).toBe('bark v1');
+    expect((await downloads.read(workspacePlace(workspace), file(1, 'Art/bark.png'), HOLDER)).toString()).toBe('bark v1');
     expect(fake.lines().map((line) => line.split(' ')[0])).toEqual(['ls']);
   });
 
   it('fetches the revisions a reader will read a few at a time in one cm cat: the reads that follow download nothing', async () => {
     const { workspace, fake, downloads, text } = await setUp();
-    const firstRead = text(downloads.read(workspacePlace(workspace), file(1)));
-    await Promise.all([downloads.fetch(workspacePlace(workspace), file(1)), downloads.fetch(workspacePlace(workspace), file(2)), downloads.fetch(workspacePlace(workspace), file(3))]);
-    expect(await Promise.all([firstRead, text(downloads.read(workspacePlace(workspace), file(2))), text(downloads.read(workspacePlace(workspace), file(3)))])).toEqual(['bark v1', 'leaves v2', 'moss v3']);
+    const firstRead = text(downloads.read(workspacePlace(workspace), file(1), HOLDER));
+    await Promise.all([downloads.fetch(workspacePlace(workspace), file(1), HOLDER), downloads.fetch(workspacePlace(workspace), file(2), HOLDER), downloads.fetch(workspacePlace(workspace), file(3), HOLDER)]);
+    expect(await Promise.all([firstRead, text(downloads.read(workspacePlace(workspace), file(2), HOLDER)), text(downloads.read(workspacePlace(workspace), file(3), HOLDER))])).toEqual(['bark v1', 'leaves v2', 'moss v3']);
     expect(fake.commands.map((command) => [command.via, command.args.length])).toEqual([['execute', 4]]);
   });
 
   it('reads what was fetched with no more commands, and others asked together meanwhile in one cm cat', async () => {
     const { workspace, fake, downloads, text } = await setUp('bark v1'.length + 'leaves v2'.length + 'moss v3'.length);
-    await downloads.fetch(workspacePlace(workspace), file(1));
-    expect(await Promise.all([2, 3].map((id) => text(downloads.read(workspacePlace(workspace), file(id)))))).toEqual(['leaves v2', 'moss v3']);
-    expect(await text(downloads.read(workspacePlace(workspace), file(1)))).toBe('bark v1');
+    await downloads.fetch(workspacePlace(workspace), file(1), HOLDER);
+    expect(await Promise.all([2, 3].map((id) => text(downloads.read(workspacePlace(workspace), file(id), HOLDER))))).toEqual(['leaves v2', 'moss v3']);
+    expect(await text(downloads.read(workspacePlace(workspace), file(1), HOLDER))).toBe('bark v1');
     expect(fake.commands).toHaveLength(2);
   });
 
   it('downloads every revision in a repository explored without a workspace, outside every workspace, with no disk to look on', async () => {
     const { fake, downloads, text } = await setUp();
     const place = repositoryPlace('eco@local');
-    expect(await Promise.all([text(downloads.read(place, file(1, 'Art/same.png', md5('bark v1'), 7))), text(downloads.read(place, file(2)))])).toEqual(['bark v1', 'leaves v2']);
+    expect(await Promise.all([text(downloads.read(place, file(1, 'Art/same.png', md5('bark v1'), 7), HOLDER)), text(downloads.read(place, file(2), HOLDER))])).toEqual(['bark v1', 'leaves v2']);
     expect(fake.commands.map((command) => [command.via, command.args.length, command.options])).toEqual([['execute', 3, { outsideWorkspaces: true, server: 'local' }]]);
   });
 
@@ -91,12 +95,12 @@ describe('RevisionDownloads', () => {
   it('fails at once the reads of revisions whose fetch failed, never trying each again on its own', async () => {
     const { workspace, fake, downloads } = await setUp();
     const failing = [404, 405, 406].map((id) => file(id));
-    await Promise.allSettled(failing.map((one) => downloads.fetch(workspacePlace(workspace), one)));
+    await Promise.allSettled(failing.map((one) => downloads.fetch(workspacePlace(workspace), one, HOLDER)));
     const tried = fake.commands.length;
-    const reads = await Promise.allSettled(failing.map((one) => downloads.read(workspacePlace(workspace), one)));
+    const reads = await Promise.allSettled(failing.map((one) => downloads.read(workspacePlace(workspace), one, HOLDER)));
     expect(reads.map((read) => read.status)).toEqual(['rejected', 'rejected', 'rejected']);
     expect(fake.commands).toHaveLength(tried);
-    await Promise.allSettled([downloads.fetch(workspacePlace(workspace), failing[0]!)]);
+    await Promise.allSettled([downloads.fetch(workspacePlace(workspace), failing[0]!, HOLDER)]);
     expect(fake.commands.length).toBeGreaterThan(tried);
   });
 
@@ -104,14 +108,14 @@ describe('RevisionDownloads', () => {
     const { workspace, fake, downloads } = await setUp();
     await mkdir(join(workspace, 'Art'));
     await writeFile(join(workspace, 'Art', 'same.png'), 'bark v1');
-    await downloads.fetch(workspacePlace(workspace), file(1, 'Art/same.png', md5('bark v1'), 7));
+    await downloads.fetch(workspacePlace(workspace), file(1, 'Art/same.png', md5('bark v1'), 7), HOLDER);
     expect(fake.commands).toEqual([]);
-    await expect(downloads.fetch(workspacePlace(workspace), file(404))).rejects.toThrow('revid:404@eco@local');
+    await expect(downloads.fetch(workspacePlace(workspace), file(404), HOLDER)).rejects.toThrow('revid:404@eco@local');
   });
 
   it('tells each revision of a batch apart: one cm has not fails alone', async () => {
     const { workspace, downloads, text } = await setUp();
-    const [found, gone] = await Promise.allSettled([text(downloads.read(workspacePlace(workspace), file(3))), text(downloads.read(workspacePlace(workspace), file(404)))]);
+    const [found, gone] = await Promise.allSettled([text(downloads.read(workspacePlace(workspace), file(3), HOLDER)), text(downloads.read(workspacePlace(workspace), file(404), HOLDER))]);
     expect(found).toEqual({ status: 'fulfilled', value: 'moss v3' });
     expect(gone).toMatchObject({ status: 'rejected', reason: { message: expect.stringContaining('revid:404@eco@local') } });
   });
@@ -129,27 +133,27 @@ describe('RevisionDownloads', () => {
       pid: 100,
       isRunning: () => false,
     });
-    await expect(cut.read(workspacePlace(workspace), file(1, 'Art/1.png', md5('bark v1'), 7))).rejects.toThrow('closed');
+    await expect(cut.read(workspacePlace(workspace), file(1, 'Art/1.png', md5('bark v1'), 7), HOLDER)).rejects.toThrow('closed');
     // A whole one in the same failed command stays, its size and hash as listed.
     const whole = new RevisionDownloads({ cm: fakeCmClient({ cat: async ({ args }) => (await writeFile(catReadsOf(args)[0]!.target, 'bark v1'), cmFails('The connection was closed')) }).cm, tempFolder: sessions, pid: 100, isRunning: () => false });
-    expect(await text(whole.read(workspacePlace(workspace), file(1, 'Art/1.png', md5('bark v1'), 7)))).toBe('bark v1');
+    expect(await text(whole.read(workspacePlace(workspace), file(1, 'Art/1.png', md5('bark v1'), 7), HOLDER))).toBe('bark v1');
   });
 
   it('reads each revision of a batch bigger than what is kept: one let go meanwhile is downloaded again', async () => {
     const { workspace, downloads, text } = await setUp('leaves v2'.length);
-    expect(await Promise.all([text(downloads.read(workspacePlace(workspace), file(1))), text(downloads.read(workspacePlace(workspace), file(2)))])).toEqual(['bark v1', 'leaves v2']);
+    expect(await Promise.all([text(downloads.read(workspacePlace(workspace), file(1), HOLDER)), text(downloads.read(workspacePlace(workspace), file(2), HOLDER))])).toEqual(['bark v1', 'leaves v2']);
   });
 
   it("downloads again alone a revision a failed batch can't tell whole (its size and hash unknown)", async () => {
     const { workspace, fake, downloads, text } = await setUp();
-    const [found] = await Promise.allSettled([text(downloads.read(workspacePlace(workspace), file(3))), text(downloads.read(workspacePlace(workspace), file(404)))]);
+    const [found] = await Promise.allSettled([text(downloads.read(workspacePlace(workspace), file(3), HOLDER)), text(downloads.read(workspacePlace(workspace), file(404), HOLDER))]);
     expect(found).toEqual({ status: 'fulfilled', value: 'moss v3' });
     expect(fake.commands.map((command) => catReadsOf(command.args).length)).toEqual([2, 1]);
   });
 
   it("downloads again, together in one more batch, the revisions a failed batch can't tell whole: never one process each", async () => {
     const { workspace, fake, downloads, text } = await setUp();
-    const reads = [file(1), file(2), file(3), file(404)].map((asked) => text(downloads.read(workspacePlace(workspace), asked)));
+    const reads = [file(1), file(2), file(3), file(404)].map((asked) => text(downloads.read(workspacePlace(workspace), asked, HOLDER)));
     const results = await Promise.allSettled(reads);
     expect(results.map((result) => result.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled', 'rejected']);
     expect(fake.commands.map((command) => catReadsOf(command.args).length)).toEqual([4, 3]);
@@ -157,23 +161,23 @@ describe('RevisionDownloads', () => {
 
   it('refuses unread a revision listed past what is read', async () => {
     const { workspace, fake, downloads } = await setUp();
-    await expect(downloads.read(workspacePlace(workspace), file(1, 'Art/huge.psd', null, 200 * 1024 * 1024))).rejects.toThrow('too large');
+    await expect(downloads.read(workspacePlace(workspace), file(1, 'Art/huge.psd', null, 200 * 1024 * 1024), HOLDER)).rejects.toThrow('too large');
     expect(fake.commands).toEqual([]);
   });
 
   it('makes its folder again when the OS cleaned it away during the session', async () => {
     const { workspace, sessions, downloads, text } = await setUp();
-    await text(downloads.read(workspacePlace(workspace), file(1)));
+    await text(downloads.read(workspacePlace(workspace), file(1), HOLDER));
     const [folder] = (await readdir(sessions)).filter((name) => name.startsWith('uvcs-revisions-100-'));
     await rm(join(sessions, folder!), { recursive: true });
-    expect(await text(downloads.read(workspacePlace(workspace), file(1)))).toBe('bark v1');
-    expect(await text(downloads.read(workspacePlace(workspace), file(2)))).toBe('leaves v2');
+    expect(await text(downloads.read(workspacePlace(workspace), file(1), HOLDER))).toBe('bark v1');
+    expect(await text(downloads.read(workspacePlace(workspace), file(2), HOLDER))).toBe('leaves v2');
   });
 
   it("quits even when the folder can't be deleted (a file Windows holds): the next session deletes it", async () => {
     const { workspace, sessions, fake } = await setUp();
     const held = new RevisionDownloads({ cm: fake.cm, tempFolder: sessions, pid: 100, isRunning: () => false, removeFolder: () => { throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); } });
-    await held.read(workspacePlace(workspace), file(1));
+    await held.read(workspacePlace(workspace), file(1), HOLDER);
     expect(() => held.dispose()).not.toThrow();
   });
 
@@ -182,19 +186,19 @@ describe('RevisionDownloads', () => {
     await mkdir(join(workspace, 'Art'), { recursive: true });
     // Same size as listed but other content: hashed (read in full) before it is known to need a download.
     await writeFile(join(workspace, 'Art', 'big.png'), Buffer.alloc(4 * 1024 * 1024, 1));
-    const reads = [text(downloads.read(workspacePlace(workspace), file(2))), text(downloads.read(workspacePlace(workspace), file(1, 'Art/big.png', md5('bark v1'), 4 * 1024 * 1024)))];
+    const reads = [text(downloads.read(workspacePlace(workspace), file(2), HOLDER)), text(downloads.read(workspacePlace(workspace), file(1, 'Art/big.png', md5('bark v1'), 4 * 1024 * 1024), HOLDER))];
     await Promise.allSettled(reads);
     expect(fake.commands).toHaveLength(1);
   });
 
   it('keeps the latest downloads up to its size, downloading again one it let go', async () => {
     const { workspace, fake, downloads, text } = await setUp('bark v1'.length + 'leaves v2'.length);
-    await text(downloads.read(workspacePlace(workspace), file(1)));
-    await text(downloads.read(workspacePlace(workspace), file(2)));
-    await text(downloads.read(workspacePlace(workspace), file(3)));
-    await text(downloads.read(workspacePlace(workspace), file(3)));
+    await text(downloads.read(workspacePlace(workspace), file(1), HOLDER));
+    await text(downloads.read(workspacePlace(workspace), file(2), HOLDER));
+    await text(downloads.read(workspacePlace(workspace), file(3), HOLDER));
+    await text(downloads.read(workspacePlace(workspace), file(3), HOLDER));
     expect(fake.commands).toHaveLength(3);
-    await text(downloads.read(workspacePlace(workspace), file(1)));
+    await text(downloads.read(workspacePlace(workspace), file(1), HOLDER));
     expect(fake.commands).toHaveLength(4);
   });
 
@@ -206,15 +210,97 @@ describe('RevisionDownloads', () => {
     await mkdir(join(sessions, 'uvcs-1E3ke9'));
     // At startup and on the first download at once: the folders left go first, then the session's own is made.
     const startup = downloads.removeLeftOvers();
-    await text(downloads.read(workspacePlace(workspace), file(1)));
+    await text(downloads.read(workspacePlace(workspace), file(1), HOLDER));
     await startup;
     await downloads.removeLeftOvers();
     const folders = (await readdir(sessions)).sort();
     expect(folders).toEqual(['uvcs-1E3ke9', expect.stringMatching(/^uvcs-revisions-100-/), 'uvcs-revisions-200-inUse']);
-    expect(await text(downloads.read(workspacePlace(workspace), file(1)))).toBe('bark v1');
+    expect(await text(downloads.read(workspacePlace(workspace), file(1), HOLDER))).toBe('bark v1');
 
     downloads.dispose();
     expect(existsSync(join(sessions, folders[1]!))).toBe(false);
+  });
+});
+
+describe('RevisionDownloads: kept while someone holds them', () => {
+  const OTHER_PAGE: WindowHolder = { kind: 'window', windowId: 1, scope: 'other page' };
+  /** The files in the session's downloads folder. */
+  const downloaded = async (sessions: string) => {
+    const [folder] = await readdir(sessions);
+    return folder === undefined ? [] : readdir(join(sessions, folder));
+  };
+
+  it('deletes what a holder read once it lets go: read again, it downloads again', async () => {
+    const { workspace, sessions, fake, downloads, text } = await setUp();
+    await text(downloads.read(workspacePlace(workspace), file(1), HOLDER));
+    expect(await downloaded(sessions)).toHaveLength(1);
+
+    await downloads.release(ofScope(1, 'page'));
+
+    expect(await downloaded(sessions)).toEqual([]);
+    expect(await text(downloads.read(workspacePlace(workspace), file(1), HOLDER))).toBe('bark v1');
+    expect(fake.commands).toHaveLength(2);
+  });
+
+  it('keeps a revision two holders read until both let go of it', async () => {
+    const { workspace, sessions, fake, downloads, text } = await setUp();
+    await Promise.all([text(downloads.read(workspacePlace(workspace), file(1), HOLDER)), text(downloads.read(workspacePlace(workspace), file(1), OTHER_PAGE))]);
+
+    await downloads.release(ofScope(1, 'page'));
+    expect(await text(downloads.read(workspacePlace(workspace), file(1), OTHER_PAGE))).toBe('bark v1');
+    expect(fake.commands).toHaveLength(1);
+
+    await downloads.release(ofScope(1, 'other page'));
+    expect(await downloaded(sessions)).toEqual([]);
+  });
+
+  it('deletes a download in flight once it lands when its holder let go meanwhile, still handing its read the bytes', async () => {
+    const { workspace, sessions, downloads, text } = await setUp();
+    const read = text(downloads.read(workspacePlace(workspace), file(1), HOLDER));
+
+    await downloads.release(ofScope(1, 'page'));
+
+    expect(await read).toBe('bark v1');
+    expect(await downloaded(sessions)).toEqual([]);
+  });
+
+  it('keeps a download in flight that another holder asked for after the first let go', async () => {
+    const { workspace, sessions, fake, downloads, text } = await setUp();
+    const first = text(downloads.read(workspacePlace(workspace), file(1), HOLDER));
+    await downloads.release(ofScope(1, 'page'));
+    const second = text(downloads.read(workspacePlace(workspace), file(1), OTHER_PAGE));
+
+    expect(await Promise.all([first, second])).toEqual(['bark v1', 'bark v1']);
+    expect(fake.commands).toHaveLength(1);
+    expect(await downloaded(sessions)).toHaveLength(1);
+  });
+
+  it("deletes a pending change's revision before once its workspace loaded another for it", async () => {
+    const { workspace, sessions, downloads, text } = await setUp();
+    const change = pendingChangeHolder(HOLDER, workspace, 'Art/bark.png');
+    await text(downloads.read(workspacePlace(workspace), file(1, 'Art/bark.png'), change));
+
+    await text(downloads.read(workspacePlace(workspace), file(2, 'Art/bark.png'), change));
+
+    expect(await downloaded(sessions)).toHaveLength(1);
+    expect(await text(downloads.read(workspacePlace(workspace), file(2, 'Art/bark.png'), change))).toBe('leaves v2');
+  });
+
+  it('deletes what was fetched ahead once its holder lets go', async () => {
+    const { workspace, sessions, downloads } = await setUp();
+    await downloads.fetch(workspacePlace(workspace), file(1), HOLDER);
+    expect(await downloaded(sessions)).toHaveLength(1);
+
+    await downloads.release(ofScope(1, 'page'));
+
+    expect(await downloaded(sessions)).toEqual([]);
+  });
+
+  it('still keeps at most its size, whoever holds the downloads', async () => {
+    const { workspace, sessions, downloads, text } = await setUp('bark v1'.length + 'leaves v2'.length);
+    for (const id of [1, 2, 3]) await text(downloads.read(workspacePlace(workspace), file(id), HOLDER));
+
+    expect(await downloaded(sessions)).toHaveLength(2);
   });
 });
 
@@ -233,8 +319,8 @@ describe('RevisionDownloads.readSpec: a revision named by its spec alone', () =>
   it("downloads the specs asked at once in one cm cat into the session's folder, and reads them again with no command", async () => {
     const { sessions, fake, downloads, place } = await setUpSpecs();
 
-    const read = await Promise.all([downloads.readSpec(place, removed('a.txt')), downloads.readSpec(place, removed('b.txt'))]);
-    const again = await downloads.readSpec(place, removed('a.txt'));
+    const read = await Promise.all([downloads.readSpec(place, removed('a.txt'), HOLDER), downloads.readSpec(place, removed('b.txt'), HOLDER)]);
+    const again = await downloads.readSpec(place, removed('a.txt'), HOLDER);
 
     expect([...read, again].map(String)).toEqual(['alpha', 'bravo', 'alpha']);
     expect(fake.commands).toHaveLength(1);
@@ -244,11 +330,11 @@ describe('RevisionDownloads.readSpec: a revision named by its spec alone', () =>
 
   it('lets the oldest go past what is kept, as any download', async () => {
     const { fake, downloads, place } = await setUpSpecs(5);
-    await downloads.readSpec(place, removed('a.txt'));
-    await downloads.readSpec(place, removed('b.txt'));
+    await downloads.readSpec(place, removed('a.txt'), HOLDER);
+    await downloads.readSpec(place, removed('b.txt'), HOLDER);
 
-    await downloads.readSpec(place, removed('b.txt'));
-    await downloads.readSpec(place, removed('a.txt'));
+    await downloads.readSpec(place, removed('b.txt'), HOLDER);
+    await downloads.readSpec(place, removed('a.txt'), HOLDER);
 
     expect(catReadsOf(fake.commands.at(-1)!.args).map(({ spec }) => spec)).toEqual(['serverpath:/a.txt#cs:2@eco@local']);
     expect(fake.commands).toHaveLength(3);
@@ -256,7 +342,7 @@ describe('RevisionDownloads.readSpec: a revision named by its spec alone', () =>
 
   it('fails a spec the server has no revision for', async () => {
     const { downloads, place } = await setUpSpecs();
-    await expect(downloads.readSpec(place, removed('gone.txt'))).rejects.toThrow();
+    await expect(downloads.readSpec(place, removed('gone.txt'), HOLDER)).rejects.toThrow();
   });
 });
 

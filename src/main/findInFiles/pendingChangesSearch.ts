@@ -7,6 +7,7 @@ import type { LoadedRevision } from '../cm/workspaceListing';
 import { MAX_TEXT_BYTES } from '../files/fileContent';
 import type { WorkspaceCopies } from '../files/WorkspaceCopies';
 import { workspaceFileOf } from '../files/workspacePaths';
+import { pendingChangeHolder, type WindowHolder } from '../unity/downloadClaims';
 import type { RevisionDownloads } from '../unity/RevisionDownloads';
 import { pendingChangesSearchPlan, type PendingSearchedVersion } from './pendingChangesSearchPlan';
 import type { RemovedRevisions } from './removedRevisions';
@@ -26,8 +27,16 @@ export interface PendingChangesSearchReaders {
  * from this session's downloads or downloaded with its batch in one `cm cat` (`RevisionDownloads`, the removed ones'
  * by their spec: `readSpec`). A binary revision, or one past what is diffed, is passed over and never downloaded: not
  * counted as unread, as the diff shows it binary (`SearchedVersion.textUnknown`).
+ * What it downloads is held for each change (`pendingChangeHolder`), until the change is no longer pending or Changes
+ * (`holder`) lets go.
  */
-export function pendingChangesSearch(place: Place, changes: readonly PendingChange[], fileTypes: readonly string[], readers: PendingChangesSearchReaders): VersionsSearch<PendingSearchedVersion> {
+export function pendingChangesSearch(
+  place: Place,
+  changes: readonly PendingChange[],
+  fileTypes: readonly string[],
+  readers: PendingChangesSearchReaders,
+  holder: WindowHolder,
+): VersionsSearch<PendingSearchedVersion> {
   const workspacePath = workspaceOf(place, 'Searching the pending changes');
   const plan = pendingChangesSearchPlan(changes, fileTypes);
   let loaded = new Map<string, LoadedRevision>();
@@ -38,12 +47,12 @@ export function pendingChangesSearch(place: Place, changes: readonly PendingChan
     if (read.kind === 'removed') {
       const revision = removed.get(path);
       if (!revision) return Promise.resolve('unreadable');
-      return revision.text ? readers.downloads.readSpec(place, { ...revision, path }).catch(() => 'unreadable' as const) : Promise.resolve('notText');
+      return revision.text ? readers.downloads.readSpec(place, { ...revision, path }, pendingChangeHolder(holder, workspacePath, path)).catch(() => 'unreadable' as const) : Promise.resolve('notText');
     }
     const revision = loaded.get(read.treePath);
     if (!revision) return Promise.resolve('unreadable');
     if (!revision.text || revision.file.size > MAX_TEXT_BYTES) return Promise.resolve('notText');
-    return readers.downloads.read(place, revision.file).catch(() => 'unreadable' as const);
+    return readers.downloads.read(place, revision.file, pendingChangeHolder(holder, workspacePath, path)).catch(() => 'unreadable' as const);
   };
 
   return {

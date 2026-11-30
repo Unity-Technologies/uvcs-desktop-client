@@ -4,9 +4,11 @@ import type { FileMatches, FindInFilesProgress, FindInFilesRequest } from '@shar
 import { repositoryPlace, workspacePlace, type Place } from '@shared/domain/place';
 import type { RevisionFile } from '../files/WorkspaceCopies';
 import { MAX_MATCHES } from '@shared/textSearch';
+import type { WindowHolder } from '../unity/downloadClaims';
 import { findInFiles, READS_PER_BATCH, type FindInFilesReaders } from './findInFiles';
 
 const WORKSPACE = workspacePlace('/work/game');
+const PAGE: WindowHolder = { kind: 'window', windowId: 1, scope: 'page' };
 
 function changed(path: string, baseRevisionId: number, revisionId: number): DiffEntry {
   return { status: 'changed', path, itemType: 'file', baseRevisionId, revisionId, repository: 'game@local' };
@@ -49,7 +51,7 @@ describe('findInFiles', () => {
     const { fake } = readers({ 1: 'speed = 1;', 2: 'speed = 2;\nturnSpeed = 3;', 3: 'nothing', 4: 'nothing either' });
     const { sent, onFound } = collect();
 
-    const outcome = await findInFiles(WORKSPACE, request([changed('Player.cs', 1, 2), changed('Enemy.cs', 3, 4)]), fake, { signal: new AbortController().signal, onFound });
+    const outcome = await findInFiles(WORKSPACE, request([changed('Player.cs', 1, 2), changed('Enemy.cs', 3, 4)]), fake, { holder: PAGE, signal: new AbortController().signal, onFound });
 
     expect(sent).toHaveLength(1);
     expect(sent[0]!.found.map(({ path, lines }) => ({ path, lines: lines.map(({ side, line }) => `${side} ${line}`) }))).toEqual([{ path: 'Player.cs', lines: ['before 1', 'after 1', 'after 2'] }]);
@@ -60,7 +62,7 @@ describe('findInFiles', () => {
     const { fake, learned } = readers({ 1: '', 2: '' });
     const moved: DiffEntry = { ...changed('Hero.cs', 1, 2), status: 'moved', oldPath: 'Player.cs' };
 
-    await findInFiles(WORKSPACE, request([moved]), fake, { signal: new AbortController().signal, onFound: () => undefined });
+    await findInFiles(WORKSPACE, request([moved]), fake, { holder: PAGE, signal: new AbortController().signal, onFound: () => undefined });
 
     expect(learned).toEqual([['Player.cs', 'Hero.cs']]);
   });
@@ -68,7 +70,7 @@ describe('findInFiles', () => {
   it('asks no workspace in a repository explored without one', async () => {
     const { fake, learned, read } = readers({ 2: 'speed' });
 
-    await findInFiles(repositoryPlace('game@local'), request([changed('a.cs', -1, 2)]), fake, { signal: new AbortController().signal, onFound: () => undefined });
+    await findInFiles(repositoryPlace('game@local'), request([changed('a.cs', -1, 2)]), fake, { holder: PAGE, signal: new AbortController().signal, onFound: () => undefined });
 
     expect(learned).toEqual([]);
     expect(read).toHaveLength(1);
@@ -78,7 +80,7 @@ describe('findInFiles', () => {
     const binary = Buffer.from([0x73, 0x70, 0x65, 0x65, 0x64, 0x00]);
     const { fake } = readers({ 1: new Error('purged'), 2: binary, 3: 'speed', 4: 'speed' });
 
-    const outcome = await findInFiles(WORKSPACE, request([changed('a.cs', 1, 2), changed('b.cs', 3, 4)]), fake, { signal: new AbortController().signal, onFound: () => undefined });
+    const outcome = await findInFiles(WORKSPACE, request([changed('a.cs', 1, 2), changed('b.cs', 3, 4)]), fake, { holder: PAGE, signal: new AbortController().signal, onFound: () => undefined });
 
     // b.cs's line is in both its versions: told once.
     expect(outcome.progress).toEqual({ total: 4, searched: 4, unread: 2, lines: 1 });
@@ -90,7 +92,7 @@ describe('findInFiles', () => {
     const { fake, read } = readers(texts);
     const askedWhenSent: number[] = [];
 
-    await findInFiles(WORKSPACE, request(entries), fake, { signal: new AbortController().signal, onFound: () => void askedWhenSent.push(read.length) });
+    await findInFiles(WORKSPACE, request(entries), fake, { holder: PAGE, signal: new AbortController().signal, onFound: () => void askedWhenSent.push(read.length) });
 
     expect(askedWhenSent).toEqual([READS_PER_BATCH * 2, READS_PER_BATCH * 3, READS_PER_BATCH * 3]);
   });
@@ -103,7 +105,7 @@ describe('findInFiles', () => {
     const { fake } = readers(texts);
     const { sent, onFound } = collect();
 
-    await findInFiles(WORKSPACE, request(entries), fake, { signal: new AbortController().signal, onFound });
+    await findInFiles(WORKSPACE, request(entries), fake, { holder: PAGE, signal: new AbortController().signal, onFound });
 
     expect(sent.map(({ found }) => found.length)).toEqual([files - 1, 1]);
     expect(sent.flatMap(({ found }) => found.flatMap(({ lines }) => lines.map(({ side }) => side)))).toEqual(Array(files).fill('after'));
@@ -116,6 +118,7 @@ describe('findInFiles', () => {
     const { sent, onFound } = collect();
 
     const outcome = await findInFiles(WORKSPACE, request(entries), fake, {
+      holder: PAGE,
       signal: stop.signal,
       onFound: (found, progress) => {
         onFound(found, progress);
@@ -133,6 +136,7 @@ describe('findInFiles', () => {
     const { sent, onFound } = collect();
 
     const outcome = await findInFiles(WORKSPACE, request([changed('a.cs', -1, 1), changed('b.cs', -1, 2)].map((entry) => ({ ...entry, status: 'added' as const }))), fake, {
+      holder: PAGE,
       signal: new AbortController().signal,
       onFound,
       maxLines: 2,
@@ -146,7 +150,7 @@ describe('findInFiles', () => {
     const { fake } = readers({ 1: 'e'.repeat(MAX_MATCHES + 1), 2: 'e' });
     const entries = [changed('min.js', -1, 1), changed('b.cs', -1, 2)].map((entry) => ({ ...entry, status: 'added' as const }));
 
-    const outcome = await findInFiles(WORKSPACE, request(entries, { query: 'e' }), fake, { signal: new AbortController().signal, onFound: () => undefined });
+    const outcome = await findInFiles(WORKSPACE, request(entries, { query: 'e' }), fake, { holder: PAGE, signal: new AbortController().signal, onFound: () => undefined });
 
     expect(outcome).toMatchObject({ capped: true, progress: { searched: 1 } });
   });
@@ -156,7 +160,7 @@ describe('findInFiles', () => {
     const stop = new AbortController();
     fake.copies.learnHeld = async () => stop.abort();
 
-    const outcome = await findInFiles(WORKSPACE, request([changed('a.cs', -1, 2)]), fake, { signal: stop.signal, onFound: () => undefined });
+    const outcome = await findInFiles(WORKSPACE, request([changed('a.cs', -1, 2)]), fake, { holder: PAGE, signal: stop.signal, onFound: () => undefined });
 
     expect(read).toEqual([]);
     expect(outcome.stopped).toBe(true);
@@ -166,8 +170,8 @@ describe('findInFiles', () => {
     const { fake, read } = readers({});
     const folder: DiffEntry = { ...changed('Assets', 1, 2), itemType: 'directory' };
 
-    expect((await findInFiles(WORKSPACE, request([changed('a.cs', 1, 2)], { query: '' }), fake, { signal: new AbortController().signal, onFound: () => undefined })).progress.total).toBe(0);
-    expect((await findInFiles(WORKSPACE, request([folder]), fake, { signal: new AbortController().signal, onFound: () => undefined })).progress.total).toBe(0);
+    expect((await findInFiles(WORKSPACE, request([changed('a.cs', 1, 2)], { query: '' }), fake, { holder: PAGE, signal: new AbortController().signal, onFound: () => undefined })).progress.total).toBe(0);
+    expect((await findInFiles(WORKSPACE, request([folder]), fake, { holder: PAGE, signal: new AbortController().signal, onFound: () => undefined })).progress.total).toBe(0);
     expect(read).toEqual([]);
   });
 });
