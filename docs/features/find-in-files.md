@@ -37,8 +37,11 @@ counted (`FindInFilesProgress.unread`, "Some files couldn't be read") and the se
 The text is matched in the main process with the diff's own rule (`findInText`, `shared/textSearch.ts`): literally or
 as a regular expression, matching case or not, whole words or not, line by line as Pierre breaks lines (LF, CRLF, a
 lone CR), so the line and characters a result names are the ones the diff marks. Each line matched is one result,
-however many matches it holds (`lineMatches`), shown without its indentation, a long one cut to `MAX_EXCERPT`
-characters around its first match (`lineExcerpt`). A search keeps at most `MAX_FOUND_LINES` lines; past them it stops
+however many matches it holds (`lineMatches`). With both versions of a file read, a line whose text is in both is told
+once, as the version after's, and the others are marked as in one version only (`LineMatch.only`): by counting each
+line's text in the other version, a repeated line paired with as many repeats (`linesInBoth`), not by a diff, so a line
+that moved reads as in both, which it is, and the main process needs no diff library. Each line is shown without its
+indentation, a long one cut to `MAX_EXCERPT` characters around its first match (`lineExcerpt`). A search keeps at most `MAX_FOUND_LINES` lines; past them it stops
 and says it shows the first ones.
 
 ## Streaming and stopping
@@ -47,3 +50,32 @@ and says it shows the first ones.
 (`useFindInFiles`, `nextFindInFilesSearch`), and resolves with how it ended. Stopping (Stop, a new search, leaving the
 diff, the window closing) asks for no other batch and drops what the batch being read sends; the `cm cat` already
 running finishes into the session's downloads, where the next search finds it, so nothing downloaded is wasted.
+
+## Where it is, and what it shows
+
+Find in files takes the diff's files column while it's open (`FindInFilesPane`, `useFindInFilesPanel`, in
+`DiffBrowser`), as a code editor's search takes its sidebar: the button on the files' filter bar (`FindInFilesButton`)
+or ⇧⌘F (Ctrl+Shift+F, `findInFiles` in the registry) opens it, and Esc or ✕ gives the column back to the files, the
+file last opened from a result selected. Closing it keeps the text, the options and the results: opening it again
+shows them as they were. It searches the files the list shows (`DiffBrowser`'s `shown`: the filter and review mode
+narrow it), a Unity asset's `.meta` riding on its row aside.
+
+- **The form**: the text, with the diff's Find options in it (`FindOptionToggles`: match case, whole words, regular
+  expression), the versions to read (Both · Before · After) and the file types. Enter searches; typing never does, as
+  each search may download what wasn't read yet. Once a search ran, changing an option or the versions runs it again.
+- **The status**: what was found as it comes ("Searching… 32 lines in 3 files", a thin bar for how far it went, Stop),
+  then the count, "Stopped · …" or "No lines match"; and "Some files couldn't be read" (`findInFilesStatus`).
+- **The results** (`findResultRows`): each file as the diff's list shows it (its icon, path and status, `ItemPathRow`)
+  with how many of its lines matched, its lines under it, foldable (← → or a click). A line shows its number, its text
+  in the code's font from a little before its first match (`lineParts`), the matches marked. Searching both versions,
+  a line in both is listed once, unmarked, as the diff shows an unchanged line; one only in the version before reads
+  `−` in the diff's red, one only after `+` in its green (`lineMarker`, `MARKER_TIPS`). The words "Before" and "After"
+  on each row, tried in a mockup, said less than the diff's own marks and left a row in both unexplained.
+- **Opening a result**: selecting a line (a click, ↑ ↓, ↓ from the field) shows its file's diff scrolled to the line
+  on its version's side (`focusedLinesOf`), with the diff's own Find open on the text searched, every match in the
+  file marked and stepped through as usual (`findSeedOf`, `useCodeFind`'s `seed`); the keyboard stays on the results.
+  Another file selected in the diff drops it.
+
+Why the files column, not a panel under the diff as the official client has: the results are files with lines under
+them, which is what that column shows, and the diff keeps its height while they're read beside it. A bottom panel,
+shown in the same mockup, took the diff's room exactly when its matches are being read.
