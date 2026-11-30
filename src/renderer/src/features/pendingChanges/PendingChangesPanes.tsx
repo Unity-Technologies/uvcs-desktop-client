@@ -85,8 +85,12 @@ interface PendingChangesPanesProps {
   readAt: number;
 }
 
-/** The list of changes and the check-in panel: remembered as they were left, giving way first as the window narrows so the diff beside them keeps room. */
-const LIST_WIDTH: DetailsWidthLimits = { initial: 380, min: 260, max: 720, restMin: 480 };
+/**
+ * The list of changes and the check-in panel: remembered as they were left, giving way first as the window narrows so
+ * the diff beside them keeps room. 440 by default, up from 380, so Find in files' results, which take the same column,
+ * show more of each line.
+ */
+const LIST_WIDTH: DetailsWidthLimits = { initial: 440, min: 260, max: 720, restMin: 480 };
 const LIST_WIDTH_KEY = 'pendingChangesList';
 
 /**
