@@ -6,8 +6,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 /** The events sent to the window that asked (`sendEventsToCaller`). */
 const sent = vi.hoisted(() => [] as unknown[][]);
 vi.mock('../ipc/sendEvent', () => ({ sendEventsToCaller: () => (...args: unknown[]) => void sent.push(args) }));
+vi.mock('electron', () => ({ app: { getPath: () => tmpdir() } }));
 
 import { createHash } from 'node:crypto';
+import { EventEmitter } from 'node:events';
+import { readdir } from 'node:fs/promises';
+import type { WebContents } from 'electron';
 import type { DiffEntry } from '@shared/domain/diff';
 import type { FindInFilesRequest } from '@shared/domain/findInFiles';
 import type { PendingChange } from '@shared/domain/pendingChanges';
@@ -17,7 +21,14 @@ import { catReadsOf, fakeCat } from '../cm/testing/fakeCat';
 import { cmFails, fakeCmClient, type CmAnswer } from '../cm/testing/fakeCmClient';
 import { WorkspaceCopies } from '../files/WorkspaceCopies';
 import { RevisionDownloads } from '../unity/RevisionDownloads';
+import { change as statusChange, pendingStatus } from '../cm/testing/cmOutput';
+import { runForCaller } from '../ipc/caller';
+import { READS_PER_BATCH } from '../findInFiles/findInFiles';
 import { createFindInFilesService } from './findInFilesService';
+import { createPendingChangesService } from './pendingChangesService';
+import type { SwitchContext } from './ServiceContext';
+import { serviceContext } from './testing/serviceContext';
+import { WindowDownloads } from './WindowDownloads';
 
 const md5 = (text: string) => createHash('md5').update(text).digest('base64');
 
@@ -35,7 +46,7 @@ const REQUEST: FindInFilesRequest = { query: 'speed', options: { matchCase: fals
  * A workspace holding Player.cs at its revision after (11) unchanged, and Enemy.cs at its revision before (20), edited
  * since: `cm ls` of the two files says so, as cm prints it.
  */
-async function setUp() {
+async function setUp({ cat }: { cat?: CmAnswer } = {}) {
   const workspace = await mkdtemp(join(tmpdir(), 'find-in-files-wk-'));
   await mkdir(join(workspace, 'Assets'));
   await writeFile(join(workspace, 'Assets', 'Player.cs'), SERVER[11]!);
@@ -44,14 +55,64 @@ async function setUp() {
     ['Assets/Player.cs', 'txt', 11, md5(SERVER[11]!), SERVER[11]!.length, 'rep:game@local'],
     ['Assets/Enemy.cs', 'txt', 20, md5(SERVER[20]!), SERVER[20]!.length, 'rep:game@local'],
   );
-  const fake = fakeCmClient({ ls, cat: fakeCat((spec) => SERVER[Number(/^revid:(\d+)@/.exec(spec)?.[1])]) });
+  const fake = fakeCmClient({ ls, cat: cat ?? fakeCat((spec) => SERVER[Number(/^revid:(\d+)@/.exec(spec)?.[1])]) });
   const copies = new WorkspaceCopies({ cm: fake.cm });
-  const downloads = new RevisionDownloads({ cm: fake.cm, copies, tempFolder: await mkdtemp(join(tmpdir(), 'find-in-files-session-')), pid: 100, isRunning: () => false });
-  return { workspace, fake, service: serviceOver(fake.cm, copies, downloads) };
+  const sessions = await mkdtemp(join(tmpdir(), 'find-in-files-session-'));
+  const downloads = new RevisionDownloads({ cm: fake.cm, copies, tempFolder: sessions, pid: 100, isRunning: () => false });
+  return { workspace, fake, sessions, ...serviceOver(fake.cm, copies, downloads) };
 }
 
+/** The service, and the windows' holders of what it downloads (`api.downloads.release`). */
 function serviceOver(cm: ReturnType<typeof fakeCmClient>['cm'], copies: WorkspaceCopies, downloads: RevisionDownloads) {
-  return createFindInFilesService({ cm, revisionDownloads: downloads, workspaceCopies: copies });
+  const windowDownloads = new WindowDownloads(downloads);
+  return { service: createFindInFilesService({ cm, revisionDownloads: downloads, workspaceCopies: copies, windowDownloads }), windowDownloads, downloads };
+}
+
+/** The files in the session's downloads folder. */
+async function downloadedFiles(sessions: string): Promise<string[]> {
+  const [folder] = await readdir(sessions);
+  return folder === undefined ? [] : readdir(join(sessions, folder));
+}
+
+const catsOf = (fake: ReturnType<typeof fakeCmClient>) => fake.commands.filter(({ args }) => args[0] === 'cat');
+
+/**
+ * A `cm cat` answering every revision asked (`SERVER`'s, else a line of its own), whose first command waits until let
+ * go (`answer`): the next batch is asked only once the first landed. `asked` resolves as that first one is sent.
+ */
+function firstCatHeld() {
+  let answer = (): void => undefined;
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  let sent = (): void => undefined;
+  const asked = new Promise<void>((resolve) => (sent = resolve));
+  let calls = 0;
+  const serve = fakeCat((spec) => {
+    const id = Number(/^revid:(\d+)@/.exec(spec)?.[1]);
+    return SERVER[id] ?? `float speed${id};`;
+  });
+  const cat: CmAnswer = async (command) => {
+    if (calls++ === 0) {
+      sent();
+      await answered;
+    }
+    return serve(command);
+  };
+  return { cat, asked, answer };
+}
+
+/** Files added by a diff, enough for three batches: the third is asked only once the first landed. */
+const ADDED_IN_THREE_BATCHES: DiffEntry[] = Array.from({ length: 2 * READS_PER_BATCH + 4 }, (_, i) => ({
+  status: 'added',
+  path: `Assets/New${i}.cs`,
+  itemType: 'file',
+  baseRevisionId: -1,
+  revisionId: 100 + i,
+  repository: 'game@local',
+}));
+
+/** A window, as Electron's web contents tell they're gone. */
+function fakeWindow(id: number) {
+  return Object.assign(new EventEmitter(), { id, isDestroyed: () => false }) as unknown as WebContents & EventEmitter;
 }
 
 beforeEach(() => void sent.splice(0));
@@ -60,7 +121,7 @@ describe('Find in files, against cm', () => {
   it('asks the workspace about every file in one cm ls, reads its unchanged copy from the disk, and downloads the rest in one cm cat', async () => {
     const { workspace, fake, service } = await setUp();
 
-    const outcome = await service.find(workspacePlace(workspace), REQUEST, 'search-1');
+    const outcome = await service.find(workspacePlace(workspace), REQUEST, 'search-1', 'page');
 
     expect(fake.commands.map(({ via, args }) => [via, args[0]])).toEqual([
       ['query', 'ls'],
@@ -73,16 +134,16 @@ describe('Find in files, against cm', () => {
   it('sends the window what it found, by its search', async () => {
     const { workspace, service } = await setUp();
 
-    await service.find(workspacePlace(workspace), REQUEST, 'search-1');
+    await service.find(workspacePlace(workspace), REQUEST, 'search-1', 'page');
 
     expect(sent.map(([name, payload]) => [name, (payload as { searchId: string }).searchId])).toEqual([['filesFound', 'search-1']]);
   });
 
   it('downloads nothing a second time: another search of the same diff reads what the first downloaded', async () => {
     const { workspace, fake, service } = await setUp();
-    await service.find(workspacePlace(workspace), REQUEST, 'search-1');
+    await service.find(workspacePlace(workspace), REQUEST, 'search-1', 'page');
 
-    const outcome = await service.find(workspacePlace(workspace), { ...REQUEST, query: 'float' }, 'search-2');
+    const outcome = await service.find(workspacePlace(workspace), { ...REQUEST, query: 'float' }, 'search-2', 'page');
 
     expect(fake.commands).toHaveLength(2);
     expect(outcome.progress).toMatchObject({ searched: 4, lines: 2 });
@@ -91,7 +152,7 @@ describe('Find in files, against cm', () => {
   it('downloads every version in a repository explored without a workspace, naming its repository', async () => {
     const { fake, service } = await setUp();
 
-    await service.find(repositoryPlace('game@local'), REQUEST, 'search-1');
+    await service.find(repositoryPlace('game@local'), REQUEST, 'search-1', 'page');
 
     expect(fake.commands.map(({ args }) => args[0])).toEqual(['cat']);
     expect(catReadsOf(fake.commands[0]!.args)).toHaveLength(4);
@@ -100,10 +161,109 @@ describe('Find in files, against cm', () => {
   it('stops a search it is asked to stop, resolving with what it found', async () => {
     const { workspace, service } = await setUp();
 
-    const searching = service.find(workspacePlace(workspace), REQUEST, 'search-1');
+    const searching = service.find(workspacePlace(workspace), REQUEST, 'search-1', 'page');
     await service.stop('search-1');
 
     expect((await searching).stopped).toBe(true);
+  });
+});
+
+describe("Find in files' downloads, kept while their page is open", () => {
+  it('deletes what a page downloaded as it closes: opened again, it downloads again', async () => {
+    const { workspace, fake, sessions, service, windowDownloads } = await setUp();
+    await service.find(workspacePlace(workspace), REQUEST, 'search-1', 'diff');
+    expect(await downloadedFiles(sessions)).toHaveLength(3);
+
+    await windowDownloads.release('diff');
+    expect(await downloadedFiles(sessions)).toEqual([]);
+    await service.find(workspacePlace(workspace), REQUEST, 'search-2', 'diff');
+
+    expect(catsOf(fake)).toHaveLength(2);
+  });
+
+  it('keeps nothing read for a page after it closed: a batch asked before, landing after', async () => {
+    const { workspace, sessions, service, windowDownloads } = await setUp();
+    await windowDownloads.release('diff');
+
+    const late = await service.find(workspacePlace(workspace), REQUEST, 'search-1', 'diff');
+
+    expect(late.progress).toMatchObject({ searched: 4, lines: 4 });
+    expect(await downloadedFiles(sessions)).toEqual([]);
+  });
+
+  it("keeps a revision two pages read until both close: one closing never deletes the other's", async () => {
+    const { workspace, fake, sessions, service, windowDownloads } = await setUp();
+    await service.find(workspacePlace(workspace), REQUEST, 'search-1', 'changeset diff');
+    await service.find(workspacePlace(workspace), REQUEST, 'search-2', 'review');
+
+    await windowDownloads.release('changeset diff');
+    await service.find(workspacePlace(workspace), REQUEST, 'search-3', 'review');
+    expect(catsOf(fake)).toHaveLength(1);
+
+    await windowDownloads.release('review');
+    expect(await downloadedFiles(sessions)).toEqual([]);
+  });
+
+  it('keeps nothing of a batch asked after its page closed, while the search goes on until stopped', async () => {
+    const held = firstCatHeld();
+    const { workspace, sessions, service, windowDownloads } = await setUp({ cat: held.cat });
+    const searching = service.find(workspacePlace(workspace), { ...REQUEST, files: { kind: 'diff', entries: ADDED_IN_THREE_BATCHES } }, 'search-1', 'diff');
+    await held.asked;
+
+    // The window releases the page as it closes; the search's stop comes later, as its pane unmounts.
+    await windowDownloads.release('diff');
+    held.answer();
+
+    expect((await searching).progress.searched).toBe(ADDED_IN_THREE_BATCHES.length);
+    expect(await downloadedFiles(sessions)).toEqual([]);
+  });
+
+  it('deletes everything a window held as it closes, and nothing another window holds', async () => {
+    const { workspace, fake, service } = await setUp();
+    const [closed, open] = [fakeWindow(1), fakeWindow(2)];
+    await runForCaller(closed, () => service.find(workspacePlace(workspace), REQUEST, 'search-1', 'diff'));
+    // Player.cs's version before (10): Enemy.cs is the closed window's alone.
+    await runForCaller(open, () => service.find(workspacePlace(workspace), { ...REQUEST, files: { kind: 'diff', entries: [ENTRIES[0]!] } }, 'search-2', 'diff'));
+
+    closed.emit('destroyed');
+    await runForCaller(open, () => service.find(workspacePlace(workspace), REQUEST, 'search-3', 'diff'));
+
+    expect(catReadsOf(catsOf(fake).at(-1)!.args).map(({ spec }) => spec).sort()).toEqual(['revid:20@game@local', 'revid:21@game@local']);
+  });
+
+  it('deletes everything a window held as its page loads again (Reload), and keeps what it reads after', async () => {
+    const { workspace, fake, service } = await setUp();
+    const window = fakeWindow(1);
+    await runForCaller(window, () => service.find(workspacePlace(workspace), REQUEST, 'search-1', 'diff'));
+
+    // A navigation that starts may be cancelled (unsaved edits asked about): only one done lets go.
+    window.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false });
+    await runForCaller(window, () => service.find(workspacePlace(workspace), REQUEST, 'search-2', 'diff'));
+    expect(catsOf(fake)).toHaveLength(1);
+    window.emit('did-navigate');
+    await runForCaller(window, () => service.find(workspacePlace(workspace), REQUEST, 'search-3', 'diff'));
+    window.emit('did-navigate-in-page');
+    await runForCaller(window, () => service.find(workspacePlace(workspace), REQUEST, 'search-4', 'diff'));
+
+    expect(catsOf(fake)).toHaveLength(2);
+  });
+
+  it('deletes a download in flight once it lands when its page closed meanwhile, still searching what it read', async () => {
+    let answer = (): void => undefined;
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    let asked = (): void => undefined;
+    const catAsked = new Promise<void>((resolve) => (asked = resolve));
+    const serverCat = fakeCat((spec) => SERVER[Number(/^revid:(\d+)@/.exec(spec)?.[1])]);
+    const { workspace, sessions, service, windowDownloads } = await setUp({ cat: async (command) => (asked(), await answered, serverCat(command)) });
+    const searching = service.find(workspacePlace(workspace), REQUEST, 'search-1', 'diff');
+    await catAsked;
+
+    await windowDownloads.release('diff');
+    answer();
+
+    // A read resolves once what no one holds is deleted: the search's end is the downloads'.
+    expect((await searching).progress).toMatchObject({ searched: 4, lines: 4 });
+    expect(await downloadedFiles(sessions)).toEqual([]);
   });
 });
 
@@ -122,7 +282,7 @@ describe('Find in files in Changes, against cm', () => {
    * (checked out from 30), New.cs added, Same.cs checked out with no edits, Old.cs deleted from the disk (loaded at 40),
    * README.md removed with cm rm. `cm ls` and `cm fileinfo` answer as cm prints them.
    */
-  async function setUpChanges({ listed, removed }: { listed?: CmAnswer; removed?: CmAnswer } = {}) {
+  async function setUpChanges({ listed, removed, status }: { listed?: CmAnswer; removed?: CmAnswer; status?: (workspace: string) => CmAnswer } = {}) {
     const workspace = await mkdtemp(join(tmpdir(), 'find-in-changes-wk-'));
     await mkdir(join(workspace, 'Assets'));
     await writeFile(join(workspace, 'Assets', 'Player.cs'), 'float speed = 2;');
@@ -135,10 +295,12 @@ describe('Find in files in Changes, against cm', () => {
       ['Assets/Old.cs', 'txt', 40, md5(LOADED['revid:40@game@local']!), 13, 'rep:game@local', -1],
     );
     const fileinfo = formatOutput(['/', '/', 'False', 'game@local', 11, 'dir'], ['/README.md', '/README.md', 'False', '', 2, 'txt']);
-    const fake = fakeCmClient({ ls: listed ?? ls, fileinfo: removed ?? fileinfo, cat: fakeCat((spec) => LOADED[spec]) });
+    const fake = fakeCmClient({ ls: listed ?? ls, fileinfo: removed ?? fileinfo, cat: fakeCat((spec) => LOADED[spec]), ...(status !== undefined && { status: status(workspace) }) });
     const copies = new WorkspaceCopies({ cm: fake.cm });
-    const downloads = new RevisionDownloads({ cm: fake.cm, copies, tempFolder: await mkdtemp(join(tmpdir(), 'find-in-changes-session-')), pid: 100, isRunning: () => false });
-    return { workspace, fake, copies, service: serviceOver(fake.cm, copies, downloads) };
+    const sessions = await mkdtemp(join(tmpdir(), 'find-in-changes-session-'));
+    const downloads = new RevisionDownloads({ cm: fake.cm, copies, tempFolder: sessions, pid: 100, isRunning: () => false });
+    const pendingChanges = createPendingChangesService(serviceContext(fake.cm, { revisionDownloads: downloads }), {} as SwitchContext);
+    return { workspace, fake, copies, sessions, pendingChanges, ...serviceOver(fake.cm, copies, downloads) };
   }
 
   const CHANGES = [
@@ -154,7 +316,7 @@ describe('Find in files in Changes, against cm', () => {
   it('asks which revisions were loaded in one cm ls, the removed files in one cm fileinfo, and downloads them in one cm cat each', async () => {
     const { workspace, fake, service } = await setUpChanges();
 
-    const outcome = await service.find(workspacePlace(workspace), changesRequest(CHANGES), 'search-1');
+    const outcome = await service.find(workspacePlace(workspace), changesRequest(CHANGES), 'search-1', 'page');
 
     expect(fake.commands.map(({ args }) => args[0]).sort()).toEqual(['cat', 'cat', 'fileinfo', 'ls']);
     const catSpecs = fake.commands.filter(({ args }) => args[0] === 'cat').flatMap(({ args }) => catReadsOf(args).map(({ spec }) => spec));
@@ -163,10 +325,34 @@ describe('Find in files in Changes, against cm', () => {
     expect(outcome).toEqual({ progress: { total: 8, searched: 8, unread: 0, lines: 8 }, stopped: false, capped: false });
   });
 
+  it('deletes the versions before of the changes a check-in took, keeping those still pending', async () => {
+    const { workspace, fake, sessions, service, pendingChanges, downloads } = await setUpChanges({ status: (workspace) => pendingStatus(workspace, statusChange('CO+CH', 'Assets/Boss.cs')) });
+    await service.find(workspacePlace(workspace), changesRequest(CHANGES), 'search-1', 'changes');
+    expect(await downloadedFiles(sessions)).toHaveLength(4);
+
+    // Everything but Boss.cs checked in: the list read after it holds it alone.
+    await pendingChanges.list(workspace, { detectLocalMoves: false, moveSimilarityPercent: 90, showPrivate: false, showIgnored: false, showCloaked: false, showHiddenChanged: false });
+    // The list doesn't wait for the files it let go of: a release resolves once every deletion asked before it is done.
+    await downloads.release(() => false);
+
+    expect(await downloadedFiles(sessions)).toHaveLength(1);
+    await service.find(workspacePlace(workspace), changesRequest([change('Assets/Boss.cs', ['checkedOut', 'changed'])]), 'search-2', 'changes');
+    expect(catsOf(fake)).toHaveLength(2);
+  });
+
+  it('deletes a pending change’s version before once Changes lets go of it: the window left the workspace', async () => {
+    const { workspace, sessions, service, windowDownloads } = await setUpChanges();
+    await service.find(workspacePlace(workspace), changesRequest(CHANGES), 'search-1', 'changes');
+
+    await windowDownloads.release('changes');
+
+    expect(await downloadedFiles(sessions)).toEqual([]);
+  });
+
   it('asks cm nothing for what is only on the disk: added files, a checkout with no edits', async () => {
     const { workspace, fake, service } = await setUpChanges();
 
-    const outcome = await service.find(workspacePlace(workspace), changesRequest([change('Assets/New.cs', ['added']), change('Assets/Same.cs', ['checkedOut'])]), 'search-1');
+    const outcome = await service.find(workspacePlace(workspace), changesRequest([change('Assets/New.cs', ['added']), change('Assets/Same.cs', ['checkedOut'])]), 'search-1', 'page');
 
     expect(fake.commands).toEqual([]);
     expect(outcome.progress).toEqual({ total: 2, searched: 2, unread: 0, lines: 2 });
@@ -174,10 +360,10 @@ describe('Find in files in Changes, against cm', () => {
 
   it('downloads nothing a second time: another search lists the revisions loaded again, and reads what the first downloaded, removed files too', async () => {
     const { workspace, fake, service } = await setUpChanges();
-    await service.find(workspacePlace(workspace), changesRequest(CHANGES), 'search-1');
+    await service.find(workspacePlace(workspace), changesRequest(CHANGES), 'search-1', 'page');
     const first = fake.commands.length;
 
-    const outcome = await service.find(workspacePlace(workspace), { ...changesRequest(CHANGES), query: 'int' }, 'search-2');
+    const outcome = await service.find(workspacePlace(workspace), { ...changesRequest(CHANGES), query: 'int' }, 'search-2', 'page');
 
     expect(fake.commands.slice(first).map(({ args }) => args[0])).toEqual(['ls']);
     expect(outcome.progress).toMatchObject({ searched: 8, unread: 0 });
@@ -186,10 +372,10 @@ describe('Find in files in Changes, against cm', () => {
   it('asks again which revision a removed file was loaded from once the workspace changed', async () => {
     const { workspace, fake, service, copies } = await setUpChanges();
     const removed = [change('README.md', ['deleted'])];
-    await service.find(workspacePlace(workspace), changesRequest(removed), 'search-1');
+    await service.find(workspacePlace(workspace), changesRequest(removed), 'search-1', 'page');
     copies.forgetListings(workspace);
 
-    await service.find(workspacePlace(workspace), changesRequest(removed), 'search-2');
+    await service.find(workspacePlace(workspace), changesRequest(removed), 'search-2', 'page');
 
     expect(fake.commands.map(({ args }) => args[0])).toEqual(['fileinfo', 'cat', 'fileinfo']);
   });
@@ -198,8 +384,8 @@ describe('Find in files in Changes, against cm', () => {
     const { workspace, fake, service } = await setUpChanges({ removed: cmFails('Error: the server is unreachable.') });
     const changes = [change('README.md', ['deleted']), change('Assets/New.cs', ['added'])];
 
-    const outcome = await service.find(workspacePlace(workspace), changesRequest(changes), 'search-1');
-    await service.find(workspacePlace(workspace), changesRequest(changes), 'search-2');
+    const outcome = await service.find(workspacePlace(workspace), changesRequest(changes), 'search-1', 'page');
+    await service.find(workspacePlace(workspace), changesRequest(changes), 'search-2', 'page');
 
     expect(outcome.progress).toEqual({ total: 2, searched: 2, unread: 1, lines: 1 });
     expect(fake.commands.map(({ args }) => args[0])).toEqual(['fileinfo', 'fileinfo']);
@@ -210,7 +396,7 @@ describe('Find in files in Changes, against cm', () => {
       listed: formatOutput(['Assets/Old.cs', 'txt', 40, md5(LOADED['revid:40@game@local']!), 13, 'rep:game@local', -1]),
     });
 
-    const outcome = await service.find(workspacePlace(workspace), changesRequest([change('Assets/New.cs', ['locallyMoved'], { oldPath: 'Assets/Old.cs' })]), 'search-1');
+    const outcome = await service.find(workspacePlace(workspace), changesRequest([change('Assets/New.cs', ['locallyMoved'], { oldPath: 'Assets/Old.cs' })]), 'search-1', 'page');
 
     const ls = fake.commands.find(({ args }) => args[0] === 'ls')!;
     expect(ls.args[1]).toBe(join(workspace, 'Assets', 'Old.cs'));
@@ -220,7 +406,7 @@ describe('Find in files in Changes, against cm', () => {
   it('counts a file gone from the disk since the changes were read as unread', async () => {
     const { workspace, service } = await setUpChanges();
 
-    const outcome = await service.find(workspacePlace(workspace), changesRequest([change('Assets/Gone.cs', ['added'])]), 'search-1');
+    const outcome = await service.find(workspacePlace(workspace), changesRequest([change('Assets/Gone.cs', ['added'])]), 'search-1', 'page');
 
     expect(outcome.progress).toEqual({ total: 1, searched: 1, unread: 1, lines: 0 });
   });
@@ -229,7 +415,7 @@ describe('Find in files in Changes, against cm', () => {
     const { workspace, fake, service } = await setUpChanges({ listed: formatOutput(['Assets/Skin.png', 'bin', 12, md5('png'), 3, 'rep:game@local', -1]) });
     await writeFile(join(workspace, 'Assets', 'Skin.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x00]));
 
-    const outcome = await service.find(workspacePlace(workspace), changesRequest([change('Assets/Skin.png', ['changed'])]), 'search-1');
+    const outcome = await service.find(workspacePlace(workspace), changesRequest([change('Assets/Skin.png', ['changed'])]), 'search-1', 'page');
 
     expect(fake.commands.map(({ args }) => args[0])).toEqual(['ls']);
     expect(outcome.progress).toEqual({ total: 2, searched: 2, unread: 0, lines: 0 });

@@ -8,6 +8,7 @@ import { searchesAgain, type FindInFilesSearch } from './findInFilesSearch';
 import { filesShown, findResultRows, resultKeyAction, searchTextOfSelection, type FindResultRow, type ShownVersions } from './findResultRows';
 import type { SearchedFiles } from './searchedFiles';
 import { useFindInFiles } from './useFindInFiles';
+import { useDownloadsScope } from '../../app/navigation/downloadsScopes';
 
 interface FindInFilesPanelOptions<T> {
   place: Place;
@@ -73,7 +74,8 @@ export function useFindInFilesPanel<T>({ place, files: searched, open, setOpen, 
   const [fileTypes, setFileTypes] = useState('');
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [selection, setSelection] = useState<SelectionState>(EMPTY_SELECTION);
-  const finder = useFindInFiles(place);
+  // What it downloads is kept for the page, or the place's views (this visit) (`DownloadsScopeContext`).
+  const finder = useFindInFiles(place, useDownloadsScope());
   // The text the results were found with: what the diff marks at a line found, whatever the field says since.
   const searchedText = useRef<FindText | null>(null);
 

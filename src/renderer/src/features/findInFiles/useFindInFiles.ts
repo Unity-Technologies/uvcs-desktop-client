@@ -16,9 +16,9 @@ export interface FindInFiles {
 /**
  * A search of a diff's files or the pending changes (`findInFiles.find`), run only when asked (each costs the server
  * the versions not read yet), its matches shown as they come (`filesFound`). Leaving them stops it: what it was
- * downloading stays in the session's downloads, for the next search.
+ * downloading is kept for the page, or the place's views (this visit) (`scope`), for the next search, until they end.
  */
-export function useFindInFiles(place: Place): FindInFiles {
+export function useFindInFiles(place: Place, scope: string): FindInFiles {
   const [search, dispatch] = useReducer(nextFindInFilesSearch, { kind: 'idle' });
   const running = useRef<string | null>(null);
 
@@ -37,7 +37,7 @@ export function useFindInFiles(place: Place): FindInFiles {
       running.current = searchId;
       dispatch({ kind: 'started', searchId, query: request.query });
       api.findInFiles
-        .find(place, request, searchId)
+        .find(place, request, searchId, scope)
         .then(
           (outcome) => dispatch({ kind: 'ended', searchId, outcome }),
           (error: unknown) => dispatch({ kind: 'failed', searchId, message: error instanceof Error ? error.message : String(error) }),
@@ -46,7 +46,7 @@ export function useFindInFiles(place: Place): FindInFiles {
           if (running.current === searchId) running.current = null;
         });
     },
-    [place, stop],
+    [place, scope, stop],
   );
 
   useEffect(() => stop, [stop]);

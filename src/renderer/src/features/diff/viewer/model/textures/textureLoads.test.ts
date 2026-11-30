@@ -45,10 +45,10 @@ describe('loadTextures', () => {
     const [bark, leaves, moss, stone] = [revision('bark.png', 1), revision('leaves.png', 2), revision('moss.png', 3), onDisk('stone.png')];
     const loads = [loadOf(bark!), loadOf(bark!, false), loadOf(leaves!), loadOf(moss!), loadOf(stone!)];
 
-    const decoded = loadTextures(WORKSPACE, loads);
+    const decoded = loadTextures(WORKSPACE, loads, 'page');
     await worker.whenAsked(TEXTURES_IN_HAND);
 
-    expect(fakeApi.argsOf('unityAssets.download')).toEqual([[WORKSPACE, [bark, leaves, moss]]]);
+    expect(fakeApi.argsOf('unityAssets.download')).toEqual([[WORKSPACE, [bark, leaves, moss], 'page']]);
     expect(fakeApi.argsOf('unityAssets.read')).toHaveLength(TEXTURES_IN_HAND);
     worker.asked[0]!.answer(FAILED);
     expect(await decoded[0]).toEqual(FAILED);
@@ -61,16 +61,16 @@ describe('loadTextures', () => {
     const quarter = (name: string, id: number): FoundFile => ({ ...revision(name, id), size: MAX_DOWNLOADED_AHEAD_BYTES / 4 });
     const files = [quarter('a.png', 1), quarter('b.png', 2), quarter('c.png', 3), quarter('d.png', 4), quarter('e.png', 5)];
 
-    loadTextures(WORKSPACE, files.map((file) => loadOf(file)));
+    loadTextures(WORKSPACE, files.map((file) => loadOf(file)), 'page');
     await worker.whenAsked(3);
-    expect(fakeApi.argsOf('unityAssets.download')).toEqual([[WORKSPACE, files.slice(0, 4)]]);
+    expect(fakeApi.argsOf('unityAssets.download')).toEqual([[WORKSPACE, files.slice(0, 4), 'page']]);
     worker.asked[0]!.answer(FAILED);
     worker.asked[1]!.answer(FAILED);
     await worker.whenAsked(5);
 
     expect(fakeApi.argsOf('unityAssets.download')).toEqual([
-      [WORKSPACE, files.slice(0, 4)],
-      [WORKSPACE, files.slice(4)],
+      [WORKSPACE, files.slice(0, 4), 'page'],
+      [WORKSPACE, files.slice(4), 'page'],
     ]);
     // The second part is asked for before its first texture is read: that read finds it downloading.
     const asked = fakeApi.calls().map((call) => (call.method === 'unityAssets.read' ? (call.args[1] as FoundFile).path : call.method));
@@ -82,21 +82,21 @@ describe('loadTextures', () => {
     const perPart = MAX_DOWNLOADED_AHEAD_BYTES / UNKNOWN_TEXTURE_BYTES;
     const files = Array.from({ length: perPart + 1 }, (_, i): FoundFile => ({ ...revision(`${i}.png`, i + 1), size: -1 }));
 
-    loadTextures(WORKSPACE, files.map((file) => loadOf(file)));
+    loadTextures(WORKSPACE, files.map((file) => loadOf(file)), 'page');
     await worker.whenAsked(3);
 
-    expect(fakeApi.argsOf('unityAssets.download')).toEqual([[WORKSPACE, files.slice(0, perPart)]]);
+    expect(fakeApi.argsOf('unityAssets.download')).toEqual([[WORKSPACE, files.slice(0, perPart), 'page']]);
   });
 
   it('downloads nothing for textures decoded before, nor for files on the disk', async () => {
     const { loadTextures } = await import('./textureLoads');
     const bark = loadOf(revision('bark.png', 1));
-    const [first] = loadTextures(WORKSPACE, [bark]);
+    const [first] = loadTextures(WORKSPACE, [bark], 'page');
     await worker.whenAsked(1);
     worker.asked[0]!.answer(FAILED);
     await first;
 
-    loadTextures(WORKSPACE, [bark, loadOf(onDisk('stone.png'))]);
+    loadTextures(WORKSPACE, [bark, loadOf(onDisk('stone.png'))], 'page');
     await worker.whenAsked(2);
 
     expect(fakeApi.argsOf('unityAssets.download')).toHaveLength(1);
@@ -108,7 +108,7 @@ describe('loadTextures', () => {
     const { holdTextures, loadTextures, TEXTURES_IN_HAND } = await import('./textureLoads');
     const loads = ['a.png', 'b.png', 'c.png', 'd.png'].map((name) => loadOf(onDisk(name)));
     const release = holdTextures(loads.map((load) => load.key));
-    const decoded = loadTextures(WORKSPACE, loads);
+    const decoded = loadTextures(WORKSPACE, loads, 'page');
     await worker.whenAsked(TEXTURES_IN_HAND);
 
     // The viewer goes, and the decodes are let go of a while later.

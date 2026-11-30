@@ -36,6 +36,7 @@ import { createServices } from './services/createServices';
 import { RepositoryPathSearch } from './files/RepositoryPathSearch';
 import { RepositoryTrees } from './unity/RepositoryTrees';
 import { RevisionDownloads } from './unity/RevisionDownloads';
+import { WindowDownloads } from './services/WindowDownloads';
 import { CommandLogRelay } from './startup/commandLogRelay';
 import { openFirstWindow, readFirstScreenAhead, type FirstScreenRead } from './startup/firstWindow';
 import { handleLaunchRequests, isTheRunningApp, launchNamesAFolder } from './startup/launchRequests';
@@ -111,6 +112,7 @@ const workspaceCopies = new WorkspaceCopies({ cm });
 watchers.listen({ changed: (workspacePath, change) => workspaceCopies.forgetChanged(workspacePath, change), unwatched: (workspacePath) => workspaceCopies.forgetListings(workspacePath) });
 const revisionCat = new RevisionCat({ cm });
 const revisionDownloads = new RevisionDownloads({ cm, copies: workspaceCopies });
+const windowDownloads = new WindowDownloads(revisionDownloads);
 const repositoryTrees = new RepositoryTrees({ cm, downloads: revisionDownloads });
 const repositoryPaths = new RepositoryPathSearch(cm);
 const appIcon = showProgressOnAppIcon();
@@ -191,6 +193,7 @@ const api = createServices({
   workspaceCopies,
   revisionCat,
   revisionDownloads,
+  windowDownloads,
   repositoryTrees,
   repositoryPaths,
   branchNames,
