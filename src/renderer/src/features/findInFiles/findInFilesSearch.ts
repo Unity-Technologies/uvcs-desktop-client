@@ -90,10 +90,16 @@ export function nextFindInFilesSearch(search: FindInFilesSearch, action: FindInF
     kind: outcome.stopped ? 'stopped' : 'done',
     progress: outcome.progress,
     capped: outcome.capped,
-    fitsInDownloads: outcome.fitsInDownloads,
+    // Only a search that ran to the end knows what all its files cost: one cut short can only tell they're too many.
+    fitsInDownloads: ranToEnd(outcome) ? outcome.fitsInDownloads : search.fitsInDownloads && outcome.fitsInDownloads,
     previous,
     ...(outcome.endedBy && { endedBy: outcome.endedBy }),
   };
+}
+
+/** Whether a search read every file it planned: neither stopped, capped, nor ended early (`endedBy`). */
+function ranToEnd(outcome: FindInFilesOutcome): boolean {
+  return !outcome.stopped && !outcome.capped && outcome.endedBy === undefined;
 }
 
 /**
