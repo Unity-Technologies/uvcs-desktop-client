@@ -71,14 +71,19 @@ same kind of row offered two different menus.
 ## Deleting a file
 
 A private file's menu offers "Move to Trash…" (the OS's name for it: `TRASH_NAME`; `deletePrivateFiles`). Every
-other change a checkin can delete offers "Delete…" (`canBeDeleted`; `deleteChanges`, one `cm remove` of every path,
-an asset's `.meta` with it): an added, edited, checked-out or moved file goes off the disk and becomes a delete, and
-one deleted outside the app has its delete recorded. The question says what can't come back (`deleteQuestion`): an
-added item was never checked in, so it's gone for good, and undoing the delete of an edited one brings back the
-checked-in version, without the edits.
+other change a checkin can delete offers "Delete…" (`canBeDeleted`; `deleteChanges`, one `cm remove` of every path):
+an added, edited, checked-out or moved file goes off the disk and becomes a delete, and one deleted outside the app
+has its delete recorded. A folder goes with everything in it, edits included. The question says what can't come back
+(`deleteQuestion`): an added item was never checked in, so it's gone for good, and undoing the delete of an edited
+one brings back the checked-in version, without the edits.
+
+An asset's `.meta` goes with it only when it's listed joined to the asset (`withMetas`): an edited texture whose
+`.meta` didn't change leaves its `.meta`, as Files' Delete does.
 
 An item already deleted has nothing to delete. Neither does a locally moved one, the move only the disk knows:
-`cm remove` refuses its new path, and at its old path records a delete but leaves the file on disk as private.
+`cm remove` refuses its new path, and at its old path records a delete but leaves the file on disk as private. What
+a pending merge brought (a replaced item, or any change with `mergeInfo`) gets no Delete either: deleting it was
+never tried.
 
 Delete takes the key Files deletes with (`deleteFile`, one key for both views, under "Lists" in Settings ▸
 Keyboard): `deleteChangesCommand` runs it on the selected changes that can be deleted (`changesToDelete`, which the
