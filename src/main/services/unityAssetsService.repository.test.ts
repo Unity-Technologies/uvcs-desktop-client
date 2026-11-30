@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { Place } from '@shared/domain/place';
+import { workspacePlace, type Place } from '@shared/domain/place';
 import type { AssetsPoint, UnityAssetsRequest } from '@shared/domain/unityAssets';
 import { cmFails, fakeCmClient, type CmAnswer } from '../cm/testing/fakeCmClient';
 import { treeListingOutput, type ListedRecord } from '../cm/testing/cmOutput';
@@ -310,7 +310,8 @@ describe("a model's downloads, kept while the page showing it is open", () => {
     const fake = fakeCmClient({ ls: listing(PROJECT), cat: cat ?? fakeCat((spec) => METAS[Number(/^revid:(\d+)@/.exec(spec)?.[1])] ?? 'png') });
     const downloads = new RevisionDownloads({ cm: fake.cm, tempFolder: sessions, pid: 1, isRunning: () => false });
     const windowDownloads = new WindowDownloads(downloads);
-    const unityAssets = createUnityAssetsService({ trees: new RepositoryTrees({ cm: fake.cm, downloads, maxMetaDownloads }), downloads, windowDownloads, watchers: { listen: () => () => undefined, coverageOf: () => 'full' } });
+    const trees = new RepositoryTrees({ cm: fake.cm, downloads, maxMetaDownloads });
+    const unityAssets = createUnityAssetsService({ trees, downloads, windowDownloads, watchers: { listen: () => () => undefined, coverageOf: () => 'full' } });
     /** The files in the session's downloads folder. */
     const files = async (): Promise<string[]> => {
       const [folder] = await readdir(sessions);
@@ -318,7 +319,7 @@ describe("a model's downloads, kept while the page showing it is open", () => {
     };
     const findMaterial = (scope: string) =>
       unityAssets.find(workspace, { modelPath: 'Game/Assets/Art/Tree/Tree.fbx', point: { kind: 'repository', at: 'cs:12' }, textures: [], guids: [MAT_GUID], paths: [], searchTexturesGlobally: false }, scope);
-    return { workspace, fake, unityAssets, windowDownloads, files, findMaterial };
+    return { workspace, fake, unityAssets, windowDownloads, files, findMaterial, trees };
   }
   const texture = (revisionId: number) => ({ path: `Game/Assets/Art/Textures/${revisionId}.png`, size: 3, stored: 'repository' as const, revision: { revisionId, repository: 'eco@local' }, hash: null });
 
@@ -383,6 +384,15 @@ describe("a model's downloads, kept while the page showing it is open", () => {
     await finding;
 
     expect(await files()).toEqual([]);
+  });
+
+  it('keeps the indexes of the latest pages at a point, and a page whose index went still finds its materials', async () => {
+    const { workspace, trees, findMaterial } = await setUpDownloads();
+    const pages = Array.from({ length: 9 }, (_, i) => `page ${i}`);
+    for (const page of pages) await findMaterial(page);
+
+    expect(trees.at(workspacePlace(workspace), 'cs:12').indexes.size).toBe(8);
+    expect(paths((await findMaterial(pages[0]!)).guids)).toEqual(['Game/Assets/Art/Materials/Bark.mat']);
   });
 
   it("downloads a model's files again once its page is opened again", async () => {
