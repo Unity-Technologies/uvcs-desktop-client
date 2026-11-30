@@ -70,6 +70,25 @@ workspace had loaded: its text as read, or, for a binary, the file undoing the c
 before updating (`saveBasesKept`; downloaded by `cm cat` only where undoing left no file). A base that can't be saved
 stops the update and puts the local versions back. Sandbox: `scripts/sandboxes/incoming.sh`.
 
+### Files an update couldn't write
+
+`cm` writes every file it can and fails at the end when some couldn't be written (a file another program holds
+open, on Windows above all), after moving the workspace all the same: its changeset, and a switch's branch, are the
+target's. So a failure that names only such files isn't one: `runUpdating` (`main/workspace/`) returns them
+(`readFilesNotUpdated`, `FileNotUpdated`), and every update and switch hands them back with its result
+(`UpdateOutcome.notUpdated`, `SwitchResult.notUpdated`); a switch with changes then goes on as if nothing failed,
+since rolling back would undo a switch that landed. `cm update` and `cm switch` name each file in their summary
+(`Error updating '<path>': <message>`); `cm partial update` prints the OS's message alone, the path quoted inside it,
+and skips a file changed locally ("The item won't be downloaded because it is already changed…", its path relative).
+A line starting `Error:` refuses the whole command (a file locked before it starts, a private file where a folder goes),
+which fails as before. The words are `cm`'s English ones: in another language the failure shows as it always did.
+
+Afterwards `offerFilesNotUpdated` opens `FilesNotUpdatedDialog` (`notUpdatedViewOf`) with each file and why: Try
+again runs a plain update, which brings them, since `cm` walks the whole tree even when it says the workspace is up to
+date (`cm update --fast` wouldn't); Open Incoming for files changed here, which an update skips again. There is no
+"update forced": `cm` ignores `--forced`, and forcing doesn't help a file another program holds. Sandbox:
+`scripts/sandboxes/update-errors.sh`.
+
 ## A partial workspace
 
 A partial workspace on a branch loads no one changeset (docs/features/shelves-and-switching.md), so Incoming can't list the
