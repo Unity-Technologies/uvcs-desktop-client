@@ -100,6 +100,7 @@ export const SHORTCUTS = {
   listOpen: { area: 'Lists', label: 'Open', keys: ['enter'], fixed: 'shared' },
   listSelectAll: { area: 'Lists', label: 'Select all', keys: ['mod+a'], fixed: 'shared' },
   rename: { area: 'Lists', label: 'Rename the selected file, branch, label or attribute', keys: ['f2'], customizable: true },
+  deleteFile: { area: 'Lists', label: 'Delete the selected files', keys: ['mod+backspace'], keysOffMac: ['delete'], customizable: true },
   listDiff: { area: 'Lists', label: 'Diff the selected changeset or file', keys: ['mod+d'], customizable: true },
   listCopy: { area: 'Lists', label: "Copy the selected branch's, changeset's, label's, shelve's or review's name or number", keys: ['mod+c'], fixed: 'shared' },
   copyLink: { area: 'General', label: 'Copy a link to the page in front, else to the selected object, else to the view', keys: ['mod+shift+c'], customizable: true },
@@ -203,7 +204,6 @@ export const SHORTCUTS = {
   graphTimeline: { area: 'General', label: "Show or hide the Branch Explorer's timeline", keys: ['mod+alt+t'], keysOffMac: ['alt+shift+t'], commandId: 'branchExplorer.timeline', customizable: true },
   graphClear: { area: 'Branch Explorer', label: 'Clear the selection, then the focus', keys: ['escape'], fixed: 'shared' },
 
-  deleteFile: { area: 'Files', label: 'Delete', keys: ['mod+backspace'], keysOffMac: ['delete'], customizable: true },
   newFile: { area: 'Files', label: 'New file', keys: ['mod+shift+n'], customizable: true },
   newFolder: { area: 'Files', label: 'New folder', keys: ['mod+shift+d'], customizable: true },
   fileHistory: { area: 'Files', label: 'History', keys: ['mod+y'], keysOffMac: ['mod+h'], customizable: true },
