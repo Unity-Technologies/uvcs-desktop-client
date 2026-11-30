@@ -81,10 +81,12 @@ checked-in version, without the edits.
 An asset's `.meta` goes with it only when it's listed joined to the asset (`withMetas`): an edited texture whose
 `.meta` didn't change leaves its `.meta`, as Files' Delete does.
 
-An item already deleted has nothing to delete. Neither does a locally moved one, the move only the disk knows:
-`cm remove` refuses its new path, and at its old path records a delete but leaves the file on disk as private. What
-a pending merge brought (a replaced item, or any change with `mergeInfo`) gets no Delete either: deleting it was
-never tried.
+A locally moved item, a move only the disk knows (a file renamed outside the app), is deleted in two steps
+(`changesToDelete`): `cm remove` refuses its new path, so it runs on the old path, which records the delete and
+leaves the file at the new path as private; that file then goes to the trash, edits and all.
+
+An item already deleted has nothing to delete. What a pending merge brought (a replaced item, or any change with
+`mergeInfo`) gets no Delete: deleting it was never tried.
 
 Delete takes the key Files deletes with (`deleteFile`, one key for both views, under "Lists" in Settings ▸
 Keyboard): `deleteChangesCommand` runs it on the selected changes that can be deleted (`changesToDelete`, which the
