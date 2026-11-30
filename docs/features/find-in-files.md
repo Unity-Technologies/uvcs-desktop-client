@@ -24,10 +24,9 @@ diff already told is asked again (`main/findInFiles`):
    reads is asked once, in one `cm ls <file> <file> …` (`WorkspaceCopies.learnHeld`, `workspaceFilesListingArgs`: more
    only past a command line), not one `cm ls` per folder as a lone read asks. A workspace `cm ls` reads its metadata,
    not content.
-3. **What this session downloaded**: versions are downloaded into the session's downloads (`RevisionDownloads`, shared
-   with the 3D model's materials), kept for the session (the latest `MAX_KEPT_BYTES`), so a second search (the query
-   refined, another option) reads them again with no command. They are deleted as the app quits, or as the next one
-   starts after a crash (`SessionFolder`).
+3. **What this page downloaded**: versions are downloaded into the session's downloads (`RevisionDownloads`, shared
+   with the 3D model's materials), kept while the page or Changes that searched is open (below, "What's kept, and for
+   how long"), so a second search (the query refined, another option) reads them again with no command.
 4. **The rest in batches**: `READS_PER_BATCH` versions asked at once go in one `cm cat <revid:N@repo>;<file> …`, which
    the server resolves together. The next batch is asked as one is searched, so at most two `cm cat`s of a search run
    at once, and its first matches show after the first batch, not at the end.
@@ -56,12 +55,47 @@ other window's commands wait on: a few milliseconds a file for plain text, but a
 badly on a big file holds the whole app until it ends, and Stop can't reach it. Moving the matching to a worker thread
 would keep the app responsive and let Stop end it; it isn't done yet.
 
+## What's kept, and for how long
+
+A download is kept while something on screen needs it, and deleted when nothing does. Each user of a download holds a
+claim on it (`DownloadHolder`, `DownloadClaims`); a file goes when its last claim goes, so two pages, or a page and
+Changes, sharing a revision never delete each other's file.
+
+- **A diff page** (a changeset's, a branch's, a shelve's, a range's, a code review's) holds what its searches downloaded
+  while it's open: shown, under another page, or kept under another view (`KeptViews`). Its scope is what it shows
+  (`pageDownloadsScope`), so a review keeps one as it moves between its tabs (`replacePage`). Closing it (Back, its view
+  going back to its list, another place opening) deletes them; opening it again downloads them again.
+- **Changes** holds, for each pending change, the revision its workspace loaded: the version before it searched
+  (`pendingChangeHolder`, one revision per change). Every read of the pending changes (`pendingChanges.list`, which
+  every refresh of Changes reads, whichever operation or watcher asked for it) lets go of the changes no longer pending
+  (`goneFromPendingChanges`): a check-in, an undo, an update or a switch deletes the versions before of the changes it
+  took, and only those. A change whose loaded revision changed while it stayed pending (a switch bringing it along)
+  holds the new one once the next search reads it, and lets go of the old one then. Leaving the workspace (another
+  place, the home screen) lets go of them all.
+- **A 3D model's materials** (docs/features/model-diff.md, "Materials") are held by the page that shows the model, as
+  its search's are; outside a page (a model in Changes, in a details panel), by the window. The `.meta` files a
+  repository's tree read to find them are held by that tree while it's kept (`RepositoryTrees`).
+- **A window closing** lets go of everything its pages and views held (`WindowDownloads`, on its web contents'
+  `destroyed`).
+
+The window tells the main process which scope ended (`api.downloads.release`), from its navigation and session stores
+(`releaseDownloadsOfClosedPages`, `openDownloadsScopes`), never from a component's clean-up: a view kept hidden runs its
+effects' clean-ups while its pages stay open (renderer.md "Views keep their place"), and StrictMode runs them on a page
+that stays. A read claims its revision as it's asked, before anything is awaited, so a release that comes after it
+finds it; a download in flight that every holder let go of meanwhile is deleted once it lands and its reads read it.
+
+The safety nets stay: whatever holds them, the latest `MAX_KEPT_BYTES` (1 GB) are kept at most (a page's revision past
+it is downloaded again by its next search), and the folder is deleted as the app quits, or as the next one starts after
+a crash (`SessionFolder`). Keeping them for the whole session, tried, left a closed page's files on disk until
+the app quit.
+
 ## Streaming and stopping
 
 `findInFiles.find` sends each batch's matches as a `filesFound` event, with how far it went, to the window that asked
 (`useFindInFiles`, `nextFindInFilesSearch`), and resolves with how it ended. Stopping (Stop, a new search, leaving the
 diff, the window closing) asks for no other batch and drops what the batch being read sends; the `cm cat` already
-running finishes into the session's downloads, where the next search finds it, so nothing downloaded is wasted.
+running finishes into the session's downloads, kept for the page, where its next search finds it, so nothing
+downloaded is wasted.
 The search's answer (the call's reply) and its batches (`filesFound` events) reach the window by different ways, and a
 fast search's answer may come before its last batch: a batch after its search ended done is kept
 (`nextFindInFilesSearch`), as it was sent before the answer; one after Stop is dropped.
@@ -138,8 +172,8 @@ results are the diff's, and only what is read differs.
   read, `removedItemSpec`) names its loaded revision (`RemovedRevisions`). Only when the search holds one. What `cm
   fileinfo` told is kept only until the workspace changes (`WorkspaceCopies.generationOf`, which the watcher moves on),
   which an open Unity editor does often, writing its own files; a listing that failed is never kept. The revision is
-  read by its spec (`RevisionDownloads.readSpec`) in one `cm cat` of those asked together, and kept with every other
-  download, in the session's folder on disk.
+  read by its spec (`RevisionDownloads.readSpec`) in one `cm cat` of those asked together, and kept for its change as
+  any version before is (above, "What's kept, and for how long").
 
 So a first search sends one `cm ls`, one `cm fileinfo` if a removed file is searched, and `cm cat`s for the versions
 before; the next sends the `cm ls` alone, and the `cm fileinfo` again once the workspace changed. A search of files with no version before (added, private) or whose versions
