@@ -32,7 +32,8 @@ function readers(texts: Record<number, string | Buffer | Error>) {
         return Buffer.isBuffer(text) ? text : Buffer.from(text);
       },
     },
-    copies: { learnHeld: async (_workspacePath: string, paths: Iterable<string>) => void learned.push([...paths]) },
+    copies: { learnHeld: async (_workspacePath: string, paths: Iterable<string>) => void learned.push([...paths]), loadedRevisions: async () => new Map() },
+    removed: { revisionsAt: async () => new Map(), read: async () => Promise.reject(new Error('not removed')) },
   };
   return { fake, read, learned };
 }

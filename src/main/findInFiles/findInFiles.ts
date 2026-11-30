@@ -1,7 +1,7 @@
-// Find in files (docs/features/find-in-files.md): the text of a diff's files searched in the main process, its
-// matches sent to the window as each batch of files is searched. `cm` searches no content, so each version is read:
-// from the workspace's disk where it holds it unchanged, else from what this session already downloaded, else
-// downloaded with the rest of its batch in one `cm cat` (`RevisionDownloads`, which keeps it for the next search).
+// Find in files (docs/features/find-in-files.md): the text of a diff's files, or of the pending changes', searched in
+// the main process, its matches sent to the window as each batch of files is searched. `cm` searches no content, so
+// each version is read: from the workspace's disk where it holds it, else from what this session already downloaded,
+// else downloaded with the rest of its batch in one `cm cat` (`RevisionDownloads`, which keeps it for the next search).
 
 import type { FileMatches, FindInFilesOutcome, FindInFilesProgress, FindInFilesRequest } from '@shared/domain/findInFiles';
 import { MAX_FOUND_LINES } from '@shared/domain/findInFiles';
@@ -9,6 +9,7 @@ import type { Place } from '@shared/domain/place';
 import { looksBinary, MAX_TEXT_BYTES } from '../files/fileContent';
 import { diffSearch, type DiffSearchReaders } from './diffSearch';
 import { lineMatches, type ReadVersion } from './lineMatches';
+import { pendingChangesSearch, type PendingChangesSearchReaders } from './pendingChangesSearch';
 import { fileTypesOf, type SearchedVersion } from './searchPlan';
 import type { VersionBytes, VersionsSearch } from './versionsSearch';
 
@@ -19,7 +20,7 @@ import type { VersionBytes, VersionsSearch } from './versionsSearch';
  */
 export const READS_PER_BATCH = 64;
 
-export type FindInFilesReaders = DiffSearchReaders;
+export type FindInFilesReaders = DiffSearchReaders & PendingChangesSearchReaders;
 
 export interface FindInFilesRun {
   /** Stops it: the person stopped it, started another, or closed the window. What's downloading still lands in the session's downloads. */
@@ -31,12 +32,12 @@ export interface FindInFilesRun {
 }
 
 /**
- * Searches the files the request names (`request.files`): a diff's (`diffSearch`). Resolves with how it ended; never
- * rejects for a file.
+ * Searches the files the request names (`request.files`): a diff's (`diffSearch`), or the workspace's pending changes
+ * (`pendingChangesSearch`). Resolves with how it ended; never rejects for a file.
  */
 export async function findInFiles(place: Place, request: FindInFilesRequest, readers: FindInFilesReaders, run: FindInFilesRun): Promise<FindInFilesOutcome> {
   const fileTypes = fileTypesOf(request.fileTypes);
-  if (request.files.kind === 'pendingChanges') return searchVersions({ plan: [], prepare: async () => undefined, readBatch: () => [] }, request, run);
+  if (request.files.kind === 'pendingChanges') return searchVersions(pendingChangesSearch(place, request.files.changes, fileTypes, readers), request, run);
   return searchVersions(diffSearch(place, request.files.entries, fileTypes, readers), request, run);
 }
 

@@ -1,10 +1,12 @@
 import type { FindInFilesApi } from '@shared/api/findInFiles';
 import { findInFiles } from '../findInFiles/findInFiles';
+import { RemovedRevisions } from '../findInFiles/removedRevisions';
 import { currentCaller } from '../ipc/caller';
 import { sendEventsToCaller } from '../ipc/sendEvent';
 import type { ServiceContext } from './ServiceContext';
 
-export function createFindInFilesService({ revisionDownloads, workspaceCopies }: Pick<ServiceContext, 'revisionDownloads' | 'workspaceCopies'>): FindInFilesApi {
+export function createFindInFilesService({ cm, revisionCat, revisionDownloads, workspaceCopies }: Pick<ServiceContext, 'cm' | 'revisionCat' | 'revisionDownloads' | 'workspaceCopies'>): FindInFilesApi {
+  const readers = { downloads: revisionDownloads, copies: workspaceCopies, removed: new RemovedRevisions(cm, revisionCat) };
   /** The searches running, by id: stopped by `stop`, or as their window goes. */
   const searches = new Map<string, AbortController>();
 
@@ -18,7 +20,7 @@ export function createFindInFilesService({ revisionDownloads, workspaceCopies }:
       caller?.once('destroyed', stopWithWindow);
       searches.set(searchId, stop);
       try {
-        return await findInFiles(place, request, { downloads: revisionDownloads, copies: workspaceCopies }, {
+        return await findInFiles(place, request, readers, {
           signal: stop.signal,
           onFound: (found, progress) => sendToCaller('filesFound', { searchId, found, progress }),
         });
