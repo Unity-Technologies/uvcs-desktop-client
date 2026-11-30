@@ -6,8 +6,13 @@ The Files view, Browse repository, a file's history and annotations (`features/f
 ## Files
 
 The tree keeps its width (400 px at first; on a narrow window it gives way first, keeping 480 px for the
-diff: `FILE_TREE_WIDTH`) and shows names only, with Modified once it's wider than 420 px: size, changeset, author
-and comment are the selected item's, above its diff. A file shows one diff, the most telling for its status
+diff: `FILE_TREE_WIDTH`) and shows names only, with Modified once it's wider than 420 px. Widened (up to 1400 px,
+or the whole view with the details hidden), it shows Size, Type, Status, Changeset, Branch and Created by, in that
+order as it grows (each column's `hideBelow` in `FileTreeTable`); the comment is the selected item's, above its diff.
+A changed file's size and date are on disk; Type names a file by its extension ("PNG file"); Status leaves an
+unchanged item's cell empty, so the few that changed stand out, though its filter offers Unchanged (`fileColumns`).
+A repository's tree has no Status. Each column filters from its title (docs/architecture/lists.md "Column
+filters"), the name by its first letter; folders not yet unfolded stay while filtering, as they may hold a match. A file shows one diff, the most telling for its status
 (`itemComparison`), its toolbar saying what it compares: a pending change against the loaded revision as in Changes
 ("Your changes · vs cs:12": editable, discards), an up-to-date file's last change against its parent revision (the
 listing names it, as History's `parentRevision` finds first: "Last change · cs:12 on /main by Ana · 2 days ago ·

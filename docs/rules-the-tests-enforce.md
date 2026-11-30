@@ -51,4 +51,7 @@ A new static test joins this list.
 | `components/menuGrammar.test.ts` (Copy)                   | every object's Copy menu offers its link                          |
 | `main/links/schemeRegistration.test.ts`                   | the installers register `uvcs://` with the command the app registers |
 
+The type checker enforces one more: every column of a table with titles filters from its title (`Column.filter`,
+docs/architecture/lists.md "Column filters").
+
 Not enforced yet: no `any` (there are none today). A static test for it is welcome.
