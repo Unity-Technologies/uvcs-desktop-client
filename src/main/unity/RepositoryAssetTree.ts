@@ -11,6 +11,7 @@ import type { AssetsBefore, FoundFile } from '@shared/domain/unityAssets';
 import type { ListedItem } from '../cm/treeListing';
 import type { ProjectFiles } from './ProjectAssetIndex';
 import type { RevisionFile } from '../files/WorkspaceCopies';
+import type { DownloadHolder } from './downloadClaims';
 
 /** A file or folder of the tree at the point, after the side before's changes; a size of -1 and no hash where not known. */
 type TreeItem = Pick<ListedItem, 'path' | 'isFolder' | 'size' | 'revision'> & { hash: string | null };
@@ -27,8 +28,8 @@ export interface RepositoryTreeSource {
    * children alone; null where the tree hasn't the folder.
    */
   list(folder: string, recursive: boolean): Promise<ListedItem[] | null>;
-  /** A revision's bytes, downloaded only while `mayDownload` says so. */
-  read(file: RevisionFile, mayDownload: () => boolean): Promise<Buffer>;
+  /** A revision's bytes, downloaded only while `mayDownload` says so, and kept while `holder` holds it. */
+  read(file: RevisionFile, holder: DownloadHolder, mayDownload: () => boolean): Promise<Buffer>;
 }
 
 /** What one point's lookups may download of `.meta` files to read GUIDs: a GUID's search stops short past it. */
@@ -51,9 +52,10 @@ export class RepositoryAssetTree {
   /**
    * The tree as one side's lookups read it, with its change undone (`before`): folders under `near` (the model's) from
    * its listing, any other from `wide`'s (its project's; the same folder where the model's would be as large). `local`
-   * is the disk, for what no repository holds (the project's `Library`, where Unity keeps its package cache).
+   * is the disk, for what no repository holds (the project's `Library`, where Unity keeps its package cache). What it
+   * downloads (`.meta` heads) is kept while `holder`, the page the lookups read for, holds it.
    */
-  view(near: string, wide: string, local: { folder: string; files: ProjectFiles } | null, before: AssetsBefore | undefined): AssetTreeView {
+  view(near: string, wide: string, local: { folder: string; files: ProjectFiles } | null, before: AssetsBefore | undefined, holder: DownloadHolder): AssetTreeView {
     const seen = new Map<string, Promise<Listing | null>>();
     const listingOf = (path: string): Promise<Listing | null> => {
       const top = this.coveringTop(path) ?? (this.isUnder(path, this.comparable(near)) ? near : wide);
@@ -75,7 +77,7 @@ export class RepositoryAssetTree {
       const key = this.comparable(item.path);
       let head = heads.get(key);
       if (!head) {
-        head = this.source.read(revisionFileOf(item), () => this.metaDownloads++ < MAX_META_DOWNLOADS).then((bytes) => bytes.toString('utf8', 0, Math.min(META_HEAD_BYTES, bytes.length)));
+        head = this.source.read(revisionFileOf(item), holder, () => this.metaDownloads++ < MAX_META_DOWNLOADS).then((bytes) => bytes.toString('utf8', 0, Math.min(META_HEAD_BYTES, bytes.length)));
         // Its error is its reader's, if one asks.
         head.catch(() => heads.get(key) === head && heads.delete(key));
         heads.set(key, head);

@@ -72,9 +72,9 @@ Changes, sharing a revision never delete each other's file.
   took, and only those. A change whose loaded revision changed while it stayed pending (a switch bringing it along)
   holds the new one once the next search reads it, and lets go of the old one then. Leaving the workspace (another
   place, the home screen) lets go of them all.
-- **A 3D model's materials** (docs/features/model-diff.md, "Materials") are held by the page that shows the model, as
-  its search's are; outside a page (a model in Changes, in a details panel), by the window. The `.meta` files a
-  repository's tree read to find them are held by that tree while it's kept (`RepositoryTrees`).
+- **A 3D model's diff** (docs/features/model-diff.md, "Materials") holds what it downloads (its textures, its
+  materials, the `.meta` files a repository's tree read to find them) for the page that shows the model, as its
+  search's are; outside a page (a model in Changes, in a details panel), for the window.
 - **A window closing** lets go of everything its pages and views held (`WindowDownloads`, on its web contents'
   `destroyed`).
 

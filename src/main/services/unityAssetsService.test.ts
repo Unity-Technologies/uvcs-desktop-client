@@ -54,7 +54,7 @@ function service(workspace: string, platform: NodeJS.Platform = process.platform
   };
   const unityAssets = createUnityAssetsService({ ...onDisk(), watchers: { listen: (listener) => (listeners.push(listener), () => undefined), coverageOf: () => (coverage === 'unwatched' ? undefined : coverage) }, platform, filesOf: counted });
   const changed = (change: Partial<WorkspaceChange>) => listeners.forEach((listener) => listener.changed(workspace, { content: true, pathsChanged: true, metadata: false, folders: null, ...change }));
-  return { find: (request: Partial<UnityAssetsRequest>) => unityAssets.find(workspace, { modelPath: 'Game/Assets/Art/Tree/Tree.fbx', point: WORKSPACE, textures: [], guids: [], paths: [], searchTexturesGlobally: false, ...request }), reads, listed, changed };
+  return { find: (request: Partial<UnityAssetsRequest>) => unityAssets.find(workspace, { modelPath: 'Game/Assets/Art/Tree/Tree.fbx', point: WORKSPACE, textures: [], guids: [], paths: [], searchTexturesGlobally: false, ...request }, 'model'), reads, listed, changed };
 }
 
 const lookup = (name: string, storedPaths: string[] = [], remapGuid: string | null = null) => ({ name, storedPaths, remapGuid });
@@ -164,7 +164,7 @@ describe('unityAssets.find', () => {
           list: async (folder) => {
             listed.push(folder);
             if (folder === 'Game/Assets/Art' && !secondFind) {
-              secondFind = unityAssets.find(workspace, request);
+              secondFind = unityAssets.find(workspace, request, 'model');
               await secondIndexed;
             }
             return disk.list(folder);
@@ -173,7 +173,7 @@ describe('unityAssets.find', () => {
         };
       },
     });
-    const first = await unityAssets.find(workspace, request);
+    const first = await unityAssets.find(workspace, request, 'model');
     for (const answer of [first, await secondFind]) expect(answer).toMatchObject({ guids: [null, { path: 'Game/Assets/Art/Materials/Bark.mat' }], guidMisses: 'known' });
     expect(listed.filter((folder) => folder === 'Game/Assets/Art/Materials')).toHaveLength(1);
   });
@@ -266,9 +266,9 @@ describe('unityAssets.find', () => {
     const refused = (path: string) => (/Bark\.mat$|bark\.png$/.test(path) ? Promise.reject(Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' })) : stat(path));
     const unityAssets = createUnityAssetsService({ ...onDisk(), watchers: { listen: () => () => undefined, coverageOf: () => 'full' }, statOf: refused });
     const request = { modelPath: 'Game/Assets/Art/Tree/Tree.fbx', point: WORKSPACE, textures: [], guids: [], paths: [], searchTexturesGlobally: false };
-    expect(await unityAssets.find(workspace, { ...request, guids: [MAT_GUID] })).toMatchObject({ guids: [null], guidMisses: 'unread' });
-    expect(await unityAssets.find(workspace, { ...request, textures: [lookup('bark.png')] })).toMatchObject({ textures: [null], guidMisses: 'unread' });
-    expect(await unityAssets.find(workspace, { ...request, textures: [lookup('gone.png')] })).toMatchObject({ textures: [null], guidMisses: 'known' });
+    expect(await unityAssets.find(workspace, { ...request, guids: [MAT_GUID] }, 'model')).toMatchObject({ guids: [null], guidMisses: 'unread' });
+    expect(await unityAssets.find(workspace, { ...request, textures: [lookup('bark.png')] }, 'model')).toMatchObject({ textures: [null], guidMisses: 'unread' });
+    expect(await unityAssets.find(workspace, { ...request, textures: [lookup('gone.png')] }, 'model')).toMatchObject({ textures: [null], guidMisses: 'known' });
   });
 
   it('finds an asset of a local package by GUID', async () => {
@@ -287,7 +287,7 @@ describe('unityAssets.find', () => {
     const workspace = await workspaceWith({ 'Game/ProjectSettings/ProjectVersion.txt': 'v', 'Game/Assets/Art/Tree/bark.png': 'png', 'Game/Assets/Art/Tree/Bark.mat.meta': meta(MAT_GUID), 'Game/Assets/Art/Tree/Bark.mat': 'mat' });
     const fake = fakeCmClient();
     const unityAssets = createUnityAssetsService({ ...onDisk(fake.cm), watchers: { listen: () => () => undefined, coverageOf: () => 'full' } });
-    const answer = await unityAssets.find(workspace, { modelPath: 'Game/Assets/Art/Tree/Tree.fbx', point: WORKSPACE, textures: [lookup('bark.png')], guids: [MAT_GUID, BARK_GUID], paths: [], searchTexturesGlobally: true });
+    const answer = await unityAssets.find(workspace, { modelPath: 'Game/Assets/Art/Tree/Tree.fbx', point: WORKSPACE, textures: [lookup('bark.png')], guids: [MAT_GUID, BARK_GUID], paths: [], searchTexturesGlobally: true }, 'model');
     expect(paths(answer.textures)).toEqual(['Game/Assets/Art/Tree/bark.png']);
     expect(fake.commands).toEqual([]);
   });

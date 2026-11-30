@@ -12,10 +12,11 @@ import { readUnityMaterial, type UnityMaterial } from './unityMaterial';
 export function useUnityAssets(workspacePath: string, requests: (UnityAssetsRequest | null)[]): (UnityAssetsAnswer | null | undefined)[] {
   // Both versions of a model at one path ask the same: one query (TanStack warns of the same key twice).
   const unique = useMemo(() => uniqueRequests(requests), [requests]);
+  const scope = useDownloadsScope();
   const answers = useQueries({
     queries: unique.requests.map((request) => ({
       queryKey: queryKeys.inWorkspace(workspacePath, 'unityAssets', request),
-      queryFn: () => api.unityAssets.find(workspacePath, request),
+      queryFn: () => api.unityAssets.find(workspacePath, request, scope),
       staleTime: (query: { state: { data?: UnityAssetsAnswer } }) => findStaleTime(request.point, query.state.data),
     })),
     combine: answersOf,

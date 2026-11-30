@@ -57,15 +57,14 @@ describe('DownloadClaims', () => {
     expect(claims.release(goneFromPendingChanges('/wk', []))).toEqual([]);
   });
 
-  it('lets go of everything a window held as it closes, and nothing of another window or a tree', () => {
+  it('lets go of everything a window held as it closes, and nothing of another window', () => {
     const claims = new DownloadClaims();
     claims.claim(page(1, 'diff A'), 'rev 1');
     claims.claim(changes('a.cs', 1), 'rev 2');
     claims.claim(page(2, 'diff A'), 'rev 3');
-    claims.claim({ kind: 'tree', tree: 'cs:5' }, 'rev 4');
 
     expect(claims.release(ofWindow(1)).sort()).toEqual(['rev 1', 'rev 2']);
-    expect(claims.isClaimed('rev 3') && claims.isClaimed('rev 4')).toBe(true);
+    expect(claims.isClaimed('rev 3')).toBe(true);
   });
 
   it("lets go of a scope's pending changes with its pages: Changes of a workspace the window left", () => {

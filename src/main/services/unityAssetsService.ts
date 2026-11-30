@@ -34,6 +34,7 @@ import { TreeListingError, type AssetTreeView } from '../unity/RepositoryAssetTr
 import type { RepositoryTrees } from '../unity/RepositoryTrees';
 import type { RevisionDownloads } from '../unity/RevisionDownloads';
 import type { WindowDownloads } from './windowDownloads';
+import { holderId, type DownloadHolder } from '../unity/downloadClaims';
 import { preferredMatches, searchedFolders, textureCandidates } from '../unity/textureSearch';
 import { listsPsdImporter, loadsPackagesFromOutside, packageListsOf } from '../unity/unityPackages';
 import { unityProjectFound, type UnityProject } from '../unity/unityProject';
@@ -93,14 +94,14 @@ export function createUnityAssetsService({ watchers, trees, downloads, windowDow
     else findsUnderWay.set(index, underWay);
   }
 
-  async function find(workspacePath: string, request: UnityAssetsRequest): Promise<UnityAssetsAnswer> {
+  async function find(workspacePath: string, request: UnityAssetsRequest, scope: string): Promise<UnityAssetsAnswer> {
     refuseUnlikely(request);
     const modelPath = workspacePathOf(request.modelPath);
     if (modelPath === null) throw new Error(`${request.modelPath} is outside the workspace`);
     // The project is found as the disk has it (by its `ProjectSettings`), else by its folders' names: a project's
     // place doesn't change from one version of a model to the next.
     const project = await unityProjectFound(modelPath, (root) => isFolder(workspacePath, root === '' ? 'ProjectSettings' : `${root}/ProjectSettings`));
-    if (request.point.kind === 'repository') return findInTree(workspacePath, request, modelPath, project, request.point);
+    if (request.point.kind === 'repository') return findInTree(workspacePath, request, modelPath, project, request.point, windowDownloads.holderOf(scope));
     const index = project && diskIndexOf(workspacePath, project);
     try {
       return await findIn(workspacePath, request, modelPath, project, index, (path) => foundFile(workspacePath, path, statOf));
@@ -109,18 +110,29 @@ export function createUnityAssetsService({ watchers, trees, downloads, windowDow
     }
   }
 
-  /** At a point of the repository: the model's folder listed first, the project's only when a lookup reaches past it. */
-  function findInTree(workspacePath: string, request: UnityAssetsRequest, modelPath: string, project: UnityProject | null, point: Extract<AssetsPoint, { kind: 'repository' }>): Promise<UnityAssetsAnswer> {
+  /**
+   * At a point of the repository: the model's folder listed first, the project's only when a lookup reaches past it.
+   * What it downloads (`.meta` heads) is held by the page it reads for (`holder`), which keeps its own index.
+   */
+  function findInTree(
+    workspacePath: string,
+    request: UnityAssetsRequest,
+    modelPath: string,
+    project: UnityProject | null,
+    point: Extract<AssetsPoint, { kind: 'repository' }>,
+    holder: DownloadHolder,
+  ): Promise<UnityAssetsAnswer> {
     const kept = trees.at(workspacePlace(workspacePath), point.at);
     const wide = project ? project.root : folderOf(modelPath);
     // A model at the root or right in `Assets` would list its project as its folder: the project's listing serves both.
     const near = project && [project.root, project.assets].includes(folderOf(modelPath)) ? wide : folderOf(modelPath);
     const library = project && { folder: project.root === '' ? 'Library' : `${project.root}/Library`, files: filesOf(workspacePath) };
-    const view: AssetTreeView = kept.tree.view(near, wide, library, point.before);
+    const view: AssetTreeView = kept.tree.view(near, wide, library, point.before, holder);
     let index: ProjectAssetIndex | null = null;
     if (project) {
-      // An index per side: its change undone, a side reads other GUIDs (the key holds the side's change, hashed).
-      const key = `${project.root}\0${near}\0${point.before ? createHash('sha1').update(JSON.stringify(point.before)).digest('hex') : ''}`;
+      // An index per side: its change undone, a side reads other GUIDs (the key holds the side's change, hashed). And
+      // per page: its reads are held by that page, so its files go as it closes (the tree's listings stay shared).
+      const key = `${project.root}\0${near}\0${point.before ? createHash('sha1').update(JSON.stringify(point.before)).digest('hex') : ''}\0${holderId(holder)}`;
       index = kept.indexes.get(key) ?? new ProjectAssetIndex(project, view.files, platform);
       kept.indexes.set(key, index);
     }

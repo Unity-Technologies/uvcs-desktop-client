@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -6,6 +6,7 @@ import type { Place } from '@shared/domain/place';
 import type { AssetsPoint, UnityAssetsRequest } from '@shared/domain/unityAssets';
 import { cmFails, fakeCmClient, type CmAnswer } from '../cm/testing/fakeCmClient';
 import { treeListingOutput, type ListedRecord } from '../cm/testing/cmOutput';
+import { fakeCat } from '../cm/testing/fakeCat';
 import type { RevisionFile } from '../files/WorkspaceCopies';
 import { RevisionDownloads } from '../unity/RevisionDownloads';
 import { BRANCH_TREE_LIFE_MS, MAX_DOWNLOADED_AHEAD_BYTES, MAX_UNITY_ASSET_LOOKUPS, UNKNOWN_TEXTURE_BYTES } from '@shared/domain/unityAssets';
@@ -79,7 +80,7 @@ async function setUp(items: ListedRecord[], { platform = 'darwin' as NodeJS.Plat
   const trees = new RepositoryTrees({ cm: fake.cm, downloads, platform, now: () => time });
   const unityAssets = createUnityAssetsService({ trees, downloads, windowDownloads: new WindowDownloads(downloads), watchers: { listen: () => () => undefined, coverageOf: () => 'full' }, platform });
   const find = (request: Partial<UnityAssetsRequest>, point: AssetsPoint = { kind: 'repository', at: 'cs:12' }) =>
-    unityAssets.find(workspace, { modelPath: 'Game/Assets/Art/Tree/Tree.fbx', point, textures: [], guids: [], paths: [], searchTexturesGlobally: false, ...request });
+    unityAssets.find(workspace, { modelPath: 'Game/Assets/Art/Tree/Tree.fbx', point, textures: [], guids: [], paths: [], searchTexturesGlobally: false, ...request }, 'model');
   return { workspace, unityAssets, fake, downloaded, fetched, find, later: (ms: number) => (time += ms) };
 }
 
@@ -139,9 +140,9 @@ describe('unityAssets.find at a point of the repository', () => {
     const downloads = { read: () => Promise.reject(new Error('no')), fetch: () => Promise.reject(new Error('no')), release: async () => undefined };
     const unityAssets = createUnityAssetsService({ trees: new RepositoryTrees({ cm: fake.cm, downloads }), downloads, windowDownloads: new WindowDownloads(downloads), watchers: { listen: () => () => undefined, coverageOf: () => 'full' } });
     const request = { modelPath: 'Game/Assets/Art/Tree/Tree.fbx', point: { kind: 'repository', at: 'cs:12' } as const, textures: [], guids: [], paths: ['Game/Assets/Art/Tree/Tree.fbx'], searchTexturesGlobally: false };
-    await expect(unityAssets.find(workspace, request)).rejects.toThrow('The server is down');
-    expect(paths((await unityAssets.find(workspace, request)).paths)).toEqual(['Game/Assets/Art/Tree/Tree.fbx']);
-    expect(paths((await unityAssets.find(workspace, { ...request, modelPath: 'Gone/Model.fbx', paths: ['Gone/a.png'] })).paths)).toEqual([null]);
+    await expect(unityAssets.find(workspace, request, 'model')).rejects.toThrow('The server is down');
+    expect(paths((await unityAssets.find(workspace, request, 'model')).paths)).toEqual(['Game/Assets/Art/Tree/Tree.fbx']);
+    expect(paths((await unityAssets.find(workspace, { ...request, modelPath: 'Gone/Model.fbx', paths: ['Gone/a.png'] }, 'model')).paths)).toEqual([null]);
   });
 
   it("finds a GUID once the point's project listing that failed is listed again: one failure never sticks", async () => {
@@ -155,11 +156,11 @@ describe('unityAssets.find at a point of the repository', () => {
     const unityAssets = createUnityAssetsService({ trees: new RepositoryTrees({ cm: fake.cm, downloads }), downloads, windowDownloads: new WindowDownloads(downloads), watchers: { listen: () => () => undefined, coverageOf: () => 'full' } });
     const request = { modelPath: 'Game/Assets/Art/Tree/Tree.fbx', point: { kind: 'repository', at: 'cs:12' } as const, textures: [], guids: [MAT_GUID], paths: [], searchTexturesGlobally: false };
     // The server is down for the whole first find: it can't tell.
-    const first = await unityAssets.find(workspace, request);
+    const first = await unityAssets.find(workspace, request, 'model');
     expect(first.guids).toEqual([null]);
     expect(first.guidMisses).not.toBe('known');
     failProject = false;
-    expect(paths((await unityAssets.find(workspace, request)).guids)).toEqual(['Game/Assets/Art/Materials/Bark.mat']);
+    expect(paths((await unityAssets.find(workspace, request, 'model')).guids)).toEqual(['Game/Assets/Art/Materials/Bark.mat']);
   });
 
   it('lists the folder once for both sides of a diff, each seeing it with its own change', async () => {
@@ -200,7 +201,7 @@ describe('unityAssets.find at a point of the repository', () => {
     });
     const downloads = new RevisionDownloads({ cm: fake.cm, tempFolder: workspace, pid: 1, isRunning: () => false });
     const unityAssets = createUnityAssetsService({ trees: new RepositoryTrees({ cm: fake.cm, downloads }), downloads, windowDownloads: new WindowDownloads(downloads), watchers: { listen: () => () => undefined, coverageOf: () => 'full' } });
-    const answer = await unityAssets.find(workspace, { modelPath: 'Game/Assets/Art/Tree/Tree.fbx', point: { kind: 'repository', at: 'cs:12' }, textures: [], guids: [guidOf(19)], paths: [], searchTexturesGlobally: false });
+    const answer = await unityAssets.find(workspace, { modelPath: 'Game/Assets/Art/Tree/Tree.fbx', point: { kind: 'repository', at: 'cs:12' }, textures: [], guids: [guidOf(19)], paths: [], searchTexturesGlobally: false }, 'model');
     expect(paths(answer.guids)).toEqual(['Game/Assets/Art/Tree/Materials/M19.mat']);
     const cats = fake.commands.filter((command) => command.args[0] === 'cat');
     expect(cats.map((command) => command.args.length - 1)).toEqual([20]);
@@ -298,5 +299,54 @@ describe('unityAssets.download', () => {
     const unknown = Array.from({ length: MAX_DOWNLOADED_AHEAD_BYTES / UNKNOWN_TEXTURE_BYTES + 1 }, (_, i) => file(`${i}.png`));
     await expect(unityAssets.download(workspace, unknown.map((one) => ({ ...one, size: -1 })), 'model')).rejects.toThrow('more than is downloaded ahead');
     expect(fetched).toEqual([]);
+  });
+});
+
+describe("a model's downloads, kept while the page showing it is open", () => {
+  async function setUpDownloads() {
+    const workspace = await mkdtemp(join(tmpdir(), 'assets-at-point-'));
+    await mkdir(join(workspace, 'Game', 'ProjectSettings'), { recursive: true });
+    const sessions = await mkdtemp(join(tmpdir(), 'assets-session-'));
+    const fake = fakeCmClient({ ls: listing(PROJECT), cat: fakeCat((spec) => METAS[Number(/^revid:(\d+)@/.exec(spec)?.[1])] ?? 'png') });
+    const downloads = new RevisionDownloads({ cm: fake.cm, tempFolder: sessions, pid: 1, isRunning: () => false });
+    const windowDownloads = new WindowDownloads(downloads);
+    const unityAssets = createUnityAssetsService({ trees: new RepositoryTrees({ cm: fake.cm, downloads }), downloads, windowDownloads, watchers: { listen: () => () => undefined, coverageOf: () => 'full' } });
+    /** The files in the session's downloads folder. */
+    const files = async (): Promise<string[]> => {
+      const [folder] = await readdir(sessions);
+      return folder === undefined ? [] : readdir(join(sessions, folder));
+    };
+    const findMaterial = (scope: string) =>
+      unityAssets.find(workspace, { modelPath: 'Game/Assets/Art/Tree/Tree.fbx', point: { kind: 'repository', at: 'cs:12' }, textures: [], guids: [MAT_GUID], paths: [], searchTexturesGlobally: false }, scope);
+    return { workspace, fake, unityAssets, windowDownloads, files, findMaterial };
+  }
+  const texture = (revisionId: number) => ({ path: `Game/Assets/Art/Textures/${revisionId}.png`, size: 3, stored: 'repository' as const, revision: { revisionId, repository: 'eco@local' }, hash: null });
+
+  it("deletes the files of a model's materials as its page closes, keeping those a page still open holds", async () => {
+    const { workspace, unityAssets, windowDownloads, files, findMaterial } = await setUpDownloads();
+    // Both pages find the material through the `.meta` files and read one texture; the first fetched one more ahead.
+    await findMaterial('changeset 12');
+    await findMaterial('review 41');
+    await unityAssets.download(workspace, [texture(5), texture(7)], 'changeset 12');
+    await unityAssets.read(workspace, texture(5), 'review 41');
+    const downloaded = (await files()).length;
+    // The two `.meta` files the GUID search read, and the two textures.
+    expect(downloaded).toBe(4);
+
+    await windowDownloads.release('changeset 12');
+    expect(await files()).toHaveLength(downloaded - 1);
+
+    await windowDownloads.release('review 41');
+    expect(await files()).toEqual([]);
+  });
+
+  it("downloads a model's files again once its page is opened again", async () => {
+    const { workspace, fake, unityAssets, windowDownloads } = await setUpDownloads();
+    await unityAssets.read(workspace, texture(5), 'changeset 12');
+
+    await windowDownloads.release('changeset 12');
+    await unityAssets.read(workspace, texture(5), 'changeset 12');
+
+    expect(fake.commands.filter((command) => command.args[0] === 'cat')).toHaveLength(2);
   });
 });

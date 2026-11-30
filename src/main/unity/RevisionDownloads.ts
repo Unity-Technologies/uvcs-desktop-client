@@ -3,7 +3,7 @@
 // there has the revision's content (the hash `cm ls` listed), else downloaded with every other read asked at once in
 // one `cm cat <spec>;<file> <spec>;<file> …`, which downloads them in one batch. What was downloaded is kept for the
 // session in a folder of its own under the OS's temp folder while something needs it: each read names who it reads for
-// (`DownloadHolder`: a page, a pending change, a repository's tree), and a download goes as its last holder lets go of
+// (`DownloadHolder`: a page, a pending change), and a download goes as its last holder lets go of
 // it (`release`). Whatever holds them, the latest `MAX_KEPT_BYTES` are kept at most, and they're all deleted as the app
 // quits (`dispose`), or as the next one starts after a crash (`removeLeftOvers`; both `SessionFolder`'s).
 // Find in files reads its revisions the same way (docs/features/find-in-files.md), a removed file's named by its spec

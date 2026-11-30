@@ -586,9 +586,13 @@ heatmap's), and come back in the other modes. The merge cards' stills stay clay 
   is kept only when its size and hash are the listed ones (one cut short by a dropped connection would serve a broken
   texture for the session), and those that can't be told (the side before, size and hash unknown) are downloaded
   again once, together, in one more batch (never one process each: a failed batch of 64 would start 64). A revision is downloaded once however many ask, each download to a file of its own (one let go and its
-  download again never meet); a download is kept while the page showing the model is open (the window, for a model
-  outside a page; a `.meta` a tree read, while the tree is kept: find-in-files.md "What's kept, and for how long"), the
-  latest `MAX_KEPT_BYTES` (1 GB) of them at most, in `uvcs-revisions-<pid>-…` under the OS's temp folder, a file let go read again if a read still wanted it, the folder
+  download again never meet). What a model's diff downloads (its textures, its materials, the `.meta` files its
+  GUIDs were found through) is kept while the page showing the model is open, and deleted as the page or its window
+  closes, unless another page still open holds it (find-in-files.md "What's kept, and for how long"); opened again,
+  the page downloads them again. Every read and fetch names its page (`api.unityAssets.find`, `read` and `download`
+  take its `scope`; `RepositoryTreeSource.read` its holder), and a repository's tree keeps an index per page, its
+  listings shared. A model shown outside a page (in Changes) keeps them while its window is open. The latest
+  `MAX_KEPT_BYTES` (1 GB) are kept at most, in `uvcs-revisions-<pid>-…` under the OS's temp folder, a file let go read again if a read still wanted it, the folder
   made again before each batch (macOS and systemd-tmpfiles clean temp folders idle for days). It is deleted as the app
   quits (`dispose`, on `will-quit`; a file Windows still holds leaves it, never failing the quit), and those a crashed
   or killed session left (their process gone; never another app's running beside it, as a development build beside
