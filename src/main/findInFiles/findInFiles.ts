@@ -10,7 +10,8 @@ import type { Place } from '@shared/domain/place';
 import type { WindowHolder } from '../unity/downloadClaims';
 import { looksBinary, MAX_TEXT_BYTES } from '../files/fileContent';
 import { diffSearch, type DiffSearchReaders } from './diffSearch';
-import { lineMatches, type ReadVersion } from './lineMatches';
+import type { LineMatcher } from './lineMatcher';
+import type { ReadVersion } from './lineMatches';
 import { pendingChangesSearch, type PendingChangesSearchReaders } from './pendingChangesSearch';
 import { fileTypesOf, type SearchedVersion } from './searchPlan';
 import type { VersionBytes, VersionsSearch } from './versionsSearch';
@@ -33,6 +34,8 @@ export interface FindInFilesRun {
   maxLines?: number;
   /** Who it reads for: the window's page or Changes, which hold what it downloads for their next searches. */
   holder: WindowHolder;
+  /** Where each file is matched: a worker thread (`WorkerLineMatcher`), the process in tests. */
+  matcher: LineMatcher;
 }
 
 /**
@@ -48,7 +51,8 @@ export async function findInFiles(place: Place, request: FindInFilesRequest, rea
 /**
  * Searches the search's versions batch after batch, once what they need is asked (`prepare`). A version that can't be
  * read (purged, gone, a failed download) or that isn't text (binary, past `MAX_TEXT_BYTES`) counts as unread and the
- * search goes on, but for one only reading tells (`textUnknown`), which is passed over.
+ * search goes on, but for one only reading tells (`textUnknown`), which is passed over. So do the versions of a file
+ * whose matching took past its time (`MATCH_BUDGET_MS`).
  */
 async function searchVersions<V extends SearchedVersion>(search: VersionsSearch<V>, request: FindInFilesRequest, run: FindInFilesRun): Promise<FindInFilesOutcome> {
   const plan = request.query === '' ? [] : search.plan;
@@ -78,7 +82,14 @@ async function searchVersions<V extends SearchedVersion>(search: VersionsSearch<
         if (read.kind === 'text') versions.push({ side: version.side, text: read.text, ...(version.onlyVersion && { onlyVersion: true as const }), ...(version.bothSides && { bothSides: true as const }) });
         else if (read.kind === 'unreadable' || !version.textUnknown) progress.unread++;
       }
-      const matched = lineMatches(versions, request.query, request.options, maxLines - progress.lines);
+      // Nothing to match: no round trip to the worker.
+      if (versions.length === 0) continue;
+      const matched = await run.matcher.match({ versions, query: request.query, options: request.options, maxLines: maxLines - progress.lines }, run.signal);
+      if (matched.kind === 'stopped') return ended(true);
+      if (matched.kind !== 'matched') {
+        progress.unread += versions.length;
+        continue;
+      }
       if (matched.lines.length > 0) found.push({ path: file[0]!.path, lines: matched.lines, bothVersions: versions.length === 2 || file[0]!.bothSides === true });
       progress.lines += matched.lines.length;
       // Past the most lines, or past the most matches a version is read for: it shows the first ones and says so.

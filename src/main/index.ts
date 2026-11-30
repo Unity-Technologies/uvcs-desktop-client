@@ -37,6 +37,8 @@ import { RepositoryPathSearch } from './files/RepositoryPathSearch';
 import { RepositoryTrees } from './unity/RepositoryTrees';
 import { RevisionDownloads } from './unity/RevisionDownloads';
 import { WindowDownloads } from './services/windowDownloads';
+import { startMatchWorker } from './findInFiles/startMatchWorker';
+import { WorkerLineMatcher } from './findInFiles/WorkerLineMatcher';
 import { CommandLogRelay } from './startup/commandLogRelay';
 import { openFirstWindow, readFirstScreenAhead, type FirstScreenRead } from './startup/firstWindow';
 import { handleLaunchRequests, isTheRunningApp, launchNamesAFolder } from './startup/launchRequests';
@@ -113,6 +115,7 @@ watchers.listen({ changed: (workspacePath, change) => workspaceCopies.forgetChan
 const revisionCat = new RevisionCat({ cm });
 const revisionDownloads = new RevisionDownloads({ cm, copies: workspaceCopies });
 const windowDownloads = new WindowDownloads(revisionDownloads);
+const lineMatcher = new WorkerLineMatcher({ startWorker: startMatchWorker });
 const repositoryTrees = new RepositoryTrees({ cm, downloads: revisionDownloads });
 const repositoryPaths = new RepositoryPathSearch(cm);
 const appIcon = showProgressOnAppIcon();
@@ -194,6 +197,7 @@ const api = createServices({
   revisionCat,
   revisionDownloads,
   windowDownloads,
+  lineMatcher,
   repositoryTrees,
   repositoryPaths,
   branchNames,
@@ -253,4 +257,5 @@ app.on('will-quit', () => {
   cm.dispose();
   revisionDownloads.dispose();
   repositoryPaths.dispose();
+  lineMatcher.dispose();
 });

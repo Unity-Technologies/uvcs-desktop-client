@@ -28,6 +28,7 @@ import { createPendingChangesService } from './pendingChangesService';
 import type { SwitchContext } from './ServiceContext';
 import { serviceContext } from './testing/serviceContext';
 import { WindowDownloads } from './windowDownloads';
+import { inProcessMatcher } from '../findInFiles/lineMatcher';
 
 const md5 = (text: string) => createHash('md5').update(text).digest('base64');
 
@@ -64,7 +65,7 @@ async function setUp({ cat }: { cat?: CmAnswer } = {}) {
 /** The service, and the windows' holders of what it downloads (`api.downloads.release`). */
 function serviceOver(cm: ReturnType<typeof fakeCmClient>['cm'], copies: WorkspaceCopies, downloads: RevisionDownloads) {
   const windowDownloads = new WindowDownloads(downloads);
-  return { service: createFindInFilesService({ cm, revisionDownloads: downloads, workspaceCopies: copies, windowDownloads }), windowDownloads, downloads };
+  return { service: createFindInFilesService({ cm, revisionDownloads: downloads, workspaceCopies: copies, windowDownloads, lineMatcher: inProcessMatcher }), windowDownloads, downloads };
 }
 
 /** The files in the session's downloads folder. */
