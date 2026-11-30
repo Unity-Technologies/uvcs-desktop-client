@@ -39,7 +39,8 @@ checked in, the most useful action alone, quiet. What each case shows and what i
   lines up with the top-level ones (`topLevelCheckboxInset`).
 
 A file checked out and left as it was keeps the C of every checkout and adds a small "No edits" tag (`showsNoEdits`,
-`NoEditsTag`): with many checkouts, hovering each C to read "Checked out" against "Checked out, Changed" doesn't scale.
+`NoEditsTag`), and its C's tooltip reads "Checked out, No edits" beside an edited file's "Checked out, Changed"
+(`changeStatus`): with many checkouts, hovering each C to tell them apart doesn't scale.
 It stays ticked and in the Changed group, since checking it in releases it; "Undo unchanged checkouts" in the summary's
 menu releases them all. A checked-out folder never has the tag: its checkout comes with what changed under it. A
 separate badge for these files was dropped: two kinds of C read alike in a long list.
