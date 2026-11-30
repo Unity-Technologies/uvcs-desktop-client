@@ -5,7 +5,7 @@ import { displayName } from '../lib/userName';
 import { Avatar } from './Avatar';
 import { IconButton } from './IconButton';
 import { ActionDropdownMenu } from './menu/ActionDropdownMenu';
-import { MoreDetails } from './MoreDetails';
+import { MoreDetails, MoreDetailsDisclosure, MoreDetailsToggle } from './MoreDetails';
 import type { Property } from './PropertyList';
 import { RelativeTime } from './RelativeTime';
 import styles from './DetailsPanel.module.css';
@@ -30,7 +30,7 @@ interface DetailsPanelProps {
   menu?: MenuEntry[];
   /** The menu entry the primary action repeats, left out of the menu. */
   primaryActionId?: string;
-  /** Created date, parent, repository, GUID...: behind a "More details" disclosure. */
+  /** Created date, parent, repository, GUID...: behind a chevron at the meta row's end (`MoreDetailsToggle`), or "More details" without one. */
   properties?: Property[];
   /** The changed files, in a pane of their own under the rest (a `DetailsChangesPane`). */
   changes?: ReactNode;
@@ -90,16 +90,20 @@ export function DetailsPanel({
           </div>
           {heading}
           {metaItems.length > 0 && (
-            <div className={styles.metaRow}>
-              <div className={styles.metaList}>
-                {metaItems.map((item, index) => (
-                  <span key={index} className={styles.metaItem}>
-                    {item}
-                  </span>
-                ))}
+            <div className={styles.metaLine}>
+              <div className={styles.metaRow}>
+                <div className={styles.metaList}>
+                  {metaItems.map((item, index) => (
+                    <span key={index} className={styles.metaItem}>
+                      {item}
+                    </span>
+                  ))}
+                </div>
               </div>
+              {properties.length > 0 && <MoreDetailsToggle />}
             </div>
           )}
+          {metaItems.length === 0 && properties.length > 0 && <MoreDetailsDisclosure />}
           {properties.length > 0 && <MoreDetails properties={properties} />}
         </header>
         {children && <div className={styles.body}>{children}</div>}
