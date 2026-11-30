@@ -32,6 +32,12 @@ export interface KeptTree {
 /** The points whose trees are kept, the latest used: both sides of a few diffs. */
 const KEPT_TREES = 8;
 
+/**
+ * The project indexes a point's tree keeps (`KeptTree.indexes`), the latest used: one per page and side, so a page
+ * opened again reads its project anew while the indexes of the pages still open stay.
+ */
+export const KEPT_INDEXES = 8;
+
 interface RepositoryTreesOptions {
   cm: Pick<CmClient, 'queryRecords' | 'executeRecords'>;
   downloads: Pick<RevisionDownloads, 'read'>;

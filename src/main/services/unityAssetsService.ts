@@ -31,7 +31,7 @@ import { workspaceFileOf } from '../files/workspacePaths';
 import { diskProjectFiles } from '../unity/diskProjectFiles';
 import { ProjectAssetIndex, type ProjectFiles } from '../unity/ProjectAssetIndex';
 import { TreeListingError, type AssetTreeView } from '../unity/RepositoryAssetTree';
-import type { RepositoryTrees } from '../unity/RepositoryTrees';
+import { KEPT_INDEXES, type RepositoryTrees } from '../unity/RepositoryTrees';
 import type { RevisionDownloads } from '../unity/RevisionDownloads';
 import type { WindowDownloads } from './WindowDownloads';
 import { holderId, type DownloadHolder } from '../unity/DownloadClaims';
@@ -55,12 +55,6 @@ interface UnityAssetsContext {
 }
 
 type FileStats = Pick<Stats, 'size' | 'mtimeMs'> & { isFile(): boolean };
-
-/**
- * The project indexes a point's tree keeps (`KeptTree.indexes`), the latest used: one per page and side, so a page
- * opened again reads its project anew while the indexes of the pages still open stay.
- */
-const KEPT_INDEXES = 8;
 
 export function createUnityAssetsService({ watchers, trees, downloads, windowDownloads, platform = process.platform, filesOf = diskProjectFiles, statOf = stat }: UnityAssetsContext): UnityAssetsApi {
   /** Each project's index by workspace, kept while the watcher sees every change of the workspace. */

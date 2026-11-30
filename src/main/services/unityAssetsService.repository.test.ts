@@ -10,7 +10,7 @@ import { fakeCat } from '../cm/testing/fakeCat';
 import type { RevisionFile } from '../files/WorkspaceCopies';
 import { RevisionDownloads } from '../unity/RevisionDownloads';
 import { BRANCH_TREE_LIFE_MS, MAX_DOWNLOADED_AHEAD_BYTES, MAX_UNITY_ASSET_LOOKUPS, UNKNOWN_TEXTURE_BYTES } from '@shared/domain/unityAssets';
-import { RepositoryTrees } from '../unity/RepositoryTrees';
+import { KEPT_INDEXES, RepositoryTrees } from '../unity/RepositoryTrees';
 import { createUnityAssetsService } from './unityAssetsService';
 import { WindowDownloads } from './WindowDownloads';
 
@@ -391,7 +391,7 @@ describe("a model's downloads, kept while the page showing it is open", () => {
     const pages = Array.from({ length: 9 }, (_, i) => `page ${i}`);
     for (const page of pages) await findMaterial(page);
 
-    expect(trees.at(workspacePlace(workspace), 'cs:12').indexes.size).toBe(8);
+    expect(trees.at(workspacePlace(workspace), 'cs:12').indexes.size).toBe(KEPT_INDEXES);
     expect(paths((await findMaterial(pages[0]!)).guids)).toEqual(['Game/Assets/Art/Materials/Bark.mat']);
   });
 
