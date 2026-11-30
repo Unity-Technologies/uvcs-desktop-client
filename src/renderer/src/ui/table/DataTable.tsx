@@ -56,8 +56,11 @@ interface DataTableOptions<Row> {
   initialSort?: TableSort;
   /** After a plain click (no Shift, no ⌘/Ctrl) selects a row: a tree's folder opens or closes on it. */
   onRowPressed?: (row: Row) => void;
-  /** Keys the table does not handle itself (e.g. ←/→ to collapse or expand a tree row); `moveBy` moves the selection like the arrows. */
-  onRowKeyDown?: (event: KeyboardEvent, focusedRow: Row, moveBy: (step: number) => void) => void;
+  /**
+   * Keys the table does not handle itself (e.g. ←/→ to collapse or expand a tree row); `moveBy` moves the selection like
+   * the arrows, through `shownRows`: the rows in their order, without those the column filters hide.
+   */
+  onRowKeyDown?: (event: KeyboardEvent, focusedRow: Row, moveBy: (step: number) => void, shownRows: readonly Row[]) => void;
   /** J and K move like ↓ and ↑, for lists read one row after another (e.g. reviewing files). */
   letterMoves?: boolean;
   /** Scrolls this row into view (centered) whenever it changes, e.g. after revealing a search result. */
@@ -211,7 +214,7 @@ export function DataTable<Row>({
       openContextMenuOf(document.getElementById(rowId(focusedIndex)));
     } else {
       const focusedRow = rowsByKey.get(focused ?? '');
-      if (focusedRow) onRowKeyDown?.(event, focusedRow, (step) => moveBy(step, false));
+      if (focusedRow) onRowKeyDown?.(event, focusedRow, (step) => moveBy(step, false), sortedRows);
     }
   };
 

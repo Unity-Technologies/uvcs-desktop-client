@@ -11,13 +11,12 @@ import { treeArrowMove } from '../../lib/treeArrowMove';
 import type { Column, HeaderlessColumn } from '../../ui/table/column';
 import { cellText } from '../../ui/table/cellText';
 import { dateFilter, nameFilter, sizeFilter, textFilter, userFilter } from '../../ui/table/columnFilterKinds';
-import type { ColumnFilterTree } from '../../ui/table/columnFilters';
 import { UserLabel } from '../../ui/Avatar';
 import { formatSize } from '../../lib/formatDate';
 import { itemBranch, itemChangeset, itemCreator, itemDate, itemSize, itemStatusWords, itemTypeName } from './fileColumns';
 import { DataTable } from '../../ui/table/DataTable';
 import { TableSkeleton } from '../../ui/table/TableSkeleton';
-import { fileTreeArrowRows, indentOf, type FileTreeRow } from './fileTreeRows';
+import { FILE_TREE_FILTER, fileTreeArrowRows, indentOf, type FileTreeRow } from './fileTreeRows';
 import { ItemIcon } from '../../components/ItemIcon';
 import { ItemRow } from '../../components/ItemRow';
 import { PathLabel } from '../../components/PathLabel';
@@ -44,12 +43,6 @@ const CHANGESET_COLUMN = { id: 'changeset', header: 'Changeset', width: 110, sec
 const BRANCH_COLUMN = { id: 'branch', header: 'Branch', width: 150, secondary: true, hideBelow: 960 } as const;
 const CREATOR_COLUMN = { id: 'owner', header: 'Created by', width: 150, hideBelow: 1100 } as const;
 const SKELETON_COLUMNS: HeaderlessColumn<FileTreeRow>[] = [NAME_COLUMN].map((column) => ({ ...column, render: () => null }));
-
-/** Folders not unfolded, or still being listed, may hold what the column filters look for: they stay. */
-const FILTER_TREE: ColumnFilterTree<FileTreeRow> = {
-  depthOf: (row) => row.depth,
-  isFolded: (row) => row.item.itemType === 'directory' && (!row.isExpanded || row.isLoading),
-};
 
 /** The tree while the workspace's root is read: its header over placeholder rows, at the real row height. */
 export function FileTreeSkeleton() {
@@ -165,7 +158,7 @@ export function FileTreeTable({
     },
   ];
 
-  const onRowKeyDown = (event: React.KeyboardEvent, row: FileTreeRow, moveBy: (step: number) => void): void => {
+  const onRowKeyDown = (event: React.KeyboardEvent, row: FileTreeRow, moveBy: (step: number) => void, shownRows: readonly FileTreeRow[]): void => {
     // ⌘P and ⌘F are the view's, anywhere in it; the tree adds Go to file's plain key (/), which a text field would type.
     if (onGoToFile && alternativeKeys('goToFile').some((key) => isPlainKey(key) && matchesShortcut(event.nativeEvent, key))) {
       event.preventDefault();
@@ -173,7 +166,7 @@ export function FileTreeTable({
       return;
     }
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    const move = treeArrowMove(fileTreeArrowRows(rows), rows.indexOf(row), event.key);
+    const move = treeArrowMove(fileTreeArrowRows(shownRows), shownRows.indexOf(row), event.key);
     if (!move) return;
     event.preventDefault();
     if (move.kind === 'toggle') onToggleDirectory(row.item.path);
@@ -193,7 +186,7 @@ export function FileTreeTable({
       revealKey={reveal?.key}
       revealCount={reveal?.asked}
       rowHeight={28}
-      filterTree={FILTER_TREE}
+      filterTree={FILE_TREE_FILTER}
     />
   );
 }
