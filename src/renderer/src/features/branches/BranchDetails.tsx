@@ -15,7 +15,7 @@ import { DetailsPanel } from '../../ui/DetailsPanel';
 import type { Property } from '../../ui/PropertyList';
 import { AttributesDetailsSection } from '../attributes/AttributesDetailsSection';
 import { ChangedFilesSection } from '../changesets/ChangedFilesSection';
-import { BranchIssueLine } from '../../components/issues/BranchIssueChip';
+import { IssueDetailsSection } from '../../components/issues/IssueDetailsSection';
 import { useBranchIssue } from '../../components/issues/useBranchIssue';
 import { BranchChip } from './BranchChip';
 import { MergeRequestDetailsSection } from './MergeRequestDetailsSection';
@@ -49,7 +49,6 @@ export function BranchDetails({ branch, menu, links = PLAIN_LINKS, relations = [
           </Fragment>
         ),
       ]}
-      subject={issue && <BranchIssueLine issue={issue} />}
       badges={
         <>
           {isCurrent && (
@@ -78,6 +77,7 @@ export function BranchDetails({ branch, menu, links = PLAIN_LINKS, relations = [
       ]}
       changes={<ChangedFilesSection target={{ kind: 'branch', branch: branch.name }} branchHead={branch.headChangeset} onOpen={(path) => diffBranch(branch, path)} />}
     >
+      {issue && <IssueDetailsSection issue={issue} />}
       <MergeRequestDetailsSection branch={branch} />
       <AttributesDetailsSection objectSpec={spec.branch(branch.name)} />
     </DetailsPanel>

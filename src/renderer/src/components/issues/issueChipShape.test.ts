@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Issue, IssueRead, IssueTrackerSetup, TrackerConnection } from '@shared/domain/issueTrackers';
 import { repositoryGuidFor } from '@shared/testing/stableIdsFor';
-import { issueCard, issueChipShape, issueStatusWords, issueUrlToOpen } from './issueChipShape';
+import { issueCard, issueChipShape, issueUrlToOpen } from './issueChipShape';
 import { connectionsToReread, issueStaleTime, ISSUE_FRESH_MS } from './issueQueries';
 import { placeTrackerOf } from './placeTracker';
 
@@ -13,12 +13,6 @@ describe('issueChipShape', () => {
   it('shows a key as a chip, with its title in a full comment and its status’s category', () => {
     expect(issueChipShape({ key: 'VCS-12', bare: false }, 'VCS-12', 'jiraCloud', found, false)).toEqual({ kind: 'chip', label: 'VCS-12', title: 'Jira issue VCS-12', summary: 'Keep the selection', category: 'inProgress' });
     expect(issueChipShape({ key: 'VCS-12', bare: false }, 'VCS-12', 'jiraCloud', found, true)).toEqual({ kind: 'chip', label: 'VCS-12', title: 'Jira issue VCS-12', category: 'inProgress' });
-  });
-
-  it('says an issue’s status in the tracker’s words once read, and nothing before or when it couldn’t be', () => {
-    expect(issueStatusWords(found)).toBe('In Progress');
-    expect(issueStatusWords(undefined)).toBeUndefined();
-    expect(issueStatusWords({ key: 'VCS-12', kind: 'missing' })).toBeUndefined();
   });
 
   it('leaves the title to the card of a chip shown by its key alone (a branch’s issue)', () => {

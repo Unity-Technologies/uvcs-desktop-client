@@ -1,0 +1,80 @@
+/* A branch's issue at a glance (`IssueDetailsSection`): its type, key, where it lives and status; its title; who has it. */
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* The issue's type, as the tracker marks it: a small tile, the bug's in the danger tone. */
+.typeMark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.typeMark[data-mark='bug'] {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+
+.identity {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.keyLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.keyLink:hover {
+  text-decoration: underline;
+}
+
+.source {
+  color: var(--text-tertiary);
+  font-size: var(--text-xs);
+}
+
+.title {
+  margin: var(--space-2) 0 0;
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.assignee {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: var(--space-2) 0 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.who {
+  color: var(--text-primary);
+  font-weight: var(--weight-medium);
+}

@@ -222,7 +222,12 @@ function ReviewHeader({ review }: { review: CodeReview }) {
             <RelativeTime date={review.date} />
           </span>
         )}
-        {issue && <BranchIssueChip issue={issue} />}
+        {issue && (
+          <span className={styles.issue}>
+            <span className={styles.dot}>·</span>
+            <BranchIssueChip issue={issue} />
+          </span>
+        )}
       </div>
     </header>
   );

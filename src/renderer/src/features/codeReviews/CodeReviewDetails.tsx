@@ -19,7 +19,7 @@ import { DestinationPicker } from './DestinationPicker';
 import { describeTarget, reviewDiffTarget } from './reviewTarget';
 import { CodeReviewStatusBadge } from './CodeReviewStatusBadge';
 import { reviewedBranchOf, reviewedChangesOf, reviewNoun } from './mergeRequestState';
-import { BranchIssueLine } from '../../components/issues/BranchIssueChip';
+import { IssueDetailsSection } from '../../components/issues/IssueDetailsSection';
 import { useBranchIssue } from '../../components/issues/useBranchIssue';
 import { MergeRequestStateBadge } from './MergeRequestStateBadge';
 import { reviewStatusCellOf } from './reviewStatusCell';
@@ -59,7 +59,6 @@ export function CodeReviewDetails({ review, menu }: { review: CodeReview; menu: 
         target.kind === 'changeset' && <DetailsCopyable key="target" text={spec.changeset(target.changesetId)} what={copiedWhat('Changeset', 'spec')} />,
         target.kind === 'shelve' && <DetailsCopyable key="target" text={spec.shelve(target.shelveId)} what={copiedWhat('Shelve', 'spec')} />,
       ]}
-      subject={issue && <BranchIssueLine issue={issue} />}
       badges={
         // A merge request's state, its verdict left to the Review section under it; a code review's status (`reviewStatusCellOf`).
         status.kind === 'mergeRequest' ? <MergeRequestStateBadge state={status.state} /> : <CodeReviewStatusBadge status={status.status} />
@@ -88,6 +87,7 @@ export function CodeReviewDetails({ review, menu }: { review: CodeReview; menu: 
         )
       }
     >
+      {issue && <IssueDetailsSection issue={issue} />}
       {sections.review && (
         <DetailsSection title="Review">
           <ReviewStanding standing={sections.review} />

@@ -365,8 +365,8 @@ Where it shows, all from the name, so lists of thousands of branches ask no trac
 
 | Place | What |
 | --- | --- |
-| Branch details (Branches, Branch Explorer), merge request and code review details | A line of its own under the meta row (`DetailsPanel`'s `subject`, `BranchIssueLine`), so it never wraps there by chance: the issue's chip, then its status in the tracker's words once read on a settled selection (`useBranchIssue`). The chip shows the key and its status's color, its title left to its card (`keyOnly`), as the branch's comment above already says what it's about. A click opens it |
-| The review page's headline | The chip at the headline's end (`BranchIssueChip`): the headline is wide |
+| Branch details (Branches, Branch Explorer), merge request and code review details | An **Issue** section above the merge request (`IssueDetailsSection`, `branchIssueSectionOf`), read on a settled selection (`useBranchIssue`): the issue's type as a mark (`issueTypeMark`), its key as the link that opens it, where it lives ("Jira · Bug"), its status as a pill in its category's tone; its title; who has it. Unread, its key and why ("No issue VCS-99", "Sign in to Jira again to see it"). A section, as the merge request's: on a line of the meta row, its key and status read as loose words |
+| The review page's headline | The chip at the headline's end, after a dot (`BranchIssueChip`): its mark in its status's color, its card the rest. A chip with the status in words was dropped: the headline is a sentence already |
 | Every branch menu (`branchMenu`: the list, the Branch Explorer, the switcher, the top bar, the palette) | "Open VCS-12 in Jira" (`openIssueAction`, in the `open` group), and Copy ▸ Issue, the key. Only for one branch |
 | The palette | "Open VCS-12 in Jira" for the branch the workspace is on (`workspace.openIssue`) |
 
