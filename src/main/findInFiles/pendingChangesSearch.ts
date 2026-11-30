@@ -13,9 +13,9 @@ import type { RemovedRevisions } from './removedRevisions';
 import type { VersionBytes, VersionsSearch } from './versionsSearch';
 
 export interface PendingChangesSearchReaders {
-  downloads: Pick<RevisionDownloads, 'read'>;
+  downloads: Pick<RevisionDownloads, 'read' | 'readSpec'>;
   copies: Pick<WorkspaceCopies, 'loadedRevisions'>;
-  removed: Pick<RemovedRevisions, 'revisionsAt' | 'read'>;
+  removed: Pick<RemovedRevisions, 'revisionsAt'>;
 }
 
 /**
@@ -24,7 +24,7 @@ export interface PendingChangesSearchReaders {
  * The version before is the revision the workspace loaded: which one is asked first, for every file at once, in one
  * `cm ls` (`loadedRevisions`), and one `cm fileinfo` for files removed with `cm rm` (`revisionsAt`); each is then read
  * from this session's downloads or downloaded with its batch in one `cm cat` (`RevisionDownloads`, the removed ones'
- * through `RevisionCat`). A binary revision, or one past what is diffed, is passed over and never downloaded: not
+ * by their spec: `readSpec`). A binary revision, or one past what is diffed, is passed over and never downloaded: not
  * counted as unread, as the diff shows it binary (`SearchedVersion.textUnknown`).
  */
 export function pendingChangesSearch(place: Place, changes: readonly PendingChange[], fileTypes: readonly string[], readers: PendingChangesSearchReaders): VersionsSearch<PendingSearchedVersion> {
@@ -38,7 +38,7 @@ export function pendingChangesSearch(place: Place, changes: readonly PendingChan
     if (read.kind === 'removed') {
       const revision = removed.get(path);
       if (!revision) return Promise.resolve('unreadable');
-      return revision.text ? readers.removed.read(place, revision).catch(() => 'unreadable' as const) : Promise.resolve('notText');
+      return revision.text ? readers.downloads.readSpec(place, { ...revision, path }).catch(() => 'unreadable' as const) : Promise.resolve('notText');
     }
     const revision = loaded.get(read.treePath);
     if (!revision) return Promise.resolve('unreadable');

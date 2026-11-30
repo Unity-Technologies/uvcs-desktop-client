@@ -15,7 +15,6 @@ import { repositoryPlace, workspacePlace } from '@shared/domain/place';
 import { formatOutput } from '../cm/testing/cmOutput';
 import { catReadsOf, fakeCat } from '../cm/testing/fakeCat';
 import { cmFails, fakeCmClient, type CmAnswer } from '../cm/testing/fakeCmClient';
-import { RevisionCat } from '../files/RevisionCat';
 import { WorkspaceCopies } from '../files/WorkspaceCopies';
 import { RevisionDownloads } from '../unity/RevisionDownloads';
 import { createFindInFilesService } from './findInFilesService';
@@ -52,7 +51,7 @@ async function setUp() {
 }
 
 function serviceOver(cm: ReturnType<typeof fakeCmClient>['cm'], copies: WorkspaceCopies, downloads: RevisionDownloads) {
-  return createFindInFilesService({ cm, revisionCat: new RevisionCat({ cm }), revisionDownloads: downloads, workspaceCopies: copies });
+  return createFindInFilesService({ cm, revisionDownloads: downloads, workspaceCopies: copies });
 }
 
 beforeEach(() => void sent.splice(0));
