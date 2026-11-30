@@ -25,7 +25,7 @@
   transform: rotate(90deg);
 }
 
-/* The changes pane's title as a disclosure: More details' look in the title's own type. */
+/* The changes pane's title as a disclosure: a quiet disclosure's look in the title's own type. */
 .asTitle {
   font: inherit;
   letter-spacing: inherit;

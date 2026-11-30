@@ -46,7 +46,7 @@ const NO_GROUPINGS = viewOfferFor(DIFF_ENTRY_FACTS, { statusGroups: false });
  * The changes pane of a details panel: what a changeset, branch, label, shelve or code review changed.
  * Selecting an object never runs `cm diff` (it is heavy on big changes and servers): the list loads when asked
  * for, and stays cached, so it shows right away when that object is selected again. Its title hides and shows it again
- * (from the cache, no second `cm diff`), and every panel keeps it hidden, as More details keeps its state, until shown.
+ * (from the cache, no second `cm diff`), and every panel keeps it hidden, as the details' properties keep theirs, until shown.
  */
 export function ChangedFilesSection({ target, branchHead, onOpen }: ChangedFilesSectionProps) {
   const [requested, setRequested] = useState(false);
