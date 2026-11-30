@@ -1,30 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import type { DiffEntry } from '@shared/domain/diff';
 import type { FileMatches, LineMatch } from '@shared/domain/findInFiles';
 import { CUT_PAST, filesShown, findResultRows, lineNumberDigits, firstResultKey, lineNumbersOf, searchTextOfSelection, focusedLinesOf, lineMarker, lineParts, LEAD_BEFORE_MATCH, resultKeyAction, type FindResultRow } from './findResultRows';
 
 const match = (overrides: Partial<LineMatch> = {}): LineMatch => ({ side: 'after', line: 1, text: 'speed', cutBefore: false, cutAfter: false, ranges: [{ start: 0, end: 5 }], ...overrides });
-const PLAYER: DiffEntry = { status: 'changed', path: 'src/Player.cs', itemType: 'file', baseRevisionId: 1, revisionId: 2, repository: 'game@local' };
+const PLAYER = { itemType: 'file' as const, status: { tone: 'changed' as const, label: 'Changed' } };
 const FILES: FileMatches[] = [
   { path: 'src/Player.cs', lines: [match({ side: 'before', line: 3, only: true }), match({ line: 4 })], bothVersions: true },
   { path: 'src/Gone.cs', lines: [match({ line: 9 })], bothVersions: false },
 ];
-const entryOf = (path: string) => (path === PLAYER.path ? PLAYER : undefined);
+const headerOf = (path: string) => (path === 'src/Player.cs' ? PLAYER : undefined);
 const shape = (rows: FindResultRow[]) => rows.map((row) => (row.kind === 'file' ? `file ${row.path} ${row.count}${row.folded ? ' folded' : ''}` : `  ${row.match.side} ${row.match.line} ${row.marker ?? '-'}`));
 
 describe('findResultRows', () => {
   it('lists each file, then its lines with their marks', () => {
-    expect(shape(findResultRows(FILES, new Set(), entryOf))).toEqual(['file src/Player.cs 2', '  before 3 removed', '  after 4 -', 'file src/Gone.cs 1', '  after 9 -']);
+    expect(shape(findResultRows(FILES, new Set(), headerOf))).toEqual(['file src/Player.cs 2', '  before 3 removed', '  after 4 -', 'file src/Gone.cs 1', '  after 9 -']);
   });
 
   it("hides a folded file's lines, keeping its count", () => {
-    expect(shape(findResultRows(FILES, new Set(['src/Player.cs']), entryOf))).toEqual(['file src/Player.cs 2 folded', 'file src/Gone.cs 1', '  after 9 -']);
+    expect(shape(findResultRows(FILES, new Set(['src/Player.cs']), headerOf))).toEqual(['file src/Player.cs 2 folded', 'file src/Gone.cs 1', '  after 9 -']);
   });
 
-  it("names each file's diff entry, for its icon and status", () => {
-    const [player, , , gone] = findResultRows(FILES, new Set(), entryOf);
-    expect(player).toMatchObject({ entry: PLAYER });
-    expect(gone).toMatchObject({ entry: undefined });
+  it('heads each file as its list shows it, for its icon and status', () => {
+    const [player, , , gone] = findResultRows(FILES, new Set(), headerOf);
+    expect(player).toMatchObject({ header: PLAYER });
+    expect(gone).toMatchObject({ header: undefined });
   });
 
   it('keys every row apart, a line by its file, version and number', () => {
@@ -51,8 +50,8 @@ describe('focusedLinesOf', () => {
 });
 
 describe('resultKeyAction', () => {
-  const [file, line] = findResultRows(FILES, new Set(), entryOf);
-  const [foldedFile] = findResultRows(FILES, new Set(['src/Player.cs']), entryOf);
+  const [file, line] = findResultRows(FILES, new Set(), headerOf);
+  const [foldedFile] = findResultRows(FILES, new Set(['src/Player.cs']), headerOf);
 
   it('folds a file with ←, and unfolds it with →', () => {
     expect(resultKeyAction(file!, 'ArrowLeft')).toEqual({ kind: 'fold', path: 'src/Player.cs', folded: true });
@@ -97,9 +96,9 @@ describe('lineParts', () => {
 
 describe('firstResultKey', () => {
   it('goes to the first line found, else the first file, else nowhere', () => {
-    const rows = findResultRows(FILES, new Set(), entryOf);
+    const rows = findResultRows(FILES, new Set(), headerOf);
     expect(firstResultKey(rows)).toBe(rows[1]!.key);
-    const folded = findResultRows(FILES, new Set(['src/Player.cs', 'src/Gone.cs']), entryOf);
+    const folded = findResultRows(FILES, new Set(['src/Player.cs', 'src/Gone.cs']), headerOf);
     expect(firstResultKey(folded)).toBe(folded[0]!.key);
     expect(firstResultKey([])).toBeNull();
   });

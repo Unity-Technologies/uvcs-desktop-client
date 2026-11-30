@@ -22,6 +22,7 @@ import { ReviewModeButton } from '../review/ReviewModeButton';
 import { FindInFilesButton, FindInFilesPane } from '../findInFiles/FindInFilesPane';
 import { focusedLinesOf } from '../findInFiles/findResultRows';
 import { useFindInFilesPanel } from '../findInFiles/useFindInFilesPanel';
+import { diffSearchedFiles } from './diffSearchedFiles';
 import { hotkey } from '../../lib/shortcutRegistry';
 import { useShortcut } from '../../lib/useShortcut';
 import type { SelectedLines } from './selectedLinesStore';
@@ -140,9 +141,10 @@ export function DiffBrowser({ target, entries: diffEntries, initialPath, initial
   const content = useMemo(() => ({ sorted: shown }), [shown]);
   // A line Find in files found: the diff shows it selected, its matches marked, until another file is selected.
   const [found, setFound] = useState<{ lines: SelectedLines; text: FoundText } | null>(null);
+  const searchedFiles = useMemo(() => diffSearchedFiles(shown), [shown]);
   const findPanel = useFindInFilesPanel({
     place,
-    entries: shown,
+    files: searchedFiles,
     open: findOpen,
     setOpen: setFindOpen,
     show: (entry, at) => {

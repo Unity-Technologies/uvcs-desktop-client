@@ -1,5 +1,4 @@
 import type { FileMatches, FindInFilesOutcome, FindInFilesProgress } from '@shared/domain/findInFiles';
-import type { DiffEntry } from '@shared/domain/diff';
 import { pluralize, pluralizeAtLeast } from '../../lib/text';
 
 /** A search of a diff's files as the window knows it: nothing asked yet, or one asked, with what it found so far. */
@@ -78,9 +77,4 @@ export function findInFilesStatus(search: FindInFilesSearch, shown: readonly Fil
  */
 export function searchesAgain(search: FindInFilesSearch, query: string): boolean {
   return search.kind !== 'idle' && query !== '';
-}
-
-/** How many of the diff's files a search reads: its text files, never a folder, a binary, a link or an xlink. */
-export function searchableFileCount(entries: readonly DiffEntry[]): number {
-  return entries.filter((entry) => entry.itemType === 'file').length;
 }
