@@ -75,4 +75,18 @@ describe('releaseDownloadsOfClosedPages', () => {
 
     expect(released().sort()).toEqual([changesDownloadsScope(place), pageDownloadsScope(kept)].sort());
   });
+
+  it('keeps the place’s downloads when the window opens the workspace it already shows (start-up, recents, the switcher)', () => {
+    useSession.getState().openWorkspace('/wk');
+
+    expect(released()).toEqual([]);
+  });
+
+  it('releases the place’s downloads once the window went home, even back to the same workspace', () => {
+    const place = useSession.getState().place!;
+    useSession.getState().goHome();
+    useSession.getState().openWorkspace('/wk');
+
+    expect(released()).toEqual([changesDownloadsScope(place)]);
+  });
 });
