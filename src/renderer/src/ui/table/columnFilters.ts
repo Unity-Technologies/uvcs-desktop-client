@@ -19,6 +19,12 @@ export function filterOf<Row>(column: HeaderlessColumn<Row>): ColumnFilter<Row> 
   return (column as { filter?: ColumnFilter<Row> }).filter;
 }
 
+/** The filter a column's title offers and what its arrow is called (an avatar's: Author); none while the titles are hidden. */
+export function headerFilterOf<Row>(column: HeaderlessColumn<Row>, titlesHidden: boolean): { filter: ColumnFilter<Row>; name: string } | null {
+  const filter = filterOf(column);
+  return filter && !titlesHidden ? { filter, name: filter.name ?? column.header } : null;
+}
+
 /** The row's values in a column's filter list: `NO_VALUE` alone for a row without any. */
 export function columnFilterValues<Row>(filter: ColumnFilter<Row>, row: Row, now: Date): readonly string[] {
   const value = filter.valueOf(row, now);
@@ -85,6 +91,12 @@ export function rowsShownByColumnFilters<Row>(
   if (active.length === 0) return rows;
   const matches = (row: Row): boolean => active.every(({ filter, checked }) => columnFilterValues(filter, row, now).some((value) => checked.has(value)));
   return tree ? treeRowsShown(rows, matches, tree) : rows.filter(matches);
+}
+
+/** The keys of the rows a column filter hides: those of `rows` not in `shownRows`. */
+export function hiddenRowKeys<Row>(rows: readonly Row[], shownRows: readonly Row[], rowKey: (row: Row) => string): Set<string> {
+  const shown = new Set(shownRows);
+  return new Set(rows.filter((row) => !shown.has(row)).map(rowKey));
 }
 
 /** A row stays when it matches or is folded, and so do the rows above it that lead to it. */

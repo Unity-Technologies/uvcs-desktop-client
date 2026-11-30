@@ -3,6 +3,8 @@ import type { Column, ColumnFilter } from './column';
 import {
   columnFilterLabel,
   columnFilterOptions,
+  headerFilterOf,
+  hiddenRowKeys,
   isFilteringColumns,
   NO_COLUMN_FILTERS,
   NO_VALUE,
@@ -138,5 +140,25 @@ describe('rowsShownByColumnFilters', () => {
     it('keeps a folder that matches itself', () => {
       expect(names(rowsShownByColumnFilters(tree, [KIND], { kind: ['folder'] }, NOW, TREE))).toEqual(['src', 'art', 'docs', 'assets']);
     });
+  });
+});
+
+describe('headerFilterOf', () => {
+  it('names the filter after its column, or its own name when the column has no title', () => {
+    expect(headerFilterOf(KIND, false)).toEqual({ filter: byKind, name: 'kind' });
+    const avatar = { ...column('avatar', { ...byKind, name: 'Author' }), header: '' };
+    expect(headerFilterOf(avatar, false)?.name).toBe('Author');
+  });
+
+  it('offers none for a column without a filter, or while the titles are hidden', () => {
+    expect(headerFilterOf({ id: 'kind', header: 'Kind', render: () => null }, false)).toBeNull();
+    expect(headerFilterOf(KIND, true)).toBeNull();
+  });
+});
+
+describe('hiddenRowKeys', () => {
+  it('lists the rows the filters left out', () => {
+    const rows = [row('a', 'cs'), row('b', 'png'), row('c', 'cs')];
+    expect(hiddenRowKeys(rows, rowsShownByColumnFilters(rows, [KIND], { kind: ['cs'] }, NOW), (candidate) => candidate.name)).toEqual(new Set(['b']));
   });
 });

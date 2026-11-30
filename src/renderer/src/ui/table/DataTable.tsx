@@ -6,13 +6,14 @@ import { focusAs, ringsOnClickFocus } from '../../lib/focusRing';
 import { MAIN_FOCUS } from '../../lib/mainFocus';
 import { holdBackMenuKeyRelease, isListMenuKey, openContextMenuOf } from '../../lib/rowMenu';
 import { isModPressed } from '../../lib/shortcuts';
-import { focusedKeyOf, selectOnArrow, selectOnClick, type SelectionState } from '../../lib/selection';
+import { focusedKeyOf, selectionWithout, selectOnArrow, selectOnClick, type SelectionState } from '../../lib/selection';
 import { ActionContextMenu } from '../menu/ActionContextMenu';
 import { NoMatches } from '../NoMatches';
 import { anchorRevealStep, selectionSetWhileHidden } from './anchorReveal';
 import type { ActionsColumn, Column, ColumnFilter, HeaderlessColumn } from './column';
 import {
   columnFilterOptions,
+  hiddenRowKeys,
   isFilteringColumns,
   NO_COLUMN_FILTERS,
   rowsShownByColumnFilters,
@@ -21,6 +22,7 @@ import {
   type ColumnFilterTree,
 } from './columnFilters';
 import { DataTableHeader } from './DataTableHeader';
+import { noMatchesNoun, tableNoticeOf } from './tableNotice';
 import { DataTableRow } from './DataTableRow';
 import { placeOfRow, rowAtPlace, separatorIndexOf } from './tableSeparator';
 import { rowsPerPage, selectionStep } from './tableKeys';
@@ -233,6 +235,14 @@ export function DataTable<Row>({
     if (event.button === 0 && !event.shiftKey && !isModPressed(event)) onRowPressed?.(rowsByKey.get(key)!);
   };
 
+  // A row the filter hides leaves the selection, so the views beside the list never act on what isn't shown.
+  const changeColumnFilter = (columnId: string, checked: readonly string[]): void => {
+    const filters = withColumnValues(columnFilters, columnId, checked);
+    setColumnFilters(filters);
+    const kept = selectionWithout(selection, hiddenRowKeys(rows, rowsShownByColumnFilters(rows, columns, filters, new Date(), filterTree), rowKey));
+    if (kept !== selection) onSelectionChange(kept);
+  };
+
   const isSelectedAt = (index: number): boolean => selection.selected.has(orderedKeys[index] ?? '');
   const body = (
     <div ref={viewportRef} className={styles.viewport}>
@@ -281,18 +291,18 @@ export function DataTable<Row>({
       sort={sort}
       onSort={toggleSort}
       filters={columnFilters}
-      onFilterChange={(columnId, checked) => setColumnFilters((current) => withColumnValues(current, columnId, checked))}
+      onFilterChange={changeColumnFilter}
       filterOptions={(columnId, filter: ColumnFilter<Row>) => columnFilterOptions(rows, filter, new Date(), columnFilters[columnId])}
       hidden={hideHeader}
     />
   );
-  // The view's own filters left no rows (`empty`), or the columns' hide every row the view gave.
+  const noticeKind = tableNoticeOf({ rowCount: rows.length, shownCount: sortedRows.length, filteringColumns: isFilteringColumns(columnFilters) });
   const notice =
-    rows.length === 0 ? empty
-    : isFilteringColumns(columnFilters) && sortedRows.length === 0 ? <NoMatches noun={(label ?? 'rows').toLowerCase()} onClear={() => setColumnFilters(NO_COLUMN_FILTERS)} />
+    noticeKind === 'empty' ? empty
+    : noticeKind === 'noMatches' ? <NoMatches noun={noMatchesNoun(label)} onClear={() => setColumnFilters(NO_COLUMN_FILTERS)} />
     : undefined;
 
-  if (sortedRows.length === 0 && notice) {
+  if (notice) {
     return (
       <div ref={tableRef} className={styles.table} role="table" aria-label={label}>
         {header}

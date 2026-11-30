@@ -2,7 +2,7 @@ import { ArrowDown, ArrowUp } from 'lucide-react';
 import { classNames } from '../../lib/classNames';
 import { columnStyle, type ColumnFilter, type HeaderlessColumn } from './column';
 import { ColumnFilterButton } from './ColumnFilterButton';
-import type { ColumnFilters } from './columnFilters';
+import { headerFilterOf, type ColumnFilters } from './columnFilters';
 import type { TableSort } from './useSortedRows';
 import styles from './DataTable.module.css';
 
@@ -27,7 +27,7 @@ export function DataTableHeader<Row>({ columns, sort, onSort, filters, onFilterC
     <div className={hidden ? 'visually-hidden' : styles.header} role="row" aria-rowindex={1}>
       {columns.map((column) => {
         const sorted = sort?.columnId === column.id ? sort : undefined;
-        const filter = (column as { filter?: ColumnFilter<Row> }).filter;
+        const filter = headerFilterOf(column, hidden);
         return (
           <div
             key={column.id}
@@ -47,10 +47,10 @@ export function DataTableHeader<Row>({ columns, sort, onSort, filters, onFilterC
               <span className={styles.text}>{column.header}</span>
               {sorted && (sorted.descending ? <ArrowDown size={11} /> : <ArrowUp size={11} />)}
             </button>
-            {filter && !hidden && (
+            {filter && (
               <ColumnFilterButton
-                header={filter.name ?? column.header}
-                options={() => filterOptions(column.id, filter)}
+                header={filter.name}
+                options={() => filterOptions(column.id, filter.filter)}
                 checked={filters[column.id] ?? []}
                 onChange={(checked) => onFilterChange(column.id, checked)}
               />
