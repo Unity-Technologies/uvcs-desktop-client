@@ -19,7 +19,6 @@ import {
   sideToFind,
   steppedMatch,
   type FindMode,
-  type FindSeed,
   type TextPlace,
 } from './codeFind';
 import { findInText, MAX_MATCHES, type CodeMatch, type FindOptions } from '@shared/textSearch';
@@ -42,8 +41,6 @@ interface CodeFindOptions {
   editor?: RefObject<Editor | null>;
   /** Scrolls the diff to a line, unfolding the region that holds it (`scrollToShownLine`). */
   scrollTo: (container: HTMLElement, line: ChangedLine) => void;
-  /** What Find in files opened the file on (`findSeedOf`): the bar opens on it, each time it's a new one. */
-  seed?: FindSeed | null;
 }
 
 /** What `CodeFindBar` shows and does. */
@@ -85,7 +82,7 @@ const NO_MATCHES: CodeMatch[] = [];
  * the bar's state, puts replacements into the editor as one change each, marks the matches on the rows on screen (`useWordMarks`, every line's row: `sideLineRowSelector`) and
  * brings the match shown into view.
  */
-export function useCodeFind({ containerRef, textOf, onlySide, typedInto, editor, scrollTo, seed = null }: CodeFindOptions) {
+export function useCodeFind({ containerRef, textOf, onlySide, typedInto, editor, scrollTo }: CodeFindOptions) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<FindMode>('find');
   const [replacement, setReplacement] = useState('');
@@ -174,19 +171,6 @@ export function useCodeFind({ containerRef, textOf, onlySide, typedInto, editor,
       inputRef.current?.select();
     });
   };
-
-  // Find in files opened the file on a line it found: the bar shows its text from there, marking every match, the
-  // keyboard left where it was (its list of results). The line itself is scrolled to as a link's lines are.
-  useEffect(() => {
-    if (!seed) return;
-    setQuery(seed.query);
-    setOptions(seed.options);
-    setSide(seed.side);
-    setFrom({ line: seed.line, character: 0 });
-    setStartLine(seed.line);
-    setMode('find');
-    setOpen(true);
-  }, [seed]);
 
   /** Closes the bar, back to the text typed into where it searched there, else to the diff. */
   const close = (): void => {

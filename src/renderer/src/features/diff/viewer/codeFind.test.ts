@@ -7,6 +7,7 @@ import {
   findBarRight,
   findOpening,
   findSeedOf,
+  foundLineMarks,
   firstMatchFrom,
   matchCountWords,
   matchMarks,
@@ -300,7 +301,7 @@ describe('findBarRight', () => {
 describe('findSeedOf', () => {
   const find = { query: 'speed', options: ANY_CASE };
 
-  it("opens the diff's Find on the text Find in files found, on its lines' side, from the first", () => {
+  it("takes the text Find in files found, on its lines' side, at the first", () => {
     expect(findSeedOf(find, { side: 'old', first: 7, last: 7 })).toEqual({ ...find, side: 'deletions', line: 7 });
     expect(findSeedOf(find, { side: 'new', first: 3, last: 5 })).toEqual({ ...find, side: 'additions', line: 3 });
   });
@@ -308,5 +309,20 @@ describe('findSeedOf', () => {
   it('opens nothing without both a text and lines: a link opens on lines alone', () => {
     expect(findSeedOf(undefined, { side: 'new', first: 3, last: 3 })).toBeNull();
     expect(findSeedOf(find, undefined)).toBeNull();
+  });
+});
+
+describe('foundLineMarks', () => {
+  const seed = { query: 'speed', options: ANY_CASE, side: 'deletions' as const, line: 2 };
+
+  it('marks every match in the line Find in files opened at, on its side alone', () => {
+    const marks = foundLineMarks(seed, 'speed = 1;\nmaxSpeed = speed;\nspeed');
+    expect([...marks.deletions]).toEqual([[2, [{ start: 3, end: 8 }, { start: 11, end: 16 }]]]);
+    expect(marks.additions.size).toBe(0);
+  });
+
+  it('marks nothing past the text, or where the line no longer matches', () => {
+    expect(foundLineMarks(seed, 'one line').deletions.size).toBe(0);
+    expect(foundLineMarks(seed, 'a\nb').deletions.size).toBe(0);
   });
 });

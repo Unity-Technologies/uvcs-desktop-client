@@ -34,6 +34,7 @@ import { useCodeMenu } from './useCodeMenu';
 import { CodeFindBar } from './CodeFindBar';
 import { findSeedOf } from './codeFind';
 import { useCodeFind } from './useCodeFind';
+import { useFoundLineMarks } from './useFoundLineMarks';
 import { lineMenuOf, menuLinesOf, textDiffSides } from './codeTarget';
 import type { LineDiff } from './lineDiff';
 import { HIDE_NO_NEWLINE_CSS, showsNoNewlineMarker } from './noNewlineMarker';
@@ -263,8 +264,9 @@ export function TextDiff({ original, modified, current, diff, diffedText, wholeF
     typedInto: codeSides.typedInto,
     editor,
     scrollTo: scrollToShownLine,
-    seed: findSeed,
   });
+  // The line Find in files opened the file at: its matches marked, as the list marked them.
+  useFoundLineMarks(container, findSeed, (side) => (side === 'deletions' ? original : current));
   // The code's right-click menu, the lines' entries in it where they're selected for links, and Go to line's key.
   const codeMenu = useCodeMenu({
     containerRef: container,

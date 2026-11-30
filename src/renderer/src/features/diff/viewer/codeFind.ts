@@ -79,19 +79,30 @@ export interface FindText {
   options: FindOptions;
 }
 
-/** Where the diff's Find opens on its own: the text, on a side, from a line. */
+/** The text Find in files found at a line of a side, which the diff marks there. */
 export interface FindSeed extends FindText {
   side: DiffSide;
   line: number;
 }
 
 /**
- * Where the diff's Find opens on a file Find in files opened at lines: its text, on the lines' side, from the first;
- * null where it opened on none.
+ * What Find in files found where it opened a file: its text, on the lines' side, at the first; null where it opened on
+ * none (a link opens on lines alone).
  */
 export function findSeedOf(find: FindText | undefined, lines: FocusedLines | undefined): FindSeed | null {
   if (!find || !lines) return null;
   return { ...find, side: lines.side === 'old' ? 'deletions' : 'additions', line: lines.first };
+}
+
+/**
+ * The marks of what Find in files found at its line (`findSeedOf`), as the list marked them: every match in that line
+ * of its side's text, the line as Pierre breaks lines. None past the text's end.
+ */
+export function foundLineMarks(seed: FindSeed, sideText: string): WordMarksByLine {
+  const text = sideText.split(/\r\n|\n|\r/)[seed.line - 1];
+  if (text === undefined) return onSide(seed.side, new Map());
+  const { matches } = findInText(text, seed.query, seed.options);
+  return matchMarks(seed.side, matches.map((match) => ({ ...match, line: seed.line })));
 }
 
 /** Find alone, or Find and replace (the side typed into only: `canReplace`). */

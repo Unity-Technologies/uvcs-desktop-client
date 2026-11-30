@@ -53,6 +53,12 @@ export function useLineLinks({ path, selectable, containerRef, shown, scrollTo }
   const focusLines = focusIn(lineLinks, path);
   const focusFind = focusFindIn(lineLinks, path);
   const [selection, setSelection] = useState<{ path: string; range: LineRange | null }>(() => ({ path, range: initialSelectedRange(selectable, focusLines) }));
+  // Lines asked for again on the same file (another line Find in files found) are selected as they come.
+  const [selectedFocus, setSelectedFocus] = useState(focusLines);
+  if (focusLines !== selectedFocus) {
+    setSelectedFocus(focusLines);
+    if (focusLines) setSelection({ path, range: initialSelectedRange(selectable, focusLines) });
+  }
   const range = selection.path === path ? selection.range : null;
   const latestPath = useRef(path);
   latestPath.current = path;
