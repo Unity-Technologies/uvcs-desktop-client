@@ -177,11 +177,11 @@
 }
 
 .lineRow[data-marker='removed'] {
-  background: var(--diff-removed-bg);
+  background: var(--diff-deletion-line-bg);
 }
 
 .lineRow[data-marker='added'] {
-  background: var(--diff-added-bg);
+  background: var(--diff-addition-line-bg);
 }
 
 /* A selected line takes the selection's color alone, as the diff's selected line does: its tint would turn it purple
@@ -201,13 +201,13 @@
 
 .lineRow[data-marker='removed']::before {
   content: '';
-  background-image: linear-gradient(0deg, var(--diff-removed-bg) 50%, var(--change-deleted) 50%);
+  background-image: linear-gradient(0deg, var(--diff-deletion-line-bg) 50%, var(--diff-deletion) 50%);
   background-size: 2px 2px;
 }
 
 .lineRow[data-marker='added']::before {
   content: '';
-  background: var(--change-added);
+  background: var(--diff-addition);
 }
 
 .number {
@@ -230,13 +230,13 @@
 }
 
 .lineRow[data-marker='removed'] .number {
-  background: var(--diff-removed-bg);
-  color: var(--change-deleted);
+  background: var(--diff-deletion-line-bg);
+  color: var(--diff-deletion);
 }
 
 .lineRow[data-marker='added'] .number {
-  background: var(--diff-added-bg);
-  color: var(--change-added);
+  background: var(--diff-addition-line-bg);
+  color: var(--diff-addition);
 }
 
 .text {

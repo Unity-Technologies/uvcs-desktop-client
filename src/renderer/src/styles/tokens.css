@@ -298,6 +298,13 @@
   --shadow-sm: 0 1px 0 rgba(31, 35, 40, 0.04);
   --shadow-md: 0 3px 12px rgba(31, 35, 40, 0.12), 0 1px 3px rgba(31, 35, 40, 0.06);
   --shadow-lg: 0 12px 40px rgba(31, 35, 40, 0.16), 0 2px 6px rgba(31, 35, 40, 0.08);
+  /* A diff's lines as Pierre draws them: its theme's (`pierre-light`'s `gitDecoration.addedResourceForeground` and
+     `deletedResourceForeground`) mixed into the code's background as its `--mix-light`, 88%, for what draws diff lines
+     outside Pierre (Find in files' results). `pierreDiffColors.test.ts` keeps them the theme's. */
+  --diff-addition: #18a46c;
+  --diff-deletion: #d52c36;
+  --diff-addition-line-bg: color-mix(in lab, var(--bg-surface) 88%, var(--diff-addition));
+  --diff-deletion-line-bg: color-mix(in lab, var(--bg-surface) 88%, var(--diff-deletion));
   --diff-added-bg: rgba(26, 127, 55, 0.1);
   --diff-added-strong: rgba(26, 127, 55, 0.24);
   --diff-removed-bg: rgba(207, 34, 46, 0.08);
@@ -446,6 +453,11 @@
   --shadow-sm: 0 1px 0 rgba(1, 4, 9, 0.3);
   --shadow-md: 0 6px 20px rgba(1, 4, 9, 0.5), 0 1px 3px rgba(1, 4, 9, 0.35);
   --shadow-lg: 0 16px 48px rgba(1, 4, 9, 0.65), 0 2px 8px rgba(1, 4, 9, 0.4);
+  /* `pierre-dark`'s, mixed as its `--mix-dark`, 80%. */
+  --diff-addition: #07c480;
+  --diff-deletion: #ff2e3f;
+  --diff-addition-line-bg: color-mix(in lab, var(--bg-surface) 80%, var(--diff-addition));
+  --diff-deletion-line-bg: color-mix(in lab, var(--bg-surface) 80%, var(--diff-deletion));
   --diff-added-bg: rgba(46, 160, 67, 0.14);
   --diff-added-strong: rgba(46, 160, 67, 0.32);
   --diff-removed-bg: rgba(248, 81, 73, 0.12);
