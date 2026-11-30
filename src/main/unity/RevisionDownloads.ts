@@ -4,6 +4,8 @@
 // one `cm cat <spec>;<file> <spec>;<file> …`, which downloads them in one batch. What was downloaded is kept for the
 // session in a folder of its own under the OS's temp folder, the latest `MAX_KEPT_BYTES` of it, and deleted as the
 // app quits (`dispose`), or as the next one starts after a crash (`removeLeftOvers`; both `SessionFolder`'s).
+// Find in files reads its revisions the same way (docs/features/find-in-files.md), a removed file's named by its spec
+// alone (`readSpec`), kept with the others.
 
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rm, stat } from 'node:fs/promises';
@@ -14,6 +16,7 @@ import { spec } from '@shared/domain/specs';
 import { cmPlace } from '../cm/cmPlace';
 import type { CmClient } from '../cm/CmClient';
 import { catArgs, catBatchesOf, type CatRead } from '../cm/catBatches';
+import type { CatRevision } from '../files/RevisionCat';
 import { MAX_MODEL_BYTES } from '../files/fileContent';
 import { SessionFolder } from '../files/SessionFolder';
 import { contentHashOf, WorkspaceCopies, type RevisionFile } from '../files/WorkspaceCopies';
@@ -52,10 +55,25 @@ interface RevisionDownloadsOptions {
   removeFolder?: (folder: string) => void;
 }
 
+/** What a download reads: its file's path (for errors), size and hash where known, and its `cm cat` spec. */
+type DownloadedFile = Pick<RevisionFile, 'path' | 'hash' | 'size'>;
+
+/**
+ * A revision named by its `cm cat` spec alone (a removed file's `serverpath:/a.txt#cs:2@game@local`), which no
+ * workspace's disk holds by id: `readSpec`.
+ */
+export interface SpecRevision extends CatRevision {
+  /** Its workspace path, for errors. */
+  path: string;
+  repository: string;
+}
+
 interface Waiting {
   /** Where the revision is read for: its `cm cat` runs where the place runs commands. */
   place: Place;
-  file: RevisionFile;
+  file: DownloadedFile;
+  /** What `cm cat` reads: its spec, in its repository. */
+  cat: CatRevision;
   key: string;
   /** Its file's name in the session's folder: one per download, so one let go and its download again never meet. */
   target: string;
@@ -99,25 +117,40 @@ export class RevisionDownloads {
       // Only a workspace has a disk holding revisions.
       const onDisk = place.kind === 'workspace' ? await this.copies.read(place.workspacePath, file) : null;
       if (onDisk) return onDisk;
-      const key = keyOf(file.revision);
-      const kept = this.kept.get(key);
-      if (kept) {
-        const bytes = await readFile(kept.target).catch(() => null);
-        if (bytes) return this.touch(key, kept), bytes;
-        this.forget(key);
-      }
-      if (this.failedFetches.has(key)) throw this.failedFetches.get(key);
-      if (!this.downloading.has(key) && !mayDownload()) throw new Error(`${file.path} is past what is downloaded for one lookup`);
-      // Past what is read, known by its size: refused before downloading it for nothing.
-      if (file.size > MAX_MODEL_BYTES) throw new Error(`${file.path} is too large to read`);
-      const downloaded = this.download(place, file, key);
-      doneChecking();
-      // A batch bigger than what is kept may let go of a download before its read reads it: it's downloaded again.
-      return await readCapped(await downloaded).catch(async (error: unknown) => {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-        this.forget(key);
-        return readCapped(await this.download(place, file, key));
-      });
+      return this.readDownloaded(place, file, catRevisionOf(file), keyOf(file.revision), mayDownload, doneChecking);
+    });
+  }
+
+  /**
+   * A revision named by its spec alone (`SpecRevision`): read from this session's downloads, else downloaded with the
+   * others asked at once in one `cm cat`, and kept as any download, in the session's folder. Never from a workspace's
+   * disk, which is told by revision ids. Rejects when it can't be read.
+   */
+  async readSpec(place: Place, revision: SpecRevision): Promise<Buffer> {
+    const file: DownloadedFile = { path: revision.path, hash: null, size: -1 };
+    const cat = { spec: revision.spec, repository: revision.repository };
+    return this.whileChecking((doneChecking) => this.readDownloaded(place, file, cat, `spec\0${revision.spec}`, () => true, doneChecking));
+  }
+
+  /** A revision's bytes from this session's downloads, else downloaded (once), if `mayDownload` says so. */
+  private async readDownloaded(place: Place, file: DownloadedFile, cat: CatRevision, key: string, mayDownload: () => boolean, doneChecking: () => void): Promise<Buffer> {
+    const kept = this.kept.get(key);
+    if (kept) {
+      const bytes = await readFile(kept.target).catch(() => null);
+      if (bytes) return this.touch(key, kept), bytes;
+      this.forget(key);
+    }
+    if (this.failedFetches.has(key)) throw this.failedFetches.get(key);
+    if (!this.downloading.has(key) && !mayDownload()) throw new Error(`${file.path} is past what is downloaded for one lookup`);
+    // Past what is read, known by its size: refused before downloading it for nothing.
+    if (file.size > MAX_MODEL_BYTES) throw new Error(`${file.path} is too large to read`);
+    const downloaded = this.download(place, file, cat, key);
+    doneChecking();
+    // A batch bigger than what is kept may let go of a download before its read reads it: it's downloaded again.
+    return await readCapped(await downloaded).catch(async (error: unknown) => {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      this.forget(key);
+      return readCapped(await this.download(place, file, cat, key));
     });
   }
 
@@ -138,7 +171,7 @@ export class RevisionDownloads {
       const kept = this.kept.get(key);
       if (kept) return this.touch(key, kept);
       if (file.size > MAX_MODEL_BYTES) return;
-      const downloaded = this.download(place, file, key);
+      const downloaded = this.download(place, file, catRevisionOf(file), key);
       doneChecking();
       await downloaded.catch((error: unknown) => {
         if (this.failedFetches.size >= MAX_FAILED_FETCHES) this.failedFetches.clear();
@@ -184,11 +217,11 @@ export class RevisionDownloads {
     this.sessionFolder.dispose();
   }
 
-  private download(place: Place, file: RevisionFile, key: string): Promise<string> {
+  private download(place: Place, file: DownloadedFile, cat: CatRevision, key: string): Promise<string> {
     const under = this.downloading.get(key);
     if (under) return under;
     const target = `${fileNameOf(key)}-${++this.downloads}`;
-    const started = new Promise<string>((resolve, reject) => this.waiting.push({ place, file, key, target, resolve, reject })).finally(() => this.downloading.delete(key));
+    const started = new Promise<string>((resolve, reject) => this.waiting.push({ place, file, cat, key, target, resolve, reject })).finally(() => this.downloading.delete(key));
     this.downloading.set(key, started);
     this.downloadWhenAllChecked();
     return started;
@@ -275,7 +308,7 @@ export class RevisionDownloads {
  * The waiting reads in batches of one `cm cat` each (`catBatchesOf`): one place each (`cm` runs where it runs
  * commands), within `MAX_BATCH_BYTES`, a revision of unknown size counting as `UNKNOWN_SIZE`.
  */
-export function batchesOf<T extends { place: Place; file: Pick<RevisionFile, 'revision' | 'size'>; target: string }>(waiting: readonly T[], folder: string): T[][] {
+export function batchesOf<T extends { place: Place; cat: CatRevision; file: Pick<RevisionFile, 'size'>; target: string }>(waiting: readonly T[], folder: string): T[][] {
   const byPlace = new Map<string, T[]>();
   for (const one of waiting) {
     const reads = byPlace.get(placeId(one.place));
@@ -286,17 +319,22 @@ export function batchesOf<T extends { place: Place; file: Pick<RevisionFile, 're
 }
 
 /** A waiting read as `cm cat` takes it: its revision, into its file in the session's folder. */
-function catReadOf({ file, target }: { file: Pick<RevisionFile, 'revision' | 'size'>; target: string }, folder: string): CatRead {
-  return { spec: spec.revision(file.revision), repository: file.revision.repository, target: join(folder, target), size: file.size };
+function catReadOf({ cat, file, target }: { cat: CatRevision; file: Pick<RevisionFile, 'size'>; target: string }, folder: string): CatRead {
+  return { spec: cat.spec, repository: cat.repository, target: join(folder, target), size: file.size };
+}
+
+/** A revision by its id, as `cm cat` reads it: `revid:45@game@local`, in its repository. */
+function catRevisionOf({ revision }: Pick<RevisionFile, 'revision'>): CatRevision {
+  return { spec: spec.revision(revision), repository: revision.repository };
 }
 
 /** Whether a file written by a `cm cat` that failed is whole: its size and hash as listed, where known; else not. */
-async function isWhole(file: RevisionFile, target: string, size: number): Promise<boolean> {
+async function isWhole(file: DownloadedFile, target: string, size: number): Promise<boolean> {
   if (!canTellWhole(file) || (file.size >= 0 && size !== file.size)) return false;
   return file.hash === null || contentHashOf(await readFile(target)) === file.hash;
 }
 
-function canTellWhole(file: RevisionFile): boolean {
+function canTellWhole(file: DownloadedFile): boolean {
   return file.size >= 0 || file.hash !== null;
 }
 

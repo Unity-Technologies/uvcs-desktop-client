@@ -261,7 +261,7 @@ describe('RevisionDownloads.readSpec: a revision named by its spec alone', () =>
 });
 
 describe('batchesOf', () => {
-  const waiting = (revisionId: number, size: number, workspacePath = '/w', repository = 'eco@local', place: Place = workspacePlace(workspacePath)) => ({ place, target: `t${revisionId}`, file: { revision: { revisionId, repository }, size } });
+  const waiting = (revisionId: number, size: number, workspacePath = '/w', repository = 'eco@local', place: Place = workspacePlace(workspacePath)) => ({ place, target: `t${revisionId}`, cat: { spec: `revid:${revisionId}@${repository}`, repository }, file: { revision: { revisionId, repository }, size } });
 
   it('batches by workspace, by repository and by bytes, a revision past the limit alone', () => {
     const half = MAX_BATCH_BYTES / 2;
