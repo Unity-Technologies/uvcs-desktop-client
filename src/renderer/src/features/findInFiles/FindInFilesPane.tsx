@@ -1,0 +1,175 @@
+import { ChevronRight, FileSearch, X } from 'lucide-react';
+import { useEffect, useRef, type KeyboardEvent } from 'react';
+import type { SearchedSides } from '@shared/domain/findInFiles';
+import { FindOptionToggles } from '../../components/FindOptionToggles';
+import { ItemPathRow } from '../../components/ItemPathRow';
+import { ListToolbar } from '../../components/ListToolbar';
+import { hotkey } from '../../lib/shortcutRegistry';
+import { pluralize } from '../../lib/text';
+import { Button } from '../../ui/Button';
+import { EmptyState } from '../../ui/EmptyState';
+import { IconButton } from '../../ui/IconButton';
+import { SegmentedControl } from '../../ui/SegmentedControl';
+import type { Column } from '../../ui/table/column';
+import { DataTable } from '../../ui/table/DataTable';
+import { diffEntryStatus } from '../diff/diffEntrySources';
+import { findInFilesStatus, searchedShare } from './findInFilesSearch';
+import { lineParts, MARKER_TIPS, type FindResultRow } from './findResultRows';
+import type { FindInFilesPanel } from './useFindInFilesPanel';
+import styles from './FindInFilesPane.module.css';
+
+const ROW_HEIGHT = 28;
+
+const SIDES: { value: SearchedSides; label: string; title: string }[] = [
+  { value: 'both', label: 'Both', title: 'Both versions of each file' },
+  { value: 'before', label: 'Before', title: 'The version before the change' },
+  { value: 'after', label: 'After', title: 'The version after the change' },
+];
+
+const MARKER_SIGNS = { removed: '−', added: '+' } as const;
+
+/**
+ * Find in files, in the diff's files column (docs/features/find-in-files.md): the text searched and how, what the
+ * search found as it comes, each file as the diff's list shows it with its lines under it. Esc gives the column back
+ * to the files.
+ */
+export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
+  const queryRef = useRef<HTMLInputElement>(null);
+  const status = findInFilesStatus(panel.search);
+  const searching = panel.search.kind === 'searching';
+
+  // The text searched for takes the keyboard as the pane opens, selected to type another.
+  useEffect(() => {
+    queryRef.current?.focus();
+    queryRef.current?.select();
+  }, []);
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    event.preventDefault();
+    event.stopPropagation();
+    panel.setOpen(false);
+  };
+
+  const onQueryKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    panel.find();
+  };
+
+  const columns: Column<FindResultRow>[] = [{ id: 'result', header: 'Result', render: (row) => (row.kind === 'file' ? <FileResult row={row} /> : <LineResult row={row} />) }];
+
+  return (
+    <div className={styles.pane} onKeyDown={onKeyDown} role="search" aria-label="Find in files">
+      <ListToolbar>
+        <div className={styles.form}>
+          <div className={styles.header}>
+            <span className={styles.title}>Find in files</span>
+            <IconButton icon={<X size={14} />} label="Close" shortcut={hotkey('closeFindInFiles')} size="small" onClick={() => panel.setOpen(false)} />
+          </div>
+          <div className={styles.field}>
+            <input
+              ref={queryRef}
+              className={styles.input}
+              value={panel.query}
+              onChange={(event) => panel.setQuery(event.target.value)}
+              onKeyDown={onQueryKeyDown}
+              placeholder="Search"
+              aria-label="Text to find"
+              spellCheck={false}
+            />
+            <FindOptionToggles className={styles.toggles} options={panel.options} onChange={panel.setOptions} />
+          </div>
+          <div className={styles.scope}>
+            <SegmentedControl value={panel.sides} segments={SIDES} onChange={panel.setSides} small label="Versions to search" />
+            <input
+              className={`${styles.input} ${styles.fileTypes}`}
+              value={panel.fileTypes}
+              onChange={(event) => panel.setFileTypes(event.target.value)}
+              onKeyDown={onQueryKeyDown}
+              placeholder="File types: .cs, .html"
+              aria-label="File types"
+              spellCheck={false}
+            />
+          </div>
+          {status && (
+            <div className={styles.status} aria-live="polite">
+              <span className={styles.statusText}>{status.text}</span>
+              {status.note && <span className={styles.note}>{status.note}</span>}
+              {searching && (
+                <Button variant="ghost" size="small" className={styles.stop} onClick={panel.stop}>
+                  Stop
+                </Button>
+              )}
+            </div>
+          )}
+          {panel.search.kind === 'failed' && <div className={styles.failure}>{panel.search.message}</div>}
+        </div>
+      </ListToolbar>
+      <div className={styles.results}>
+        {searching && <div className={styles.progress} style={{ width: `${searchedShare(panel.search) * 100}%` }} />}
+        {panel.search.kind === 'idle' ? (
+          <EmptyState icon={<FileSearch size={22} />} title="Search every file" description={`Find text in the ${pluralize(panel.fileCount, 'file')} of this diff. Press Enter to search.`} />
+        ) : (
+          <DataTable
+            rows={panel.rows}
+            columns={columns}
+            rowKey={(row) => row.key}
+            selection={panel.selection}
+            onSelectionChange={panel.select}
+            revealKey={panel.selection.anchor}
+            rowHeight={ROW_HEIGHT}
+            onRowPressed={(row) => row.kind === 'file' && panel.toggleFolded(row.path)}
+            onRowKeyDown={(event, row) => panel.rowKey(row, event.key) && event.preventDefault()}
+            hideHeader
+            label="Lines found"
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** A file found, as the diff's list shows it, with how many of its lines matched. */
+function FileResult({ row }: { row: Extract<FindResultRow, { kind: 'file' }> }) {
+  return (
+    <div className={styles.fileRow}>
+      <ChevronRight size={14} className={styles.chevron} data-folded={row.folded || undefined} />
+      <ItemPathRow
+        path={row.path}
+        itemType={row.entry?.itemType ?? 'file'}
+        oldPath={row.entry?.oldPath}
+        status={row.entry && diffEntryStatus(row.entry)}
+        extras={<span className={styles.count}>{row.count}</span>}
+      />
+    </div>
+  );
+}
+
+/** A line found: its number, the diff's mark where it's in one version only, and its text with the matches marked. */
+function LineResult({ row }: { row: Extract<FindResultRow, { kind: 'line' }> }) {
+  return (
+    <div className={styles.lineRow}>
+      <span className={styles.number}>{row.match.line}</span>
+      <span className={styles.marker} data-marker={row.marker ?? undefined} data-tip={row.marker ? MARKER_TIPS[row.marker] : undefined}>
+        {row.marker && MARKER_SIGNS[row.marker]}
+      </span>
+      <span className={styles.text}>
+        {lineParts(row.match).map((part, i) =>
+          part.matched ? (
+            <mark key={i} className={styles.match}>
+              {part.text}
+            </mark>
+          ) : (
+            part.text
+          ),
+        )}
+      </span>
+    </div>
+  );
+}
+
+/** The button that opens Find in files, on the diff's filter bar. */
+export function FindInFilesButton({ onClick }: { onClick: () => void }) {
+  return <IconButton icon={<FileSearch size={14} />} label="Find in files" shortcut={hotkey('findInFiles')} onClick={onClick} />;
+}

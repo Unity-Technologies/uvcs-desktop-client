@@ -1,0 +1,130 @@
+import { useMemo, useRef, useState } from 'react';
+import type { DiffEntry } from '@shared/domain/diff';
+import type { LineMatch, SearchedSides } from '@shared/domain/findInFiles';
+import type { Place } from '@shared/domain/place';
+import type { FindOptions } from '@shared/textSearch';
+import { EMPTY_SELECTION, singleSelection, type SelectionState } from '../../lib/selection';
+import type { FindText } from '../diff/viewer/codeFind';
+import type { FindInFilesSearch } from './findInFilesSearch';
+import { findResultRows, resultKeyAction, type FindResultRow } from './findResultRows';
+import { useFindInFiles } from './useFindInFiles';
+
+interface FindInFilesPanelOptions {
+  place: Place;
+  /** The diff's files it searches: those its list shows. */
+  entries: readonly DiffEntry[];
+  /** Whether it shows, in place of the diff's files: kept by the diff, whose filter bar has the button that opens it. */
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  /** Shows a file's diff: at a line it found, the diff's Find opened on the text searched (`found`), or the file alone. */
+  show: (entry: DiffEntry, found: { match: LineMatch; text: FindText } | null) => void;
+}
+
+/** What `FindInFilesPane` shows and does. */
+export interface FindInFilesPanel {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  query: string;
+  setQuery: (query: string) => void;
+  options: FindOptions;
+  setOptions: (options: FindOptions) => void;
+  sides: SearchedSides;
+  setSides: (sides: SearchedSides) => void;
+  fileTypes: string;
+  setFileTypes: (fileTypes: string) => void;
+  /** Searches what the fields say. */
+  find: () => void;
+  stop: () => void;
+  search: FindInFilesSearch;
+  rows: FindResultRow[];
+  selection: SelectionState;
+  /** Selects a row, showing its file's diff (at its line). */
+  select: (selection: SelectionState) => void;
+  /** A row's own keys (← →: `resultKeyAction`); true when it took the key. */
+  rowKey: (row: FindResultRow, key: string) => boolean;
+  toggleFolded: (path: string) => void;
+  /** How many files it would search. */
+  fileCount: number;
+}
+
+const NO_OPTIONS: FindOptions = { matchCase: false, wholeWord: false, regex: false };
+
+/**
+ * Find in files over a diff's files (docs/features/find-in-files.md): its fields, its search and its results. Closing
+ * it keeps them all, so opening it again shows them as they were. Once a search ran, changing how it matches or which
+ * versions it reads runs it again; typing never does (each search may download what wasn't read yet).
+ */
+export function useFindInFilesPanel({ place, entries, open, setOpen, show }: FindInFilesPanelOptions): FindInFilesPanel {
+  const [query, setQuery] = useState('');
+  const [options, setOptionsState] = useState<FindOptions>(NO_OPTIONS);
+  const [sides, setSidesState] = useState<SearchedSides>('both');
+  const [fileTypes, setFileTypes] = useState('');
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const [selection, setSelection] = useState<SelectionState>(EMPTY_SELECTION);
+  const finder = useFindInFiles(place);
+  // The text the results were found with: what the diff's Find opens on, whatever the field says since.
+  const searched = useRef<FindText | null>(null);
+
+  const entryByPath = useMemo(() => new Map(entries.map((entry) => [entry.path, entry])), [entries]);
+  const files = finder.search.kind === 'idle' ? [] : finder.search.files;
+  const rows = useMemo(() => findResultRows(files, folded, (path) => entryByPath.get(path)), [files, folded, entryByPath]);
+
+  const run = (changed: { options?: FindOptions; sides?: SearchedSides } = {}): void => {
+    if (query === '') return;
+    const text = { query, options: changed.options ?? options };
+    searched.current = text;
+    setFolded(new Set());
+    setSelection(EMPTY_SELECTION);
+    finder.find({ ...text, sides: changed.sides ?? sides, fileTypes, entries: [...entries] });
+  };
+
+  const select = (next: SelectionState): void => {
+    setSelection(next);
+    const row = rows.find((one) => one.key === next.anchor);
+    const entry = row && entryByPath.get(row.path);
+    if (!row || !entry) return;
+    show(entry, row.kind === 'line' && searched.current ? { match: row.match, text: searched.current } : null);
+  };
+
+  const setFoldedOf = (path: string, isFolded: boolean): void =>
+    setFolded((current) => {
+      const next = new Set(current);
+      if (isFolded) next.add(path);
+      else next.delete(path);
+      return next;
+    });
+
+  return {
+    open,
+    setOpen,
+    query,
+    setQuery,
+    options,
+    setOptions: (picked) => {
+      setOptionsState(picked);
+      if (finder.search.kind !== 'idle') run({ options: picked });
+    },
+    sides,
+    setSides: (picked) => {
+      setSidesState(picked);
+      if (finder.search.kind !== 'idle') run({ sides: picked });
+    },
+    fileTypes,
+    setFileTypes,
+    find: () => run(),
+    stop: finder.stop,
+    search: finder.search,
+    rows,
+    selection,
+    select,
+    rowKey: (row, key) => {
+      const action = resultKeyAction(row, key);
+      if (!action) return false;
+      if (action.kind === 'fold') setFoldedOf(action.path, action.folded);
+      else select(singleSelection(action.key));
+      return true;
+    },
+    toggleFolded: (path) => setFoldedOf(path, !folded.has(path)),
+    fileCount: entries.length,
+  };
+}
