@@ -14,7 +14,7 @@ import type { WorkspaceChange } from '@shared/domain/workspaceChange';
 import type { CmClient } from '../cm/CmClient';
 import { OwnCopies, ownCopy } from '../cm/ownCopy';
 import type { ListedTreeItem } from '../cm/treeItems';
-import { readWorkspaceListedItem, workspaceListingArgs } from '../cm/workspaceListing';
+import { readWorkspaceListedItem, workspaceFilesListingArgs, workspaceListingArgs } from '../cm/workspaceListing';
 import { MAX_MODEL_BYTES } from './fileContent';
 import { toAbsolutePath, workspaceFileOf } from './workspacePaths';
 
@@ -112,11 +112,7 @@ export class WorkspaceCopies {
   rememberHeld(workspacePath: string, files: Iterable<RevisionFile>, listedAt = this.generationOf(workspacePath)): void {
     const valid = [...this.kept(files)];
     this.keepListed(workspacePath, valid);
-    if (listedAt !== this.generationOf(workspacePath)) return;
-    for (const file of valid) {
-      const folder = folderKey(workspacePath, folderOf(file.path));
-      keepLatest(this.held, folder, (this.held.get(folder) ?? new Set<string>()).add(file.path), MAX_LISTED_FOLDERS);
-    }
+    this.markTold(workspacePath, valid.map((file) => file.path), listedAt);
   }
 
   /**
@@ -148,6 +144,45 @@ export class WorkspaceCopies {
   forgetListings(workspacePath: string): void {
     this.generations.set(workspacePath, this.generationOf(workspacePath) + 1);
     for (const map of [this.listedFolders, this.held]) for (const key of [...map.keys()]) if (key.startsWith(`${workspacePath}\0`)) map.delete(key);
+  }
+
+  /**
+   * Asks the workspace at once which revision it holds at each of `paths`, for the many reads to come of a search of
+   * a diff's files (`FindInFiles`): one `cm ls` of all the files (more only past a command line, `workspaceFilesListingArgs`), in place of
+   * one `cm ls` per folder as each read is asked. Only paths not told yet, with a file on disk; a path listed with no
+   * revision (a checkout) is told too, as holding none. A listing that fails tells nothing, and each read then asks
+   * as it always does.
+   */
+  async learnHeld(workspacePath: string, paths: Iterable<string>): Promise<void> {
+    if (!this.cm) return;
+    const unknown = [...new Set([...paths].flatMap((path) => workspacePathOf(path) ?? []))].filter((path) => !this.isTold(workspacePath, path));
+    const onDisk = await Promise.all(unknown.map((path) => stat(workspaceFileOf(workspacePath, path)).then((stats) => stats.isFile(), () => false)));
+    const asked = unknown.filter((_, i) => onDisk[i]);
+    if (asked.length === 0) return;
+    const listedAt = this.generationOf(workspacePath);
+    const pathOf = new Map(asked.map((path) => [toAbsolutePath(workspacePath, path), path]));
+    for (const { args, files: absoluteFiles } of workspaceFilesListingArgs([...pathOf.keys()])) {
+      const files = await this.cm.queryRecords(args, readWorkspaceListedItem, { cwd: workspacePath }).catch(() => null);
+      if (!files) continue;
+      this.rememberHeld(workspacePath, files, listedAt);
+      // Listed with no revision (a checkout): the workspace told it holds none of those asked there.
+      this.markTold(workspacePath, absoluteFiles.map((file) => pathOf.get(file)!), listedAt);
+    }
+  }
+
+  /** Whether the workspace told which revision it holds at the path, or its folder's listing is kept or under way. */
+  private isTold(workspacePath: string, path: string): boolean {
+    const folder = folderKey(workspacePath, folderOf(path));
+    return this.held.get(folder)?.has(path) === true || this.listedFolders.has(folder);
+  }
+
+  /** Marks the paths as told what the workspace holds there, when the listing that told is still current. */
+  private markTold(workspacePath: string, paths: readonly string[], listedAt: number): void {
+    if (listedAt !== this.generationOf(workspacePath)) return;
+    for (const path of paths) {
+      const folder = folderKey(workspacePath, folderOf(path));
+      keepLatest(this.held, folder, (this.held.get(folder) ?? new Set<string>()).add(path), MAX_LISTED_FOLDERS);
+    }
   }
 
   /**

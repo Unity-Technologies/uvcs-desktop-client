@@ -4,6 +4,7 @@
 // and for their GUIDs only when they are printed, which this format doesn't.
 
 import type { RevisionFile } from '../files/WorkspaceCopies';
+import { commandLineLength, MAX_COMMAND_LINE } from './commandLineLimit';
 import { recordFormat, type ReadRecord } from './formatRecords';
 import { onLinksThemselves } from './symlinkArgs';
 import { listedRevisionId } from './treeItems';
@@ -13,6 +14,31 @@ const FIELDS = ['wkpath', 'type', 'revid', 'hash', 'size', 'repspec'];
 /** `cm ls` of a workspace folder, by its absolute path: the folder and its children, links as themselves. */
 export function workspaceListingArgs(absoluteFolder: string): string[] {
   return onLinksThemselves('ls', absoluteFolder, `--format=${recordFormat(FIELDS)}`);
+}
+
+/**
+ * `cm ls` of workspace files, by their absolute paths, in as few commands as a command line takes (`MAX_COMMAND_LINE`),
+ * each with the files it lists: each file listed as itself, links as themselves. `cm ls` lists each path it is given
+ * in turn, in one process and one connection, where a listing per folder costs a command each.
+ */
+export function workspaceFilesListingArgs(absoluteFiles: readonly string[]): { args: string[]; files: string[] }[] {
+  const listing = (files: string[]) => ({ args: onLinksThemselves('ls', ...files, `--format=${recordFormat(FIELDS)}`), files });
+  const fixedLength = commandLineLength(listing([]).args);
+  const commands: { args: string[]; files: string[] }[] = [];
+  let files: string[] = [];
+  let length = fixedLength;
+  for (const file of absoluteFiles) {
+    const fileLength = commandLineLength([file]);
+    if (files.length > 0 && length + fileLength > MAX_COMMAND_LINE) {
+      commands.push(listing(files));
+      files = [];
+      length = fixedLength;
+    }
+    files.push(file);
+    length += fileLength;
+  }
+  if (files.length > 0) commands.push(listing(files));
+  return commands;
 }
 
 /**
