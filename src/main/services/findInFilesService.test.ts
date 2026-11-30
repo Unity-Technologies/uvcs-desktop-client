@@ -23,6 +23,7 @@ import { WorkspaceCopies } from '../files/WorkspaceCopies';
 import { RevisionDownloads } from '../unity/RevisionDownloads';
 import { change as statusChange, pendingStatus } from '../cm/testing/cmOutput';
 import { runForCaller } from '../ipc/caller';
+import { READS_PER_BATCH } from '../findInFiles/findInFiles';
 import { createFindInFilesService } from './findInFilesService';
 import { createPendingChangesService } from './pendingChangesService';
 import type { SwitchContext } from './ServiceContext';
@@ -74,6 +75,40 @@ async function downloadedFiles(sessions: string): Promise<string[]> {
 }
 
 const catsOf = (fake: ReturnType<typeof fakeCmClient>) => fake.commands.filter(({ args }) => args[0] === 'cat');
+
+/**
+ * A `cm cat` answering every revision asked (`SERVER`'s, else a line of its own), whose first command waits until let
+ * go (`answer`): the next batch is asked only once the first landed. `asked` resolves as that first one is sent.
+ */
+function firstCatHeld() {
+  let answer = (): void => undefined;
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  let sent = (): void => undefined;
+  const asked = new Promise<void>((resolve) => (sent = resolve));
+  let calls = 0;
+  const serve = fakeCat((spec) => {
+    const id = Number(/^revid:(\d+)@/.exec(spec)?.[1]);
+    return SERVER[id] ?? `float speed${id};`;
+  });
+  const cat: CmAnswer = async (command) => {
+    if (calls++ === 0) {
+      sent();
+      await answered;
+    }
+    return serve(command);
+  };
+  return { cat, asked, answer };
+}
+
+/** Files added by a diff, enough for three batches: the third is asked only once the first landed. */
+const ADDED_IN_THREE_BATCHES: DiffEntry[] = Array.from({ length: 2 * READS_PER_BATCH + 4 }, (_, i) => ({
+  status: 'added',
+  path: `Assets/New${i}.cs`,
+  itemType: 'file',
+  baseRevisionId: -1,
+  revisionId: 100 + i,
+  repository: 'game@local',
+}));
 
 /** A window, as Electron's web contents tell they're gone. */
 function fakeWindow(id: number) {
@@ -166,6 +201,34 @@ describe("Find in files' downloads, kept while their page is open", () => {
     expect(catsOf(fake)).toHaveLength(1);
 
     await windowDownloads.release('review');
+    expect(await downloadedFiles(sessions)).toEqual([]);
+  });
+
+  it('keeps nothing of a batch asked after its page closed, while the search goes on until stopped', async () => {
+    const held = firstCatHeld();
+    const { workspace, sessions, service, windowDownloads } = await setUp({ cat: held.cat });
+    const searching = service.find(workspacePlace(workspace), { ...REQUEST, files: { kind: 'diff', entries: ADDED_IN_THREE_BATCHES } }, 'search-1', 'diff');
+    await held.asked;
+
+    // The window releases the page as it closes; the search's stop comes later, as its pane unmounts.
+    await windowDownloads.release('diff');
+    held.answer();
+
+    expect((await searching).progress.searched).toBe(ADDED_IN_THREE_BATCHES.length);
+    expect(await downloadedFiles(sessions)).toEqual([]);
+  });
+
+  it('keeps nothing of a batch asked after its window closed', async () => {
+    const held = firstCatHeld();
+    const { workspace, sessions, service } = await setUp({ cat: held.cat });
+    const window = fakeWindow(1);
+    const searching = runForCaller(window, () => service.find(workspacePlace(workspace), { ...REQUEST, files: { kind: 'diff', entries: ADDED_IN_THREE_BATCHES } }, 'search-1', 'diff'));
+    await held.asked;
+
+    window.emit('destroyed');
+    held.answer();
+    await searching;
+
     expect(await downloadedFiles(sessions)).toEqual([]);
   });
 

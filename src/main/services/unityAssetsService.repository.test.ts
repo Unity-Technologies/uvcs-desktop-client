@@ -303,11 +303,11 @@ describe('unityAssets.download', () => {
 });
 
 describe("a model's downloads, kept while the page showing it is open", () => {
-  async function setUpDownloads({ maxMetaDownloads }: { maxMetaDownloads?: number } = {}) {
+  async function setUpDownloads({ maxMetaDownloads, cat }: { maxMetaDownloads?: number; cat?: CmAnswer } = {}) {
     const workspace = await mkdtemp(join(tmpdir(), 'assets-at-point-'));
     await mkdir(join(workspace, 'Game', 'ProjectSettings'), { recursive: true });
     const sessions = await mkdtemp(join(tmpdir(), 'assets-session-'));
-    const fake = fakeCmClient({ ls: listing(PROJECT), cat: fakeCat((spec) => METAS[Number(/^revid:(\d+)@/.exec(spec)?.[1])] ?? 'png') });
+    const fake = fakeCmClient({ ls: listing(PROJECT), cat: cat ?? fakeCat((spec) => METAS[Number(/^revid:(\d+)@/.exec(spec)?.[1])] ?? 'png') });
     const downloads = new RevisionDownloads({ cm: fake.cm, tempFolder: sessions, pid: 1, isRunning: () => false });
     const windowDownloads = new WindowDownloads(downloads);
     const unityAssets = createUnityAssetsService({ trees: new RepositoryTrees({ cm: fake.cm, downloads, maxMetaDownloads }), downloads, windowDownloads, watchers: { listen: () => () => undefined, coverageOf: () => 'full' } });
@@ -357,6 +357,32 @@ describe("a model's downloads, kept while the page showing it is open", () => {
     await windowDownloads.release('changeset 12');
 
     expect(paths((await findMaterial('changeset 12 again')).guids)).toEqual(['Game/Assets/Art/Materials/Bark.mat']);
+  });
+
+  it("keeps none of the .meta files a page's lookup reads after the page closed", async () => {
+    const held = { answer: (): void => undefined, asked: Promise.resolve() };
+    let sent = (): void => undefined;
+    held.asked = new Promise<void>((resolve) => (sent = resolve));
+    const answered = new Promise<void>((resolve) => (held.answer = resolve));
+    let calls = 0;
+    const serve = fakeCat((spec) => METAS[Number(/^revid:(\d+)@/.exec(spec)?.[1])] ?? 'png');
+    const { windowDownloads, files, findMaterial } = await setUpDownloads({
+      cat: async (command) => {
+        if (calls++ === 0) {
+          sent();
+          await answered;
+        }
+        return serve(command);
+      },
+    });
+    const finding = findMaterial('changeset 12');
+    await held.asked;
+
+    await windowDownloads.release('changeset 12');
+    held.answer();
+    await finding;
+
+    expect(await files()).toEqual([]);
   });
 
   it("downloads a model's files again once its page is opened again", async () => {
