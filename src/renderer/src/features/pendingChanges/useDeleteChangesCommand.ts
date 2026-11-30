@@ -12,7 +12,7 @@ export function deleteChangesCommand(workspacePath: string, selected: PendingCha
   return {
     id: 'changes.delete',
     group: 'Changes',
-    label: 'Delete selected files…',
+    label: 'Delete selected items',
     icon: Trash2,
     shortcut: hotkey('deleteFile'),
     disabled: deletable.rows.length === 0,
