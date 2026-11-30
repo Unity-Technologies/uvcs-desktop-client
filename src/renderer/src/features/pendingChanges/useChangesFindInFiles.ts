@@ -1,6 +1,7 @@
 import { useMemo, useState, type RefObject } from 'react';
 import type { PendingChange } from '@shared/domain/pendingChanges';
 import { workspacePlace } from '@shared/domain/place';
+import { runWhileDiffExpanded } from '../../components/diffExpansionStore';
 import { hotkey } from '../../lib/shortcutRegistry';
 import { useShortcut } from '../../lib/useShortcut';
 import { pageTextSelection } from '../diff/viewer/pierreDom';
@@ -42,7 +43,11 @@ export function useChangesFindInFiles({ workspacePath, changes, select, shownPat
     show: (change, at) =>
       select(change, () => setFound(at && { lines: { path: change.path, lines: focusedLinesOf(at.match) }, text: { ...at.text, beforeLine: at.match.beforeLine } })),
   });
-  useShortcut(hotkey('findInFiles'), () => panel.openOn(pageTextSelection(diff.current)?.text ?? null));
+  useShortcut(hotkey('findInFiles'), () => {
+    // Read before the window is given back, which may draw the diff again.
+    const selected = pageTextSelection(diff.current)?.text ?? null;
+    runWhileDiffExpanded('findInFiles', () => panel.openOn(selected));
+  });
   // Adjusted while rendering: another change shown drops the marks, so coming back leaves its diff where it was.
   if (found && !keepsFound(found, shownPath)) setFound(null);
   return { panel, found };

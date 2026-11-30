@@ -38,7 +38,7 @@ import { pairDiffMetas } from './diffMetaPairs';
 import { diffEntryAnnotation } from './diffEntryHistory';
 import { navigation } from '../../app/navigation/navigationStore';
 import { diffPaneDiffs, diffPaneOf } from './diffPane';
-import { useCollapseWithHost } from '../../components/diffExpansionStore';
+import { runWhileDiffExpanded, useCollapseWithHost } from '../../components/diffExpansionStore';
 import { EntryDiff } from './EntryDiff';
 import { entryFlagChip, EntryFlagContext, withMetaMarks } from './entryFlag';
 import { linkFocusOf, linkFocusOn } from './linkFocus';
@@ -154,7 +154,15 @@ export function DiffBrowser({ target, entries: diffEntries, initialPath, initial
     },
   });
   // ⇧⌘F searches what's selected in the diff, as code editors do; the button opens it as it was left.
-  useShortcut(hotkey('findInFiles'), () => findPanel.openOn(pageTextSelection(slots.diff)?.text ?? null), findsInFiles);
+  useShortcut(
+    hotkey('findInFiles'),
+    () => {
+      // Read before the window is given back, which may draw the diff again.
+      const selected = pageTextSelection(slots.diff)?.text ?? null;
+      runWhileDiffExpanded('findInFiles', () => findPanel.openOn(selected));
+    },
+    findsInFiles,
+  );
   const { rows, tree, toggleCollapsed, folding } = useGroupedFileTree(content, entries, diffEntryKey, folderListScope(placeId(place), `diff:${JSON.stringify(target)}`), DIFF_ENTRY_FACTS, selection.anchor);
   const workspaceRepository = usePlaceRepository();
   // A folder or a status group the keyboard (or a click) is on.
