@@ -18,7 +18,10 @@ export function filesShown(files: readonly FileMatches[], shown: ShownVersions):
   });
 }
 
-/** A file found, as the list it was searched in shows it (`SearchedFiles.headerOf`): its icon, where it was moved from, its status. */
+/**
+ * A file found, as the list it was searched in shows it (`SearchedFiles.headerOf`): its icon, where it was moved from,
+ * its status.
+ */
 export interface FoundFileHeader {
   itemType: ItemType;
   oldPath?: string;

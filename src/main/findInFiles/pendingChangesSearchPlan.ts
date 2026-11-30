@@ -11,7 +11,10 @@ export type PendingVersionRead =
   | { kind: 'disk' }
   /** The revision the workspace loaded where its tree holds the file (`WorkspaceCopies.loadedRevisions`). */
   | { kind: 'loaded'; treePath: string }
-  /** The revision loaded of a file removed with `cm rm`, which the workspace's tree no longer holds (`removedItemSpecs`). */
+  /**
+   * The revision loaded of a file removed with `cm rm`, which the workspace's tree no longer holds
+   * (`removedItemSpecs`).
+   */
   | { kind: 'removed' };
 
 /** One version of a pending change a search reads. */

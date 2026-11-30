@@ -6,7 +6,10 @@ import type { SearchedVersion } from './searchPlan';
  */
 export type VersionBytes = Buffer | 'unreadable' | 'notText';
 
-/** A search of some files' versions, as `findInFiles` runs it: a diff's (`diffSearch`), or the pending changes' (`pendingChangesSearch`). */
+/**
+ * A search of some files' versions, as `findInFiles` runs it: a diff's (`diffSearch`), or the pending changes'
+ * (`pendingChangesSearch`).
+ */
 export interface VersionsSearch<V extends SearchedVersion> {
   /** The versions it reads, a file's versions next to each other, the one before first. */
   plan: V[];

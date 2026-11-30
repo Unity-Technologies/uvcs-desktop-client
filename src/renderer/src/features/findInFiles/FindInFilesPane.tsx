@@ -36,9 +36,9 @@ const SIDES: { value: ShownVersions; label: string; title: string }[] = [
 ];
 
 /**
- * Find in files, in the column of the list it searches (a diff's files, the pending changes: docs/features/find-in-files.md):
- * the text searched and how, what the search found as it comes, each file as its list shows it with its lines under
- * it. Esc gives the column back to the list.
+ * Find in files, in the column of the list it searches (a diff's files, the pending changes:
+ * docs/features/find-in-files.md): the text searched and how, what the search found as it comes, each file as its list
+ * shows it with its lines under it. Esc gives the column back to the list.
  */
 export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
   const queryRef = useRef<HTMLInputElement>(null);

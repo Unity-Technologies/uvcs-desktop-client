@@ -30,7 +30,8 @@ const COMMAND_OUTPUTS: Readonly<Record<string, KindOf>> = {
   // One name a line, read as they arrive (`queryLines`): an organization's every member when unfiltered.
   listusers: 'list',
   ls: 'list',
-  // `--format` prints a record per item asked (`removedItemsArgs`: every file a search reads); `--xml` one item's details.
+  // `--format` prints a record per item asked (`removedItemsArgs`: every file a search reads); `--xml` one item's
+  // details.
   fileinfo: (args) => (args.some((arg) => arg.startsWith('--format')) ? 'list' : 'answer'),
   // `--header` prints the header alone; without it, every pending change.
   status: (args) => (args.includes('--header') ? 'answer' : 'list'),

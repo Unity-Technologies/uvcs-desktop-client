@@ -27,7 +27,10 @@ export interface SearchedVersion {
 
 /** One revision of a diff's file a search reads. */
 export interface SearchedRevision extends SearchedVersion {
-  /** Where the workspace's disk may hold this revision: the path the file had on that side (a moved file's old one before). */
+  /**
+   * Where the workspace's disk may hold this revision: the path the file had on that side (a moved file's old one
+   * before).
+   */
   diskPath: string;
   revision: RevisionRef;
 }

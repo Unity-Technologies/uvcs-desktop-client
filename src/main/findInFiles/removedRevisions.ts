@@ -53,7 +53,9 @@ export class RemovedRevisions {
     return new Map(paths.flatMap((path) => (revisions.get(path) ? [[path, revisions.get(path)!] as const] : [])));
   }
 
-  /** The revision's bytes: kept from a search before, else saved by `cm cat` with the others asked at once, then read. */
+  /**
+   * The revision's bytes: kept from a search before, else saved by `cm cat` with the others asked at once, then read.
+   */
   async read(place: Place, { spec, repository }: RemovedRevision): Promise<Buffer> {
     const kept = this.kept.get(spec);
     if (kept) {
