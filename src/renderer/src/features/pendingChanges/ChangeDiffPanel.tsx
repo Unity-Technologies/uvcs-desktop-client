@@ -14,7 +14,7 @@ import { LineLinksContext, type LineLinks } from '../diff/viewer/lineLinks';
 import { ONLY_MOVED } from '../diff/viewer/movedFrom';
 import { SinceReviewButton } from '../review/SinceReviewButton';
 import { describeKinds } from './changeCategories';
-import { changeDiffSources } from './changeDiffSources';
+import { changeDiffSources, offersUndoCheckout } from './changeDiffSources';
 import { changeLineLinks, metaShownWithFound, useRequestedLineFocus, type FoundLine } from './changesLineFocus';
 import { diffedItem } from '../../lib/unityMetaPairs';
 import { useMetaShownFor } from './changesMetaDiff';
@@ -81,7 +81,7 @@ export function ChangeDiffPanel({ workspacePath, change: asset, meta, reviewMark
         title={title}
         identicalDescription={sinceReview ? 'The file is back to how it was when you reviewed it.' : change.oldPath ? ONLY_MOVED : undefined}
         compareControls={compareControls}
-        onMatchesBase={change.kinds.includes('checkedOut') ? () => offerUndoCheckout(workspacePath, change.path) : undefined}
+        onMatchesBase={offersUndoCheckout(change) ? () => offerUndoCheckout(workspacePath, change.path) : undefined}
       />
     </LineLinksContext.Provider>
   );

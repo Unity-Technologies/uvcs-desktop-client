@@ -23,3 +23,12 @@ export function changeDiffSources(change: PendingChange): { original: ContentSou
       return { original: loaded, modified: onDisk };
   }
 }
+
+/**
+ * Whether a change edited back to its loaded revision offers to undo its checkout too: a checkout whose loaded revision
+ * is at its own path. A checkout moved on disk (`locallyMoved`) offers nothing: undoing it would bring the file back at
+ * its old path, beside the moved one.
+ */
+export function offersUndoCheckout(change: PendingChange): boolean {
+  return change.kinds.includes('checkedOut') && loadedPathOf(change) === change.path;
+}
