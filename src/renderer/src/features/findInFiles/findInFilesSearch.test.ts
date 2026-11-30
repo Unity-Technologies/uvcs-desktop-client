@@ -27,7 +27,17 @@ describe('nextFindInFilesSearch', () => {
     expect(run(started, { kind: 'ended', searchId: 's1', outcome: { progress: progress(1, 4), stopped: true, capped: false } })).toMatchObject({ kind: 'stopped' });
   });
 
-  it('drops what a search replaced sends, and what comes after it ended', () => {
+  it("keeps a batch that comes after its search's end: a search done sent every batch before it answered, but the window may get the answer first", () => {
+    const search = run(
+      { kind: 'started', searchId: 's1', query: 'speed' },
+      { kind: 'ended', searchId: 's1', outcome: { progress: progress(2, 2, 1), stopped: false, capped: false } },
+      { kind: 'found', searchId: 's1', found: [file('a.cs', line('after', 1))], progress: progress(2, 2, 1) },
+    );
+
+    expect(search).toMatchObject({ kind: 'done', files: [file('a.cs', line('after', 1))], progress: progress(2, 2, 1) });
+  });
+
+  it('drops what a search replaced sends, and what comes after it was stopped', () => {
     const search = run(
       { kind: 'started', searchId: 's1', query: 'a' },
       { kind: 'started', searchId: 's2', query: 'b' },
