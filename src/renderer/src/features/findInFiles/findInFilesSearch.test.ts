@@ -5,9 +5,11 @@ import {
   asYouTypeStep,
   findInFilesStatus,
   INVALID_PATTERN,
+  MATCHER_FAILED,
   nextFindInFilesSearch,
   resultsOnScreen,
   SEARCH_ON_ENTER,
+  TOO_SLOW,
   searchedShare,
   typedQuery,
   type FindInFilesAction,
@@ -218,5 +220,12 @@ describe('what Stop, a hold or a cleared field keep', () => {
   it('says it in the plain words of the status line', () => {
     expect(SEARCH_ON_ENTER).toBe('Too much to search as you type. Press Enter to search.');
   });
-});
 
+  it('says why a search ended early: a pattern too slow, a matcher that failed', () => {
+    const endedBy = (why: 'tooSlow' | 'matcherFailed') =>
+      nextFindInFilesSearch(before, { kind: 'ended', searchId: 's1', outcome: { progress: progress(1, 2, 1), stopped: false, capped: false, fitsInDownloads: true, endedBy: why } });
+
+    expect(findInFilesStatus(endedBy('tooSlow'))?.text).toBe(TOO_SLOW);
+    expect(findInFilesStatus(endedBy('matcherFailed'))?.text).toBe(MATCHER_FAILED);
+  });
+});

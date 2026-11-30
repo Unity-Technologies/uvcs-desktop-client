@@ -90,6 +90,11 @@ export interface FindInFilesOutcome {
    * only, never as one types. Every revision counts, one the workspace's disk held too: only reading it tells.
    */
   fitsInDownloads: boolean;
+  /**
+   * Why it ended before the end, when it wasn't stopped or capped: a file whose matching took past its time
+   * (`tooSlow`: a pattern that slow is slow on every file), or the matcher failing (`matcherFailed`).
+   */
+  endedBy?: 'tooSlow' | 'matcherFailed';
 }
 
 /** The most lines a search keeps: past them, it stops and says there are more. */

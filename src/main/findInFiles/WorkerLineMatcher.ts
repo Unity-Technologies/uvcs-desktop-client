@@ -9,9 +9,8 @@ import type { LineMatcher, MatchOutcome, MatchRequest } from './LineMatcher';
 import type { MatchAnswer, MatchMessage } from './matchWorkerProtocol';
 
 /**
- * The most a file's matching takes before it's given up, counted unread: a few milliseconds for most files, at most
- * a second or so for the largest one read (`MAX_TEXT_BYTES`) with a heavy pattern. Past it, the pattern backtracks
- * without end.
+ * The most a file's matching takes before it's given up, ending the search (`FindInFilesOutcome.endedBy`): most files
+ * take a few milliseconds. Past it, the pattern backtracks without end.
  */
 export const MATCH_BUDGET_MS = 3000;
 
@@ -19,7 +18,8 @@ export const MATCH_BUDGET_MS = 3000;
 export interface MatchWorker {
   postMessage(message: MatchMessage): void;
   on(event: 'message', listener: (answer: MatchAnswer) => void): unknown;
-  on(event: 'error' | 'exit', listener: () => void): unknown;
+  on(event: 'error', listener: (error: unknown) => void): unknown;
+  on(event: 'exit', listener: () => void): unknown;
   terminate(): Promise<number>;
 }
 
@@ -35,6 +35,8 @@ interface WorkerLineMatcherOptions {
   /** Starts a worker running `matchWorker`. */
   startWorker: () => MatchWorker;
   budgetMs?: number;
+  /** Tells why a worker failed (the console and the log file), once: a worker that can't start fails every time. */
+  log?: (text: string) => void;
 }
 
 export class WorkerLineMatcher implements LineMatcher {
@@ -44,10 +46,13 @@ export class WorkerLineMatcher implements LineMatcher {
   private running: { job: Job; timer: ReturnType<typeof setTimeout> } | null = null;
   private readonly waiting: Job[] = [];
   private lastId = 0;
+  private readonly log: (text: string) => void;
+  private failureLogged = false;
 
-  constructor({ startWorker, budgetMs = MATCH_BUDGET_MS }: WorkerLineMatcherOptions) {
+  constructor({ startWorker, budgetMs = MATCH_BUDGET_MS, log = () => undefined }: WorkerLineMatcherOptions) {
     this.startWorker = startWorker;
     this.budgetMs = budgetMs;
+    this.log = log;
   }
 
   match(request: MatchRequest, signal: AbortSignal): Promise<MatchOutcome> {
@@ -88,7 +93,11 @@ export class WorkerLineMatcher implements LineMatcher {
       const job = this.running?.job;
       if (job) this.end(job, { kind: 'failed' }, false);
     };
-    worker.on('error', failed);
+    worker.on('error', (error) => {
+      if (!this.failureLogged) this.log(`Find in files' matching worker failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+      this.failureLogged = true;
+      failed();
+    });
     worker.on('exit', failed);
     this.worker = worker;
     return worker;
@@ -114,6 +123,6 @@ export class WorkerLineMatcher implements LineMatcher {
   private endWorker(): void {
     const worker = this.worker;
     this.worker = null;
-    void worker?.terminate();
+    void worker?.terminate().catch(() => undefined);
   }
 }

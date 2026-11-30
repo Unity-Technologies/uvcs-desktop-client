@@ -115,7 +115,13 @@ watchers.listen({ changed: (workspacePath, change) => workspaceCopies.forgetChan
 const revisionCat = new RevisionCat({ cm });
 const revisionDownloads = new RevisionDownloads({ cm, copies: workspaceCopies });
 const windowDownloads = new WindowDownloads(revisionDownloads);
-const lineMatcher = new WorkerLineMatcher({ startWorker: startMatchWorker });
+const lineMatcher = new WorkerLineMatcher({
+  startWorker: startMatchWorker,
+  log: (text) => {
+    console.error(text);
+    appLog.write(text);
+  },
+});
 const repositoryTrees = new RepositoryTrees({ cm, downloads: revisionDownloads });
 const repositoryPaths = new RepositoryPathSearch(cm);
 const appIcon = showProgressOnAppIcon();

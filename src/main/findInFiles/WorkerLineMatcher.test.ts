@@ -87,9 +87,10 @@ describe('WorkerLineMatcher', () => {
     expect(workers.started.map((worker) => worker.ended)).toEqual([true, false]);
   });
 
-  it('fails the file a worker that failed was matching, and matches the next in a new one', async () => {
+  it('fails the file a worker that failed was matching, telling why once, and matches the next in a new one', async () => {
     const workers = fakeWorkers();
-    const matcher = new WorkerLineMatcher({ startWorker: workers.startWorker });
+    const logged: string[] = [];
+    const matcher = new WorkerLineMatcher({ startWorker: workers.startWorker, log: (text) => void logged.push(text) });
     workers.hold(true);
     const failing = matcher.match(request('text'), new AbortController().signal);
 
@@ -99,6 +100,11 @@ describe('WorkerLineMatcher', () => {
     expect((await failing).kind).toBe('failed');
     expect((await matcher.match(request('speed'), new AbortController().signal)).kind).toBe('matched');
     expect(workers.started).toHaveLength(2);
+    workers.hold(true);
+    const failingAgain = matcher.match(request('text'), new AbortController().signal);
+    workers.started[1]!.emit('error', new Error('out of memory'));
+    await failingAgain;
+    expect(logged).toEqual([expect.stringContaining('out of memory')]);
   });
 
   it('stops at once a real worker thread stuck on a pattern that backtracks without end', async () => {

@@ -53,15 +53,21 @@ export async function findInFiles(place: Place, request: FindInFilesRequest, rea
 /**
  * Searches the search's versions batch after batch, once what they need is asked (`prepare`). A version that can't be
  * read (purged, gone, a failed download) or that isn't text (binary, past `MAX_TEXT_BYTES`) counts as unread and the
- * search goes on, but for one only reading tells (`textUnknown`), which is passed over. So do the versions of a file
- * whose matching took past its time (`MATCH_BUDGET_MS`).
+ * search goes on, but for one only reading tells (`textUnknown`), which is passed over. A file whose matching took
+ * past its time (`MATCH_BUDGET_MS`), or that the matcher failed on, ends the search, saying why (`endedBy`).
  */
 async function searchVersions<V extends SearchedVersion>(search: VersionsSearch<V>, request: FindInFilesRequest, run: FindInFilesRun): Promise<FindInFilesOutcome> {
   const plan = request.query === '' ? [] : search.plan;
   const progress: FindInFilesProgress = { total: plan.length, searched: 0, unread: 0, lines: 0 };
   const maxLines = run.maxLines ?? MAX_FOUND_LINES;
   let downloadedBytes = 0;
-  const ended = (stopped: boolean, capped = false): FindInFilesOutcome => ({ progress: { ...progress }, stopped, capped, fitsInDownloads: downloadedBytes <= run.maxKeptBytes });
+  const ended = (stopped: boolean, capped = false, endedBy?: FindInFilesOutcome['endedBy']): FindInFilesOutcome => ({
+    progress: { ...progress },
+    stopped,
+    capped,
+    fitsInDownloads: downloadedBytes <= run.maxKeptBytes,
+    ...(endedBy && { endedBy }),
+  });
   if (plan.length === 0) return ended(false);
 
   await search.prepare();
@@ -90,9 +96,12 @@ async function searchVersions<V extends SearchedVersion>(search: VersionsSearch<
       if (versions.length === 0) continue;
       const matched = await run.matcher.match({ versions, query: request.query, options: request.options, maxLines: maxLines - progress.lines }, run.signal);
       if (matched.kind === 'stopped') return ended(true);
+      // A file past its time ends the search: the pattern would take as long on every other. A matcher that failed
+      // is asked for nothing more.
       if (matched.kind !== 'matched') {
         progress.unread += versions.length;
-        continue;
+        run.onFound(found, { ...progress });
+        return ended(false, false, matched.kind === 'tooSlow' ? 'tooSlow' : 'matcherFailed');
       }
       if (matched.lines.length > 0) found.push({ path: file[0]!.path, lines: matched.lines, bothVersions: versions.length === 2 || file[0]!.bothSides === true });
       progress.lines += matched.lines.length;

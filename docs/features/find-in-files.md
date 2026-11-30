@@ -58,9 +58,12 @@ main process, every window's commands with it, with Stop unable to reach it. The
 and reads every byte, so every `cm` rule stays there; it sends the worker each file's texts as strings (bytes
 transferred cost about the same) and gets its `LineMatch`es back (`matchWorkerProtocol`). One worker is kept across
 searches, and ended only when the search whose file it's matching stops (Stop, a new search replacing it, the pane or
-the page closing) or the file takes past `MATCH_BUDGET_MS` (3 seconds; a few milliseconds is usual, about a second for
-the largest file read with a heavy pattern); the next file starts another. A file past its time counts as one that
-couldn't be searched. The worker is bundled on its own (electron-vite's `?modulePath`, `startMatchWorker`) and runs
+the page closing) or the file takes past `MATCH_BUDGET_MS` (3 seconds; most files take a few milliseconds); the next
+file starts another. A file past its time ends the search (`FindInFilesOutcome.endedBy`, "This regular expression
+takes too long to search": `TOO_SLOW`), as the pattern would take as long on every other file. A worker that fails
+(it can't start, it runs out of memory) fails the file it was matching and ends the search ("Couldn't search the
+files. Try again.": `MATCHER_FAILED`), so no other worker starts for that search; why it failed goes to the console
+and the log file once (`WorkerLineMatcher`'s `log`). The worker is bundled on its own (electron-vite's `?modulePath`, `startMatchWorker`) and runs
 from inside `app.asar`. Tests run the engine with `inProcessMatcher`, and the worker's lifetime with workers of their
 own (`patternWorker`): only the app's build makes the bundle.
 
@@ -149,8 +152,8 @@ and the results: opening it again shows them as they were. It searches the files
   it. Every revision read counts, one the workspace's disk held too: only reading it tells.
 - **The status**: what was found as it comes ("Searching… 32 lines in 3 files", a thin bar for how far it went, Stop),
   then the count, "Stopped · …" or "No lines match"; "Searching…" alone while the results are still the search's
-  before; and "Some files couldn't be searched" (unreadable, binary, too large, or past `MATCH_BUDGET_MS`:
-  `findInFilesStatus`).
+  before; "Some files couldn't be searched" (unreadable, binary or too large); or why it ended early (`TOO_SLOW`,
+  `MATCHER_FAILED`: `findInFilesStatus`).
 - **The results** (`findResultRows`): each file as the diff's list shows it (its icon, path and status, `ItemPathRow`)
   with how many of its lines matched, its lines under it, foldable (← → or a click). A line is drawn as the diff draws
   one (Pierre's gutter with `diffIndicators: 'bars'`): its numbers before and after when both versions were read

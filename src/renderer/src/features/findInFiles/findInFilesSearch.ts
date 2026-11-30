@@ -30,6 +30,8 @@ export type FindInFilesSearch =
        * when they don't, typing doesn't search (`asYouTypeStep`).
        */
       fitsInDownloads: boolean;
+      /** Why it ended early (`FindInFilesOutcome.endedBy`), what the status says. */
+      endedBy?: FindInFilesOutcome['endedBy'];
       /** Why it failed, for `failed`. */
       message?: string;
     };
@@ -83,7 +85,15 @@ export function nextFindInFilesSearch(search: FindInFilesSearch, action: FindInF
   const { outcome } = action;
   // Stopped before a line of its own (Stop, Esc, leaving the view), the results before it stay on screen.
   const previous = outcome.stopped && search.files.length === 0 ? search.previous : null;
-  return { ...search, kind: outcome.stopped ? 'stopped' : 'done', progress: outcome.progress, capped: outcome.capped, fitsInDownloads: outcome.fitsInDownloads, previous };
+  return {
+    ...search,
+    kind: outcome.stopped ? 'stopped' : 'done',
+    progress: outcome.progress,
+    capped: outcome.capped,
+    fitsInDownloads: outcome.fitsInDownloads,
+    previous,
+    ...(outcome.endedBy && { endedBy: outcome.endedBy }),
+  };
 }
 
 /**
@@ -128,6 +138,12 @@ export function typedQuery(query: string, options: FindOptions): TypedQuery {
 /** What the status line says of a regular expression typed halfway. */
 export const INVALID_PATTERN = 'Not a valid regular expression';
 
+/** What the status line says of a search ended at a file its pattern took too long on. */
+export const TOO_SLOW = 'This regular expression takes too long to search';
+
+/** What the status line says of a search the matcher failed in. */
+export const MATCHER_FAILED = "Couldn't search the files. Try again.";
+
 /** What the status line notes once a search read more than the downloads keep: typing no longer searches. */
 export const SEARCH_ON_ENTER = 'Too much to search as you type. Press Enter to search.';
 
@@ -145,6 +161,7 @@ export function findInFilesStatus(
 ): { text: string; note: string | null } | null {
   if (typed === 'invalid') return { text: INVALID_PATTERN, note: null };
   if (search.kind === 'idle' || search.kind === 'failed') return null;
+  if (search.kind === 'done' && search.endedBy) return { text: search.endedBy === 'tooSlow' ? TOO_SLOW : MATCHER_FAILED, note: null };
   const lines = shown.reduce((sum, file) => sum + file.lines.length, 0);
   const found = lines === 0 ? null : `${pluralizeAtLeast(lines, search.capped, 'line')} in ${pluralize(shown.length, 'file')}`;
   // What to do comes first; not while the search Enter started runs.
