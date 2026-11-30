@@ -121,11 +121,12 @@ export class RevisionDownloads {
    */
   async read(place: Place, file: RevisionFile, holder: DownloadHolder, mayDownload: () => boolean = () => true): Promise<Buffer> {
     const key = keyOf(file.revision);
+    const fresh = !this.claims.holds(holder, key);
     const claimed = this.claim(holder, key);
     const bytes = await this.whileChecking(async (doneChecking) => {
       // Only a workspace has a disk holding revisions.
       const onDisk = place.kind === 'workspace' ? await this.copies.read(place.workspacePath, file) : null;
-      if (onDisk) return onDisk;
+      if (onDisk) return this.unclaimServedByDisk(holder, key, fresh), onDisk;
       return this.readDownloaded(place, file, catRevisionOf(file), key, mayDownload, doneChecking);
     });
     await claimed;
@@ -192,9 +193,10 @@ export class RevisionDownloads {
   async fetch(place: Place, file: RevisionFile, holder: DownloadHolder): Promise<void> {
     const key = keyOf(file.revision);
     this.failedFetches.delete(key);
+    const fresh = !this.claims.holds(holder, key);
     const claimed = this.claim(holder, key);
     await this.whileChecking(async (doneChecking) => {
-      if (place.kind === 'workspace' && (await this.copies.has(place.workspacePath, file))) return;
+      if (place.kind === 'workspace' && (await this.copies.has(place.workspacePath, file))) return this.unclaimServedByDisk(holder, key, fresh);
       const kept = this.kept.get(key);
       if (kept) return this.touch(key, kept);
       if (file.size > MAX_MODEL_BYTES) return;
@@ -219,6 +221,14 @@ export class RevisionDownloads {
    */
   release(test: (holder: DownloadHolder) => boolean): Promise<void> {
     return this.deleteUnclaimed(this.claims.release(test));
+  }
+
+  /**
+   * A read claims its revision as it's asked, before the disk is checked, so a release that comes meanwhile finds the
+   * claim. One the disk served needs nothing kept: the claim it took goes (never one it held before).
+   */
+  private unclaimServedByDisk(holder: DownloadHolder, key: string, fresh: boolean): void {
+    if (fresh) void this.deleteUnclaimed(this.claims.unclaim(holder, key));
   }
 
   private claim(holder: DownloadHolder, key: string): Promise<void> {

@@ -54,6 +54,16 @@ export class DownloadClaims {
     return this.holdersOfKey.has(key);
   }
 
+  /** Whether `holder` holds `key` now. */
+  holds(holder: DownloadHolder, key: string): boolean {
+    return this.holders.get(holderId(holder))?.keys.has(key) === true;
+  }
+
+  /** `holder` no longer needs `key` (the disk had it after all). Returns the keys no one holds any more. */
+  unclaim(holder: DownloadHolder, key: string): string[] {
+    return this.holds(holder, key) ? this.letGo(holderId(holder), key) : [];
+  }
+
   private letGo(id: string, key: string): string[] {
     const held = this.holders.get(id)!;
     held.keys.delete(key);

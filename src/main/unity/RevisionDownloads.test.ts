@@ -296,6 +296,18 @@ describe('RevisionDownloads: kept while someone holds them', () => {
     expect(await downloaded(sessions)).toEqual([]);
   });
 
+  it('leaves no claim for a read the disk served: what another holder downloads goes as that one lets go', async () => {
+    const { workspace, sessions, downloads, text } = await setUp();
+    await mkdir(join(workspace, 'Art'));
+    await writeFile(join(workspace, 'Art', 'same.png'), 'bark v1');
+    await text(downloads.read(workspacePlace(workspace), file(1, 'Art/same.png', md5('bark v1'), 7), HOLDER));
+
+    await text(downloads.read(repositoryPlace('eco@local'), file(1), OTHER_PAGE));
+    await downloads.release(ofScope(1, 'other page'));
+
+    expect(await downloaded(sessions)).toEqual([]);
+  });
+
   it('still keeps at most its size, whoever holds the downloads', async () => {
     const { workspace, sessions, downloads, text } = await setUp('bark v1'.length + 'leaves v2'.length);
     for (const id of [1, 2, 3]) await text(downloads.read(workspacePlace(workspace), file(id), HOLDER));
