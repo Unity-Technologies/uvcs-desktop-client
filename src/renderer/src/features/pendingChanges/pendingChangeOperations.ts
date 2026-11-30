@@ -94,7 +94,7 @@ export async function deletePrivateFiles(workspacePath: string, changes: Pick<Pe
 export async function deleteAddedItems(workspacePath: string, changes: Pick<PendingChange, 'path'>[]): Promise<void> {
   const confirmed = await confirm({
     title: changes.length === 1 ? `Delete ${fileNameOf(changes[0]!.path)}?` : `Delete ${formatCount(changes.length)} items?`,
-    message: "They were never checked in, so they can't be restored.",
+    message: changes.length === 1 ? "It was never checked in, so it can't be restored." : "They were never checked in, so they can't be restored.",
     confirmLabel: 'Delete',
     danger: true,
   });
