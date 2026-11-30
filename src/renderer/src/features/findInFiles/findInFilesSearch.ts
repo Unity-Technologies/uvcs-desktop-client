@@ -28,13 +28,18 @@ const NO_PROGRESS: FindInFilesProgress = { total: 0, searched: 0, unread: 0, lin
 /**
  * The search after an action. A search started replaces the one before; what a search no longer shown sends (one
  * stopped, still sending its last batch) is dropped. A batch's files join those found; a path found again (two entries
- * of a diff sharing it) gains its lines.
+ * of a diff sharing it) gains its lines. A search done sent every batch before it answered, but its answer and its
+ * batches come by different ways (the call's reply, `filesFound` events), and a fast search's answer may come first:
+ * a batch after it is kept, its progress the answer's.
  */
 export function nextFindInFilesSearch(search: FindInFilesSearch, action: FindInFilesAction): FindInFilesSearch {
   if (action.kind === 'started') return { kind: 'searching', searchId: action.searchId, query: action.query, files: [], progress: NO_PROGRESS, capped: false };
   if (search.kind === 'idle' || search.searchId !== action.searchId) return search;
   if (action.kind === 'failed') return { ...search, kind: 'failed', message: action.message };
-  if (action.kind === 'found') return search.kind === 'searching' ? { ...search, files: withFound(search.files, action.found), progress: action.progress } : search;
+  if (action.kind === 'found') {
+    if (search.kind === 'searching') return { ...search, files: withFound(search.files, action.found), progress: action.progress };
+    return search.kind === 'done' ? { ...search, files: withFound(search.files, action.found) } : search;
+  }
   const { outcome } = action;
   return { ...search, kind: outcome.stopped ? 'stopped' : 'done', progress: outcome.progress, capped: outcome.capped };
 }
