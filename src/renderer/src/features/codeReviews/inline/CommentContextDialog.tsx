@@ -193,7 +193,7 @@ function ThreadDialog(props: ThreadDialogProps) {
             <AppliedChangesetFiles {...props} thread={thread} view={view} onCommentShown={setCommentShown} target={appliedTarget} entries={applied.data} />
           </div>
         </div>
-      ) : body === 'threadAlone' && state.kind === 'notInChangeset' ? (
+      ) : body === 'threadAlone' && (state.kind === 'notInChangeset' || state.kind === 'unchangedSince') ? (
         // No box of code to fill: the thread, and why there's no diff, in what they take.
         <div className={styles.thread}>
           <p className={styles.note}>{state.text}</p>

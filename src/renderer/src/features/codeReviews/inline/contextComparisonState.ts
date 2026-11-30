@@ -8,6 +8,11 @@ export type ContextComparisonState =
   | { kind: 'missing'; text: string }
   /** A change request marked applied in a changeset that didn't change its file: the thread shows, and this says why. */
   | { kind: 'notInChangeset'; changesetId: number; text: string }
+  /**
+   * "Since then" on a file the review hasn't changed since the comment (its newest version is the one commented on):
+   * the thread shows, and this says so. Compared with itself, the version read "No content changes", the thread nowhere.
+   */
+  | { kind: 'unchangedSince'; text: string }
   | { kind: 'comparison'; comparison: ContextComparison };
 
 /** The diff read for a view (`useDiffEntries`'s answer), when its entry isn't the one on screen. */
@@ -40,11 +45,14 @@ export function contextComparisonState({ thread, view, repository, onScreen, sou
   const history = replacedHistory.read.error ? null : replacedHistory;
   if (history?.source.kind === 'read' && !history.read.data) return { kind: 'reading' };
   const entry = entryOf(source, onScreen, read, thread);
+  if (view === 'since' && settlingChangeset(thread) === undefined && entry?.revisionId === thread.root.anchor.revisionId) return { kind: 'unchangedSince', text: UNCHANGED_SINCE };
   const comparison = comparisonOf(thread, view, repository, entry, history && entryOf(history.source, onScreen, history.read, thread));
   if (comparison) return { kind: 'comparison', comparison };
   const appliedIn = settlingChangeset(thread);
   return view === 'since' && appliedIn !== undefined ? { kind: 'notInChangeset', changesetId: appliedIn, text: contextMissingText(thread, view) } : { kind: 'missing', text: contextMissingText(thread, view) };
 }
+
+const UNCHANGED_SINCE = "This file hasn't changed since then";
 
 const NO_HISTORY = { source: { kind: 'none' }, read: {} } as const;
 
