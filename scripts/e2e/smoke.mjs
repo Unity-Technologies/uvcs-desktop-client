@@ -386,6 +386,14 @@ try {
     // A line only the edited side of the fixture's file has.
     await main.getByText('void Jump() { }').first().waitFor();
   });
+  await step('Find in files, as one types', async () => {
+    await main.getByRole('button', { name: 'Find in files' }).filter({ visible: true }).first().click();
+    const pane = main.getByRole('search', { name: 'Find in files' });
+    await pane.getByRole('textbox', { name: 'Text to find' }).fill('Jump');
+    // Searched once typing paused, every line matched in the worker thread the build bundles (`matchWorker`).
+    await pane.getByText('void Jump() { }').first().waitFor();
+    await pane.getByRole('button', { name: 'Close' }).click();
+  });
   await step('Model diff', async () => {
     await main.getByText('Assets/crate.obj', { exact: true }).first().click();
     // The 3D view, and what changed in it: the fixture renamed the crate's material slot.
