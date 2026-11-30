@@ -38,6 +38,12 @@ checked in, the most useful action alone, quiet. What each case shows and what i
   chevrons under its checkbox, their checkboxes under its icon. A flat list without groups stays flush. The summary's checkbox
   lines up with the top-level ones (`topLevelCheckboxInset`).
 
+A file checked out and left as it was keeps the C of every checkout and adds a small "No edits" tag (`showsNoEdits`,
+`NoEditsTag`): with many checkouts, hovering each C to read "Checked out" against "Checked out, Changed" doesn't scale.
+It stays ticked and in the Changed group, since checking it in releases it; "Undo unchanged checkouts" in the summary's
+menu releases them all. A checked-out folder never has the tag: its checkout comes with what changed under it. A
+separate badge for these files was dropped: two kinds of C read alike in a long list.
+
 A Unity asset and its `.meta` are one row (docs/architecture/lists.md "Lists of changed files", "A Unity asset with its `.meta`"): checking, undoing, adding, checking out, moving
 to a changelist and the filter rules take the meta along; "Open .meta" and "Open .meta diff" open the meta alone.
 
