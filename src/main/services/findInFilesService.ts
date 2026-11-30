@@ -30,6 +30,7 @@ export function createFindInFilesService({
         return await findInFiles(place, request, readers, {
           holder: windowDownloads.holderOf(scope),
           matcher: lineMatcher,
+          maxKeptBytes: revisionDownloads.maxKeptBytes,
           signal: stop.signal,
           onFound: (found, progress) => sendToCaller('filesFound', { searchId, found, progress }),
         });

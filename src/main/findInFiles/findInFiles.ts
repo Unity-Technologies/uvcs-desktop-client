@@ -36,6 +36,8 @@ export interface FindInFilesRun {
   holder: WindowHolder;
   /** Where each file is matched: a worker thread (`WorkerLineMatcher`), the process in tests. */
   matcher: LineMatcher;
+  /** The most bytes of downloads the session keeps (`RevisionDownloads.maxKeptBytes`): past it, `fitsInDownloads` is false. */
+  maxKeptBytes: number;
 }
 
 /**
@@ -58,7 +60,8 @@ async function searchVersions<V extends SearchedVersion>(search: VersionsSearch<
   const plan = request.query === '' ? [] : search.plan;
   const progress: FindInFilesProgress = { total: plan.length, searched: 0, unread: 0, lines: 0 };
   const maxLines = run.maxLines ?? MAX_FOUND_LINES;
-  const ended = (stopped: boolean, capped = false): FindInFilesOutcome => ({ progress: { ...progress }, stopped, capped });
+  let downloadedBytes = 0;
+  const ended = (stopped: boolean, capped = false): FindInFilesOutcome => ({ progress: { ...progress }, stopped, capped, fitsInDownloads: downloadedBytes <= run.maxKeptBytes });
   if (plan.length === 0) return ended(false);
 
   await search.prepare();
@@ -78,6 +81,7 @@ async function searchVersions<V extends SearchedVersion>(search: VersionsSearch<
         const bytes = await untilAborted(reads[asked++]!, run.signal);
         if (run.signal.aborted) return ended(true);
         progress.searched++;
+        if (Buffer.isBuffer(bytes) && search.isDownloaded(version)) downloadedBytes += bytes.length;
         const read = textOf(bytes ?? 'unreadable');
         if (read.kind === 'text') versions.push({ side: version.side, text: read.text, ...(version.onlyVersion && { onlyVersion: true as const }), ...(version.bothSides && { bothSides: true as const }) });
         else if (read.kind === 'unreadable' || !version.textUnknown) progress.unread++;

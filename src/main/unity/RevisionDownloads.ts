@@ -89,7 +89,8 @@ export class RevisionDownloads {
   private readonly copies: Pick<WorkspaceCopies, 'read' | 'has'>;
   private readonly sessionFolder: SessionFolder;
   private downloads = 0;
-  private readonly maxKeptBytes: number;
+  /** The most bytes of downloads kept (`MAX_KEPT_BYTES`, a few in a test). */
+  readonly maxKeptBytes: number;
   private readonly schedule: (run: () => void) => void;
   /** Who needs each download kept: one no one holds is deleted. */
   private readonly claims = new DownloadClaims();

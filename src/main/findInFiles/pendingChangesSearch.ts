@@ -63,6 +63,7 @@ export function pendingChangesSearch(
       [loaded, removed] = await Promise.all([readers.copies.loadedRevisions(workspacePath, treePaths), readers.removed.revisionsAt(workspacePath, removedPaths)]);
     },
     readBatch: (batch) => batch.map(readOne),
+    isDownloaded: ({ read }) => read.kind !== 'disk',
   };
 }
 

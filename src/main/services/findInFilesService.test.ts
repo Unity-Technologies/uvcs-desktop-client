@@ -46,7 +46,7 @@ const REQUEST: FindInFilesRequest = { query: 'speed', options: { matchCase: fals
  * A workspace holding Player.cs at its revision after (11) unchanged, and Enemy.cs at its revision before (20), edited
  * since: `cm ls` of the two files says so, as cm prints it.
  */
-async function setUp({ cat }: { cat?: CmAnswer } = {}) {
+async function setUp({ cat, maxKeptBytes }: { cat?: CmAnswer; maxKeptBytes?: number } = {}) {
   const workspace = await mkdtemp(join(tmpdir(), 'find-in-files-wk-'));
   await mkdir(join(workspace, 'Assets'));
   await writeFile(join(workspace, 'Assets', 'Player.cs'), SERVER[11]!);
@@ -58,7 +58,7 @@ async function setUp({ cat }: { cat?: CmAnswer } = {}) {
   const fake = fakeCmClient({ ls, cat: cat ?? fakeCat((spec) => SERVER[Number(/^revid:(\d+)@/.exec(spec)?.[1])]) });
   const copies = new WorkspaceCopies({ cm: fake.cm });
   const sessions = await mkdtemp(join(tmpdir(), 'find-in-files-session-'));
-  const downloads = new RevisionDownloads({ cm: fake.cm, copies, tempFolder: sessions, pid: 100, isRunning: () => false });
+  const downloads = new RevisionDownloads({ cm: fake.cm, copies, tempFolder: sessions, pid: 100, isRunning: () => false, ...(maxKeptBytes !== undefined && { maxKeptBytes }) });
   return { workspace, fake, sessions, ...serviceOver(fake.cm, copies, downloads) };
 }
 
@@ -107,7 +107,7 @@ describe('Find in files, against cm', () => {
       ['execute', 'cat'],
     ]);
     expect(catReadsOf(fake.commands[1]!.args).map(({ spec }) => spec).sort()).toEqual(['revid:10@game@local', 'revid:20@game@local', 'revid:21@game@local']);
-    expect(outcome).toEqual({ progress: { total: 4, searched: 4, unread: 0, lines: 4 }, stopped: false, capped: false });
+    expect(outcome).toEqual({ progress: { total: 4, searched: 4, unread: 0, lines: 4 }, stopped: false, capped: false, fitsInDownloads: true });
   });
 
   it('sends the window what it found, by its search', async () => {
@@ -150,6 +150,16 @@ describe('Find in files, against cm', () => {
     expect((await first).stopped).toBe(true);
     expect((await second).progress).toMatchObject({ searched: 4, unread: 0, lines: 4 });
     expect(catsOf(fake)).toHaveLength(1);
+  });
+
+  it('says when the revisions a search read are more than the downloads keep: searching again would download them again', async () => {
+    // Every revision a diff reads counts, the one the workspace holds unchanged too: only reading it tells which.
+    const downloadedBytes = [10, 11, 20, 21].reduce((bytes, id) => bytes + SERVER[id]!.length, 0);
+    const fits = await setUp({ maxKeptBytes: downloadedBytes });
+    const past = await setUp({ maxKeptBytes: downloadedBytes - 1 });
+
+    expect((await fits.service.find(workspacePlace(fits.workspace), REQUEST, 'search-1', 'diff')).fitsInDownloads).toBe(true);
+    expect((await past.service.find(workspacePlace(past.workspace), REQUEST, 'search-1', 'diff')).fitsInDownloads).toBe(false);
   });
 
   it('stops a search it is asked to stop, resolving with what it found', async () => {
@@ -271,7 +281,7 @@ describe('Find in files in Changes, against cm', () => {
     const catSpecs = fake.commands.filter(({ args }) => args[0] === 'cat').flatMap(({ args }) => catReadsOf(args).map(({ spec }) => spec));
     expect(catSpecs.sort()).toEqual(['revid:10@game@local', 'revid:30@game@local', 'revid:40@game@local', 'serverpath:/README.md#cs:2@game@local']);
     // Player and Boss in both versions, New and Same once, Old and README before alone.
-    expect(outcome).toEqual({ progress: { total: 8, searched: 8, unread: 0, lines: 8 }, stopped: false, capped: false });
+    expect(outcome).toEqual({ progress: { total: 8, searched: 8, unread: 0, lines: 8 }, stopped: false, capped: false, fitsInDownloads: true });
   });
 
   it('deletes the versions before of the changes a check-in took, keeping those still pending', async () => {

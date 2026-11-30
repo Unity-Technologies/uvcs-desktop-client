@@ -17,4 +17,6 @@ export interface VersionsSearch<V extends SearchedVersion> {
   prepare: () => Promise<void>;
   /** Reads a batch's versions, all asked at once, so what must be downloaded goes in one `cm cat`. */
   readBatch: (batch: readonly V[]) => Promise<VersionBytes>[];
+  /** Whether a version is read from the session's downloads (a revision), not from the workspace's disk as it is now. */
+  isDownloaded: (version: V) => boolean;
 }

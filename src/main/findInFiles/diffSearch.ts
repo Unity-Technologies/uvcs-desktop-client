@@ -24,6 +24,8 @@ export function diffSearch(place: Place, entries: readonly DiffEntry[], fileType
     prepare: async () => {
       if (place.kind === 'workspace') await copies.learnHeld(place.workspacePath, plan.map((read) => read.diskPath));
     },
+    // A revision the workspace holds unchanged is read from its disk, but which only reading tells: all count.
+    isDownloaded: () => true,
     readBatch: (batch) => batch.map((read) => downloads.read(place, { path: read.diskPath, revision: read.revision, hash: null, size: -1 }, holder).catch(() => 'unreadable' as const)),
   };
 }
