@@ -32,7 +32,7 @@ diff already told is asked again (`main/findInFiles`):
    at once, and its first matches show after the first batch, not at the end.
 
 A version that can't be read (purged, gone, a failed download), or that turns out binary or past `MAX_TEXT_BYTES`, is
-counted (`FindInFilesProgress.unread`, "Some files couldn't be read") and the search goes on.
+counted (`FindInFilesProgress.unread`, "Some files couldn't be searched") and the search goes on.
 
 ## Matching
 
@@ -50,10 +50,19 @@ and narrow later. The lines come in a unified diff's order (`diffOrder`): a remo
 both before it, ahead of the lines added there. A count, not a diff, so a line that moved reads as in both, which it
 is, and the main process needs no diff library. Each line is shown without its indentation, a long one cut to
 `MAX_EXCERPT` characters around its first match (`lineExcerpt`). A search keeps at most `MAX_FOUND_LINES` lines; past
-them it stops and says it shows the first ones. Matching runs in the main process, a file at a time between reads, which every
-other window's commands wait on: a few milliseconds a file for plain text, but a regular expression that backtracks
-badly on a big file holds the whole app until it ends, and Stop can't reach it. Moving the matching to a worker thread
-would keep the app responsive and let Stop end it; it isn't done yet.
+them it stops and says it shows the first ones.
+
+**Matching runs in a worker thread** (`WorkerLineMatcher`, `matchWorker`), a file at a time: JavaScript can't
+interrupt a regular expression, and one that backtracks without end (`(a+)+$` on a long run of `a`s) would hold the
+main process, every window's commands with it, with Stop unable to reach it. The main process still plans the search
+and reads every byte, so every `cm` rule stays there; it sends the worker each file's texts as strings (bytes
+transferred cost about the same) and gets its `LineMatch`es back (`matchWorkerProtocol`). One worker is kept across
+searches, and ended only when the search whose file it's matching stops (Stop, a new search replacing it, the pane or
+the page closing) or the file takes past `MATCH_BUDGET_MS` (3 seconds; a few milliseconds is usual, about a second for
+the largest file read with a heavy pattern); the next file starts another. A file past its time counts as one that
+couldn't be searched. The worker is bundled on its own (electron-vite's `?modulePath`, `startMatchWorker`) and runs
+from inside `app.asar`. Tests run the engine with `inProcessMatcher`, and the worker's lifetime with workers of their
+own (`patternWorker`): only the app's build makes the bundle.
 
 ## What's kept, and for how long
 
@@ -100,10 +109,12 @@ the app quit.
 ## Streaming and stopping
 
 `findInFiles.find` sends each batch's matches as a `filesFound` event, with how far it went, to the window that asked
-(`useFindInFiles`, `nextFindInFilesSearch`), and resolves with how it ended. Stopping (Stop, a new search, leaving the
-diff, the window closing) asks for no other batch and drops what the batch being read sends; the `cm cat` already
-running finishes into the session's downloads, kept for the page, where its next search finds it, so nothing
-downloaded is wasted.
+(`useFindInFiles`, `nextFindInFilesSearch`), and resolves with how it ended. Stopping (Stop, a new search, closing the
+pane, leaving the diff, the window closing) asks for no other batch and drops what the batch being read sends; the
+`cm cat` already running finishes into the session's downloads, kept for the page, and a search that replaced it
+joins that download (`RevisionDownloads`' `downloading`) rather than asking it again, so typing never downloads a
+file twice. Only Stop, closing the pane or closing the page stops asking for downloads; a new search asks for what it
+still needs.
 The search's answer (the call's reply) and its batches (`filesFound` events) reach the window by different ways, and a
 fast search's answer may come before its last batch: a batch after its search ended done is kept
 (`nextFindInFilesSearch`), as it was sent before the answer; one after Stop is dropped.
@@ -120,12 +131,19 @@ and the results: opening it again shows them as they were. It searches the files
 
 - **The form**: the text, with the diff's Find options in it (`FindOptionToggles`: match case, whole words, regular
   expression), the lines to show (Both · Before · After, a filter of what was found: Before, the lines in the version
-  before, removed or in both; After, those after, added or in both) and the file types. Enter searches, always; typing never
-  does. Searching as one types, tried, either downloads for half-typed words or works one way for the first search
-  and another after it, with nothing on screen saying which. Once a search ran, changing an option, a deliberate
-  click, runs it again.
+  before, removed or in both; After, those after, added or in both) and the file types. Typing in the text or the
+  file types searches once typing pauses (`SEARCH_PAUSE_MS`, 300 ms; `asYouTypeStep`); Enter and a changed option
+  search at once. An emptied text clears the results. A regular expression typed halfway searches nothing, and the
+  status says "Not a valid regular expression" (`typedQuery`, `INVALID_PATTERN`). The results on screen stay until
+  the next search finds its first line, or ends with none (`filesOnScreen`, `previous`): nothing blanks or flashes
+  between two searches. A diff whose revisions are more than the downloads keep (`FindInFilesOutcome.fitsInDownloads`,
+  past `MAX_KEPT_BYTES`) would download again on every pause what the cap let go: once a search says so, typing no
+  longer searches and the status says to press Enter (`SEARCH_ON_ENTER`), until a search that fits (fewer file
+  types) ends. Every revision read counts, one the workspace's disk held too: only reading it tells.
 - **The status**: what was found as it comes ("Searching… 32 lines in 3 files", a thin bar for how far it went, Stop),
-  then the count, "Stopped · …" or "No lines match"; and "Some files couldn't be read" (`findInFilesStatus`).
+  then the count, "Stopped · …" or "No lines match"; "Searching…" alone while the results are still the search's
+  before; and "Some files couldn't be searched" (unreadable, binary, too large, or past `MATCH_BUDGET_MS`:
+  `findInFilesStatus`).
 - **The results** (`findResultRows`): each file as the diff's list shows it (its icon, path and status, `ItemPathRow`)
   with how many of its lines matched, its lines under it, foldable (← → or a click). A line is drawn as the diff draws
   one (Pierre's gutter with `diffIndicators: 'bars'`): its numbers before and after when both versions were read
@@ -173,8 +191,7 @@ results are the diff's, and only what is read differs.
   hash and whether it's text, and for a checkout (listed as revision -1) the one it was checked out from
   (`parentrevid`). A binary or one too large is never downloaded. Each is then read as a diff's are: from this
   session's downloads, else downloaded with its batch in one `cm cat` (`RevisionDownloads`). A changed file's
-  revision is never on the disk, so the first search downloads them; the next reads them again with no download, and
-  asks only the `cm ls` again.
+  revision is never on the disk, so the first search downloads them; the next reads them again with no command.
 - **A file removed with `cm rm`** is no longer in the workspace's tree, which `cm ls` can't list: one `cm fileinfo` of
   every such file and its folder, each folder once (`removedItemsArgs`, `removedItemSpecs`, the rule of the diff's own
   read, `removedItemSpec`) names its loaded revision (`RemovedRevisions`). Only when the search holds one. What `cm
@@ -184,9 +201,11 @@ results are the diff's, and only what is read differs.
   any version before is (above, "What's kept, and for how long").
 
 So a first search sends one `cm ls`, one `cm fileinfo` if a removed file is searched, and `cm cat`s for the versions
-before; the next sends the `cm ls` alone, and the `cm fileinfo` again once the workspace changed. A search of files with no version before (added, private) or whose versions
-are one (below) sends none. The `cm ls` isn't kept between searches: a checkout or an edit changes what it tells, and
-its answer is one quick round trip.
+before; the next sends nothing until the workspace changes, when it sends the `cm ls` and the `cm fileinfo` again. A
+search of files with no version before (added, private) or whose versions are one (below) sends none. What the `cm ls`
+told is kept by `WorkspaceCopies.loadedRevisions` until the workspace changes (`generationOf`: a checkout, an edit,
+an operation), as typing runs one search per pause; only the paths it hasn't listed are asked, and a listing that
+failed is never kept.
 
 **Each kind of change:**
 
@@ -203,4 +222,4 @@ its answer is one quick round trip.
 
 **Files that change while it searches**: each file on the disk is read once, as its batch comes, and searched as it
 was then; nothing watches it. A file written after its batch shows its lines as they were, and the next search reads
-it again. A search is short, and searching again is one Enter.
+it again. A search is short, and the next pause or Enter searches again.
