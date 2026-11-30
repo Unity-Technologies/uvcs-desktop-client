@@ -15,9 +15,9 @@ vi.mock('../../ui/dialog/confirm', () => import('../../testing/fakeDialogs'));
 vi.mock('../../ui/dialog/prompt', () => import('../../testing/fakeDialogs'));
 
 import type { PendingChange } from '@shared/domain/pendingChanges';
-import { answerConfirms } from '../../testing/fakeDialogs';
+import { answerConfirms, askedDialogs } from '../../testing/fakeDialogs';
 import { pressToastAction, shownToasts, watchRefreshes, whereTheWindowIs } from '../../testing/operationOutcome';
-import { absolutePath, addToSourceControl, checkout, deletePrivateFiles, undoChanges, undoChangesLabel } from './pendingChangeOperations';
+import { absolutePath, addToSourceControl, checkout, deleteAddedItems, deletePrivateFiles, undoChanges, undoChangesLabel } from './pendingChangeOperations';
 import { BACKUP_SHELVE_COMMENT } from './undoPlan';
 
 const ws = '/ws';
@@ -118,6 +118,35 @@ describe('deletePrivateFiles', () => {
     answerConfirms(false);
 
     await deletePrivateFiles(ws, [{ path: 'tmp.txt' }]);
+
+    expect(fakeApi.methods()).toEqual([]);
+  });
+});
+
+describe('deleteAddedItems', () => {
+  it('removes the items from version control once confirmed, and refreshes the workspace', async () => {
+    fakeApi.answer('pendingChanges.remove', () => undefined);
+    const refreshed = watchRefreshes(ws);
+
+    await deleteAddedItems(ws, [{ path: 'src/new.ts' }, { path: 'assets' }]);
+
+    expect(fakeApi.argsOf('pendingChanges.remove')).toEqual([[ws, ['src/new.ts', 'assets']]]);
+    expect(refreshed()).toEqual(['explorer', 'info', 'locks', 'pendingChanges', 'review']);
+  });
+
+  it('names one item in its question, and counts several', async () => {
+    fakeApi.answer('pendingChanges.remove', () => undefined);
+
+    await deleteAddedItems(ws, [{ path: 'src/new.ts' }]);
+    await deleteAddedItems(ws, [{ path: 'a.ts' }, { path: 'b.ts' }]);
+
+    expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Delete new.ts?', 'Delete 2 items?']);
+  });
+
+  it('deletes nothing unless confirmed', async () => {
+    answerConfirms(false);
+
+    await deleteAddedItems(ws, [{ path: 'src/new.ts' }]);
 
     expect(fakeApi.methods()).toEqual([]);
   });

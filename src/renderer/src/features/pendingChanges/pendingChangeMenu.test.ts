@@ -14,6 +14,7 @@ vi.mock('./UndoChangesDialog', () => ({
     return null;
   },
 }));
+vi.mock('../../ui/dialog/confirm', () => import('../../testing/fakeDialogs'));
 
 describe('itemCopySubmenu', () => {
   // Right-clicking 50,000 selected changes joined every path twice, full and relative, before the menu showed. What
@@ -43,6 +44,32 @@ describe('Search matches', () => {
     expect(offers(pendingChangeMenu('/ws', listed, [], { listed }))).toBe(false);
     expect(offers(pendingChangeMenu('/ws', [change('src/Map.cs', ['changed'])], [], { listed }))).toBe(false);
     expect(offers(pendingChangeMenu('/ws', [deleted], []))).toBe(false);
+  });
+});
+
+describe('Delete', () => {
+  const change = (path: string, kinds: ChangeKind[]): PendingChange => ({ path, kinds, itemType: 'file', size: 0, lastModified: '' });
+  const added = change('src/New.cs', ['added']);
+  const otherAdded = change('src/Other.cs', ['added']);
+  const edited = change('src/Map.cs', ['checkedOut', 'changed']);
+  const deleteEntry = (menu: MenuEntry[]) =>
+    menu.find((entry): entry is Action => entry !== SEPARATOR && 'run' in entry && entry.id === 'delete');
+
+  it('is offered on added items, counting them when there are several', () => {
+    expect(deleteEntry(pendingChangeMenu('/ws', [added], []))?.label).toBe('Delete…');
+    expect(deleteEntry(pendingChangeMenu('/ws', [added, otherAdded, edited], []))?.label).toBe('Delete 2 items…');
+  });
+
+  it('is not offered on items that were checked in, or private ones', () => {
+    expect(deleteEntry(pendingChangeMenu('/ws', [edited], []))).toBeUndefined();
+    expect(deleteEntry(pendingChangeMenu('/ws', [change('src/Draft.cs', ['private'])], []))).toBeUndefined();
+  });
+
+  it("deletes only the added items selected, with an added asset's .meta", async () => {
+    const meta = change('src/New.cs.meta', ['added']);
+    const removed = new Promise<unknown[]>((resolve) => fakeApi.answer('pendingChanges.remove', (...args: unknown[]) => resolve(args)));
+    deleteEntry(pendingChangeMenu('/ws', [added, edited], [], { metaOf: (item) => (item === added ? meta : undefined) }))!.run();
+    expect(await removed).toEqual(['/ws', ['src/New.cs', 'src/New.cs.meta']]);
   });
 });
 
