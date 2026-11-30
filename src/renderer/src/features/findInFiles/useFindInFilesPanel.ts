@@ -19,8 +19,6 @@ interface FindInFilesPanelOptions<T> {
   setOpen: (open: boolean) => void;
   /** Shows a file's diff: at a line it found, its matches marked with the text searched (`found`), or the file alone. */
   show: (item: T, found: { match: LineMatch; text: FindText } | null) => void;
-  /** Who keeps what it downloads (`downloadsScopes`): Changes' own; else the page around. */
-  scope?: string;
 }
 
 /** What `FindInFilesPane` shows and does. */
@@ -69,15 +67,15 @@ const NO_FILES: FileMatches[] = [];
  * it matches runs it again, and which versions' lines show filters what it found; typing never searches (each search
  * may download what wasn't read yet).
  */
-export function useFindInFilesPanel<T>({ place, files: searched, open, setOpen, show, scope }: FindInFilesPanelOptions<T>): FindInFilesPanel {
+export function useFindInFilesPanel<T>({ place, files: searched, open, setOpen, show }: FindInFilesPanelOptions<T>): FindInFilesPanel {
   const [query, setQuery] = useState('');
   const [options, setOptionsState] = useState<FindOptions>(NO_OPTIONS);
   const [shown, setShown] = useState<ShownVersions>('both');
   const [fileTypes, setFileTypes] = useState('');
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [selection, setSelection] = useState<SelectionState>(EMPTY_SELECTION);
-  const pageScope = useDownloadsScope();
-  const finder = useFindInFiles(place, scope ?? pageScope);
+  // What it downloads is kept for the page around, or Changes (`DownloadsScopeContext`).
+  const finder = useFindInFiles(place, useDownloadsScope());
   // The text the results were found with: what the diff marks at a line found, whatever the field says since.
   const searchedText = useRef<FindText | null>(null);
 

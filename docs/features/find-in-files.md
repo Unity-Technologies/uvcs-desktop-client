@@ -62,19 +62,22 @@ claim on it (`DownloadHolder`, `DownloadClaims`); a file goes when its last clai
 Changes, sharing a revision never delete each other's file.
 
 - **A diff page** (a changeset's, a branch's, a shelve's, a range's, a code review's) holds what its searches downloaded
-  while it's open: shown, under another page, or kept under another view (`KeptViews`). Its scope is what it shows
-  (`pageDownloadsScope`), so a review keeps one as it moves between its tabs (`replacePage`). Closing it (Back, its view
+  while it's open: shown, under another page, or kept under another view (`KeptViews`). Its scope is its own, a
+  new one each time the page opens (`pageDownloadsScope`, by the page object), carried to the page that takes its
+  place as it moves within itself (a review's tabs: `replacePage`, `movesWithinTop`, `carryDownloadsScope`). Closing it (Back, its view
   going back to its list, another place opening) deletes them; opening it again downloads them again.
 - **Changes** holds, for each pending change, the revision its workspace loaded: the version before it searched
   (`pendingChangeHolder`, one revision per change). Every read of the pending changes (`pendingChanges.list`, which
   every refresh of Changes reads, whichever operation or watcher asked for it) lets go of the changes no longer pending
   (`goneFromPendingChanges`): a check-in, an undo, an update or a switch deletes the versions before of the changes it
   took, and only those. A change whose loaded revision changed while it stayed pending (a switch bringing it along)
-  holds the new one once the next search reads it, and lets go of the old one then. Leaving the workspace (another
-  place, the home screen) lets go of them all.
+  holds the new one once the next search reads it, and lets go of the old one then. Changes' scope is the place's,
+  a new one each time the window opens it (`changesDownloadsScope`, provided by `PendingChangesView`): leaving the
+  workspace (another place, the home screen) lets go of them all.
 - **A 3D model's diff** (docs/features/model-diff.md, "Materials") holds what it downloads (its textures, its
   materials, the `.meta` files a repository's tree read to find them) for the page that shows the model, as its
-  search's are; outside a page (a model in Changes, in a details panel), for the window.
+  search's are; in Changes, for Changes. In a view's details panel (Changesets, Branches…), for the window: a
+  scope per item shown would end on an effect's clean-up, which a kept view runs while its panel stays open.
 - **A window closing**, or loading its page again (Reload, a main frame's navigation to another document), lets go of
   everything its pages and views held (`WindowDownloads`, on its web contents' `destroyed` and
   `did-start-navigation`).
