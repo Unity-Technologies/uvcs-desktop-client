@@ -29,6 +29,7 @@ import {
   absolutePath,
   askAndAddFilterRules,
   addToSourceControl,
+  addedToDelete,
   checkout,
   deleteAddedItems,
   deletePrivateFiles,
@@ -80,8 +81,7 @@ export function pendingChangeMenu(
   const lock = single ? locks?.get(single.path) : undefined;
   const privateChanges = acted.filter((change) => categoryOf(change) === 'private');
   const controlledChanges = acted.filter(isControlled);
-  const addedChanges = acted.filter((change) => change.kinds.includes('added'));
-  const addedRows = addedChanges.filter((change) => !joinedMetas.has(change));
+  const added = addedToDelete(changes, metaOf);
   const checkoutCandidates = controlledChanges.filter((change) => !change.kinds.includes('checkedOut') && !change.kinds.includes('added'));
   const onDisk = single && existsOnDisk(single);
   const matchSide = single && listed ? matchSideOf(single, listed) : null;
@@ -112,9 +112,10 @@ export function pendingChangeMenu(
     controlledChanges.length > 0 &&
       menuAction('undo', () => void undoChanges(workspacePath, controlledChanges), { label: undoChangesLabel(rowCount(controlledChanges)) }),
     privateChanges.length > 0 && menuAction('trash', () => void deletePrivateFiles(workspacePath, privateChanges), { label: `Move to ${TRASH_NAME}…` }),
-    addedChanges.length > 0 &&
-      menuAction('delete', () => void deleteAddedItems(workspacePath, addedChanges, addedRows), {
-        label: addedRows.length === 1 ? 'Delete…' : `Delete ${formatCount(addedRows.length)} items…`,
+    added.rows.length > 0 &&
+      menuAction('delete', () => void deleteAddedItems(workspacePath, added.changes, added.rows), {
+        label: added.rows.length === 1 ? 'Delete…' : `Delete ${formatCount(added.rows.length)} items…`,
+        shortcut: hotkey('deleteFile'),
       }),
   ]);
 }

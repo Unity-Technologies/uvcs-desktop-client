@@ -75,6 +75,10 @@ A private file's menu offers "Move to Trash…" (the OS's name for it: `TRASH_NA
 item off the disk and out of the changes for good: it was never checked in, so no undo brings it back, and the
 question says so. A file already checked in offers neither: "Undo changes…" is how it goes back.
 
+Delete takes the key Files deletes with (`deleteFile`, one key for both views, under "Lists" in Settings ▸
+Keyboard): `deleteAddedCommand` runs it on the added files selected, and nothing else (`addedToDelete`, which the
+menu shares). With no added file selected the key does nothing.
+
 ## Ignore, cloak or hide
 
 "Ignore, cloak or hide ▸" (`filterRulesSubmenu`, in Changes and Files) adds rules to the workspace's `ignore.conf`,

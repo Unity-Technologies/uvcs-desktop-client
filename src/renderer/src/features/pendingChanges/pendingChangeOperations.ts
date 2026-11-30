@@ -6,6 +6,7 @@ import { navigation } from '../../app/navigation/navigationStore';
 import { runAction, runOperation, runVoidAction } from '../../app/operations/runOperation';
 import { isAffectedByPendingChangeEdit, isAffectedByRecordedMove, isAffectedByShelving } from '../../app/refresh/refreshScopes';
 import { TRASH_NAME } from '../../lib/platform';
+import { withMetas } from '../../lib/unityMetaPairs';
 import { fileNameOf, formatCount, pluralize } from '../../lib/text';
 import { confirm } from '../../ui/dialog/confirm';
 import { toast } from '../../ui/toast/toastStore';
@@ -88,6 +89,16 @@ export async function deletePrivateFiles(workspacePath: string, changes: Pick<Pe
   await runAction(workspacePlace(workspacePath), "Couldn't delete the files", () =>
     api.system.moveToTrash(changes.map((change) => absolutePath(workspacePath, change.path))),
   );
+}
+
+/**
+ * What deleting the selected changes acts on: the added ones with their Unity `.meta` (`changes`), and the rows the
+ * user selected among them (`rows`), which a joined `.meta` isn't.
+ */
+export function addedToDelete(selected: PendingChange[], metaOf: (change: PendingChange) => PendingChange | undefined = () => undefined) {
+  const joinedMetas = new Set(selected.map(metaOf));
+  const changes = withMetas(selected, metaOf).filter((change) => change.kinds.includes('added'));
+  return { changes, rows: changes.filter((change) => !joinedMetas.has(change)) };
 }
 
 /** The question before deleting added items, about the rows selected: a Unity `.meta` deleted along isn't one. */

@@ -7,6 +7,7 @@ import { useNavigation } from '../../app/navigation/navigationStore';
 import { itemCopySubmenu, pendingChangeMenu } from './pendingChangeMenu';
 import { useMetaDiffRequests } from './changesMetaDiff';
 import { askedDialogs } from '../../testing/fakeDialogs';
+import { hotkey } from '../../lib/shortcutRegistry';
 
 const dialogs = vi.hoisted(() => ({ askedToUndo: [] as unknown[] }));
 vi.mock('./UndoChangesDialog', () => ({
@@ -59,6 +60,7 @@ describe('Delete', () => {
 
   it('is offered on added items, counting them when there are several', () => {
     expect(deleteEntry(pendingChangeMenu('/ws', [added], []))?.label).toBe('Delete…');
+    expect(deleteEntry(pendingChangeMenu('/ws', [added], []))?.shortcut).toBe(hotkey('deleteFile'));
     expect(deleteEntry(pendingChangeMenu('/ws', [added, otherAdded, edited], []))?.label).toBe('Delete 2 items…');
   });
 

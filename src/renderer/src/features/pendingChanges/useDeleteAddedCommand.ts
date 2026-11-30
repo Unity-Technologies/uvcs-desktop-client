@@ -1,0 +1,27 @@
+import { Trash2 } from 'lucide-react';
+import { useMemo } from 'react';
+import type { PendingChange } from '@shared/domain/pendingChanges';
+import { useCommands, type Command } from '../../app/commands/commandStore';
+import { useKeymap } from '../../lib/keymapStore';
+import { hotkey } from '../../lib/shortcutRegistry';
+import { addedToDelete, deleteAddedItems } from './pendingChangeOperations';
+
+/** The command that deletes the added files selected in Changes, on the key Files deletes with. */
+export function deleteAddedCommand(workspacePath: string, selected: PendingChange[], metaOf?: (change: PendingChange) => PendingChange | undefined): Command {
+  const added = addedToDelete(selected, metaOf);
+  return {
+    id: 'changes.deleteAdded',
+    group: 'Changes',
+    label: 'Delete selected added files…',
+    icon: Trash2,
+    shortcut: hotkey('deleteFile'),
+    disabled: added.rows.length === 0,
+    run: () => added.rows.length > 0 && void deleteAddedItems(workspacePath, added.changes, added.rows),
+  };
+}
+
+export function useDeleteAddedCommand(workspacePath: string, selected: PendingChange[], metaOf: (change: PendingChange) => PendingChange | undefined): void {
+  const keymap = useKeymap();
+  const commands = useMemo(() => [deleteAddedCommand(workspacePath, selected, metaOf)], [keymap, workspacePath, selected, metaOf]);
+  useCommands(commands);
+}
