@@ -10,6 +10,11 @@ describe('changeStatus', () => {
     expect(changeStatus(change('moved'))).toEqual({ tone: 'moved', label: 'Moved' });
   });
 
+  it('says a file checked out and left as it was has no edits, as the row tags it; a folder only that it is checked out', () => {
+    expect(changeStatus(change('checkedOut'))).toEqual({ tone: 'changed', label: 'Checked out, No edits' });
+    expect(changeStatus({ ...change('checkedOut'), itemType: 'directory' })).toEqual({ tone: 'changed', label: 'Checked out' });
+  });
+
   it('gives a moved file that changed a C before its M, each naming its own kinds', () => {
     expect(changeStatus(change('moved', 'changed'))).toEqual({ tone: 'moved', label: 'Moved', changedLabel: 'Changed' });
     expect(changeStatus(change('checkedOut', 'locallyMoved', 'replaced'))).toEqual({ tone: 'moved', label: 'Checked out, Moved locally', changedLabel: 'Replaced' });

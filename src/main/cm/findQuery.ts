@@ -91,9 +91,17 @@ export function caseTolerantPattern(text: string): string {
 export function whereClause(filter: QueryFilter, extraConditions: string[] = []): string {
   const conditions = [...extraConditions];
   if (filter.sinceDate) conditions.push(`date >= '${roundTripDate(filter.sinceDate)}'`);
+  if (filter.untilDate) conditions.push(`date < '${roundTripDate(dayAfter(filter.untilDate))}'`);
   if (filter.owners?.length) conditions.push(ownersCondition(filter.owners));
   if (filter.branch) conditions.push(equalsCondition('branch', filter.branch));
   return conditions.length > 0 ? `where ${conditions.join(' and ')}` : '';
+}
+
+/** The `YYYY-MM-DD` day after `day`: an until date's bound, so its whole day is in. */
+export function dayAfter(day: string): string {
+  const next = new Date(`${day}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
 }
 
 /**

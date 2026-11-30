@@ -13,10 +13,12 @@ import { Checkbox, type CheckState } from '../../ui/Checkbox';
 import { ActionDropdownMenu } from '../../ui/menu/ActionDropdownMenu';
 import type { ReviewStatus } from '../review/reviewStatus';
 import { ReviewToggle } from '../review/ReviewToggle';
+import { showsNoEdits } from './changeCategories';
 import { changePresence, changeStatus, changeTone } from './changeTone';
 import type { ChangeRow } from './changeRows';
 import { LockMark } from './locks/LockMark';
 import type { PendingLock } from './locks/pendingLocks';
+import { NoEditsTag } from './NoEditsTag';
 import styles from './ChangesList.module.css';
 
 /** Checks or unchecks what the rows stand for, all at once. */
@@ -128,6 +130,7 @@ export const ItemRowContent = memo(function ItemRowContent({ row, checkState, re
           <>
             {hasMeta && <MetaTag takenAlong />}
             {change.mergeInfo && <ItemTag>{change.mergeInfo}</ItemTag>}
+            {showsNoEdits(change) && <NoEditsTag />}
             {reviewStatus && <ReviewToggle status={reviewStatus} onToggle={() => actions.toggleReviewed([change])} />}
             {lock && <LockMark lock={lock} />}
           </>

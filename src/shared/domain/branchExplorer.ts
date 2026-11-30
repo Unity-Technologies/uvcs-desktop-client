@@ -56,6 +56,8 @@ export interface BranchExplorerData {
 export interface BranchExplorerQuery {
   /** ISO date (`YYYY-MM-DD`); only history from that day on is loaded. Empty loads everything. */
   sinceDate?: string;
+  /** ISO date (`YYYY-MM-DD`); only history up to the end of that day is loaded. Empty loads up to now. */
+  untilDate?: string;
   includeHidden: boolean;
 }
 

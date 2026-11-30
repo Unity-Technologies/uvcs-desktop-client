@@ -38,6 +38,14 @@ checked in, the most useful action alone, quiet. What each case shows and what i
   chevrons under its checkbox, their checkboxes under its icon. A flat list without groups stays flush. The summary's checkbox
   lines up with the top-level ones (`topLevelCheckboxInset`).
 
+A file checked out and left as it was keeps the C of every checkout and adds a small "No edits" tag (`showsNoEdits`,
+`NoEditsTag`), and its C's tooltip, wherever the C shows, reads "Checked out, No edits" beside an edited file's
+"Checked out, Changed" (`changeStatus`): with many checkouts, hovering each C to tell them apart doesn't scale.
+It stays ticked and in the Changed group, since checking it in releases it; "Undo unchanged checkouts" in the summary's
+menu releases them all. A checked-out folder never has the tag: its checkout comes with what changed under it; nor
+does a file a merge checked out, since checking it in records the merge. A
+separate badge for these files was dropped: two kinds of C read alike in a long list.
+
 A Unity asset and its `.meta` are one row (docs/architecture/lists.md "Lists of changed files", "A Unity asset with its `.meta`"): checking, undoing, adding, checking out, moving
 to a changelist and the filter rules take the meta along; "Open .meta" and "Open .meta diff" open the meta alone.
 
@@ -67,6 +75,31 @@ What acts on some of a changelist's files (Include or Exclude, Add to version co
 rules) isn't in it: the header's checkbox includes or excludes them all, and the rest is the files' own menu, on the
 files selected or a folder right-clicked. Opening the files' menu on the default changelist's header was dropped: the
 same kind of row offered two different menus.
+
+## Deleting a file
+
+"Delete…" is one entry for every change it can delete, as in Files, asked about once (`deleteChanges`). A private item
+goes to the OS's trash (`TRASH_NAME`), where it can be restored. Every other change a checkin can delete
+(`canBeDeleted`) goes through one `cm remove` of every path: an added, edited, checked-out or moved file goes off the
+disk and becomes a delete, and one deleted outside the app has its delete recorded. A folder goes with everything in
+it, edits included. The `cm remove` runs first and the trash last, so a failed `cm remove` leaves every file where
+it was. The question says what can't come back (`deleteQuestion`): a private item is in the trash, an added one was
+never checked in, so it's gone for good, and undoing the delete of an edited one brings back the checked-in
+version, without the edits.
+
+An asset's `.meta` goes with it only when it's listed joined to the asset (`withMetas`): an edited texture whose
+`.meta` didn't change leaves its `.meta`, as Files' Delete does.
+
+A locally moved item, a move only the disk knows (a file renamed outside the app), is deleted in two steps
+(`changesToDelete`): `cm remove` refuses its new path, so it runs on the old path, which records the delete and
+leaves the file at the new path as private; that file then goes to the trash, edits and all.
+
+An item already deleted has nothing to delete. What a pending merge brought (a replaced item, or any change with
+`mergeInfo`) gets no Delete: deleting it was never tried.
+
+Delete takes the key Files deletes with (`deleteFile`, one key for both views, under "Lists" in Settings ▸
+Keyboard): `deleteChangesCommand` runs it on the selected changes that can be deleted (`changesToDelete`, which the
+menu shares). With none selected the key does nothing.
 
 ## Ignore, cloak or hide
 

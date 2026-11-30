@@ -38,6 +38,7 @@ import { BulkPrivateNotice } from './BulkPrivateNotice';
 import { ChangeSelectionPane } from './ChangeSelectionPane';
 import { ChangesList } from './ChangesList';
 import { ChangesSummaryBar } from './ChangesSummaryBar';
+import { useDeleteChangesCommand } from './useDeleteChangesCommand';
 import { CheckinAfterUpdateNotice } from './CheckinAfterUpdateNotice';
 import { CheckinPanel } from './CheckinPanel';
 import { LockedByOthersNotice } from './locks/LockedByOthersNotice';
@@ -173,6 +174,11 @@ export function PendingChangesPanes({ workspacePath, workspace, snapshot, nothin
   const preparedNote = useMemo(() => preparedChangelistNote(currentChoice(checkinChoice, allChanges).prepared), [checkinChoice, allChanges]);
 
   const focused = selection.anchor === null ? undefined : changesByKey.get(selection.anchor);
+  const selectedChanges = useMemo(
+    () => [...selection.selected].flatMap((key) => changesByKey.get(key) ?? []),
+    [selection.selected, changesByKey],
+  );
+  useDeleteChangesCommand(workspacePath, selectedChanges, pairs.metaOf);
   // Holding ↓ moves through the list at once; the diff (a read and an editor to lay out) follows where it stops.
   const diffChange = useSettledValue(focused, selection.anchor ?? '') ?? focused;
   // A folder or changelist the keyboard (or a click) is on.

@@ -37,6 +37,19 @@ describe('nextRelaxation', () => {
     expect(nextRelaxation(open, '2026-09-20', now)).toEqual({ kind: 'widenDates', dateRange: 'last3Months' });
   });
 
+  it('stretches picked days to reach the target, before or after them', () => {
+    const picked = { ...open, dateRange: { from: '2026-08-01', to: '2026-08-31' } };
+    expect(nextRelaxation(picked, '2026-07-10', now)).toEqual({ kind: 'widenDates', dateRange: { from: '2026-07-10', to: '2026-08-31' } });
+    expect(nextRelaxation(picked, '2026-09-20T10:00:00Z', now)).toEqual({ kind: 'widenDates', dateRange: { from: '2026-08-01', to: '2026-09-20' } });
+    expect(nextRelaxation({ ...open, dateRange: { from: '2026-08-01' } }, '2026-07-10', now)).toEqual({ kind: 'widenDates', dateRange: { from: '2026-07-10' } });
+  });
+
+  it('loads all history when the picked days hold the target already, or its date is unknown', () => {
+    expect(nextRelaxation({ ...open, dateRange: { from: '2026-08-01' } }, '2026-09-20', now)).toEqual({ kind: 'widenDates', dateRange: 'anyTime' });
+    expect(nextRelaxation({ ...open, dateRange: { from: '2026-08-01', to: '2026-08-31' } }, '2026-08-15', now)).toEqual({ kind: 'widenDates', dateRange: 'anyTime' });
+    expect(nextRelaxation({ ...open, dateRange: { from: '2026-08-01' } }, undefined, now)).toEqual({ kind: 'widenDates', dateRange: 'anyTime' });
+  });
+
   it('loads all history when the date is unknown', () => {
     expect(nextRelaxation(open, undefined, now)).toEqual({ kind: 'widenDates', dateRange: 'anyTime' });
   });

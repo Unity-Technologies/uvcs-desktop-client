@@ -1,4 +1,4 @@
-import type { ChangeKind, PendingChange } from '@shared/domain/pendingChanges';
+import { isUnchangedCheckout, type ChangeKind, type PendingChange } from '@shared/domain/pendingChanges';
 
 export type ChangeCategory = 'changed' | 'added' | 'deleted' | 'moved' | 'private' | 'ignored' | 'cloaked' | 'hidden';
 
@@ -40,6 +40,15 @@ export function isMovedAndChanged(change: PendingChange): boolean {
   return categoryOf(change) === 'moved' && hasContentChanges(change);
 }
 
+/**
+ * Whether the row says "No edits": a file checked out and left as it was, which otherwise shares its C with edited
+ * files. Not a folder: its checkout comes with what was added, moved or deleted under it. Nor a file a merge checked
+ * out: checking it in records the merge.
+ */
+export function showsNoEdits(change: PendingChange): boolean {
+  return isUnchangedCheckout(change) && change.itemType !== 'directory' && !change.mergeInfo;
+}
+
 /** Whether the item is in the workspace on disk, so it can be opened or revealed. */
 export function existsOnDisk(change: PendingChange): boolean {
   return !change.kinds.includes('deleted') && !change.kinds.includes('locallyDeleted');
@@ -66,6 +75,22 @@ export function isShelvable(change: PendingChange): boolean {
 /** Whether the item has revisions to show (history, annotations): added and copied items get their first at checkin. */
 export function hasRevisions(change: PendingChange): boolean {
   return isControlled(change) && categoryOf(change) !== 'added';
+}
+
+const DELETABLE_CATEGORIES: ChangeCategory[] = ['added', 'changed', 'moved', 'deleted'];
+
+/** Kinds whose delete can't be checked in: one already deleted, and a merge's replaced item, whose delete was never tried. */
+const UNDELETABLE_KINDS: ChangeKind[] = ['deleted', 'replaced'];
+
+/**
+ * Whether deleting the item (`cm remove`) leaves a delete to check in: an added, edited, moved (in the app or on disk)
+ * or locally deleted item. A move made on disk is deleted at its old path, so it needs one. Not a change a pending
+ * merge brought, whose delete was never tried.
+ */
+export function canBeDeleted(change: PendingChange): boolean {
+  if (change.mergeInfo !== undefined || change.kinds.some((kind) => UNDELETABLE_KINDS.includes(kind))) return false;
+  if (change.kinds.includes('locallyMoved') && change.oldPath === undefined) return false;
+  return DELETABLE_CATEGORIES.includes(categoryOf(change));
 }
 
 /** Changes that are checked in by default. Ignored, cloaked and hidden files are only shown for reference. */

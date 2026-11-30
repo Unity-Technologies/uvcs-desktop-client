@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChangeKind, PendingChange } from '@shared/domain/pendingChanges';
-import { categoryOf, hasRevisions, isShelvable, matchesBranch } from './changeCategories';
+import { canBeDeleted, categoryOf, hasRevisions, isShelvable, matchesBranch, showsNoEdits } from './changeCategories';
 
 const change = (...kinds: ChangeKind[]): PendingChange => ({ path: 'a.txt', kinds, itemType: 'file', size: 1, lastModified: '' });
 
@@ -28,6 +28,29 @@ describe('matchesBranch', () => {
   });
 });
 
+describe('showsNoEdits', () => {
+  it('marks a file checked out and left as it was', () => {
+    expect(showsNoEdits(change('checkedOut'))).toBe(true);
+    expect(showsNoEdits({ ...change('checkedOut'), itemType: 'binaryFile' })).toBe(true);
+  });
+
+  it('leaves out a checkout that changed, moved or is being added', () => {
+    expect(showsNoEdits(change('checkedOut', 'changed'))).toBe(false);
+    expect(showsNoEdits(change('checkedOut', 'moved'))).toBe(false);
+    expect(showsNoEdits(change('checkedOut', 'copied'))).toBe(false);
+    expect(showsNoEdits(change('changed'))).toBe(false);
+    expect(showsNoEdits(change())).toBe(false);
+  });
+
+  it('leaves out a checkout a merge brought: checking it in records the merge', () => {
+    expect(showsNoEdits({ ...change('checkedOut'), mergeInfo: 'Merge from 2' })).toBe(false);
+  });
+
+  it('leaves out a checked-out folder: what changed under it is its edit', () => {
+    expect(showsNoEdits({ ...change('checkedOut'), path: 'Assets', itemType: 'directory' })).toBe(false);
+  });
+});
+
 describe('isShelvable', () => {
   it('takes what is under version control, links aside: cm would shelve the files they point to', () => {
     expect(isShelvable(change('checkedOut', 'changed'))).toBe(true);
@@ -48,5 +71,31 @@ describe('hasRevisions', () => {
     expect(hasRevisions(change('added'))).toBe(false);
     expect(hasRevisions(change('copied'))).toBe(false);
     expect(hasRevisions(change('private'))).toBe(false);
+  });
+});
+
+describe('canBeDeleted', () => {
+  it('holds for items whose delete a checkin can take: added, edited, deleted from disk, moved', () => {
+    const deletable: ChangeKind[][] = [
+      ['added'], ['copied'], ['checkedOut'], ['checkedOut', 'changed'], ['changed'], ['hiddenChanged', 'changed'], ['locallyDeleted'], ['moved'], ['moved', 'changed'],
+    ];
+    for (const kinds of deletable) expect(canBeDeleted(change(...kinds)), kinds.join()).toBe(true);
+    expect(canBeDeleted({ ...change('moved'), itemType: 'directory' })).toBe(true);
+  });
+
+  it('holds for a move made on disk, deleted at its old path', () => {
+    expect(canBeDeleted({ ...change('locallyMoved'), oldPath: 'b.txt' })).toBe(true);
+    expect(canBeDeleted({ ...change('locallyMoved', 'changed'), oldPath: 'b.txt' })).toBe(true);
+    expect(canBeDeleted(change('locallyMoved'))).toBe(false);
+  });
+
+  it('fails for items already deleted or not under version control', () => {
+    const kept: ChangeKind[][] = [['deleted'], ['moved', 'deleted'], ['private'], ['ignored'], ['cloaked'], ['hiddenChanged']];
+    for (const kinds of kept) expect(canBeDeleted(change(...kinds)), kinds.join()).toBe(false);
+  });
+
+  it('fails for what a pending merge brought, whose delete was never tried', () => {
+    expect(canBeDeleted(change('replaced'))).toBe(false);
+    expect(canBeDeleted({ ...change('changed'), mergeInfo: 'Merge from 2' })).toBe(false);
   });
 });

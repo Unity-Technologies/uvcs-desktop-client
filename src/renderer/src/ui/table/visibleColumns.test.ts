@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { Column } from './column';
+import type { HeaderlessColumn } from './column';
 import { visibleColumns } from './visibleColumns';
 
-const column = (id: string, hideBelow?: number): Column<unknown> => ({ id, header: id, hideBelow, render: () => null });
+const column = (id: string, hideBelow?: number): HeaderlessColumn<unknown> => ({ id, header: id, hideBelow, render: () => null });
 
 describe('visibleColumns', () => {
   const columns = [column('name'), column('modified', 420), column('owner', 600)];
@@ -15,5 +15,9 @@ describe('visibleColumns', () => {
 
   it('shows every column until the table is measured', () => {
     expect(visibleColumns(columns, Infinity)).toHaveLength(3);
+  });
+
+  it('keeps a column that filters, however narrow the table', () => {
+    expect(visibleColumns(columns, 419, { owner: ['ana'] }).map((shown) => shown.id)).toEqual(['name', 'owner']);
   });
 });

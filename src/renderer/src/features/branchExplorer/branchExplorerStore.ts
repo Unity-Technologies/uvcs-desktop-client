@@ -9,7 +9,7 @@ import { saveSettings, useSettings } from '../../app/settings/useSettings';
 import { BRANCH_EXPLORER_KEPT_KEY } from '../../app/settings/windowKeptSettings';
 import { useDetailsPaneStore } from '../../components/detailsPaneStore';
 import { EVERYONE, rememberedPick, type PeoplePick } from '../../lib/peopleFilter';
-import type { SincePreset } from '../../lib/sincePresets';
+import type { DateRange } from '../../lib/dateRange';
 import { DEFAULT_GRAPH_VIEW_OPTIONS, graphViewOptionsOf, type GraphViewOptions } from './canvas/graphViewOptions';
 import { hiddenAfterMigration, migrateBranchExplorerPreferences, rememberedPreferences } from './branchExplorerMigration';
 import type { BranchChoice } from './model/branchChoice';
@@ -21,7 +21,7 @@ export const BRANCH_EXPLORER_DETAILS_KEY = 'branchExplorer';
 
 /** The display options (`GraphViewOptions`) are remembered with the filters; a new one shows until turned off. */
 export interface BranchExplorerPreferences extends GraphViewOptions {
-  dateRange: SincePreset;
+  dateRange: DateRange;
   hideMergedBranches: boolean;
   showHiddenBranches: boolean;
   /** Show only the branches related to the workspace branch. */
