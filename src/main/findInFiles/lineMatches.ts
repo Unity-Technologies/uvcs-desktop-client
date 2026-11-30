@@ -20,49 +20,89 @@ export interface ReadVersion {
 }
 
 /**
- * The lines of a file's versions where `query` matched, each once with every match in it marked, those of the version
- * before first, each version's in line order. Matched as the diff's own Find matches (`findInText`), on the lines
- * Pierre shows (LF, CRLF or a lone CR break them), so the line and characters a row names are where the diff marks them.
- * With both versions, a line whose text is in both (`linesInBoth`) is told once, as the version after's; the others are
- * `only` in theirs. At most `limit` matches are read.
+ * The lines of a file's versions where `query` matched, each once with every match in it marked. Matched as the
+ * diff's own Find matches (`findInText`), on the lines Pierre shows (LF, CRLF or a lone CR break them), so the line and
+ * characters a row names are where the diff marks them. With both versions, a line whose text is in both
+ * (`pairedLines`) is told once, as the version after's with its number before, and the others are `only` in theirs,
+ * in the order a unified diff shows them (`diffOrder`). At most `limit` matches are read.
  */
 export function lineMatches(versions: readonly ReadVersion[], query: string, options: FindOptions, limit = MAX_MATCHES): { lines: LineMatch[]; capped: boolean } {
   const lines = versions.map(({ text }) => text.split(/\r\n|\n|\r/));
-  const inBoth = versions.length === 2 ? linesInBoth(lines[0]!, lines[1]!) : null;
-  const found: LineMatch[] = [];
+  const pairs = versions.length === 2 ? pairedLines(lines[0]!, lines[1]!) : null;
+  const found: { match: LineMatch; order: number[] }[] = [];
   let capped = false;
   for (const [i, { side, text }] of versions.entries()) {
     const searched = findInText(text, query, options, limit - found.length);
     capped ||= searched.capped;
     for (const onLine of byLine(searched.matches)) {
-      const shared = inBoth?.[i]![onLine[0]!.line - 1];
+      const index = onLine[0]!.line - 1;
+      const excerpt = lineExcerpt(lines[i]![index]!, onLine, side);
+      if (!pairs) {
+        found.push({ match: excerpt, order: [i, index] });
+        continue;
+      }
+      const paired = side === 'before' ? pairs.afterOf[index]! : pairs.beforeOf[index]!;
       // Told once, as the version after's.
-      if (shared && side === 'before') continue;
-      const excerpt = lineExcerpt(lines[i]![onLine[0]!.line - 1]!, onLine, side);
-      found.push(inBoth ? { ...excerpt, ...(shared ? { inBoth: true as const } : { only: true as const }) } : excerpt);
+      if (paired !== null && side === 'before') continue;
+      const match: LineMatch = paired === null ? { ...excerpt, only: true } : { ...excerpt, inBoth: true, beforeLine: paired + 1 };
+      found.push({ match, order: diffOrder(pairs, side, index) });
     }
     if (capped) break;
   }
-  return { lines: found, capped };
+  return { lines: found.sort((a, b) => compareOrders(a.order, b.order)).map(({ match }) => match), capped };
 }
 
 /**
- * Which lines of each version are in the other too, by their text, a line repeated paired in order with the other's
- * repeats: the third `}` of one version is in the other when it has three. A count, not a diff: a line that moved is
- * in both, as it is. Linear in the lines.
+ * Which line of the other version each line is paired with, by its text, a repeated line paired in order with the
+ * other's repeats (the third `}` of one version with the other's third): null for a line whose text the other hasn't.
+ * A count, not a diff: a line that moved is in both, as it is. Linear in the lines.
  */
-export function linesInBoth(before: readonly string[], after: readonly string[]): [boolean[], boolean[]] {
-  return [pairedIn(before, after), pairedIn(after, before)];
+export function pairedLines(before: readonly string[], after: readonly string[]): PairedLines {
+  const waiting = new Map<string, number[]>();
+  after.forEach((line, index) => {
+    const indexes = waiting.get(line);
+    if (indexes) indexes.push(index);
+    else waiting.set(line, [index]);
+  });
+  const beforeOf: (number | null)[] = after.map(() => null);
+  const placeAfter: number[] = [];
+  let lastPaired = -1;
+  const afterOf = before.map((line, index) => {
+    placeAfter.push(lastPaired + 1);
+    const paired = waiting.get(line)?.shift();
+    if (paired === undefined) return null;
+    beforeOf[paired] = index;
+    lastPaired = paired;
+    return paired;
+  });
+  return { afterOf, beforeOf, placeAfter };
 }
 
-function pairedIn(lines: readonly string[], other: readonly string[]): boolean[] {
-  const counts = new Map<string, number>();
-  for (const line of other) counts.set(line, (counts.get(line) ?? 0) + 1);
-  return lines.map((line) => {
-    const left = counts.get(line) ?? 0;
-    if (left > 0) counts.set(line, left - 1);
-    return left > 0;
-  });
+/** Each version's lines paired with the other's (`pairedLines`). */
+export interface PairedLines {
+  afterOf: (number | null)[];
+  beforeOf: (number | null)[];
+  /**
+   * Where each line of the version before goes among the version after's, in a unified diff's order: just past the
+   * line after that the last line in both before it is paired with, at the top without one.
+   */
+  placeAfter: number[];
+}
+
+/**
+ * Where a line goes in a unified diff's order: a line of the version after at its place; a line only in the version
+ * before at its `placeAfter`, ahead of the lines added there.
+ */
+function diffOrder(pairs: PairedLines, side: MatchSide, index: number): number[] {
+  return side === 'after' ? [index, 1] : [pairs.placeAfter[index]!, 0, index];
+}
+
+function compareOrders(a: readonly number[], b: readonly number[]): number {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const difference = (a[i] ?? 0) - (b[i] ?? 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
 }
 
 /** The matches, grouped by their line, in order. */

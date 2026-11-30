@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FindOptions } from '@shared/textSearch';
-import { lineExcerpt, lineMatches, linesInBoth, MAX_EXCERPT } from './lineMatches';
+import { lineExcerpt, lineMatches, MAX_EXCERPT, pairedLines } from './lineMatches';
 
 const ANY_CASE: FindOptions = { matchCase: false, wholeWord: false, regex: false };
 
@@ -26,6 +26,16 @@ describe('lineMatches', () => {
   });
 });
 
+const tell2 = (before: string, after: string, query: string) =>
+  lineMatches(
+    [
+      { side: 'before', text: before },
+      { side: 'after', text: after },
+    ],
+    query,
+    ANY_CASE,
+  ).lines.map(({ side, line, only, beforeLine }) => `${side} ${line}${only ? ' only' : ''}${beforeLine ? ` both, ${beforeLine} before` : ''}`);
+
 describe('lineMatches of both versions', () => {
   const BEFORE = 'using System;\nfloat speed = 1;\nint lives;';
   const AFTER = 'using System;\nint lives;\nfloat speed = 2;\nfloat maxSpeed;';
@@ -37,15 +47,25 @@ describe('lineMatches of both versions', () => {
       ],
       query,
       ANY_CASE,
-    ).lines.map(({ side, line, only, inBoth }) => `${side} ${line}${only ? ' only' : ''}${inBoth ? ' both' : ''}`);
+    ).lines.map(({ side, line, only, beforeLine }) => `${side} ${line}${only ? ' only' : ''}${beforeLine ? ` both, ${beforeLine} before` : ''}`);
 
   it('tells a line in both versions once, as the version after, wherever it moved', () => {
-    expect(tell(AFTER, 'using')).toEqual(['after 1 both']);
-    expect(tell(AFTER, 'lives')).toEqual(['after 2 both']);
+    expect(tell(AFTER, 'using')).toEqual(['after 1 both, 1 before']);
+    expect(tell(AFTER, 'lives')).toEqual(['after 2 both, 3 before']);
   });
 
-  it('tells the lines only in one version as such, the version before first', () => {
+  it('tells the lines only in one version as such', () => {
     expect(tell(AFTER, 'speed')).toEqual(['before 2 only', 'after 3 only', 'after 4 only']);
+  });
+
+  it('lists the lines as a unified diff does: a removed line ahead of the lines that followed it', () => {
+    const before = 'a speed\nkeep speed\nold speed\nlast speed';
+    const after = 'a speed\nnew speed\nkeep speed\nlast speed\nadded speed';
+    expect(tell2(before, after, 'speed')).toEqual(['after 1 both, 1 before', 'after 2 only', 'after 3 both, 2 before', 'before 3 only', 'after 4 both, 4 before', 'after 5 only']);
+  });
+
+  it('lists a removed line past the last line in both at the end', () => {
+    expect(tell2('keep x\ngone x', 'keep x', 'x')).toEqual(['after 1 both, 1 before', 'before 2 only']);
   });
 
   it("tells nothing as only in a version when the other couldn't be read", () => {
@@ -53,12 +73,9 @@ describe('lineMatches of both versions', () => {
   });
 });
 
-describe('linesInBoth', () => {
-  it('pairs a repeated line with as many repeats as the other version has, in order', () => {
-    expect(linesInBoth(['}', 'a', '}', '}'], ['}', '}', 'b'])).toEqual([
-      [true, false, true, false],
-      [true, true, false],
-    ]);
+describe('pairedLines', () => {
+  it('pairs a repeated line with the other version\'s repeats in order, and none past them', () => {
+    expect(pairedLines(['}', 'a', '}', '}'], ['}', '}', 'b'])).toEqual({ afterOf: [0, null, 1, null], beforeOf: [0, 2, null], placeAfter: [0, 1, 1, 2] });
   });
 });
 

@@ -33,8 +33,12 @@ export interface LineMatch {
    * one version was searched, as the other wasn't read to tell.
    */
   only?: true;
-  /** Its text is in both versions, told once as the version after's. Never set when one version was searched. */
+  /**
+   * Its text is in both versions, told once as the version after's; `beforeLine` is its number in the version before.
+   * Never set when one version was searched.
+   */
   inBoth?: true;
+  beforeLine?: number;
   /** The line, or the part of a long one around its first match (`lineExcerpt`). */
   text: string;
   /** Whether the line goes on before and after `text`. */
@@ -44,7 +48,10 @@ export interface LineMatch {
   ranges: { start: number; end: number }[];
 }
 
-/** The lines a search matched in one of the diff's files: those only in the version before first, each in line order. */
+/**
+ * The lines a search matched in one of the diff's files, in the order a unified diff shows them: a line removed just
+ * before the lines that followed it, the others in the version after's order (`lineMatches`).
+ */
 export interface FileMatches {
   /** The file's path in the diff (`DiffEntry.path`), which the list selects it by. */
   path: string;
