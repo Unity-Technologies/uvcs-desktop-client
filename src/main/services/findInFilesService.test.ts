@@ -29,7 +29,7 @@ import { createPendingChangesService } from './pendingChangesService';
 import type { SwitchContext } from './ServiceContext';
 import { serviceContext } from './testing/serviceContext';
 import { WindowDownloads } from './WindowDownloads';
-import { inProcessMatcher } from '../findInFiles/lineMatcher';
+import { inProcessMatcher } from '../findInFiles/LineMatcher';
 
 const md5 = (text: string) => createHash('md5').update(text).digest('base64');
 

@@ -2,7 +2,7 @@
 
 import type { LineMatch } from '@shared/domain/findInFiles';
 import { lineMatches } from './lineMatches';
-import type { MatchRequest } from './lineMatcher';
+import type { MatchRequest } from './LineMatcher';
 
 /** A file to match, numbered so its answer is told apart from one the worker sent before it was stopped. */
 export interface MatchMessage extends MatchRequest {

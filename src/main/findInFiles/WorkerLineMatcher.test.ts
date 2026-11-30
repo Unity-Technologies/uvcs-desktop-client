@@ -1,7 +1,7 @@
 import { EventEmitter, once } from 'node:events';
 import type { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { MatchRequest } from './lineMatcher';
+import type { MatchRequest } from './LineMatcher';
 import { answerMatch, type MatchMessage } from './matchWorkerProtocol';
 import { startPatternWorker } from './testing/patternWorker';
 import { MATCH_BUDGET_MS, WorkerLineMatcher, type MatchWorker } from './WorkerLineMatcher';

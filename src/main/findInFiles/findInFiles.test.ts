@@ -5,7 +5,7 @@ import { repositoryPlace, workspacePlace, type Place } from '@shared/domain/plac
 import type { RevisionFile } from '../files/WorkspaceCopies';
 import { MAX_MATCHES } from '@shared/textSearch';
 import type { WindowHolder } from '../unity/DownloadClaims';
-import { inProcessMatcher, type LineMatcher } from './lineMatcher';
+import { inProcessMatcher, type LineMatcher } from './LineMatcher';
 import { findInFiles, READS_PER_BATCH, type FindInFilesReaders } from './findInFiles';
 
 const WORKSPACE = workspacePlace('/work/game');

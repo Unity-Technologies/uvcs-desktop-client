@@ -10,7 +10,7 @@ import type { Place } from '@shared/domain/place';
 import type { WindowHolder } from '../unity/DownloadClaims';
 import { looksBinary, MAX_TEXT_BYTES } from '../files/fileContent';
 import { diffSearch, type DiffSearchReaders } from './diffSearch';
-import type { LineMatcher } from './lineMatcher';
+import type { LineMatcher } from './LineMatcher';
 import type { ReadVersion } from './lineMatches';
 import { pendingChangesSearch, type PendingChangesSearchReaders } from './pendingChangesSearch';
 import { fileTypesOf, type SearchedVersion } from './searchPlan';

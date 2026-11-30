@@ -5,7 +5,7 @@
 // whose file it's matching stops (Stop, a new search replacing it) or the file takes past `MATCH_BUDGET_MS`, and the
 // next file starts another.
 
-import type { LineMatcher, MatchOutcome, MatchRequest } from './lineMatcher';
+import type { LineMatcher, MatchOutcome, MatchRequest } from './LineMatcher';
 import type { MatchAnswer, MatchMessage } from './matchWorkerProtocol';
 
 /**

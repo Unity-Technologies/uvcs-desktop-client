@@ -22,7 +22,7 @@ import type { RepositoryPathSearch } from '../files/RepositoryPathSearch';
 import type { RepositoryTrees } from '../unity/RepositoryTrees';
 import type { RevisionDownloads } from '../unity/RevisionDownloads';
 import type { WindowDownloads } from './WindowDownloads';
-import type { LineMatcher } from '../findInFiles/lineMatcher';
+import type { LineMatcher } from '../findInFiles/LineMatcher';
 import type { WorkspaceWatchers } from '../watch/WorkspaceWatchers';
 import type { HandedOverDiffs } from '../window/HandedOverDiffs';
 import type { WorkspaceWindows } from '../window/WorkspaceWindows';
