@@ -7,8 +7,11 @@ import { PrintedWorkspacePaths } from './printedWorkspacePaths';
 const UPDATE_ERROR = /^Error updating '(.+?)': (.*)$/;
 /** `cm partial update` skips a file changed locally, named relative to the workspace. */
 const CHANGED_HERE = /^The item won't be downloaded because it is already changed .*?: '(.+?)'\./;
-/** `cm partial update` prints the OS's message alone, the file's absolute path quoted inside it. */
-const QUOTED = /'([^']+)'/g;
+/**
+ * `cm partial update` prints the OS's message alone, the file's absolute path quoted inside it. Only the messages of a
+ * file that couldn't be written: any other line quoting a path (a conflict, a progress line) isn't one.
+ */
+const OS_WRITE_ERROR = /^(?:The process cannot access the file|Access to the path) '([^']+)'/;
 /** A refusal of the whole command (a file locked before it starts, a private file in a folder's way). */
 const WHOLE_COMMAND_ERROR = /^Error:/;
 const IN_USE = /being used by another process/i;
@@ -37,8 +40,9 @@ function fileNamedBy(line: string, workspacePath: string, printed: PrintedWorksp
   const changedHere = CHANGED_HERE.exec(line);
   if (changedHere) return { path: withForwardSlashes(changedHere[1], platform), reason: 'changedHere', message: 'You changed this file here.' };
 
-  const absolutePath = [...line.matchAll(QUOTED)].map((match) => match[1]).find((path) => isSameOrInside(workspacePath, path, platform));
-  return absolutePath === undefined ? undefined : notUpdated(printed.relative(absolutePath), line, absolutePath);
+  const absolutePath = OS_WRITE_ERROR.exec(line)?.[1];
+  if (absolutePath === undefined || !isSameOrInside(workspacePath, absolutePath, platform)) return undefined;
+  return notUpdated(printed.relative(absolutePath), line, absolutePath);
 }
 
 function notUpdated(path: string, message: string, printedPath: string): FileNotUpdated {

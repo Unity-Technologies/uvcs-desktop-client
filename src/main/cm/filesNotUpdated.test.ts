@@ -57,6 +57,14 @@ describe('readFilesNotUpdated', () => {
     expect(readFilesNotUpdated(inTheWay, WORKSPACE, 'win32')).toBeNull();
   });
 
+  it('is null when a failure quotes a workspace path for another reason', () => {
+    const merge = `The update operation detected conflicts with '${SHIP}'. The operation cannot continue since it was run with the --dontmerge option.`;
+    const progress = `Processing directory operations '${SHIP}'...`;
+
+    expect(readFilesNotUpdated(merge, WORKSPACE, 'win32')).toBeNull();
+    expect(readFilesNotUpdated(progress, WORKSPACE, 'win32')).toBeNull();
+  });
+
   it('is null when no file in the workspace is named', () => {
     expect(readFilesNotUpdated('The update operation detected conflicts.', WORKSPACE, 'win32')).toBeNull();
     expect(readFilesNotUpdated(`Error updating 'D:\\other\\a.txt': ${IN_USE('D:\\other\\a.txt')}`, WORKSPACE, 'win32')).toBeNull();
