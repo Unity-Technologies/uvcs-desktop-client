@@ -26,6 +26,7 @@ import { createReviewCommentsService } from './reviewCommentsService';
 import { createContentService } from './contentService';
 import { createDiffService } from './diffService';
 import { createExplorerService } from './explorerService';
+import { createDownloadsService } from './downloadsService';
 import { createFindInFilesService } from './findInFilesService';
 import { createHistoryService } from './historyService';
 import { createIssueTrackersService } from './issueTrackersService';
@@ -72,7 +73,7 @@ export function createServices(context: ServiceContext): UvcsApi {
     reviewComments: createReviewCommentsService(context, naming),
     content: createContentService(context),
     diff: createDiffService(context),
-    downloads: { release: (scope) => context.windowDownloads.release(scope) },
+    downloads: createDownloadsService(context),
     explorer: createExplorerService(context),
     findInFiles: createFindInFilesService(context),
     history: createHistoryService(context, apps),
