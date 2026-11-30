@@ -97,7 +97,7 @@ function countWords(access: ProjectAccess): string | undefined {
 /** What the projects are for, with what a reference to them looks like. */
 export function projectsExplained(kind: IssueTrackerKind, projects: readonly string[]): string {
   const first = projects[0] ?? (kind === 'github' ? 'owner/repo' : 'PROJ');
-  if (kind !== 'github') return `Keys like ${first}-123 in this repository's comments show as chips with the issue's title and status, and a branch named for one links to it.`;
+  if (kind !== 'github') return `Keys like ${first}-123 in this repository's comments show as chips with the issue's title and status. Branches named for one show it in their details.`;
   const references = projects.length === 1 ? '#123 and links to its issues' : `${first}#123 and links to their issues`;
   return `${references} in this repository's comments show as chips with the issue's title and status.`;
 }

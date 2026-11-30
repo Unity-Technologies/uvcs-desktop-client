@@ -86,7 +86,7 @@ describe('projectsSectionWords', () => {
 
 describe('projectsExplained', () => {
   it('says what the projects are for, with a reference as it would be written', () => {
-    expect(projectsExplained('jiraCloud', ['VCS', 'OPS'])).toBe("Keys like VCS-123 in this repository's comments show as chips with the issue's title and status, and a branch named for one links to it.");
+    expect(projectsExplained('jiraCloud', ['VCS', 'OPS'])).toBe("Keys like VCS-123 in this repository's comments show as chips with the issue's title and status. Branches named for one show it in their details.");
     expect(projectsExplained('github', ['acme/game'])).toBe("#123 and links to its issues in this repository's comments show as chips with the issue's title and status.");
     expect(projectsExplained('github', ['acme/game', 'acme/tools'])).toBe("acme/game#123 and links to their issues in this repository's comments show as chips with the issue's title and status.");
   });

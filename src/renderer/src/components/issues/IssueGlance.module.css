@@ -1,4 +1,4 @@
-/* A branch's issue at a glance (`IssueDetailsSection`): its type, key, where it lives and status; its title; who has it. */
+/* A branch's issue at a glance (`IssueGlance`): its type, key, where it lives and status; its title; who has it. */
 .glance {
   display: flex;
   flex-direction: column;
@@ -42,7 +42,7 @@
 .keyLink {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   align-self: flex-start;
   padding: 0;
   border: 0;

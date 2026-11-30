@@ -365,7 +365,7 @@ Where it shows, all from the name, so lists of thousands of branches ask no trac
 
 | Place | What |
 | --- | --- |
-| Branch details (Branches, Branch Explorer), merge request and code review details | An **Issue** section above the merge request (`IssueDetailsSection`, `branchIssueSectionOf`), read on a settled selection (`useBranchIssue`): the issue's type as a mark (`issueTypeMark`), its key as the link that opens it, where it lives ("Jira · Bug"), its status as a pill in its category's tone; its title, unless the branch's comment (or the review's title) already says it, as it often copies it (`shownAbove`), and always in the key's tooltip, over "Open VCS-12 in Jira"; who has it. Unread, its key and why ("No issue VCS-99", "Sign in to Jira again to see it"). A section, as the merge request's: on a line of the meta row, its key and status read as loose words |
+| Branch details (Branches, Branch Explorer), merge request and code review details | An **Issue** section above the merge request (`IssueDetailsSection`, `branchIssueSectionOf`), read on a settled selection (`useBranchIssue`): the issue's type as a mark (`issueTypeMark`), its key as the link that opens it, where it lives ("Jira · Bug"), its status as a pill in its category's tone; its title, unless the branch's comment (or the review's title) already says it, as it often copies it (`shownAbove`), and always in the key's tooltip, over "Open VCS-12 in Jira"; who has it. Unread, its key and why ("No issue VCS-99", "Sign in to Jira again to see it"). Drawn by `IssueGlance`, framed as the merge request's section is |
 | The review page | The same glance (`IssueGlance`) first in the column beside the conversation (`IssueRailSection`), framed as the column's sections are. A chip in the headline was tried and dropped: the headline is a sentence already, and the column has room for the status in words and who has it |
 | Every branch menu (`branchMenu`: the list, the Branch Explorer, the switcher, the top bar, the palette) | "Open VCS-12 in Jira" (`openIssueAction`, in the `open` group), and Copy ▸ Issue, the key. Only for one branch |
 | The palette | "Open VCS-12 in Jira" for the branch the workspace is on (`workspace.openIssue`) |
@@ -479,7 +479,8 @@ it; "Use another tracker" read as adding one) and "Disconnect…", which asks fi
   Try again.
 - **Account**: the account's initials, name, and email or login (`accountLines`).
 - **Projects**: one line on what they're for, with a reference as written ("Keys like VCS-123 in this repository's
-  comments and branch names show as chips…", `projectsExplained`); a row each, its key in mono, its name and counts once read
+  comments show as chips… Branches named for one show it in their details.", `projectsExplained`; GitHub's says nothing of
+  branches, which need a rule first, and the rule's line says it); a row each, its key in mono, its name and counts once read
   (`projectRows`, from `readProjects`: each project's `projectAccess`, read as the card shows and kept five minutes,
   keyed by the connection, its credential's state and the projects: `useBoundProjects`), removable on hover or focus
   while another stays (`removeProject`), with the branch rule's line when there's one ("A branch's issue"); "+ Add a project" opens a row of its own: a full-width field for a link to
@@ -645,7 +646,9 @@ The registries' `Record`s fail to compile until 2 and 3 exist.
   is never offered.
 - **A branch's issue as a column, or its name as a link**: a column mostly repeats the name's number and would read
   issues for every row in view; a name that leaves the app on click breaks selecting it everywhere else. The details'
-  chip and the menus.
+  Issue section and the menus.
+- **The branch's issue on a line of the details' meta row**, or under it: its key and status read as loose words beside
+  the author and the parent. A section, as the merge request's.
 - **Reading the token only from the clipboard, in main**: it kept the token out of the window, but a hidden ⌘V a paste
   target took over was unlike any sign-in people know, and no field was there for the keyboard or a password manager.
   A masked field.

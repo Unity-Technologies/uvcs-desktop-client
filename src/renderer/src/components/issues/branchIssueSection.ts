@@ -22,8 +22,8 @@ export type BranchIssueSection =
       showsTitle: boolean;
       status: string;
       tone: IssueStatusTone;
-      /** Who it's assigned to; none when no one is. */
-      assignee: string | null;
+      /** Who has it, in words: "Assigned to" and their name, or "Unassigned". */
+      who: { lead: string; name?: string };
       /** In words, for the link: "Open VCS-12 in Jira". */
       openLabel: string;
     }
@@ -70,7 +70,7 @@ export function branchIssueSectionOf(key: string, read: IssueRead | undefined, c
     const { issue } = read;
     const tracker = TRACKER_GRAMMARS[connection.kind].name;
     const source = issue.type && issue.type !== 'Issue' ? `${tracker} · ${issue.type}` : tracker;
-    return { body: 'card', key, source, mark: issueTypeMark(issue.type), title: issue.title, showsTitle: !saysTheSame(shownAbove, issue.title), status: issue.status, tone: statusTone(issue.statusCategory), assignee: issue.assignee?.name ?? null, openLabel };
+    return { body: 'card', key, source, mark: issueTypeMark(issue.type), title: issue.title, showsTitle: !saysTheSame(shownAbove, issue.title), status: issue.status, tone: statusTone(issue.statusCategory), who: issue.assignee ? { lead: 'Assigned to', name: issue.assignee.name } : { lead: 'Unassigned' }, openLabel };
   }
   if (read === undefined && why === undefined) return { body: 'reading' };
   return { body: 'unread', key, why: why ?? `Couldn't read it from ${TRACKER_GRAMMARS[connection.kind].name}`, openLabel };

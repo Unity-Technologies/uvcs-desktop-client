@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { IssueGlance } from '../../../components/issues/IssueDetailsSection';
+import { IssueGlance } from '../../../components/issues/IssueGlance';
 import type { BranchIssue } from '../../../components/issues/useBranchIssue';
 import styles from './ReviewConversation.module.css';
 

@@ -17,7 +17,7 @@ describe('branchIssueSectionOf', () => {
       showsTitle: true,
       status: 'In Progress',
       tone: 'accent',
-      assignee: 'Lena Marsh',
+      who: { lead: 'Assigned to', name: 'Lena Marsh' },
       openLabel: 'Open VCS-12 in Jira',
     });
   });
@@ -26,7 +26,7 @@ describe('branchIssueSectionOf', () => {
     expect(branchIssueSectionOf('acme/game#3', { key: 'acme/game#3', kind: 'found', issue: { ...ISSUE, key: 'acme/game#3', type: 'Issue', assignee: null } }, { ...jira, kind: 'github' }, '')).toMatchObject({
       source: 'GitHub',
       mark: 'issue',
-      assignee: null,
+      who: { lead: 'Unassigned' },
       openLabel: 'Open acme/game#3 in GitHub',
     });
   });
