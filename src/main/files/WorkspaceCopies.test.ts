@@ -396,3 +396,52 @@ describe('WorkspaceCopies.learnHeld: what the workspace holds at many files, ask
     expect(fake.commands.map(({ args }) => args[1])).toEqual([join(workspace, 'src', 'Player.cs'), join(workspace, 'src')]);
   });
 });
+
+describe('WorkspaceCopies.loadedRevisions: the revisions pending changes were loaded from, asked at once', () => {
+  const LOADED = 'class Player {}\n';
+  /**
+   * `cm ls <file> <file> --format=…` of a changed file, a checkout and a file deleted from the disk, as cm prints it: a
+   * checkout lists -1 and the disk's hash, and the revision it was loaded from as its parent.
+   */
+  const LISTED = formatOutput(
+    ['src/Player.cs', 'txt', 40, hashOf(LOADED), LOADED.length, 'rep:game@local', 12],
+    ['src/Boss.cs', 'txt', -1, hashOf('edited'), 6, 'rep:game@local', 31],
+    ['src/Gone.cs', 'txt', 50, hashOf('gone'), 4, 'rep:game@local', -1],
+  );
+
+  it('lists every path in one command, files gone from the disk too, and tells each revision loaded', async () => {
+    const workspace = await workspaceWith({ 'src/Player.cs': 'edited since', 'src/Boss.cs': 'edited' });
+    const fake = fakeCmClient({ ls: LISTED });
+    const copies = new WorkspaceCopies({ cm: fake.cm });
+
+    const loaded = await copies.loadedRevisions(workspace, ['src/Player.cs', 'src/Boss.cs', 'src/Gone.cs']);
+
+    expect(fake.commands.map(({ via, args }) => [via, ...args.slice(0, 4)])).toEqual([['query', 'ls', join(workspace, 'src', 'Player.cs'), join(workspace, 'src', 'Boss.cs'), join(workspace, 'src', 'Gone.cs')]]);
+    expect([...loaded.entries()].map(([path, { file, checkout }]) => [path, file.revision.revisionId, checkout])).toEqual([
+      ['src/Player.cs', 40, false],
+      ['src/Boss.cs', 31, true],
+      ['src/Gone.cs', 50, false],
+    ]);
+  });
+
+  it("answers a read of a checkout's revision with no listing of its folder: the workspace told it holds none there", async () => {
+    const workspace = await workspaceWith({ 'src/Player.cs': 'edited since', 'src/Boss.cs': 'edited' });
+    const fake = fakeCmClient({ ls: LISTED });
+    const copies = new WorkspaceCopies({ cm: fake.cm });
+    const loaded = await copies.loadedRevisions(workspace, ['src/Player.cs', 'src/Boss.cs']);
+
+    expect(await copies.read(workspace, loaded.get('src/Boss.cs')!.file)).toBeNull();
+    expect(await copies.read(workspace, loaded.get('src/Player.cs')!.file)).toBeNull();
+    expect(fake.lines()).toHaveLength(1);
+  });
+
+  it('asks nothing for no paths, and tells nothing when the listing fails', async () => {
+    const workspace = await workspaceWith({ 'src/Player.cs': 'x' });
+    const fake = fakeCmClient({ ls: cmFails('Error: The item is not in the workspace.') });
+    const copies = new WorkspaceCopies({ cm: fake.cm });
+
+    expect((await copies.loadedRevisions(workspace, [])).size).toBe(0);
+    expect(fake.lines()).toHaveLength(0);
+    expect((await copies.loadedRevisions(workspace, ['src/Player.cs'])).size).toBe(0);
+  });
+});
