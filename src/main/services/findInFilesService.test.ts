@@ -195,12 +195,15 @@ describe('Find in files in Changes, against cm', () => {
     expect(fake.commands.map(({ args }) => args[0])).toEqual(['fileinfo', 'cat', 'fileinfo']);
   });
 
-  it("counts a removed file unread when cm fileinfo fails, and searches the others", async () => {
-    const { workspace, service } = await setUpChanges({ removed: cmFails('Error: the server is unreachable.') });
+  it("counts a removed file unread when cm fileinfo fails, searches the others, and asks again the next search", async () => {
+    const { workspace, fake, service } = await setUpChanges({ removed: cmFails('Error: the server is unreachable.') });
+    const changes = [change('README.md', ['deleted']), change('Assets/New.cs', ['added'])];
 
-    const outcome = await service.find(workspacePlace(workspace), changesRequest([change('README.md', ['deleted']), change('Assets/New.cs', ['added'])]), 'search-1');
+    const outcome = await service.find(workspacePlace(workspace), changesRequest(changes), 'search-1');
+    await service.find(workspacePlace(workspace), changesRequest(changes), 'search-2');
 
     expect(outcome.progress).toEqual({ total: 2, searched: 2, unread: 1, lines: 1 });
+    expect(fake.commands.map(({ args }) => args[0])).toEqual(['fileinfo', 'fileinfo']);
   });
 
   it("asks a file moved on disk's loaded revision at its old path, as the workspace's tree has it", async () => {
