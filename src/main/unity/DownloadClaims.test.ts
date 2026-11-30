@@ -73,4 +73,12 @@ describe('DownloadClaims', () => {
 
     expect(claims.release(ofScope(1, 'changes'))).toEqual(['rev 1']);
   });
+
+  it('takes no claim of a scope its window released already: a page closed while what it asked for was on its way', () => {
+    const claims = new DownloadClaims();
+
+    expect(claims.claim({ ...page(1, 'diff A'), released: true }, 'rev 10')).toEqual([]);
+    expect(claims.claim(pendingChangeHolder({ ...page(1, 'changes'), released: true }, '/wk', 'a.cs'), 'rev 11')).toEqual([]);
+    expect(claims.isClaimed('rev 10') || claims.isClaimed('rev 11')).toBe(false);
+  });
 });

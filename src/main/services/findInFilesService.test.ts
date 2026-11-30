@@ -182,6 +182,19 @@ describe("Find in files' downloads, kept while their page is open", () => {
     expect(catReadsOf(catsOf(fake).at(-1)!.args).map(({ spec }) => spec).sort()).toEqual(['revid:20@game@local', 'revid:21@game@local']);
   });
 
+  it('deletes everything a window held as its page loads again (Reload), and keeps what it reads after', async () => {
+    const { workspace, fake, service } = await setUp();
+    const window = fakeWindow(1);
+    await runForCaller(window, () => service.find(workspacePlace(workspace), REQUEST, 'search-1', 'diff'));
+
+    window.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false });
+    await runForCaller(window, () => service.find(workspacePlace(workspace), REQUEST, 'search-2', 'diff'));
+    window.emit('did-start-navigation', { isMainFrame: true, isSameDocument: true });
+    await runForCaller(window, () => service.find(workspacePlace(workspace), REQUEST, 'search-3', 'diff'));
+
+    expect(catsOf(fake)).toHaveLength(2);
+  });
+
   it('deletes a download in flight once it lands when its page closed meanwhile, still searching what it read', async () => {
     let answer = (): void => undefined;
     const answered = new Promise<void>((resolve) => (answer = resolve));
