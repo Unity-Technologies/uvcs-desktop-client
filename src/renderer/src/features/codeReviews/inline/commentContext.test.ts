@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CodeReviewTarget } from '@shared/domain/codeReview';
 import type { ReviewComment } from '@shared/domain/reviewConversation';
 import { threadsOf } from '../conversation/reviewThreads';
-import { appliedComparison, commentedComparison, comparisonOf, contextMissingText, contextDescription, contextEntryOf, replacedHistoryOf, contextTitle, contextViewLabels, entryOfThread, liveThreadOf, pillContextView, sinceComparison, type ShownEntry } from './commentContext';
+import { appliedComparison, commentedComparison, comparisonOf, contextMissingText, contextDescription, contextEntryOf, replacedHistoryOf, contextTitle, contextViewLabels, entryOfThread, liveThreadOf, pillContextView, stepContextView, sinceComparison, type ShownEntry } from './commentContext';
 import type { LineThread } from './fileThreads';
 
 const BRANCH: CodeReviewTarget = { kind: 'branch', branch: '/main/task' };
@@ -200,6 +200,22 @@ describe('pillContextView', () => {
 
   it('opens a discarded change request on what was done since, beside the reply that discarded it', () => {
     expect(pillContextView(threadOn(20, {}, [{ kind: 'discard' }]))).toBe('since');
+  });
+});
+
+describe('stepContextView', () => {
+  const discarded = threadOn(20, {}, [{ kind: 'discard' }]);
+  const answeredOn1 = threadOn(20, { kind: 'question' }, [{ text: 'Yes, on purpose' }]);
+  const answered: LineThread = { ...answeredOn1, root: { ...answeredOn1.root, id: 9 } };
+
+  it('opens a step on the view its own pill opens: a question answered in words on its code', () => {
+    // A step from a discarded thread onto it opened Since then, the answer's code nowhere when the file hadn't changed.
+    expect(stepContextView([discarded, answered], 9)).toBe('commented');
+    expect(stepContextView([discarded, answered], 1)).toBe('since');
+  });
+
+  it('opens a step on what was done since while the threads are still being read', () => {
+    expect(stepContextView(undefined, 9)).toBe('since');
   });
 });
 
