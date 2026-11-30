@@ -177,3 +177,38 @@ describe('asYouTypeStep', () => {
     expect(asYouTypeStep('valid', narrowed)).toBe('searchOnPause');
   });
 });
+
+describe('what Stop, a hold or a cleared field keep', () => {
+  const first = file('old.cs', line('after', 1));
+  const before = run({ kind: 'started', searchId: 's1', query: 'spe' }, { kind: 'found', searchId: 's1', found: [first], progress: progress(1, 2, 1) });
+  const ended = (searchId: string, outcome: Partial<{ stopped: boolean; fitsInDownloads: boolean; unread: number }>): FindInFilesAction => ({
+    kind: 'ended',
+    searchId,
+    outcome: { progress: progress(1, 2, 0, outcome.unread ?? 0), stopped: outcome.stopped ?? false, capped: false, fitsInDownloads: outcome.fitsInDownloads ?? true },
+  });
+
+  it('keeps the results on screen when the search replacing them is stopped before finding a line of its own', () => {
+    const stopped = run({ kind: 'started', searchId: 's1', query: 'spe' }, { kind: 'found', searchId: 's1', found: [first], progress: progress(1, 2, 1) }, { kind: 'started', searchId: 's2', query: 'speed' }, ended('s2', { stopped: true }));
+
+    expect(filesOnScreen(stopped)).toEqual([first]);
+    expect(filesOnScreen(nextFindInFilesSearch(before, ended('s1', { stopped: true })))).toEqual([first]);
+  });
+
+  it('remembers, after the field was emptied, that these files are too large to search as you type', () => {
+    const tooLarge = nextFindInFilesSearch(before, ended('s1', { fitsInDownloads: false }));
+
+    expect(asYouTypeStep('valid', nextFindInFilesSearch(tooLarge, { kind: 'cleared' }))).toBe('hold');
+  });
+
+  it('says to press Enter before any other note, and not while the search Enter started runs', () => {
+    const tooLarge = nextFindInFilesSearch(before, ended('s1', { fitsInDownloads: false, unread: 2 }));
+
+    expect(findInFilesStatus(tooLarge)?.note).toBe(SEARCH_ON_ENTER);
+    expect(findInFilesStatus(nextFindInFilesSearch(tooLarge, { kind: 'started', searchId: 's2', query: 'speed' }))?.note).toBeNull();
+  });
+
+  it('says it in the plain words of the status line', () => {
+    expect(SEARCH_ON_ENTER).toBe('Too much to search as you type. Press Enter to search.');
+  });
+});
+
