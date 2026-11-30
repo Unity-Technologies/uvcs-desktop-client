@@ -37,12 +37,14 @@ counted (`FindInFilesProgress.unread`, "Some files couldn't be read") and the se
 The text is matched in the main process with the diff's own rule (`findInText`, `shared/textSearch.ts`): literally or
 as a regular expression, matching case or not, whole words or not, line by line as Pierre breaks lines (LF, CRLF, a
 lone CR), so the line and characters a result names are the ones the diff marks. Each line matched is one result,
-however many matches it holds (`lineMatches`). With both versions of a file read, a line whose text is in both is told
-once, as the version after's, and the others are marked as in one version only (`LineMatch.only`): by counting each
-line's text in the other version, a repeated line paired with as many repeats (`linesInBoth`), not by a diff, so a line
-that moved reads as in both, which it is, and the main process needs no diff library. Each line is shown without its
-indentation, a long one cut to `MAX_EXCERPT` characters around its first match (`lineExcerpt`). A search keeps at most `MAX_FOUND_LINES` lines; past them it stops
-and says it shows the first ones.
+however many matches it holds (`lineMatches`). With both versions of a file read, each line is paired by its text with
+the other version's (`pairedLines`, a repeated line with as many repeats, in order): a line in both is told once, as
+the version after's with its number before (`LineMatch.inBoth`, `beforeLine`), and the others are in one version only
+(`LineMatch.only`). The lines come in a unified diff's order (`diffOrder`): a removed line just past the last line in
+both before it, ahead of the lines added there. A count, not a diff, so a line that moved reads as in both, which it
+is, and the main process needs no diff library. Each line is shown without its indentation, a long one cut to
+`MAX_EXCERPT` characters around its first match (`lineExcerpt`). A search keeps at most `MAX_FOUND_LINES` lines; past
+them it stops and says it shows the first ones.
 
 ## Streaming and stopping
 
@@ -56,26 +58,31 @@ running finishes into the session's downloads, where the next search finds it, s
 Find in files takes the diff's files column while it's open (`FindInFilesPane`, `useFindInFilesPanel`, in
 `DiffBrowser`), as a code editor's search takes its sidebar: the button on the files' filter bar (`FindInFilesButton`)
 or ⇧⌘F (Ctrl+Shift+F, `findInFiles` in the registry) opens it, and Esc or ✕ gives the column back to the files, the
-file last opened from a result selected. Closing it keeps the text, the options and the results: opening it again
-shows them as they were. It searches the files the list shows (`DiffBrowser`'s `shown`: the filter and review mode
-narrow it), a Unity asset's `.meta` riding on its row aside.
+file last opened from a result selected. ⇧⌘F with text selected on one line of the diff searches it at once, as code
+editors do (`openOn`, `searchTextOfSelection`, read with `pageTextSelection`). Closing it keeps the text, the options
+and the results: opening it again shows them as they were. It searches the files the list shows (`DiffBrowser`'s
+`shown`: the filter and review mode narrow it), a Unity asset's `.meta` riding on its row aside.
 
 - **The form**: the text, with the diff's Find options in it (`FindOptionToggles`: match case, whole words, regular
-  expression), the versions to read (Both · Before · After) and the file types. Enter searches; typing never does, as
-  each search may download what wasn't read yet. Once a search ran, changing an option or the versions runs it again.
+  expression), the versions to read (Both · Before · After) and the file types. Enter searches, always; typing never
+  does. Searching as one types, tried, either downloads for half-typed words or works one way for the first search
+  and another after it, with nothing on screen saying which. Once a search ran, changing an option or the versions,
+  a deliberate click, runs it again.
 - **The status**: what was found as it comes ("Searching… 32 lines in 3 files", a thin bar for how far it went, Stop),
   then the count, "Stopped · …" or "No lines match"; and "Some files couldn't be read" (`findInFilesStatus`).
 - **The results** (`findResultRows`): each file as the diff's list shows it (its icon, path and status, `ItemPathRow`)
-  with how many of its lines matched, its lines under it, foldable (← → or a click). A line shows its number, its text
-  in the code's font from a little before its first match (`lineParts`), the matches marked. Searching both versions,
-  a line in both is listed once, unmarked, as the diff shows an unchanged line; one only in the version before reads
-  `−` in the diff's red, one only after `+` in its green, and each row says which on hover ("In both versions",
-  "Removed by this change", "Added by this change": `lineMarker`, `MARKER_TIPS`). The words "Before" and "After"
-  on each row, tried in a mockup, said less than the diff's own marks and left a row in both unexplained.
+  with how many of its lines matched, its lines under it, foldable (← → or a click). A line shows its numbers before
+  and after in one box, as a unified diff's two columns (`lineNumbersOf`): both for a line in both versions, on grey;
+  the number before alone, on the diff's red, for a line only before; the number after alone, on its green, for a line
+  only after; and says which on hover ("In both versions", "Removed by this change", "Added by this change":
+  `lineMarker`, `MARKER_TIPS`). Then its text in the code's font, from its start unless its first match is far into it
+  (`lineParts`), the matches marked. Tried and dropped: the words "Before" and "After" on each row, which left a row
+  in both unexplained; a `−` or `+` beside one number, and two number columns over a tinted row, both more cluttered.
 - **Opening a result**: selecting a line (a click, ↑ ↓, ↓ from the field) shows its file's diff scrolled to the line
-  on its version's side (`focusedLinesOf`), with the diff's own Find open on the text searched, every match in the
-  file marked and stepped through as usual (`findSeedOf`, `useCodeFind`'s `seed`); the keyboard stays on the results.
-  Another file selected in the diff drops it.
+  on its version's side, selected as a link's lines are (`focusedLinesOf`), its matches marked in the search's color,
+  on both sides for a line in both (`findSeedOf`, `foundLineMarks`, `useFoundLineMarks`); the keyboard stays on the
+  results. No Find bar opens: opening the diff's own, tried, put a second search over the first. Another file selected
+  in the diff drops the marks.
 
 Why the files column, not a panel under the diff as the official client has: the results are files with lines under
 them, which is what that column shows, and the diff keeps its height while they're read beside it. A bottom panel,
