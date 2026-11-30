@@ -142,10 +142,11 @@ and the results: opening it again shows them as they were. It searches the files
   search at once. An emptied text clears the results. A regular expression typed halfway searches nothing, and the
   status says "Not a valid regular expression" (`typedQuery`, `INVALID_PATTERN`). The results on screen stay until
   the next search finds its first line, or ends with none (`filesOnScreen`, `previous`): nothing blanks or flashes
-  between two searches. A diff whose revisions are more than the downloads keep (`FindInFilesOutcome.fitsInDownloads`,
+  between two searches, and a search stopped before a line of its own (Stop, Esc, leaving the view) leaves them. A diff whose revisions are more than the downloads keep (`FindInFilesOutcome.fitsInDownloads`,
   past `MAX_KEPT_BYTES`) would download again on every pause what the cap let go: once a search says so, typing no
-  longer searches and the status says to press Enter (`SEARCH_ON_ENTER`), until a search that fits (fewer file
-  types) ends. Every revision read counts, one the workspace's disk held too: only reading it tells.
+  longer searches and the status says to press Enter (`SEARCH_ON_ENTER`, before any other note, and not while the
+  search Enter started runs), until a search that fits (fewer file types) ends; emptying the field forgets nothing of
+  it. Every revision read counts, one the workspace's disk held too: only reading it tells.
 - **The status**: what was found as it comes ("Searching… 32 lines in 3 files", a thin bar for how far it went, Stop),
   then the count, "Stopped · …" or "No lines match"; "Searching…" alone while the results are still the search's
   before; and "Some files couldn't be searched" (unreadable, binary, too large, or past `MATCH_BUDGET_MS`:

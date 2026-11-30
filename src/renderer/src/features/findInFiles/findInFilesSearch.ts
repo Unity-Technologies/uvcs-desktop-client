@@ -7,7 +7,8 @@ import { pluralize, pluralizeAtLeast } from '../../lib/text';
  * it found so far.
  */
 export type FindInFilesSearch =
-  | { kind: 'idle' }
+  /** Nothing searched, or the field emptied: what's known of the files stays (`fitsInDownloads`). */
+  | { kind: 'idle'; fitsInDownloads?: false }
   | {
       kind: 'searching' | 'done' | 'stopped' | 'failed';
       searchId: string;
@@ -51,7 +52,7 @@ const NO_FILES: FileMatches[] = [];
  * progress the answer's.
  */
 export function nextFindInFilesSearch(search: FindInFilesSearch, action: FindInFilesAction): FindInFilesSearch {
-  if (action.kind === 'cleared') return { kind: 'idle' };
+  if (action.kind === 'cleared') return search.fitsInDownloads === false ? { kind: 'idle', fitsInDownloads: false } : { kind: 'idle' };
   if (action.kind === 'started') {
     return {
       kind: 'searching',
@@ -61,7 +62,7 @@ export function nextFindInFilesSearch(search: FindInFilesSearch, action: FindInF
       previous: filesOnScreen(search),
       progress: NO_PROGRESS,
       capped: false,
-      fitsInDownloads: search.kind === 'idle' || search.fitsInDownloads,
+      fitsInDownloads: search.fitsInDownloads !== false,
     };
   }
   if (search.kind === 'idle' || search.searchId !== action.searchId) return search;
@@ -72,7 +73,9 @@ export function nextFindInFilesSearch(search: FindInFilesSearch, action: FindInF
     return search.kind === 'done' ? { ...search, files: withFound(search.files, action.found) } : search;
   }
   const { outcome } = action;
-  return { ...search, kind: outcome.stopped ? 'stopped' : 'done', progress: outcome.progress, capped: outcome.capped, fitsInDownloads: outcome.fitsInDownloads, previous: NO_FILES };
+  // Stopped before a line of its own (Stop, Esc, leaving the view), the results before it stay on screen.
+  const previous = outcome.stopped && search.files.length === 0 ? search.previous : NO_FILES;
+  return { ...search, kind: outcome.stopped ? 'stopped' : 'done', progress: outcome.progress, capped: outcome.capped, fitsInDownloads: outcome.fitsInDownloads, previous };
 }
 
 /** The files the results show: the search's own, or those of the one it replaced while it has found none yet. */
@@ -109,7 +112,7 @@ export function typedQuery(query: string, options: FindOptions): TypedQuery {
 export const INVALID_PATTERN = 'Not a valid regular expression';
 
 /** What the status line notes once a search read more than the downloads keep: typing no longer searches. */
-export const SEARCH_ON_ENTER = 'These files are too large to search as you type. Press Enter to search.';
+export const SEARCH_ON_ENTER = 'Too much to search as you type. Press Enter to search.';
 
 /**
  * What the search's status line says: what it found, of the versions shown (`shown`, `filesShown`: "32 lines in 3
@@ -127,7 +130,9 @@ export function findInFilesStatus(
   if (search.kind === 'idle' || search.kind === 'failed') return null;
   const lines = shown.reduce((sum, file) => sum + file.lines.length, 0);
   const found = lines === 0 ? null : `${pluralizeAtLeast(lines, search.capped, 'line')} in ${pluralize(shown.length, 'file')}`;
-  const note = search.progress.unread > 0 ? "Some files couldn't be searched" : search.capped ? 'Showing the first lines found' : !search.fitsInDownloads ? SEARCH_ON_ENTER : null;
+  // What to do comes first; not while the search Enter started runs.
+  const hold = search.kind !== 'searching' && !search.fitsInDownloads ? SEARCH_ON_ENTER : null;
+  const note = hold ?? (search.progress.unread > 0 ? "Some files couldn't be searched" : search.capped ? 'Showing the first lines found' : null);
   if (search.kind === 'searching') return { text: found && search.previous.length === 0 ? `Searching… ${found}` : 'Searching…', note };
   if (search.kind === 'stopped') return { text: found ? `Stopped · ${found}` : 'Stopped', note };
   return { text: found ?? `No lines match “${search.query}”`, note };
@@ -140,7 +145,7 @@ export function findInFilesStatus(
  */
 export function asYouTypeStep(typed: TypedQuery, search: FindInFilesSearch): 'clear' | 'hold' | 'searchOnPause' {
   if (typed === 'empty') return 'clear';
-  if (typed === 'invalid' || (search.kind !== 'idle' && !search.fitsInDownloads)) return 'hold';
+  if (typed === 'invalid' || search.fitsInDownloads === false) return 'hold';
   return 'searchOnPause';
 }
 
