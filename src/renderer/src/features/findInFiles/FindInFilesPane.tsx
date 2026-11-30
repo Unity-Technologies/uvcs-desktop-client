@@ -42,7 +42,7 @@ const SIDES: { value: ShownVersions; label: string; title: string }[] = [
  */
 export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
   const queryRef = useRef<HTMLInputElement>(null);
-  const status = findInFilesStatus(panel.search, panel.files);
+  const status = findInFilesStatus(panel.search, panel.files, panel.typed);
   const searching = panel.search.kind === 'searching';
 
   // The text searched for takes the keyboard as the pane opens, selected to type another.

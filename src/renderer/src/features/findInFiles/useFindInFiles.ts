@@ -11,12 +11,14 @@ export interface FindInFiles {
   find: (request: FindInFilesRequest) => void;
   /** Stops the search running; what it found stays. */
   stop: () => void;
+  /** Stops the search running and drops what it found: the text searched for was emptied. */
+  clear: () => void;
 }
 
 /**
- * A search of a diff's files or the pending changes (`findInFiles.find`), run only when asked (each costs the server
- * the versions not read yet), its matches shown as they come (`filesFound`). Leaving them stops it: what it was
- * downloading is kept for its page or Changes (`scope`), for the next search, until they close.
+ * A search of a diff's files or the pending changes (`findInFiles.find`), its matches shown as they come
+ * (`filesFound`). A new search stops the one before, whose downloads still land in what the page or Changes keeps
+ * (`scope`), where the new one reads them. Leaving them stops it.
  */
 export function useFindInFiles(place: Place, scope: string): FindInFiles {
   const [search, dispatch] = useReducer(nextFindInFilesSearch, { kind: 'idle' });
@@ -49,7 +51,12 @@ export function useFindInFiles(place: Place, scope: string): FindInFiles {
     [place, scope, stop],
   );
 
+  const clear = useCallback(() => {
+    stop();
+    dispatch({ kind: 'cleared' });
+  }, [stop]);
+
   useEffect(() => stop, [stop]);
 
-  return { search, find, stop };
+  return { search, find, stop, clear };
 }

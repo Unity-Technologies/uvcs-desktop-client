@@ -1,4 +1,5 @@
 import type { FileMatches, FindInFilesOutcome, FindInFilesProgress } from '@shared/domain/findInFiles';
+import { matchPattern, type FindOptions } from '@shared/textSearch';
 import { pluralize, pluralizeAtLeast } from '../../lib/text';
 
 /**
@@ -13,9 +14,19 @@ export type FindInFilesSearch =
       query: string;
       /** The files matched, in the order found: the diff's list order. */
       files: FileMatches[];
+      /**
+       * What the search it replaced showed, still on screen until this one finds its first line or ends: typing
+       * never blanks the results between two searches (`filesOnScreen`).
+       */
+      previous: FileMatches[];
       progress: FindInFilesProgress;
       /** It stopped at its most lines: there are more. */
       capped: boolean;
+      /**
+       * The revisions the last search to end read fit in the downloads kept (`FindInFilesOutcome.fitsInDownloads`):
+       * when they don't, typing doesn't search (`asYouTypeStep`).
+       */
+      fitsInDownloads: boolean;
       /** Why it failed, for `failed`. */
       message?: string;
     };
@@ -24,27 +35,50 @@ export type FindInFilesAction =
   | { kind: 'started'; searchId: string; query: string }
   | { kind: 'found'; searchId: string; found: FileMatches[]; progress: FindInFilesProgress }
   | { kind: 'ended'; searchId: string; outcome: FindInFilesOutcome }
-  | { kind: 'failed'; searchId: string; message: string };
+  | { kind: 'failed'; searchId: string; message: string }
+  /** The text searched for was emptied: nothing shows. */
+  | { kind: 'cleared' };
 
 const NO_PROGRESS: FindInFilesProgress = { total: 0, searched: 0, unread: 0, lines: 0 };
+const NO_FILES: FileMatches[] = [];
 
 /**
- * The search after an action. A search started replaces the one before; what a search no longer shown sends (one
- * stopped, still sending its last batch) is dropped. A batch's files join those found; a path found again (two entries
- * of a diff sharing it) gains its lines. A search done sent every batch before it answered, but its answer and its
- * batches come by different ways (the call's reply, `filesFound` events), and a fast search's answer may come first:
- * a batch after it is kept, its progress the answer's.
+ * The search after an action. A search started replaces the one before, whose results stay on screen until it finds
+ * its first line or ends (`previous`); what a search no longer shown sends (one stopped, still sending its last batch)
+ * is dropped. A batch's files join those found; a path found again (two entries of a diff sharing it) gains its lines.
+ * A search done sent every batch before it answered, but its answer and its batches come by different ways (the
+ * call's reply, `filesFound` events), and a fast search's answer may come first: a batch after it is kept, its
+ * progress the answer's.
  */
 export function nextFindInFilesSearch(search: FindInFilesSearch, action: FindInFilesAction): FindInFilesSearch {
-  if (action.kind === 'started') return { kind: 'searching', searchId: action.searchId, query: action.query, files: [], progress: NO_PROGRESS, capped: false };
+  if (action.kind === 'cleared') return { kind: 'idle' };
+  if (action.kind === 'started') {
+    return {
+      kind: 'searching',
+      searchId: action.searchId,
+      query: action.query,
+      files: [],
+      previous: filesOnScreen(search),
+      progress: NO_PROGRESS,
+      capped: false,
+      fitsInDownloads: search.kind === 'idle' || search.fitsInDownloads,
+    };
+  }
   if (search.kind === 'idle' || search.searchId !== action.searchId) return search;
-  if (action.kind === 'failed') return { ...search, kind: 'failed', message: action.message };
+  if (action.kind === 'failed') return { ...search, kind: 'failed', message: action.message, previous: NO_FILES };
   if (action.kind === 'found') {
-    if (search.kind === 'searching') return { ...search, files: withFound(search.files, action.found), progress: action.progress };
+    const previous = action.found.length > 0 ? NO_FILES : search.previous;
+    if (search.kind === 'searching') return { ...search, files: withFound(search.files, action.found), previous, progress: action.progress };
     return search.kind === 'done' ? { ...search, files: withFound(search.files, action.found) } : search;
   }
   const { outcome } = action;
-  return { ...search, kind: outcome.stopped ? 'stopped' : 'done', progress: outcome.progress, capped: outcome.capped };
+  return { ...search, kind: outcome.stopped ? 'stopped' : 'done', progress: outcome.progress, capped: outcome.capped, fitsInDownloads: outcome.fitsInDownloads, previous: NO_FILES };
+}
+
+/** The files the results show: the search's own, or those of the one it replaced while it has found none yet. */
+export function filesOnScreen(search: FindInFilesSearch): FileMatches[] {
+  if (search.kind === 'idle') return NO_FILES;
+  return search.previous.length > 0 ? search.previous : search.files;
 }
 
 function withFound(files: readonly FileMatches[], found: readonly FileMatches[]): FileMatches[] {
@@ -63,26 +97,52 @@ export function searchedShare(search: FindInFilesSearch): number {
   return search.progress.searched / search.progress.total;
 }
 
+/** The text in the field, as a search would take it: none, a regular expression that doesn't compile yet, or one to search. */
+export type TypedQuery = 'empty' | 'invalid' | 'valid';
+
+export function typedQuery(query: string, options: FindOptions): TypedQuery {
+  if (query === '') return 'empty';
+  return matchPattern(query, options) === null ? 'invalid' : 'valid';
+}
+
+/** What the status line says of a regular expression typed halfway. */
+export const INVALID_PATTERN = 'Not a valid regular expression';
+
+/** What the status line notes once a search read more than the downloads keep: typing no longer searches. */
+export const SEARCH_ON_ENTER = 'These files are too large to search as you type. Press Enter to search.';
+
 /**
  * What the search's status line says: what it found, of the versions shown (`shown`, `filesShown`: "32 lines in 3
- * files"), after "Searching…" while it runs or
- * "Stopped" once stopped; that some files couldn't be read; nothing before a search, and "No lines match" once a
- * search found none.
+ * files"), after "Searching…" while it runs (alone while the results on screen are the search's before) or
+ * "Stopped" once stopped; that some files couldn't be searched; that typing doesn't search past the downloads kept;
+ * that the text isn't a valid regular expression; nothing before a search, and "No lines match" once a search found
+ * none.
  */
-export function findInFilesStatus(search: FindInFilesSearch, shown: readonly FileMatches[] = search.kind === 'idle' ? [] : search.files): { text: string; note: string | null } | null {
+export function findInFilesStatus(
+  search: FindInFilesSearch,
+  shown: readonly FileMatches[] = search.kind === 'idle' ? [] : search.files,
+  typed: TypedQuery = 'valid',
+): { text: string; note: string | null } | null {
+  if (typed === 'invalid') return { text: INVALID_PATTERN, note: null };
   if (search.kind === 'idle' || search.kind === 'failed') return null;
   const lines = shown.reduce((sum, file) => sum + file.lines.length, 0);
   const found = lines === 0 ? null : `${pluralizeAtLeast(lines, search.capped, 'line')} in ${pluralize(shown.length, 'file')}`;
-  const note = search.progress.unread > 0 ? "Some files couldn't be read" : search.capped ? 'Showing the first lines found' : null;
-  if (search.kind === 'searching') return { text: found ? `Searching… ${found}` : 'Searching…', note };
+  const note = search.progress.unread > 0 ? "Some files couldn't be searched" : search.capped ? 'Showing the first lines found' : !search.fitsInDownloads ? SEARCH_ON_ENTER : null;
+  if (search.kind === 'searching') return { text: found && search.previous.length === 0 ? `Searching… ${found}` : 'Searching…', note };
   if (search.kind === 'stopped') return { text: found ? `Stopped · ${found}` : 'Stopped', note };
   return { text: found ?? `No lines match “${search.query}”`, note };
 }
 
 /**
- * Whether changing how the search matches searches again: once a search ran, with the
- * text in the field; a click on an option is deliberate, where typing never searches.
+ * What typing in the field or the file types does: an emptied text clears the results; a regular expression typed
+ * halfway searches nothing (the status says so); past the downloads kept, nothing until Enter; else a search once
+ * typing pauses (`SEARCH_PAUSE_MS`).
  */
-export function searchesAgain(search: FindInFilesSearch, query: string): boolean {
-  return search.kind !== 'idle' && query !== '';
+export function asYouTypeStep(typed: TypedQuery, search: FindInFilesSearch): 'clear' | 'hold' | 'searchOnPause' {
+  if (typed === 'empty') return 'clear';
+  if (typed === 'invalid' || (search.kind !== 'idle' && !search.fitsInDownloads)) return 'hold';
+  return 'searchOnPause';
 }
+
+/** How long typing pauses before it searches: a word typed at speed asks one search, not one per letter. */
+export const SEARCH_PAUSE_MS = 300;
