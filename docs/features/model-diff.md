@@ -559,7 +559,7 @@ heatmap's), and come back in the other modes. The merge cards' stills stay clay 
   compare as the disk does (case aside on macOS and Windows). The project itself, its packages (`Packages/manifest.json`)
   and its `Library/PackageCache` are read on the disk: they are how this machine's Unity imports the project. A
   GUID's search reads each `.meta` head by its revision, a folder's `.meta` files together (their downloads one batch,
-  where the index asks 16 at a time), at most `MAX_META_DOWNLOADS` downloaded per point; past it the GUID isn't known
+  where the index asks 16 at a time), at most `MAX_META_DOWNLOADS` downloaded per page at a point (a page's go as it closes, and the next page reads them again; a point keeps the indexes of its latest `KEPT_INDEXES` pages and sides); past it the GUID isn't known
   missing (`unread`). The side before a changeset (Files' last change) undoes only the files of its own repository
   (changeset numbers are per repository, an xlinked one's may match); a file it deleted isn't in the tree after it, and
   isn't found.
