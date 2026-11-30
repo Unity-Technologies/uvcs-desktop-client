@@ -20,20 +20,16 @@
 }
 
 .headerCell {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 2px;
   min-width: 0;
-  padding: 0 var(--space-2) 0 var(--space-3);
+  padding: 0 var(--space-3);
 }
 
-/* A column without a title (an avatar's) is narrow: its filter takes its whole width. */
-.headerCell[data-untitled] {
-  padding: 0 var(--space-2);
-}
-
+/* A column without a title (an avatar's) is narrow: its filter sits in its middle. */
 .headerCell[data-untitled] .headerTitle {
-  display: none;
+  visibility: hidden;
 }
 
 .headerTitle {
@@ -67,10 +63,13 @@
   color: var(--text-primary);
 }
 
-/* A column's filter: shown while the pointer is on its title, its list is open, or it filters. */
+/* A column's filter: shown while the pointer is on its title, its list is open, or it filters. It covers the title's
+   end, on the list's own surface, so a hidden one takes none of a narrow title's room; one that filters gets its own. */
 .filterButton {
+  position: absolute;
+  top: 50%;
+  right: 2px;
   display: flex;
-  flex: none;
   align-items: center;
   justify-content: center;
   width: 18px;
@@ -78,10 +77,31 @@
   padding: 0;
   border: none;
   border-radius: var(--radius-sm);
-  background: none;
+  background-color: var(--bg-surface);
   color: var(--text-tertiary);
   opacity: 0;
+  transform: translateY(-50%);
   transition: opacity var(--duration-fast);
+}
+
+.headerCell.end .filterButton {
+  right: auto;
+  left: 2px;
+}
+
+.headerCell[data-untitled] .filterButton {
+  right: auto;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.headerCell:has(.filterButton[data-filtering]) .headerTitle {
+  padding-right: var(--space-2);
+}
+
+.headerCell.end:has(.filterButton[data-filtering]) .headerTitle {
+  padding-right: 0;
+  padding-left: var(--space-2);
 }
 
 .headerCell:hover .filterButton,
@@ -93,7 +113,7 @@
 
 .filterButton:hover,
 .filterButton[data-state='open'] {
-  background: var(--bg-active);
+  background-image: linear-gradient(var(--bg-active), var(--bg-active));
   color: var(--text-primary);
 }
 
