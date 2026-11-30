@@ -77,7 +77,8 @@ describe('findInFiles', () => {
 
     const outcome = await findInFiles(WORKSPACE, request([changed('a.cs', 1, 2), changed('b.cs', 3, 4)]), fake, { signal: new AbortController().signal, onFound: () => undefined });
 
-    expect(outcome.progress).toEqual({ total: 4, searched: 4, unread: 2, lines: 2 });
+    // b.cs's line is in both its versions: told once.
+    expect(outcome.progress).toEqual({ total: 4, searched: 4, unread: 2, lines: 1 });
   });
 
   it('sends what it found batch by batch, asking the next batch before it searches one: at most two downloading', async () => {

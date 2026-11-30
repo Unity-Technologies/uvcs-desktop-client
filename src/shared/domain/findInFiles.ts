@@ -18,11 +18,21 @@ export interface FindInFilesRequest {
   entries: DiffEntry[];
 }
 
-/** A line of one version of a file where the search matched, once however many times it matched there. */
+/**
+ * A line of a file where the search matched, once however many times it matched there. Searching both versions, a line
+ * whose text is in both is told once, as the version after's; one in only one of them says so (`only`), as the diff
+ * marks a line removed or added.
+ */
 export interface LineMatch {
+  /** The version the line and its number are of. */
   side: MatchSide;
-  /** One-based. */
+  /** One-based, in that version. */
   line: number;
+  /**
+   * Its text is in this version only (`linesInBoth`): removed by the change (before) or added (after). Never set when
+   * one version was searched, as the other wasn't read to tell.
+   */
+  only?: true;
   /** The line, or the part of a long one around its first match (`lineExcerpt`). */
   text: string;
   /** Whether the line goes on before and after `text`. */
@@ -32,7 +42,7 @@ export interface LineMatch {
   ranges: { start: number; end: number }[];
 }
 
-/** The lines a search matched in one of the diff's files, the version before first, each in line order. */
+/** The lines a search matched in one of the diff's files: those only in the version before first, each in line order. */
 export interface FileMatches {
   /** The file's path in the diff (`DiffEntry.path`), which the list selects it by. */
   path: string;

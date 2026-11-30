@@ -1,4 +1,5 @@
-// The lines of a file's text where a search matched, as Find in files lists them: one row per line, its matches marked.
+// The lines of a file's versions where a search matched, as Find in files lists them: one row per line, its matches
+// marked; searching both versions, a line in both told once, and one in only one of them told so.
 
 import type { LineMatch, MatchSide } from '@shared/domain/findInFiles';
 import { findInText, MAX_MATCHES, type CodeMatch, type FindOptions } from '@shared/textSearch';
@@ -12,16 +13,56 @@ export const MAX_EXCERPT = 300;
 /** Characters kept before a long line's first match, so it reads in its context. */
 const CONTEXT_BEFORE = 40;
 
+/** A version of a file, read. */
+export interface ReadVersion {
+  side: MatchSide;
+  text: string;
+}
+
 /**
- * The lines of `text` where `query` matched, each once with every match in it marked, in line order. Matched as the
- * diff's own Find matches (`findInText`), on the lines Pierre shows (LF, CRLF or a lone CR break them), so the line
- * and characters a row names are where the diff marks them. At most `limit` matches are read.
+ * The lines of a file's versions where `query` matched, each once with every match in it marked, those of the version
+ * before first, each version's in line order. Matched as the diff's own Find matches (`findInText`), on the lines
+ * Pierre shows (LF, CRLF or a lone CR break them), so the line and characters a row names are where the diff marks them.
+ * With both versions, a line whose text is in both (`linesInBoth`) is told once, as the version after's; the others are
+ * `only` in theirs. At most `limit` matches are read.
  */
-export function lineMatches(text: string, query: string, options: FindOptions, side: MatchSide, limit = MAX_MATCHES): { lines: LineMatch[]; capped: boolean } {
-  const { matches, capped } = findInText(text, query, options, limit);
-  if (matches.length === 0) return { lines: [], capped };
-  const lines = text.split(/\r\n|\n|\r/);
-  return { lines: byLine(matches).map((onLine) => lineExcerpt(lines[onLine[0]!.line - 1]!, onLine, side)), capped };
+export function lineMatches(versions: readonly ReadVersion[], query: string, options: FindOptions, limit = MAX_MATCHES): { lines: LineMatch[]; capped: boolean } {
+  const lines = versions.map(({ text }) => text.split(/\r\n|\n|\r/));
+  const inBoth = versions.length === 2 ? linesInBoth(lines[0]!, lines[1]!) : null;
+  const found: LineMatch[] = [];
+  let capped = false;
+  for (const [i, { side, text }] of versions.entries()) {
+    const searched = findInText(text, query, options, limit - found.length);
+    capped ||= searched.capped;
+    for (const onLine of byLine(searched.matches)) {
+      const shared = inBoth?.[i]![onLine[0]!.line - 1];
+      // Told once, as the version after's.
+      if (shared && side === 'before') continue;
+      const excerpt = lineExcerpt(lines[i]![onLine[0]!.line - 1]!, onLine, side);
+      found.push(inBoth && !shared ? { ...excerpt, only: true } : excerpt);
+    }
+    if (capped) break;
+  }
+  return { lines: found, capped };
+}
+
+/**
+ * Which lines of each version are in the other too, by their text, a line repeated paired in order with the other's
+ * repeats: the third `}` of one version is in the other when it has three. A count, not a diff: a line that moved is
+ * in both, as it is. Linear in the lines.
+ */
+export function linesInBoth(before: readonly string[], after: readonly string[]): [boolean[], boolean[]] {
+  return [pairedIn(before, after), pairedIn(after, before)];
+}
+
+function pairedIn(lines: readonly string[], other: readonly string[]): boolean[] {
+  const counts = new Map<string, number>();
+  for (const line of other) counts.set(line, (counts.get(line) ?? 0) + 1);
+  return lines.map((line) => {
+    const left = counts.get(line) ?? 0;
+    if (left > 0) counts.set(line, left - 1);
+    return left > 0;
+  });
 }
 
 /** The matches, grouped by their line, in order. */

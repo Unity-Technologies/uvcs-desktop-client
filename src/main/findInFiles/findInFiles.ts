@@ -3,13 +3,13 @@
 // from the workspace's disk where it holds it unchanged, else from what this session already downloaded, else
 // downloaded with the rest of its batch in one `cm cat` (`RevisionDownloads`, which keeps it for the next search).
 
-import type { FileMatches, FindInFilesOutcome, FindInFilesProgress, FindInFilesRequest, LineMatch } from '@shared/domain/findInFiles';
+import type { FileMatches, FindInFilesOutcome, FindInFilesProgress, FindInFilesRequest } from '@shared/domain/findInFiles';
 import { MAX_FOUND_LINES } from '@shared/domain/findInFiles';
 import type { Place } from '@shared/domain/place';
 import { looksBinary, MAX_TEXT_BYTES } from '../files/fileContent';
 import type { WorkspaceCopies } from '../files/WorkspaceCopies';
 import type { RevisionDownloads } from '../unity/RevisionDownloads';
-import { lineMatches } from './lineMatches';
+import { lineMatches, type ReadVersion } from './lineMatches';
 import { fileTypesOf, searchPlan, type SearchedRevision } from './searchPlan';
 
 /**
@@ -47,23 +47,25 @@ export async function findInFiles(place: Place, request: FindInFilesRequest, rea
 
   if (place.kind === 'workspace') await readers.copies.learnHeld(place.workspacePath, plan.map((read) => read.diskPath));
   const batches = batchesOf(plan);
-  let next: Promise<Buffer | null>[] | null = askBatch(place, batches[0]!, readers);
+  let next: Promise<Buffer | null>[] | null = askBatch(place, batches[0]!.flat(), readers);
   for (let i = 0; i < batches.length; i++) {
     if (run.signal.aborted) return ended(true);
     const reads: Promise<Buffer | null>[] = next!;
-    next = i + 1 < batches.length ? askBatch(place, batches[i + 1]!, readers) : null;
+    next = i + 1 < batches.length ? askBatch(place, batches[i + 1]!.flat(), readers) : null;
     const found: FileMatches[] = [];
-    for (const [j, revision] of batches[i]!.entries()) {
-      const bytes = await untilAborted(reads[j]!, run.signal);
-      if (run.signal.aborted) return ended(true);
-      progress.searched++;
-      const text = bytes === null ? null : textOf(bytes);
-      if (text === null) {
-        progress.unread++;
-        continue;
+    let read = 0;
+    for (const file of batches[i]!) {
+      const versions: ReadVersion[] = [];
+      for (const revision of file) {
+        const bytes = await untilAborted(reads[read++]!, run.signal);
+        if (run.signal.aborted) return ended(true);
+        progress.searched++;
+        const text = bytes === null ? null : textOf(bytes);
+        if (text === null) progress.unread++;
+        else versions.push({ side: revision.side, text });
       }
-      const matched = lineMatches(text, request.query, request.options, revision.side, maxLines - progress.lines);
-      if (matched.lines.length > 0) addLines(found, revision.path, matched.lines);
+      const matched = lineMatches(versions, request.query, request.options, maxLines - progress.lines);
+      if (matched.lines.length > 0) found.push({ path: file[0]!.path, lines: matched.lines });
       progress.lines += matched.lines.length;
       if (progress.lines >= maxLines) {
         run.onFound(found, { ...progress });
@@ -75,9 +77,30 @@ export async function findInFiles(place: Place, request: FindInFilesRequest, rea
   return ended(false);
 }
 
-function batchesOf(plan: readonly SearchedRevision[]): SearchedRevision[][] {
-  const batches: SearchedRevision[][] = [];
-  for (let i = 0; i < plan.length; i += READS_PER_BATCH) batches.push(plan.slice(i, i + READS_PER_BATCH));
+/**
+ * The plan in batches of about `READS_PER_BATCH` versions, a file's versions always in the same batch, grouped: its
+ * matches are told once both are read (`lineMatches`).
+ */
+function batchesOf(plan: readonly SearchedRevision[]): SearchedRevision[][][] {
+  const batches: SearchedRevision[][][] = [];
+  let batch: SearchedRevision[][] = [];
+  let reads = 0;
+  for (const revision of plan) {
+    const last = batch.at(-1);
+    if (last?.[0]!.path === revision.path) {
+      last.push(revision);
+      reads++;
+      continue;
+    }
+    if (reads >= READS_PER_BATCH) {
+      batches.push(batch);
+      batch = [];
+      reads = 0;
+    }
+    batch.push([revision]);
+    reads++;
+  }
+  if (batch.length > 0) batches.push(batch);
   return batches;
 }
 
@@ -93,13 +116,6 @@ function askBatch(place: Place, batch: readonly SearchedRevision[], { downloads 
 function textOf(bytes: Buffer): string | null {
   if (bytes.length > MAX_TEXT_BYTES || looksBinary(bytes)) return null;
   return bytes.toString('utf8');
-}
-
-/** Adds a version's lines to its file's, the file's two versions told together. */
-function addLines(found: FileMatches[], path: string, lines: LineMatch[]): void {
-  const file = found.find((one) => one.path === path);
-  if (file) file.lines.push(...lines);
-  else found.push({ path, lines });
 }
 
 /** The promise's value, or null as soon as the signal aborts. */

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { FindOptions } from '@shared/textSearch';
-import { lineExcerpt, lineMatches, MAX_EXCERPT } from './lineMatches';
+import { lineExcerpt, lineMatches, linesInBoth, MAX_EXCERPT } from './lineMatches';
 
 const ANY_CASE: FindOptions = { matchCase: false, wholeWord: false, regex: false };
 
 describe('lineMatches', () => {
   it('lists each matched line once, with every match in it marked', () => {
-    const { lines } = lineMatches('speed = speed + 1;\nnothing\nmaxSpeed', 'speed', ANY_CASE, 'after');
+    const { lines } = lineMatches([{ side: 'after', text: 'speed = speed + 1;\nnothing\nmaxSpeed' }], 'speed', ANY_CASE);
     expect(lines).toEqual([
       { side: 'after', line: 1, text: 'speed = speed + 1;', cutBefore: false, cutAfter: false, ranges: [{ start: 0, end: 5 }, { start: 8, end: 13 }] },
       { side: 'after', line: 3, text: 'maxSpeed', cutBefore: false, cutAfter: false, ranges: [{ start: 3, end: 8 }] },
@@ -14,15 +14,51 @@ describe('lineMatches', () => {
   });
 
   it('counts lines as the diff shows them, whatever breaks them', () => {
-    expect(lineMatches('a\r\nb\ra\na', 'a', ANY_CASE, 'before').lines.map(({ line }) => line)).toEqual([1, 3, 4]);
+    expect(lineMatches([{ side: 'before', text: 'a\r\nb\ra\na' }], 'a', ANY_CASE).lines.map(({ line }) => line)).toEqual([1, 3, 4]);
   });
 
   it('finds nothing in a file without the text', () => {
-    expect(lineMatches('nothing here', 'speed', ANY_CASE, 'after')).toEqual({ lines: [], capped: false });
+    expect(lineMatches([{ side: 'after', text: 'nothing here' }], 'speed', ANY_CASE)).toEqual({ lines: [], capped: false });
   });
 
   it('says when it stopped at its limit of matches', () => {
-    expect(lineMatches('a a a', 'a', ANY_CASE, 'after', 2)).toEqual({ lines: [{ side: 'after', line: 1, text: 'a a a', cutBefore: false, cutAfter: false, ranges: [{ start: 0, end: 1 }, { start: 2, end: 3 }] }], capped: true });
+    expect(lineMatches([{ side: 'after', text: 'a a a' }], 'a', ANY_CASE, 2)).toEqual({ lines: [{ side: 'after', line: 1, text: 'a a a', cutBefore: false, cutAfter: false, ranges: [{ start: 0, end: 1 }, { start: 2, end: 3 }] }], capped: true });
+  });
+});
+
+describe('lineMatches of both versions', () => {
+  const BEFORE = 'using System;\nfloat speed = 1;\nint lives;';
+  const AFTER = 'using System;\nint lives;\nfloat speed = 2;\nfloat maxSpeed;';
+  const tell = (text: string, query: string) =>
+    lineMatches(
+      [
+        { side: 'before', text: BEFORE },
+        { side: 'after', text },
+      ],
+      query,
+      ANY_CASE,
+    ).lines.map(({ side, line, only }) => `${side} ${line}${only ? ' only' : ''}`);
+
+  it('tells a line in both versions once, as the version after, wherever it moved', () => {
+    expect(tell(AFTER, 'using')).toEqual(['after 1']);
+    expect(tell(AFTER, 'lives')).toEqual(['after 2']);
+  });
+
+  it('tells the lines only in one version as such, the version before first', () => {
+    expect(tell(AFTER, 'speed')).toEqual(['before 2 only', 'after 3 only', 'after 4 only']);
+  });
+
+  it("tells nothing as only in a version when the other couldn't be read", () => {
+    expect(lineMatches([{ side: 'after', text: AFTER }], 'speed', ANY_CASE).lines.every((line) => line.only === undefined)).toBe(true);
+  });
+});
+
+describe('linesInBoth', () => {
+  it('pairs a repeated line with as many repeats as the other version has, in order', () => {
+    expect(linesInBoth(['}', 'a', '}', '}'], ['}', '}', 'b'])).toEqual([
+      [true, false, true, false],
+      [true, true, false],
+    ]);
   });
 });
 
