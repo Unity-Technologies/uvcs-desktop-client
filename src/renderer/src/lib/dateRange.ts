@@ -32,11 +32,13 @@ export function dateBoundsOf(range: DateRange, now = new Date()): DateBounds {
   return range.to ? { sinceDate: range.from, untilDate: range.to } : { sinceDate: range.from };
 }
 
-/** "Last month", "Since Aug 17", "Aug 17 – Sep 3"; a day in another year than `today` says its year. */
+/** "Last month", "Since Aug 17", "Aug 17 – Sep 3"; both days say their year when either is in another year than `today`. */
 export function dateRangeLabel(range: DateRange, today: string, locale?: string): string {
   if (!isPickedDays(range)) return sincePresetLabel(range);
-  const from = dayLabel(range.from, today, locale);
-  return range.to ? `${from} – ${dayLabel(range.to, today, locale)}` : `Since ${from}`;
+  const thisYear = today.slice(0, 4);
+  const withYear = [range.from, range.to].some((day) => day !== undefined && day.slice(0, 4) !== thisYear);
+  const from = dayLabel(range.from, withYear, locale);
+  return range.to ? `${from} – ${dayLabel(range.to, withYear, locale)}` : `Since ${from}`;
 }
 
 /** The days the dates dialog can apply, or why a field can't be used; none of these while a day is still empty. */
@@ -78,7 +80,7 @@ export function dateRangeChoices(range: DateRange): { presets: DateRangeChoice<S
 }
 
 // A day is read and written in UTC, so it names the same day in every time zone.
-function dayLabel(day: string, today: string, locale: string | undefined): string {
-  const year: Intl.DateTimeFormatOptions = day.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' };
+function dayLabel(day: string, withYear: boolean, locale: string | undefined): string {
+  const year: Intl.DateTimeFormatOptions = withYear ? { year: 'numeric' } : {};
   return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', ...year, timeZone: 'UTC' }).format(Date.parse(`${day}T00:00:00Z`));
 }
