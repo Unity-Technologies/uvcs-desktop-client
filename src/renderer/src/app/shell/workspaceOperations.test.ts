@@ -9,7 +9,7 @@ vi.mock('../../features/incoming/updateOperations', () => ({ explainUpdateConfli
 
 import { askSwitchWithChanges } from '../../features/branches/SwitchWithChangesDialog';
 import { incomingChangesFor, incomingChangesKey } from '../../features/incoming/incomingChangesRead';
-import { explainUpdateConflicts, showUpdatedMoment } from '../../features/incoming/updateOperations';
+import { explainUpdateConflicts, offerFilesNotUpdated, showUpdatedMoment } from '../../features/incoming/updateOperations';
 import { recheckIncoming } from '../../features/incoming/useIncomingSummary';
 import { shownToasts } from '../../testing/operationOutcome';
 import { useToastStore } from '../../ui/toast/toastStore';
@@ -191,6 +191,17 @@ describe('updateUnlessUpToDate', () => {
 
     expect(fakeApi.methods()).toContain('workspaces.update');
     expect(showUpdatedMoment).toHaveBeenCalledWith(ws, summary(2));
+  });
+
+  it('hands on the files it couldn’t write, without saying the workspace is up to date', async () => {
+    const held = { path: 'Art/Ship.png', reason: 'inUse', message: 'In use.' } as const;
+    vi.mocked(recheckIncoming).mockResolvedValue(summary(2));
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [held] }));
+
+    await updateUnlessUpToDate(ws);
+
+    expect(offerFilesNotUpdated).toHaveBeenCalledWith(ws, [held]);
+    expect(shownToasts().filter((toast) => toast.kind === 'success')).toEqual([]);
   });
 
   it('says a partial workspace is up to date when the branch head changes none of its items', async () => {

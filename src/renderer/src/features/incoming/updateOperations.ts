@@ -66,7 +66,7 @@ export async function updatePartialToIncoming(workspacePath: string, incoming: P
   });
   if (!updated) return false;
   showUpdatedMoment(workspacePath, { branch: incoming.branch, partial: true, headChangeset: incoming.headChangeset, itemCount });
-  await offerFilesNotUpdated(workspacePath, updated.notUpdated);
+  await offerFilesNotUpdated(workspacePath, updated.notUpdated, paths !== undefined);
   return true;
 }
 
@@ -160,21 +160,28 @@ export async function updateResolvingConflicts(workspacePath: string, incoming: 
 
 /**
  * Shows the files an update or a switch couldn't write, if any, and takes the way out the user picks: updating again,
- * which brings them once nothing holds them (and shows what still couldn't be written), or Incoming.
+ * which brings them once nothing holds them (and shows what still couldn't be written), or Incoming. `onlyThem`, for a
+ * partial workspace's update of the items the user picked: trying again updates just those files, not everything it loads.
  */
-export async function offerFilesNotUpdated(workspacePath: string, notUpdated: readonly FileNotUpdated[] | undefined): Promise<void> {
+export async function offerFilesNotUpdated(workspacePath: string, notUpdated: readonly FileNotUpdated[] | undefined, onlyThem = false): Promise<void> {
   if (!notUpdated?.length) return;
   const choice = await askAboutFilesNotUpdated(notUpdated);
   if (choice === 'incoming') navigation.goToView('incoming');
   if (choice !== 'retry') return;
+  const paths = onlyThem ? retriedPaths(notUpdated) : undefined;
   const retried = await runOperation({
     title: 'Updating workspace',
     workspacePath,
     kind: 'update',
-    run: (operationId) => api.workspaces.update(workspacePath, operationId),
+    run: (operationId) => api.workspaces.update(workspacePath, operationId, paths),
     affects: isAffectedByCheckinOrUpdate,
     success: ({ notUpdated: stillNotUpdated }) => (stillNotUpdated.length > 0 ? null : { title: 'Workspace is up to date' }),
     onFailure: explainUpdateConflicts,
   });
-  await offerFilesNotUpdated(workspacePath, retried?.notUpdated);
+  await offerFilesNotUpdated(workspacePath, retried?.notUpdated, onlyThem);
+}
+
+/** A file changed here would be skipped again: Incoming merges it. */
+function retriedPaths(notUpdated: readonly FileNotUpdated[]): string[] {
+  return notUpdated.filter((file) => file.reason !== 'changedHere').map((file) => file.path);
 }

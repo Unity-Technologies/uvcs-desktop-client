@@ -31,7 +31,7 @@ describe('notUpdatedViewOf', () => {
   it('offers both ways out for files held and files changed here, and shows cm’s words for anything else', () => {
     const view = notUpdatedViewOf([inUse('Art/Ship.png'), changedHere('Code/Ship.cs'), denied('Docs/README.md')]);
 
-    expect(view.intro).toBe('They keep their old version. Everything else is done.');
+    expect(view.intro).toBe('They keep their old version. Fix what the list says, then try again.');
     expect(view.rows.map((row) => [row.tag, row.tip])).toEqual([
       ['In use', 'Another program has it open.'],
       ['Changed here', 'You changed it here. Incoming merges it with the new version.'],

@@ -42,7 +42,7 @@ function introOf(reasons: ReadonlySet<NotUpdatedReason>, one: boolean): string {
   const only = reasons.size === 1 ? [...reasons][0] : undefined;
   if (only === 'inUse') return `Another program has ${one ? 'it' : 'them'} open. Close it, then try again.`;
   if (only === 'changedHere') return `You changed ${one ? 'it' : 'them'} here, so ${one ? 'it keeps' : 'they keep'} your version. Merge the new one in Incoming.`;
-  return `${one ? 'It keeps its' : 'They keep their'} old version. Everything else is done.`;
+  return `${one ? 'It keeps its' : 'They keep their'} old version. Fix what the list says, then try again.`;
 }
 
 function tipOf(file: FileNotUpdated): string {
