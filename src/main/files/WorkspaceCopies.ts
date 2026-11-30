@@ -2,8 +2,7 @@
 // view reads is looked for on the workspace's disk before it is downloaded with `cm cat`. Which file, which revision:
 // the revision's path and id. Does the disk have that file, and is it that revision, unchanged? The workspace tells
 // which revision it loaded at the path, and its size and hash (`cm ls`: one listing per folder, or one of every file a
-// search reads, `learnHeld`), and the file's bytes
-// must have that size and MD5. Then the disk's bytes are read; otherwise the revision is downloaded. Content decides,
+// search reads, `learnHeld`, `loadedRevisions`), and the file's bytes must have that size and MD5. Then the disk's bytes are read; otherwise the revision is downloaded. Content decides,
 // never status: a file changed, being written, checked out (revision -1) or holding another revision is downloaded.
 
 import { createHash } from 'node:crypto';
@@ -15,7 +14,7 @@ import type { WorkspaceChange } from '@shared/domain/workspaceChange';
 import type { CmClient } from '../cm/CmClient';
 import { OwnCopies, ownCopy } from '../cm/ownCopy';
 import type { ListedTreeItem } from '../cm/treeItems';
-import { readWorkspaceListedItem, workspaceFilesListingArgs, workspaceListingArgs } from '../cm/workspaceListing';
+import { loadedRevisionsListingArgs, readLoadedRevision, readWorkspaceListedItem, workspaceFilesListingArgs, workspaceListingArgs, type LoadedRevision } from '../cm/workspaceListing';
 import { MAX_MODEL_BYTES } from './fileContent';
 import { toAbsolutePath, workspaceFileOf } from './workspacePaths';
 
@@ -204,6 +203,39 @@ export class WorkspaceCopies {
     this.markTold(workspacePath, told.reverse(), listedAt);
   }
 
+
+  /**
+   * The revision the workspace loaded at each of `paths` (workspace-relative, as its tree has them), which its file there
+   * may have changed since: what pending changes' versions before are (Find in files in Changes). One `cm ls` of all of
+   * them (more only past a command line), files gone from the disk too, where `learnHeld` asks only what the disk has.
+   * What it lists is remembered as `learnHeld` remembers it: a checkout told as holding no revision, so its read asks
+   * nothing more. A path not listed (no revision: added, private; or not in the workspace's tree) has none; a listing
+   * that fails tells what it listed before failing.
+   */
+  async loadedRevisions(workspacePath: string, paths: Iterable<string>): Promise<Map<string, LoadedRevision>> {
+    const loaded = new Map<string, LoadedRevision>();
+    const asked = [...new Set([...paths].flatMap((path) => workspacePathOf(path) ?? []))];
+    if (!this.cm || asked.length === 0) return loaded;
+    const listedAt = this.generationOf(workspacePath);
+    for (const { args } of loadedRevisionsListingArgs(asked.map((path) => toAbsolutePath(workspacePath, path)))) {
+      // Kept as each record arrives: a path that isn't in the tree fails the command after the others are listed.
+      const keep = (fields: string[]): undefined => {
+        const one = readLoadedRevision(fields);
+        const path = one && workspacePathOf(one.file.path);
+        if (one && path !== null && path !== undefined) loaded.set(path, { ...one, file: { ...one.file, path } });
+        return undefined;
+      };
+      await this.cm.queryRecords(args, keep, { cwd: workspacePath }).catch(() => undefined);
+    }
+    const listed = [...loaded.values()];
+    this.keepListed(workspacePath, this.kept(listed.filter((one) => !one.checkout).map((one) => one.file)));
+    this.markTold(
+      workspacePath,
+      listed.map(({ file, checkout }) => [file.path, checkout ? null : revisionKeyOf(file.revision)]),
+      listedAt,
+    );
+    return loaded;
+  }
 
   /** Whether the workspace told which revision it holds at the path, or its folder's listing is kept or under way. */
   private isTold(workspacePath: string, path: string): boolean {
