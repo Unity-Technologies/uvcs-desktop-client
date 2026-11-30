@@ -194,6 +194,16 @@ describe('pageTextSelection', () => {
     expect(pageTextSelection(container)).toEqual({ text: 'Rename', place: null });
   });
 
+  it('is none for a click in a review comment that selects nothing', () => {
+    const comment = new FakeElement('P', {}, ['Rename the two folders']);
+    const container = diffWith([new FakeElement('DIV', { 'data-additions': '' }, [row(2, 'context', 'abc')])], [comment.children[0]!, 3], [comment.children[0]!, 3], '');
+    const host = hostIn(container);
+    host.append(comment);
+    host.shadowRoot!.selection = { ...host.shadowRoot!.selection, isCollapsed: true };
+    selectOutsideShadowRoot(host);
+    expect(pageTextSelection(container)).toBeNull();
+  });
+
   it('is none for text selected outside the diff', () => {
     const elsewhere = new FakeElement('P', {}, ['Branches']);
     const container = diffWith([new FakeElement('DIV', { 'data-additions': '' }, [row(2, 'context', 'abc')])], [elsewhere.children[0]!, 0], [elsewhere.children[0]!, 6], 'Branch');
