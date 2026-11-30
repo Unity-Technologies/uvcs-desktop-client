@@ -33,7 +33,7 @@ export function ReviewSideRail({ review, open, onPick }: ReviewSideRailProps) {
   const issue = useBranchIssue(reviewedBranchOf(review));
   return (
     <aside className={styles.rail}>
-      {issue && <IssueRailSection issue={issue} />}
+      {issue && <IssueRailSection issue={issue} shownAbove={review.title} />}
       <ReviewersSection review={review} />
       <section className={styles.railSection} aria-labelledby={titleId}>
         <h2 id={titleId} className={styles.railTitle}>

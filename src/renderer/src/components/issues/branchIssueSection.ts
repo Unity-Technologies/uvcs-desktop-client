@@ -16,7 +16,8 @@ export type BranchIssueSection =
       source: string;
       /** The mark of its type, beside the key. */
       mark: IssueTypeMark;
-      title: string;
+      /** The issue's title; none when the text shown above already says it (the branch's comment copies it, often). */
+      title?: string;
       status: string;
       tone: IssueStatusTone;
       /** Who it's assigned to; none when no one is. */
@@ -55,7 +56,11 @@ function statusTone(category: IssueStatusCategory): IssueStatusTone {
   return category === 'inProgress' ? 'accent' : category === 'done' ? 'success' : 'neutral';
 }
 
-export function branchIssueSectionOf(key: string, read: IssueRead | undefined, connection: Pick<TrackerConnection, 'kind' | 'credential'>): BranchIssueSection {
+/**
+ * `shownAbove`: what the place already shows of the work, the branch's comment or the review's title, whose words the
+ * issue's title often repeats.
+ */
+export function branchIssueSectionOf(key: string, read: IssueRead | undefined, connection: Pick<TrackerConnection, 'kind' | 'credential'>, shownAbove: string): BranchIssueSection {
   const openLabel = `Open ${key} in ${TRACKER_GRAMMARS[connection.kind].name}`;
   // A sign-in to renew answers before anything is read: nothing will be.
   const why = issueCard({ key, bare: false }, connection, read).meta[0];
@@ -63,8 +68,19 @@ export function branchIssueSectionOf(key: string, read: IssueRead | undefined, c
     const { issue } = read;
     const tracker = TRACKER_GRAMMARS[connection.kind].name;
     const source = issue.type && issue.type !== 'Issue' ? `${tracker} · ${issue.type}` : tracker;
-    return { body: 'card', key, source, mark: issueTypeMark(issue.type), title: issue.title, status: issue.status, tone: statusTone(issue.statusCategory), assignee: issue.assignee?.name ?? null, openLabel };
+    return { body: 'card', key, source, mark: issueTypeMark(issue.type), ...(!saysTheSame(shownAbove, issue.title) && { title: issue.title }), status: issue.status, tone: statusTone(issue.statusCategory), assignee: issue.assignee?.name ?? null, openLabel };
   }
   if (read === undefined && why === undefined) return { body: 'reading' };
   return { body: 'unread', key, why: why ?? `Couldn't read it from ${TRACKER_GRAMMARS[connection.kind].name}`, openLabel };
+}
+
+/** Letters and digits alone, in lower case: "[Desktop] Align the link" and "desktop align the link" read the same. */
+function wordsOf(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+/** Whether a text shown already holds the issue's title, in other punctuation or case ("SCM12 - Fix it" holds "Fix it"). */
+function saysTheSame(shown: string, title: string): boolean {
+  const words = wordsOf(title);
+  return words !== '' && ` ${wordsOf(shown)} `.includes(` ${words} `);
 }

@@ -8,7 +8,7 @@ import styles from './ReviewConversation.module.css';
  * the work is for, its status and who has it, at hand while it's reviewed (docs/features/issue-trackers.md, "A branch's
  * issue").
  */
-export function IssueRailSection({ issue }: { issue: BranchIssue }) {
+export function IssueRailSection({ issue, shownAbove }: { issue: BranchIssue; shownAbove: string }) {
   // Its own per page: a review may show in two views kept mounted (`KeptView`).
   const titleId = useId();
   return (
@@ -16,7 +16,7 @@ export function IssueRailSection({ issue }: { issue: BranchIssue }) {
       <h2 id={titleId} className={styles.railTitle}>
         Issue
       </h2>
-      <IssueGlance issue={issue} />
+      <IssueGlance issue={issue} shownAbove={shownAbove} />
     </section>
   );
 }

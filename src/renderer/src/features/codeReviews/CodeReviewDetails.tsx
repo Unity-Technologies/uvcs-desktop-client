@@ -87,7 +87,7 @@ export function CodeReviewDetails({ review, menu }: { review: CodeReview; menu: 
         )
       }
     >
-      {issue && <IssueDetailsSection issue={issue} />}
+      {issue && <IssueDetailsSection issue={issue} shownAbove={review.title} />}
       {sections.review && (
         <DetailsSection title="Review">
           <ReviewStanding standing={sections.review} />

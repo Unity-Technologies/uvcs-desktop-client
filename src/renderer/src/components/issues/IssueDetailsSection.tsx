@@ -9,11 +9,17 @@ import styles from './IssueDetailsSection.module.css';
 
 const TYPE_ICONS: Record<IssueTypeMark, LucideIcon> = { bug: Bug, story: BookOpen, epic: Zap, task: SquareCheck, pullRequest: GitPullRequest, issue: CircleDot };
 
+interface IssueGlanceProps {
+  issue: BranchIssue;
+  /** What the place shows of the work already (the branch's comment, the review's title): the issue's title isn't repeated. */
+  shownAbove: string;
+}
+
 /** A branch's issue as a section of its details, above its merge request. */
-export function IssueDetailsSection({ issue }: { issue: BranchIssue }) {
+export function IssueDetailsSection({ issue, shownAbove }: IssueGlanceProps) {
   return (
     <DetailsSection title="Issue">
-      <IssueGlance issue={issue} />
+      <IssueGlance issue={issue} shownAbove={shownAbove} />
     </DetailsSection>
   );
 }
@@ -23,8 +29,8 @@ export function IssueDetailsSection({ issue }: { issue: BranchIssue }) {
  * `branchIssueSectionOf` decides what it says: its type's mark, its key as the link that opens it, where it lives, its
  * status; its title; who has it. Or its key and why there's nothing more.
  */
-export function IssueGlance({ issue }: { issue: BranchIssue }) {
-  const section = branchIssueSectionOf(issue.key, issue.read, issue.tracker.connection);
+export function IssueGlance({ issue, shownAbove }: IssueGlanceProps) {
+  const section = branchIssueSectionOf(issue.key, issue.read, issue.tracker.connection, shownAbove);
   const open = (): void => void api.system.openExternal(issueUrlToOpen(issue.read, issue.key, issue.tracker.reader.issueUrl));
   const keyLink = (key: string, label: string) => (
     <button type="button" className={styles.keyLink} aria-label={label} data-tip={label} onClick={open}>
@@ -59,7 +65,7 @@ export function IssueGlance({ issue }: { issue: BranchIssue }) {
           <span>{section.status}</span>
         </DetailsBadge>
       </div>
-      <p className={styles.title}>{section.title}</p>
+      {section.title && <p className={styles.title}>{section.title}</p>}
       <p className={styles.assignee}>
         <User size={13} aria-hidden />
         {section.assignee ? (

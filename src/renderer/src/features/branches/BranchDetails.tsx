@@ -77,7 +77,7 @@ export function BranchDetails({ branch, menu, links = PLAIN_LINKS, relations = [
       ]}
       changes={<ChangedFilesSection target={{ kind: 'branch', branch: branch.name }} branchHead={branch.headChangeset} onOpen={(path) => diffBranch(branch, path)} />}
     >
-      {issue && <IssueDetailsSection issue={issue} />}
+      {issue && <IssueDetailsSection issue={issue} shownAbove={branch.comment} />}
       <MergeRequestDetailsSection branch={branch} />
       <AttributesDetailsSection objectSpec={spec.branch(branch.name)} />
     </DetailsPanel>
