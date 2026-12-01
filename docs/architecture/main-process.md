@@ -354,7 +354,7 @@ platform watches; each platform's way is one `TreeWatch` implementation, chosen 
 - **Packaging.** Parcel's prebuilt binary comes in one package per platform and architecture, and npm installs only the
   machine's own. electron-builder's `afterExtract` hook (`scripts/build/watcherBinary.ts`) stages the one being packed,
   as package-lock.json pins it, and electron-builder.yml copies it outside `app.asar` (`parcelBindingPath`). Windows
-  releases sign it with the app (`signExts`).
+  releases sign it with the app (docs/features/updates.md, "Windows").
 
 ## Start-up
 

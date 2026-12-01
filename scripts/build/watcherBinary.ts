@@ -2,7 +2,7 @@
  * The native workspace watcher's binary for the build being packed: electron-builder's `afterExtract` hook
  * (electron-builder.yml). Windows and macOS watch a workspace with `@parcel/watcher` (src/main/watch/native), whose
  * prebuilt binary comes in one package per platform and architecture. npm installs only the one of the machine it runs
- * on, while one run packs several (Windows x64 and arm64, from a macOS runner): this hook stages the binary of the
+ * on, while one run packs several (Windows x64 and arm64, on one Linux runner): this hook stages the binary of the
  * platform and architecture being packed into `out/native/<platform>-<arch>/`, from `node_modules` when installed, or
  * else downloaded as the lockfile pins it and checked against its integrity hash. electron-builder.yml then copies it
  * outside `app.asar` (`extraResources`), where the watcher process loads it (`parcelBindingPath`).

@@ -256,11 +256,15 @@ update card shows after the first check, `FIRST_CHECK_DELAY_MS` after launch.
   ad-hoc signature: it refuses Electron's frameworks (library validation).
 - **Windows** releases build with `electron-builder.windows-signed.yml`, whose sign hook (`signWindowsFile`,
   `scripts/build/signWindows.ts`) signs every .exe (the app, `elevate.exe`, the installers and their uninstallers), and
-  the native workspace watcher's .node (`signExts`), with
+  the native workspace watcher's .node (`signExts`). electron-builder (26.15) signs an `extraResources` file only when
+  its entry copies a folder, and copies an entry naming a single file unsigned, so electron-builder.yml copies the
+  watcher's folder. Each is signed with
   Unity's EV certificate in Key Vault through jsign, SHA-256 and timestamped; the hook reads the vault, the
   certificate, an access token and the jsign jar from `AZURE_SIGNING_VARIABLES`. jsign runs on any OS, so releases
-  build the Windows installers on Unity's macOS runners: Unity's Windows runners scan every file they write
-  (Defender, which a job can't turn off), and installing and building took them about 9 minutes against 2. The
+  build the Windows installers on Unity's Linux runner, where Wine runs only the step that writes each installer's
+  uninstaller: Unity's Windows runners scan every file they write (Defender, which a job can't turn off), and
+  installing and building took them about 9 minutes against 2, and a Mac can't run electron-builder's NSIS compiler
+  (Intel-only, and Unity's Apple-silicon Macs have no Rosetta). The
   installers are the same as Windows would build: the same Electron binaries, NSIS, 7-Zip and filter, resedit for the
   .exe's resources, and a standard Authenticode signature. That holds because nothing is compiled for the build
   (`npmRebuild: false`, everything bundled by electron-vite): the one native module, the workspace watcher, comes

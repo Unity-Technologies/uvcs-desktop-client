@@ -56,10 +56,10 @@ describe('the native watcher binary', () => {
     const files = builder.slice(builder.indexOf('\nfiles:'), builder.indexOf('\nnpmRebuild:'));
     expect(files).toContain("- '!out/native/**'");
     expect(NATIVE_WATCHER_PLATFORMS).toEqual(['darwin', 'win32']);
-    for (const platform of NATIVE_WATCHER_PLATFORMS) {
-      const from = stagedBinaryPath(platform, '${arch}').split('\\').join('/');
-      expect(builder).toContain(`- from: ${from}\n      to: native/parcel-watcher.node`);
-    }
+    const macFrom = stagedBinaryPath('darwin', '${arch}').split('\\').join('/');
+    expect(builder).toContain(`- from: ${macFrom}\n      to: native/parcel-watcher.node`);
+    const windowsFolder = join(stagedBinaryPath('win32', '${arch}'), '..').split('\\').join('/');
+    expect(builder).toContain(`- from: ${windowsFolder}\n      to: native\n      filter: [parcel-watcher.node]`);
   });
 
   it("is credited in the app's third-party notices", () => {
@@ -67,6 +67,6 @@ describe('the native watcher binary', () => {
   });
 
   it('is signed with the Windows app', () => {
-    expect(read('electron-builder.windows-signed.yml')).toMatch(/signExts: \['\.node'\]/);
+    expect(read('electron-builder.windows-signed.yml')).toMatch(/^\s+signExts: \['\.node'\]$/m);
   });
 });
