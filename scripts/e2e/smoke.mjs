@@ -16,7 +16,7 @@ import { commandsByStep, duplicateReport, needsServer, readableCommandLine, read
 import { findClippedFocusRings } from './clippedFocusRings.mjs';
 import { cutOffArguments, findCutOffContent } from './cutOffContent.mjs';
 import { fakeCmExecutable } from './fakeCm/executable.mjs';
-import { createWorkspace } from './workspaceFixture.mjs';
+import { createWorkspace, WATCHED_FOLDER } from './workspaceFixture.mjs';
 
 /** The sidebar's views by their accessible names, in its order (`VIEWS` in viewRegistry.ts): a new view is one line. */
 const VIEWS = ['Changes', 'Incoming', 'Files', 'Branch Explorer', 'Changesets', 'Branches', 'Labels', 'Shelves', 'Attributes', 'Merge requests', 'Locks', 'Sync'];
@@ -128,6 +128,11 @@ async function withTimeout(promise, ms, what) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Resolves once `condition` holds, checked every 50 ms: for what only the disk shows, outside any page. */
+async function until(condition) {
+  while (!condition()) await new Promise((resolve) => setTimeout(resolve, 50));
 }
 
 /** The fake `cm`'s log so far: the commands it ran and where each step started (`readCommandLog`). */
@@ -286,6 +291,19 @@ try {
       await settled();
     });
   }
+  // The workspace's real watch, in either build: on Windows and macOS the native watch in its own process, with the
+  // binary the build carries (main-process.md "Watching a workspace"). A watch that failed to start would leave the
+  // workspace partly watched without a word anywhere else. The folder is there from the start, two levels down: the
+  // step makes one change, a file, which the fallback's watch of the top folder can't see.
+  await step('A file saved deep in the workspace refreshes Changes on its own', async () => {
+    await window.getByRole('navigation').getByRole('button', { name: /^Changes( \d+)?$/ }).click();
+    await main.getByRole('heading', { level: 1, name: 'Changes', exact: true }).waitFor();
+    await readsSettled();
+    const statusReads = () => commandLog().filter((line) => line.args?.[0] === 'status').length;
+    const before = statusReads();
+    writeFileSync(join(workspace, WATCHED_FOLDER, 'saved.txt'), 'saved');
+    await withTimeout(until(() => statusReads() > before), TIMEOUT_MS, 'a refresh for the file saved two folders deep');
+  }, { rereads: 'the refresh the saved file causes' });
   await step('Branches between two picked days', async () => {
     await window.getByRole('navigation').getByRole('button', { name: /^Branches( \d+)?$/ }).click();
     await main.getByRole('button', { name: 'Any time', exact: true }).click();

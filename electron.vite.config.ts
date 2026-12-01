@@ -5,8 +5,9 @@ import { thirdPartyNoticesCollector } from './scripts/build/thirdPartyNoticesPlu
 
 const sharedAlias = { '@shared': resolve(__dirname, 'src/shared') };
 
-// The licenses of the libraries bundled into out/, which electron-builder.yml ships beside the app.
-const thirdPartyNotices = thirdPartyNoticesCollector(resolve(__dirname, 'out/THIRD_PARTY_NOTICES.txt'));
+// The licenses of the libraries bundled into out/, which electron-builder.yml ships beside the app, and of the native
+// workspace watcher it ships beside them (scripts/build/watcherBinary.ts).
+const thirdPartyNotices = thirdPartyNoticesCollector(resolve(__dirname, 'out/THIRD_PARTY_NOTICES.txt'), [resolve(__dirname, 'node_modules/@parcel/watcher/package.json')]);
 
 /**
  * `electron-vite build --mode development` bundles React's development build, as `npm run dev` serves it: StrictMode
@@ -19,8 +20,17 @@ export default defineConfig(({ mode }) => ({
   main: {
     plugins: [externalizeDepsPlugin(), thirdPartyNotices.plugin()],
     resolve: { alias: sharedAlias },
-    // `boot` turns the compile cache on, then loads `index`, the app (src/main/boot.ts).
-    build: { rollupOptions: { input: { boot: resolve(__dirname, 'src/main/boot.ts'), index: resolve(__dirname, 'src/main/index.ts') } } },
+    // `boot` turns the compile cache on, then loads `index`, the app (src/main/boot.ts). `watcherProcess` runs the
+    // native workspace watch in a utility process of its own (src/main/watch/native/host/watcherProcess.ts).
+    build: {
+      rollupOptions: {
+        input: {
+          boot: resolve(__dirname, 'src/main/boot.ts'),
+          index: resolve(__dirname, 'src/main/index.ts'),
+          watcherProcess: resolve(__dirname, 'src/main/watch/native/host/watcherProcess.ts'),
+        },
+      },
+    },
   },
   preload: {
     plugins: [externalizeDepsPlugin(), thirdPartyNotices.plugin()],

@@ -250,7 +250,10 @@ skip or loosen it.
 - **Same on every OS**: build paths with `path.join`, don't assume `/` or `\n`, sort before comparing what has no
   order. An expected path is built the way the code builds it (`join`, `normalize`), never written out as `/a/b`
   when the code under test uses the OS's own separators: Windows CI runs every test. Code that decides per OS takes
-  the platform (and the environment) as input, so one machine tests all three.
+  the platform (and the environment) as input, so one machine tests all three. The paths and the platform a test
+  gives the code agree: paths built with `join` (or a real temp folder) go with `process.platform`; a fixed platform
+  (`'win32'`, `'darwin'`) goes with that OS's paths written out (`'C:\\Work\\game'`). A helper that defaults to a
+  fixed platform while its paths come from `join` passes on the machine it was written on and fails on Windows CI.
 - **Precise assertions**: compare the result that matters (`toEqual` on the value), not snapshots of large objects.
 
 ### Rules the tests enforce
