@@ -33,6 +33,11 @@ describe('partialUpdateConflicts', () => {
     expect(partialUpdateConflicts(items, 'game@local')).toEqual([]);
   });
 
+  it('leaves out a file in a folder the branch moved: updating takes it away from where its merge would be written', () => {
+    const items = [item('moved', 'Src', { isDirectory: true, oldPath: 'Code' }), item('changed', 'Src/Player.cs')];
+    expect(partialUpdateConflicts(items, 'game@local')).toEqual([]);
+  });
+
   it('merges nothing before the workspace repository is known', () => {
     expect(partialUpdateConflicts([item('changed', 'Code/Player.cs')], undefined)).toEqual([]);
   });
