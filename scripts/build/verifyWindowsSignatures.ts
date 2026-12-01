@@ -128,9 +128,9 @@ export function parseSignatures(json: string): FileSignature[] {
 }
 
 /** Every file signed with the app under the given files and folders, sorted: each .exe, and each .node (`signExts`). */
-export function executablesIn(paths: string[]): string[] {
+export function signedFilesIn(paths: string[]): string[] {
   return paths
-    .flatMap((path) => (statSync(path).isDirectory() ? executablesIn(readdirSync(path).map((name) => join(path, name))) : [path]))
+    .flatMap((path) => (statSync(path).isDirectory() ? signedFilesIn(readdirSync(path).map((name) => join(path, name))) : [path]))
     .filter((path) => SIGNED_EXTENSIONS.some((extension) => path.toLowerCase().endsWith(extension)))
     .sort();
 }
@@ -166,7 +166,7 @@ function signaturesOf(files: string[]): FileSignature[] {
 function main(paths: string[]): void {
   const root = resolve(import.meta.dirname, '..', '..');
   const publisherNames = publisherNamesOf(readFileSync(join(root, 'electron-builder.windows-signed.yml'), 'utf8'));
-  const files = executablesIn(paths);
+  const files = signedFilesIn(paths);
   if (publisherNames.length === 0) throw new Error('electron-builder.windows-signed.yml names no publisher.');
   if (files.length === 0) throw new Error(`No .exe under ${paths.join(', ')}.`);
 

@@ -5,7 +5,7 @@ import { parseDn } from 'builder-util-runtime';
 import { describe, expect, it } from 'vitest';
 import {
   distinguishedName,
-  executablesIn,
+  signedFilesIn,
   parseSignatures,
   powershellEnvironment,
   publisherNamesOf,
@@ -109,7 +109,7 @@ describe('the files checked', () => {
     const installer = join(root, 'UnityVersionControl-1.2.3-Windows-x64.exe');
     writeFileSync(installer, '');
 
-    expect(executablesIn([app, installer])).toEqual(
+    expect(signedFilesIn([app, installer])).toEqual(
       [join(app, 'Unity Version Control.exe'), join(app, 'resources', 'elevate.EXE'), watcher, installer].sort(),
     );
   });
