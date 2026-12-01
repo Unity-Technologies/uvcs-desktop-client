@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateBoundsOf, dateRangeLabel, daysDraftOf, draftDays, draftLimits, draftMarks, draftMonths, draftSummary, pickDraftDay, presetChoices, rememberedDateRange, type DaysDraft } from './dateRange';
+import { dateBoundsOf, dateRangeLabel, daysDraftOf, draftDays, draftCalendars, draftLimits, draftMarks, draftMonths, draftSummary, pickDraftDay, pickerStateOf, pickInPicker, presetChoices, rememberedDateRange, type DaysDraft } from './dateRange';
 import { SINCE_PRESETS } from './sincePresets';
 
 describe('dateBoundsOf', () => {
@@ -60,6 +60,19 @@ describe("the picker's draft", () => {
   it('opens each calendar on its day, the first one on the month before the last before a day is picked', () => {
     expect(draftMonths(between)).toEqual({ from: '2026-08', to: '2026-09' });
     expect(draftMonths({ kind: 'between', to: today })).toEqual({ from: '2026-10', to: '2026-11' });
+  });
+
+  it('shows one calendar for since, From and To for between', () => {
+    expect(draftCalendars({ ...between, kind: 'since' })).toEqual([{ end: 'from', label: 'Since' }]);
+    expect(draftCalendars(between).map((calendar) => calendar.label)).toEqual(['From', 'To']);
+  });
+
+  it('turns the To calendar to its day when a From pick moves it, and leaves the months alone otherwise', () => {
+    const open = pickerStateOf({ from: '2026-08-17', to: '2026-09-03' }, now);
+    expect(open.months).toEqual({ from: '2026-08', to: '2026-09' });
+    expect(pickInPicker(open, 'from', '2026-10-05')).toEqual({ draft: { ...between, from: '2026-10-05', to: '2026-10-05' }, months: { from: '2026-08', to: '2026-10' } });
+    expect(pickInPicker(open, 'from', '2026-08-01').months).toEqual(open.months);
+    expect(pickInPicker(open, 'to', '2026-09-20').months).toEqual(open.months);
   });
 
   it('lets no day after today be picked, nor a last day before the first', () => {

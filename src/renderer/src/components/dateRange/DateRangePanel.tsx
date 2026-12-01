@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { firstWeekdayOf, monthOf } from '../../lib/calendarMonth';
-import { daysDraftOf, draftDays, draftLimits, draftMarks, draftMonths, draftSummary, pickDraftDay, presetChoices, type DateRange, type PickedDaysKind, type RangeEnd } from '../../lib/dateRange';
+import { firstWeekdayOf } from '../../lib/calendarMonth';
+import { draftCalendars, draftDays, draftLimits, draftMarks, draftSummary, pickerStateOf, pickInPicker, presetChoices, type DateRange, type PickedDaysKind, type RangeEnd } from '../../lib/dateRange';
 import { localDay } from '../../lib/sincePresets';
 import { Button } from '../../ui/Button';
 import { Calendar } from '../../ui/Calendar';
@@ -20,33 +20,26 @@ const KINDS: { value: PickedDaysKind; label: string }[] = [
 
 /** The time range picker's content: the presets, which apply at once, beside calendars for picked days. */
 export function DateRangePanel({ value, onApply }: DateRangePanelProps) {
-  const now = new Date();
-  const today = localDay(now);
-  const firstWeekday = firstWeekdayOf(navigator.language);
-  const [draft, setDraft] = useState(() => daysDraftOf(value, now));
-  const [months, setMonths] = useState(() => draftMonths(draft));
+  // Fixed while the popover is open, so the limits and the draft agree on today even past midnight.
+  const [{ today, firstWeekday, opened }] = useState(() => ({ today: localDay(new Date()), firstWeekday: firstWeekdayOf(navigator.language), opened: pickerStateOf(value, new Date()) }));
+  const [{ draft, months }, setPicker] = useState(opened);
   const limits = draftLimits(draft, today);
   const marks = draftMarks(draft);
   const days = draftDays(draft);
 
-  const pick = (end: RangeEnd, day: string): void => {
-    const next = pickDraftDay(draft, end, day);
-    setDraft(next);
-    if (next.to !== draft.to) setMonths((shown) => ({ ...shown, to: monthOf(next.to) }));
-  };
-
   const calendar = (end: RangeEnd, label: string) => (
     <Calendar
+      key={end}
       label={label}
       month={months[end]}
-      onMonthChange={(month) => setMonths((shown) => ({ ...shown, [end]: month }))}
+      onMonthChange={(month) => setPicker((shown) => ({ ...shown, months: { ...shown.months, [end]: month } }))}
       picked={marks.picked}
       range={marks.range}
       today={today}
       limits={limits[end]}
       firstWeekday={firstWeekday}
       value={draft[end]}
-      onPick={(day) => pick(end, day)}
+      onPick={(day) => setPicker((shown) => pickInPicker(shown, end, day))}
     />
   );
 
@@ -59,10 +52,9 @@ export function DateRangePanel({ value, onApply }: DateRangePanelProps) {
         options={presetChoices(value).map((choice) => ({ id: choice.value, label: choice.label, checked: choice.checked, onSelect: () => onApply(choice.value) }))}
       />
       <div className={styles.days}>
-        <SegmentedControl label="Pick days" value={draft.kind} segments={KINDS} onChange={(kind) => setDraft({ ...draft, kind })} />
+        <SegmentedControl label="Pick days" value={draft.kind} segments={KINDS} onChange={(kind) => setPicker((shown) => ({ ...shown, draft: { ...shown.draft, kind } }))} />
         <div className={styles.calendars}>
-          {calendar('from', draft.kind === 'since' ? 'Since' : 'From')}
-          {draft.kind === 'between' && calendar('to', 'To')}
+          {draftCalendars(draft).map(({ end, label }) => calendar(end, label))}
         </div>
         <div className={styles.footer}>
           <span className={styles.summary}>{draftSummary(draft, today)}</span>

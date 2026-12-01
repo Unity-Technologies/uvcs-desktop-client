@@ -65,6 +65,32 @@ export function draftMonths(draft: DaysDraft): Record<RangeEnd, Month> {
   return { from: draft.from ? monthOf(draft.from) : addMonths(monthOf(draft.to), -1), to: monthOf(draft.to) };
 }
 
+/** The calendars the picker shows for its kind, each with its heading: one for since, From and To for between. */
+export function draftCalendars(draft: DaysDraft): { end: RangeEnd; label: string }[] {
+  if (draft.kind === 'since') return [{ end: 'from', label: 'Since' }];
+  return [
+    { end: 'from', label: 'From' },
+    { end: 'to', label: 'To' },
+  ];
+}
+
+/** The picker while open: the days its calendars hold, and the month each one shows. */
+export interface PickerState {
+  draft: DaysDraft;
+  months: Record<RangeEnd, Month>;
+}
+
+export function pickerStateOf(range: DateRange, now: Date): PickerState {
+  const draft = daysDraftOf(range, now);
+  return { draft, months: draftMonths(draft) };
+}
+
+/** A day picked on a calendar; when it moves the last day along, the To calendar turns to that day's month. */
+export function pickInPicker({ draft, months }: PickerState, end: RangeEnd, day: string): PickerState {
+  const next = pickDraftDay(draft, end, day);
+  return { draft: next, months: next.to === draft.to ? months : { ...months, to: monthOf(next.to) } };
+}
+
 /** The days each calendar lets the user pick: none after today, and no last day before the first. */
 export function draftLimits(draft: DaysDraft, today: string): Record<RangeEnd, DayLimits> {
   return { from: { max: today }, to: { min: draft.from, max: today } };
