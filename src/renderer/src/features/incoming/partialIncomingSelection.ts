@@ -88,7 +88,7 @@ function existingParentOf(items: readonly PartialIncomingItem[], inWorkspace: (h
 }
 
 /** Turns a head path into where the item is in the workspace: under the innermost folder the head moved, its old path. */
-function workspacePathOf(items: readonly PartialIncomingItem[]): (headPath: string) => string {
+export function workspacePathOf(items: readonly PartialIncomingItem[]): (headPath: string) => string {
   const movedFolders = items
     .filter((item) => item.kind === 'moved' && item.isDirectory && item.oldPath !== undefined)
     .sort((a, b) => b.path.length - a.path.length);
