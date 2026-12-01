@@ -8,7 +8,7 @@ vi.mock('../../ui/dialog/choose', () => import('../../testing/fakeDialogs'));
 
 import type { TreeItem } from '@shared/domain/explorer';
 import { queryClient } from '../../app/queryClient';
-import { answerChoices, answerConfirms, answerPrompts, askedDialogs } from '../../testing/fakeDialogs';
+import { answerChoices, answerPrompts, askedDialogs } from '../../testing/fakeDialogs';
 import { shownToasts, watchRefreshes } from '../../testing/operationOutcome';
 import { directoryListingKey } from './directoryListing';
 import { addItems, checkoutItems, createItem, deleteItems, deleteQuestion, renameItem, targetDirectoryFor } from './fileOperations';
