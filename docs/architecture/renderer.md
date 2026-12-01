@@ -297,11 +297,11 @@ module beside it, and the `.tsx` only maps the result to JSX (CLAUDE.md "Tests a
   `focusAs` and `settleClickFocus`. Two older marks remain for what they alone can see: a click inside the code, whose
   focus may land in Pierre's shadow root (`usePointerFocusMark`, `data-pointer-focus`, which the code panes' rings
   skip), and focus a closing menu hands back to its trigger (`trackPointerReturnFocus`, `data-pointer-return-focus`).
-- **Dialogs**: `openDialog`/`askDialog`, `confirm`, `choose` (more than one answer besides Cancel), `prompt` — callable from anywhere, no local state plumbing.
-  A popover opened inside a dialog goes through `ui/Popover` (or `FilterPopover`), which is modal there
-  (`InsideDialog`, `useInsideDialog`, set by `Dialog` and `CardDialog`): the dialog's scroll lock takes the mouse
-  wheel from anything outside it, a portaled popover included, and only a lock of the popover's own gives its list the
-  wheel back. Modal, the popover's first click outside only closes it. A raw Radix popover in a dialog doesn't scroll.
+- **Dialogs**: `openDialog`/`askDialog`, `confirm`, `choose` (more than one answer besides Cancel), `prompt` —
+  callable from anywhere, no local state plumbing. A popover opened inside a dialog goes through `ui/Popover` (or
+  `FilterPopover`), which is modal there (`InsideDialog`, `useInsideDialog`, set by `Dialog` and `CardDialog`): the
+  dialog's scroll lock takes the mouse wheel from anything outside it, a portaled popover included, and only a lock of
+  the popover's own gives its list the wheel back. Modal, the popover's first click outside only closes it. A raw Radix popover in a dialog doesn't scroll.
 - **Buttons that create something** ("New branch", "New label", "New workspace") show what they create with a plus:
   Lucide's `GitBranchPlus`, `TagPlus`, `MessageSquarePlus`, `DatabasePlus`, `FolderPlus`, never the bare `Plus`, which
   only says "add". Where Lucide has no such icon the feature draws one on its grid (`TagsPlus`, `Tags` with a
