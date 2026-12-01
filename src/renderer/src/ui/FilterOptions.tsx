@@ -19,7 +19,10 @@ interface FilterOptionsProps {
   kind?: 'checkbox' | 'radio';
 }
 
-/** The options at the top of a filter's popover (`FilterPopover`), each a row with its check, above what it picks from. */
+/**
+ * Options, each a row with its check: at the top of a filter's popover (`FilterPopover`), above what it picks from, or
+ * a whole menu in groups (the time filter's presets, then Custom dates…).
+ */
 export function FilterOptions({ label, options, kind = 'checkbox' }: FilterOptionsProps) {
   return (
     <div role="group" aria-label={label} className={styles.options}>

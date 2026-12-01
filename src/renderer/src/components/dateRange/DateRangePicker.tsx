@@ -2,11 +2,10 @@ import { CalendarDays } from 'lucide-react';
 import { useState } from 'react';
 import { customChoice, dateRangeLabel, presetChoices, type DateRange } from '../../lib/dateRange';
 import { localDay } from '../../lib/sincePresets';
-import { openDialog } from '../../ui/dialog/dialogStore';
 import { FilterOptions } from '../../ui/FilterOptions';
 import { Popover } from '../../ui/Popover';
 import { MenuChip } from '../../ui/ToggleChip';
-import { CustomDatesDialog } from './CustomDatesDialog';
+import { openCustomDatesDialog } from './CustomDatesDialog';
 import styles from './DateRangePicker.module.css';
 
 interface DateRangePickerProps {
@@ -25,16 +24,7 @@ export function DateRangePicker({ value, onChange }: DateRangePickerProps) {
   };
   const pickCustomDates = (): void => {
     setOpen(false);
-    openDialog((close) => (
-      <CustomDatesDialog
-        value={value}
-        onApply={(days) => {
-          onChange(days);
-          close();
-        }}
-        onClose={close}
-      />
-    ));
+    openCustomDatesDialog(value, onChange);
   };
 
   return (
