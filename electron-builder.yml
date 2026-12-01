@@ -62,9 +62,12 @@ win:
   target:
     - target: nsis
       arch: [x64, arm64]
+  # The folder, not the file: electron-builder signs what it copies (electron-builder.windows-signed.yml's signExts)
+  # only when an entry copies a folder, and copies a single file as it is, unsigned.
   extraResources:
-    - from: out/native/win32-${arch}/parcel-watcher.node
-      to: native/parcel-watcher.node
+    - from: out/native/win32-${arch}
+      to: native
+      filter: [parcel-watcher.node]
 # Registers uvcs:// links for the user who installs, and removes them with the app (electron-builder's NSIS writes no
 # URL scheme itself): docs/features/deep-links.md, "Registering the scheme".
 nsis:
