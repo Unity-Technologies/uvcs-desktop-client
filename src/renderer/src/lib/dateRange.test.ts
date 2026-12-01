@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateBoundsOf, dateRangeChoices, dateRangeLabel, pickedDaysKind, pickedDaysOf, type DateRange } from './dateRange';
+import { dateBoundsOf, dateRangeLabel, daysDraftOf, draftDays, draftLimits, draftMarks, pickDraftDay, presetChoices, rememberedDateRange, type DaysDraft } from './dateRange';
 import { SINCE_PRESETS } from './sincePresets';
 
 describe('dateBoundsOf', () => {
@@ -13,14 +13,6 @@ describe('dateBoundsOf', () => {
   it('reads picked days as they were picked', () => {
     expect(dateBoundsOf({ from: '2026-08-17' }, now)).toEqual({ sinceDate: '2026-08-17' });
     expect(dateBoundsOf({ from: '2026-08-17', to: '2026-09-03' }, now)).toEqual({ sinceDate: '2026-08-17', untilDate: '2026-09-03' });
-  });
-});
-
-describe('pickedDaysKind', () => {
-  it('tells since a day from between two, and presets from both', () => {
-    expect(pickedDaysKind({ from: '2026-08-17' })).toBe('since');
-    expect(pickedDaysKind({ from: '2026-08-17', to: '2026-09-03' })).toBe('between');
-    expect(pickedDaysKind('lastMonth')).toBeNull();
   });
 });
 
@@ -47,53 +39,61 @@ describe('dateRangeLabel', () => {
   });
 });
 
-describe('pickedDaysOf', () => {
+describe("the picker's draft", () => {
+  const now = new Date(2026, 10, 30, 15);
   const today = '2026-11-30';
+  const between: DaysDraft = { kind: 'between', from: '2026-08-17', to: '2026-09-03' };
 
-  it('applies nothing while a day is empty', () => {
-    expect(pickedDaysOf('since', '', '', today)).toEqual({});
-    expect(pickedDaysOf('between', '2026-08-17', '', today)).toEqual({});
+  it("opens on the days picked, or on a preset's first day up to today", () => {
+    expect(daysDraftOf({ from: '2026-08-17', to: '2026-09-03' }, now)).toEqual(between);
+    expect(daysDraftOf({ from: '2026-08-17' }, now)).toEqual({ kind: 'since', from: '2026-08-17', to: today });
+    expect(daysDraftOf('lastWeek', now)).toEqual({ kind: 'between', from: '2026-11-23', to: today });
+    expect(daysDraftOf('anyTime', now)).toEqual({ kind: 'between', from: undefined, to: today });
   });
 
-  it('keeps only the start for since a day', () => {
-    expect(pickedDaysOf('since', '2026-08-17', '2026-09-03', today)).toEqual({ days: { from: '2026-08-17' } });
+  it('moves the last day along when the first one is picked after it', () => {
+    expect(pickDraftDay(between, 'from', '2026-08-01')).toEqual({ ...between, from: '2026-08-01' });
+    expect(pickDraftDay(between, 'from', '2026-10-05')).toEqual({ ...between, from: '2026-10-05', to: '2026-10-05' });
+    expect(pickDraftDay(between, 'to', '2026-09-20')).toEqual({ ...between, to: '2026-09-20' });
   });
 
-  it('takes both days for between, the same day included', () => {
-    expect(pickedDaysOf('between', '2026-08-17', '2026-09-03', today)).toEqual({ days: { from: '2026-08-17', to: '2026-09-03' } });
-    expect(pickedDaysOf('between', '2026-08-17', '2026-08-17', today)).toEqual({ days: { from: '2026-08-17', to: '2026-08-17' } });
+  it('lets no day after today be picked, nor a last day before the first', () => {
+    expect(draftLimits(between, today)).toEqual({ from: { max: today }, to: { min: '2026-08-17', max: today } });
   });
 
-  it('says which field holds a day after today', () => {
-    expect(pickedDaysOf('since', '2026-12-01', '', today)).toEqual({ fromError: 'Pick today or an earlier day.' });
-    expect(pickedDaysOf('between', '2026-12-01', '2026-11-30', today)).toEqual({ fromError: 'Pick today or an earlier day.' });
-    expect(pickedDaysOf('between', '2026-08-17', '2026-12-01', today)).toEqual({ toError: 'Pick today or an earlier day.' });
+  it('marks both ends and the days between, or the first day alone', () => {
+    expect(draftMarks(between)).toEqual({ picked: ['2026-08-17', '2026-09-03'], range: { from: '2026-08-17', to: '2026-09-03' } });
+    expect(draftMarks({ ...between, kind: 'since' })).toEqual({ picked: ['2026-08-17'] });
+    expect(draftMarks({ kind: 'between', to: today })).toEqual({ picked: [] });
   });
 
-  it('ignores the end for since a day, even after today', () => {
-    expect(pickedDaysOf('since', '2026-08-17', '2026-12-01', today)).toEqual({ days: { from: '2026-08-17' } });
-  });
-
-  it('refuses an end before the start, under the end', () => {
-    expect(pickedDaysOf('between', '2026-09-03', '2026-08-17', today)).toEqual({ toError: 'The end date comes before the start date.' });
+  it('applies the days of its kind, and nothing before a first day is picked', () => {
+    expect(draftDays(between)).toEqual({ from: '2026-08-17', to: '2026-09-03' });
+    expect(draftDays({ ...between, kind: 'since' })).toEqual({ from: '2026-08-17' });
+    expect(draftDays({ kind: 'between', to: today })).toBeUndefined();
   });
 });
 
-describe('dateRangeChoices', () => {
-  const checkedOf = (range: DateRange): string[] => {
-    const { presets, picked } = dateRangeChoices(range);
-    return [...presets, ...picked].filter((choice) => choice.checked).map((choice) => choice.label);
-  };
+describe('presetChoices', () => {
+  it('lists every preset, the one shown checked', () => {
+    expect(presetChoices('lastMonth').map((choice) => choice.value)).toEqual(SINCE_PRESETS.map((preset) => preset.value));
+    expect(presetChoices('lastMonth').filter((choice) => choice.checked).map((choice) => choice.label)).toEqual(['Last month']);
+    expect(presetChoices({ from: '2026-08-17' }).some((choice) => choice.checked)).toBe(false);
+  });
+});
 
-  it('lists every preset, then the ways to pick days', () => {
-    const { presets, picked } = dateRangeChoices('lastMonth');
-    expect(presets.map((choice) => choice.pick)).toEqual(SINCE_PRESETS.map((preset) => preset.value));
-    expect(picked.map((choice) => choice.label)).toEqual(['Since a date…', 'Between dates…']);
+describe('rememberedDateRange', () => {
+  it('reads presets, their older names and picked days', () => {
+    expect(rememberedDateRange('lastMonth')).toBe('lastMonth');
+    expect(rememberedDateRange('quarter')).toBe('last3Months');
+    expect(rememberedDateRange({ from: '2026-08-17' })).toEqual({ from: '2026-08-17' });
+    expect(rememberedDateRange({ from: '2026-08-17', to: '2026-09-03' })).toEqual({ from: '2026-08-17', to: '2026-09-03' });
   });
 
-  it('checks the range shown, and only it', () => {
-    expect(checkedOf('lastMonth')).toEqual(['Last month']);
-    expect(checkedOf({ from: '2026-08-17' })).toEqual(['Since a date…']);
-    expect(checkedOf({ from: '2026-08-17', to: '2026-09-03' })).toEqual(['Between dates…']);
+  it('drops what no longer reads as a range', () => {
+    expect(rememberedDateRange('lastDecade')).toBeUndefined();
+    expect(rememberedDateRange({ from: 'yesterday' })).toBeUndefined();
+    expect(rememberedDateRange({ from: '2026-09-03', to: '2026-08-17' })).toBeUndefined();
+    expect(rememberedDateRange(null)).toBeUndefined();
   });
 });
