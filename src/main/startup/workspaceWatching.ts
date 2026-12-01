@@ -2,7 +2,6 @@ import { app, webContents, type WebContents } from 'electron';
 import { workspacePlace } from '@shared/domain/place';
 import type { BranchNamesCache } from '../cm/BranchNamesCache';
 import type { CmClient } from '../cm/CmClient';
-import { appLog } from '../diagnostics/appLog';
 import { sendEventTo } from '../ipc/sendEvent';
 import { parcelBindingPath } from '../watch/native/parcelBindingPath';
 import { startWatcherProcess } from '../watch/native/startWatcherProcess';
@@ -17,6 +16,8 @@ interface ShownWorkspaceState {
   cm: Pick<CmClient, 'release'>;
   headers: Pick<WorkspaceHeaders, 'forget'>;
   branchNames: Pick<BranchNamesCache, 'forget'>;
+  /** Writes a line to the app's log (`appLog`): the workspace watcher's process, and what stops its watches. */
+  log: (text: string) => void;
 }
 
 /**
@@ -25,8 +26,8 @@ interface ShownWorkspaceState {
  * its workspace only; a `.plastic` rewrite, by the app or any tool, forgets what was read of the workspace.
  */
 export function watchShownWorkspaces(
-  { cm, headers, branchNames }: ShownWorkspaceState,
-  createWatcher: CreateWatcher = platformWatcher(),
+  { cm, headers, branchNames, log }: ShownWorkspaceState,
+  createWatcher: CreateWatcher = platformWatcher(log),
 ): WorkspaceWatchers {
   const listener: WatchersListener = {
     changed: (viewers, workspacePath, change) => {
@@ -48,7 +49,7 @@ export function watchShownWorkspaces(
  * Each workspace's watcher, watching its tree as this platform does (`treeWatchOf`). On Windows and macOS the native
  * watch runs in the watcher process, started when a workspace is first watched.
  */
-function platformWatcher(): CreateWatcher {
+function platformWatcher(log: (text: string) => void): CreateWatcher {
   const bindingPath = (): string =>
     parcelBindingPath({
       packaged: app.isPackaged,
@@ -57,10 +58,6 @@ function platformWatcher(): CreateWatcher {
       arch: process.arch,
       resolvePackageFile: (request) => require.resolve(request),
     });
-  const log = (text: string): void => {
-    console.warn(text);
-    appLog.write(text);
-  };
   const native = new UtilityNativeWatcher(() => startWatcherProcess(bindingPath(), log), log);
   const createTreeWatch = treeWatchOf(process.platform, native, log);
   return (workspacePath, onChanged, onBroken) => new WorkspaceWatcher(workspacePath, onChanged, onBroken, process.platform, createTreeWatch);

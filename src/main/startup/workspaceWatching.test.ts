@@ -28,7 +28,7 @@ function setUp() {
     (place) => place.kind === 'workspace' && isShown(watchers, place.workspacePath),
   );
   const cm = { release: vi.fn() };
-  const watchers = watchShownWorkspaces({ cm, headers: { forget: vi.fn() }, branchNames }, quietWatcher);
+  const watchers = watchShownWorkspaces({ cm, headers: { forget: vi.fn() }, branchNames, log: vi.fn() }, quietWatcher);
   return { watchers, cm, branchNames, reads };
 }
 
