@@ -59,13 +59,12 @@ export function focusEnd(draft: CustomDatesDraft, end: RangeEnd): CustomDatesDra
 }
 
 /**
- * The day a drag holds still: the other end when it starts on an end of a finished range (so that end moves), the
- * first day while the last is awaited, or the day it starts on (so it draws a new range).
+ * The day a drag holds still: the other end when it starts on an end of a finished range (so that end moves), or the
+ * day it starts on (so it draws a new range).
  */
 export function dragAnchor(draft: CustomDatesDraft, day: string): string {
-  if (draft.mode !== 'between' || !draft.from) return day;
-  // The second click of a range that slips onto the next day still ends the range started by the first.
-  if (!draft.to) return draft.next === 'to' ? draft.from : day;
+  // While the last day is awaited, a drag still draws its own range: the first day may be one the dialog opened on.
+  if (draft.mode !== 'between' || !draft.from || !draft.to) return day;
   if (day === draft.from) return draft.to;
   if (day === draft.to) return draft.from;
   return day;

@@ -114,10 +114,9 @@ describe('dragging', () => {
     expect(dragTo(finished, dragAnchor(finished, '2026-11-12'), '2026-11-20')).toMatchObject({ from: '2026-11-03', to: '2026-11-20' });
   });
 
-  it('ends the range started by the first click when the second slips into a drag', () => {
-    const started = pickDay(empty, '2026-11-03');
-    expect(dragAnchor(started, '2026-11-09')).toBe('2026-11-03');
-    expect(dragTo(started, dragAnchor(started, '2026-11-09'), '2026-11-10')).toMatchObject({ from: '2026-11-03', to: '2026-11-10' });
+  it('draws its own range while the last day is awaited, whatever first day the dialog opened on', () => {
+    const started = pickDay(empty, '2026-11-01');
+    expect(dragTo(started, dragAnchor(started, '2026-11-05'), '2026-11-20')).toMatchObject({ from: '2026-11-05', to: '2026-11-20' });
   });
 
   it('lets an end pass the other one, swapping them', () => {
