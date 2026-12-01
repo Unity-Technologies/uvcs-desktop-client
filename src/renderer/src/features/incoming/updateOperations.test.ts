@@ -164,6 +164,17 @@ describe('updatePartialToIncoming', () => {
     expect(moment()).toEqual({ verb: 'Updated to', changesetId: 12, detail: '2 items' });
   });
 
+  it('merges with no path when the selection brings every item', async () => {
+    fakeApi.answer('merge.updatePartialResolvingConflicts', () => ({ backupDirectory: '/tmp/backups' }));
+    const changes = partialIn('Code/Player.cs');
+    const conflicts = [{ path: 'Code/Player.cs', isBinary: false, baseRevisionId: 1, incomingRevisionId: 2, repository: 'game@local' }];
+    const resolutions = { 'Code/Player.cs': { choice: 'destination' } } as const;
+
+    await updatePartialToIncoming(ws, changes, { paths: 'all', brought: changes.items }, { conflicts, resolutions });
+
+    expect(fakeApi.argsOf('merge.updatePartialResolvingConflicts')).toEqual([[ws, { conflicts, resolutions }, expect.any(String)]]);
+  });
+
   it('names no path when the selection brings every item', async () => {
     fakeApi.answer('workspaces.update', () => undefined);
     const changes = partialIn('Code/Ship.cs');
