@@ -93,6 +93,8 @@ export interface CodeReviewFilter {
   mergeRequestState?: MergeRequestState;
   /** `YYYY-MM-DD`; only reviews created on or after it. */
   sinceDate?: string;
+  /** `YYYY-MM-DD`; only reviews created on or before it. */
+  untilDate?: string;
   /** Only reviews whose title contains it. */
   text?: string;
   /**
