@@ -146,7 +146,7 @@ loaded, as `cm partial update` would bring them.
   merge (`merge.updatePartialResolvingConflicts`, `updatePartialWithMerge`): the file ends at the head's revision,
   with the merged content as a local change (checked out again if it was). A file the branch moved or removed, or
   moved a folder of, has no merge and keeps the local version: updating would take it away from where its merge is
-  written. The renderer passes the conflicts it already listed, so the merge reads nothing again; a head that moves
-  on before the update is caught by the next incoming check, as in a standard workspace.
+  written. The renderer passes the conflicts it already listed, so the merge reads nothing again. As in a standard
+  workspace, the merge is written as decided even if the head moved on after Incoming listed it.
 
 Sandbox: `scripts/sandboxes/partial-operations.sh`.
