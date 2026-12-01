@@ -53,6 +53,7 @@ describe('the native watcher binary', () => {
   it('is staged by the afterExtract hook and copied outside app.asar on Windows and macOS only', () => {
     const builder = read('electron-builder.yml');
     expect(builder).toMatch(/^afterExtract: \.\/scripts\/build\/watcherBinary\.ts\s*$/m);
+    expect(builder).toContain("- '!out/native/**'");
     expect(NATIVE_WATCHER_PLATFORMS).toEqual(['darwin', 'win32']);
     for (const platform of NATIVE_WATCHER_PLATFORMS) {
       const from = stagedBinaryPath(platform, '${arch}').split('\\').join('/');
