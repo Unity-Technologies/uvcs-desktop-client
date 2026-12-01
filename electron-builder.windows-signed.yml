@@ -1,9 +1,12 @@
 # The Windows build signed with Unity's EV certificate in Azure Key Vault. Releases build with this file (`--config`,
 # docs/features/updates.md); electron-builder.yml alone builds unsigned.
 extends: ./electron-builder.yml
+# The native workspace watcher (resources/native/parcel-watcher.node) is a DLL the app loads: signed like the .exe, so
+# Windows' Smart App Control and other code-integrity policies let it load. electron-builder never looks in
+# resources/native for files to sign, so this hook signs it, before the installer is built.
+afterPack: ./scripts/build/signNativeResources.ts
 win:
-  # The native workspace watcher (resources/native/parcel-watcher.node) is a DLL the app loads: signed like the .exe,
-  # so Windows' Smart App Control and other code-integrity policies let it load.
+  # Lets the hook above sign a .node: electron-builder signs only what signExts names, and .exe files.
   signExts: ['.node']
   signtoolOptions:
     # Signs each file through jsign (scripts/build/signWindows.ts); the release then checks every file names the

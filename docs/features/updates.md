@@ -256,7 +256,9 @@ update card shows after the first check, `FIRST_CHECK_DELAY_MS` after launch.
   ad-hoc signature: it refuses Electron's frameworks (library validation).
 - **Windows** releases build with `electron-builder.windows-signed.yml`, whose sign hook (`signWindowsFile`,
   `scripts/build/signWindows.ts`) signs every .exe (the app, `elevate.exe`, the installers and their uninstallers), and
-  the native workspace watcher's .node (`signExts`), with
+  the native workspace watcher's .node (`signNativeResources.ts`, an `afterPack` hook: electron-builder signs only the
+  app folder's top level and `resources/app.asar.unpacked`, whatever `signExts` names, and the watcher sits in
+  `resources/native`), with
   Unity's EV certificate in Key Vault through jsign, SHA-256 and timestamped; the hook reads the vault, the
   certificate, an access token and the jsign jar from `AZURE_SIGNING_VARIABLES`. jsign runs on any OS, so releases
   build the Windows installers on Unity's macOS runners: Unity's Windows runners scan every file they write
