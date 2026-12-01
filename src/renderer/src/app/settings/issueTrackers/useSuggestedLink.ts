@@ -1,18 +1,15 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import type { Branch } from '@shared/domain/branch';
-import { queryKeys } from '../../../api/queryKeys';
 import { useSession } from '../../workspace/sessionStore';
 import { suggestedTrackerLink } from './connectFlow';
+import { suggestionBranchesQuery } from './suggestionBranchesQuery';
 
-/** A tracker the branch comments the window already read link to (`suggestedTrackerLink`): offered, never filled in. Reads nothing. */
+/**
+ * A tracker the repository's branch comments link to (`suggestedTrackerLink`): offered, never filled in. Reads every
+ * branch, under the palette's key (`suggestionBranchesQuery`).
+ */
 export function useSuggestedLink() {
-  const queryClient = useQueryClient();
   const place = useSession((state) => state.place);
-  return useMemo(() => {
-    if (!place) return null;
-    const lists = queryClient.getQueriesData<Branch[]>({ queryKey: queryKeys.inPlace(place, 'branches') });
-    const comments = lists.flatMap(([, branches]) => (Array.isArray(branches) ? branches.map((branch) => branch.comment ?? '') : []));
-    return suggestedTrackerLink(comments);
-  }, [queryClient, place]);
+  const branches = useQuery(suggestionBranchesQuery(place, true)).data;
+  return useMemo(() => (branches ? suggestedTrackerLink(branches.map((branch) => branch.comment ?? '')) : null), [branches]);
 }
