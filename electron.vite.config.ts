@@ -5,8 +5,9 @@ import { thirdPartyNoticesCollector } from './scripts/build/thirdPartyNoticesPlu
 
 const sharedAlias = { '@shared': resolve(__dirname, 'src/shared') };
 
-// The licenses of the libraries bundled into out/, which electron-builder.yml ships beside the app.
-const thirdPartyNotices = thirdPartyNoticesCollector(resolve(__dirname, 'out/THIRD_PARTY_NOTICES.txt'));
+// The licenses of the libraries bundled into out/, which electron-builder.yml ships beside the app, and of the native
+// workspace watcher it ships beside them (scripts/build/watcherBinary.ts).
+const thirdPartyNotices = thirdPartyNoticesCollector(resolve(__dirname, 'out/THIRD_PARTY_NOTICES.txt'), [resolve(__dirname, 'node_modules/@parcel/watcher/package.json')]);
 
 /**
  * `electron-vite build --mode development` bundles React's development build, as `npm run dev` serves it: StrictMode

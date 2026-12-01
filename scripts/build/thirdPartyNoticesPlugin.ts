@@ -7,10 +7,12 @@ import { LICENSE_FILE_NAME, manifestLicense, thirdPartyNotices, type BundledPack
 /**
  * Writes `outFile` (THIRD_PARTY_NOTICES.txt) with the packages of every bundle the plugin sees. electron-vite builds
  * main, preload and renderer (and the renderer's workers) one bundle at a time, so one collector serves them all: each
- * bundle adds its modules and rewrites the file, and the last one leaves the notices of the whole app.
+ * bundle adds its modules and rewrites the file, and the last one leaves the notices of the whole app. Packages the
+ * app ships beside its bundles (a native binary: electron-builder.yml's `extraResources`) are named by a file of theirs
+ * in `shippedBesideBundles`.
  */
-export function thirdPartyNoticesCollector(outFile: string): { plugin: () => Plugin } {
-  const moduleIds = new Set<string>();
+export function thirdPartyNoticesCollector(outFile: string, shippedBesideBundles: readonly string[] = []): { plugin: () => Plugin } {
+  const moduleIds = new Set<string>(shippedBesideBundles);
 
   return {
     plugin: () => ({
