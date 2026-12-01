@@ -62,7 +62,7 @@ export class NativeTreeWatch implements TreeWatch {
     if (await this.subscribe()) return { coverage: 'full', mayHaveMissedEdits: false };
     if (this.stopped) return { coverage: 'partial', mayHaveMissedEdits: false };
     // For the rest of the session: the windows say the workspace is partly watched, and refresh on focus.
-    console.warn(`Couldn't watch ${this.options.root} natively (${this.lastRefusal}); watching its top folder and .plastic only.`);
+    console.warn(`Couldn't watch ${this.options.root} natively (${this.lastRefusal}); watching only part of it.`);
     this.fallback = this.createFallback(this.options);
     return { ...(await this.fallback.start()), coverage: 'partial' };
   }
