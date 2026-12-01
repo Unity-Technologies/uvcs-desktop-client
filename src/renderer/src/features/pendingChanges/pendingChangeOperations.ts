@@ -10,7 +10,7 @@ import { withMetas } from '../../lib/unityMetaPairs';
 import { fileNameOf, formatCount, pluralize } from '../../lib/text';
 import { confirm } from '../../ui/dialog/confirm';
 import { toast } from '../../ui/toast/toastStore';
-import { canBeDeleted, categoryOf, existsOnDisk, hasContentChanges, hasRevisions, isControlled, isShelvable, movedOnDiskFrom } from './changeCategories';
+import { canBeDeleted, categoryOf, existsOnDisk, hasContentChanges, hasRevisions, isControlled, isShelvable } from './changeCategories';
 import type { MatchSide } from './moveMatches';
 import { matchedMessage } from './moveMatchWords';
 import { pickMoveMatch } from './MoveMatchDialog';
@@ -122,6 +122,11 @@ export function changesToDelete(selected: PendingChange[], metaOf: (change: Pend
 
 function isPrivate(change: PendingChange): boolean {
   return categoryOf(change) === 'private';
+}
+
+/** The old path of a move made on disk, the one `cm remove` takes. */
+function movedOnDiskFrom(change: PendingChange): string | undefined {
+  return change.kinds.includes('locallyMoved') ? change.oldPath : undefined;
 }
 
 /** Whether deleting the item sends its file to the trash: a private item, or one moved on disk, edits and all. */
