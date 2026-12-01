@@ -81,7 +81,15 @@ export function CustomDatesDialog({ value, onApply, onClose }: CustomDatesDialog
         ))}
       </div>
       <div className={styles.fields}>
-        {draft.mode === 'since' ? field('from', 'Since') : [field('from', 'From'), <span key="dash" className={styles.dash}>–</span>, field('to', 'To')]}
+        {draft.mode === 'since' ? (
+          field('from', 'Since')
+        ) : (
+          <>
+            {field('from', 'From')}
+            <span className={styles.dash}>–</span>
+            {field('to', 'To')}
+          </>
+        )}
       </div>
       <div>
         <Calendar
