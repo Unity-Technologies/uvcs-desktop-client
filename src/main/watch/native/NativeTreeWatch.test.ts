@@ -181,7 +181,7 @@ describe('NativeTreeWatch', () => {
 
     tree.followIgnoreRules();
     await vi.advanceTimersByTimeAsync(0);
-    first.onEvents(new Error('stopped'), []);
+    first.onEvents({ stopped: true, message: 'stopped' }, []);
     expect(changes).toEqual([]);
     expect(native.active()).toHaveLength(1);
   });
