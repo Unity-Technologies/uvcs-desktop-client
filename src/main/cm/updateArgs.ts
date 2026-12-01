@@ -28,6 +28,15 @@ export function updateCommand(kind: WorkspaceKind): ProgressingCommand {
 }
 
 /**
+ * Updates one file of a standard workspace (relative to it, run with the workspace as `cwd`). `cm update` takes one
+ * path per command, and refuses it while the workspace is behind its branch: only a workspace already at its head,
+ * as one is after an update that couldn't write some files, updates a file on its own.
+ */
+export function fileUpdateCommand(path: string): ProgressingCommand {
+  return { args: ['update', path, PROGRESS, '--noinput', '--dontmerge'], readProgress: readUpdateProgress };
+}
+
+/**
  * Updates only `paths` of a partial workspace (relative to it, run with the workspace as `cwd`): `cm partial update`
  * brings each path's whole subtree. Paths that would overflow one command line are split across several commands, run
  * one after the other (`fitsCommandLine`).

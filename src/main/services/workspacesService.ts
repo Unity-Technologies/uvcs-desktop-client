@@ -10,7 +10,7 @@ import type { PartialRule, WorkspaceInfo, WorkspaceKind, WorkspaceSummary } from
 import { recordFormat } from '../cm/formatRecords';
 import { loadedItemsArgs, readLoadedItem } from '../cm/loadedItems';
 import { EMPTY_PARTIAL_UPDATE_ARGS, partialConfigureArgs } from '../cm/partialWorkspace';
-import { partialUpdateCommands, switchCommand, updateCommand, type ProgressingCommand } from '../cm/updateArgs';
+import { fileUpdateCommand, partialUpdateCommands, switchCommand, updateCommand, type ProgressingCommand } from '../cm/updateArgs';
 import { readWorkingObjectComment } from '../cm/workingObjectComment';
 import { readWorkspaceGlance } from '../cm/workspaceGlance';
 import { workspaceCreateArgs } from '../cm/workspaceCreateArgs';
@@ -102,13 +102,14 @@ export function createWorkspacesService(
   }
 
   /**
-   * `paths` (a partial workspace's) update one batch after the other: a stop leaves the later batches as they were, and
-   * a batch that fails fails the update, the files earlier ones couldn't write included.
+   * `paths` update one batch after the other (a partial workspace's) or one file after the other (a standard one's): a
+   * stop leaves the later ones as they were, and one that fails fails the update, the files earlier ones couldn't write
+   * included.
    */
   function update(workspacePath: string, operationId: string, paths?: readonly string[]): Promise<UpdateOutcome> {
     return operations.run(operationId, async (context) => {
       try {
-        const commands: ProgressingCommand[] = paths ? partialUpdateCommands(paths) : [updateCommand(await kindOf(workspacePath))];
+        const commands = updateCommandsFor(await kindOf(workspacePath), paths);
         const notUpdated: FileNotUpdated[] = [];
         for (const command of commands) notUpdated.push(...(await runUpdating(cm, workspacePath, command, context)));
         return { notUpdated };
@@ -225,4 +226,10 @@ export function createWorkspacesService(
       operations.run(operationId, (context) => switchWithChanges(switchDependencies, workspacePath, targetSpec, pendingChanges, context)),
     downloadWholeBranch: downloadWholeBranchOf,
   };
+}
+
+/** `cm update` takes one path per command, and `cm partial update` would make a standard workspace partial. */
+function updateCommandsFor(kind: WorkspaceKind, paths: readonly string[] | undefined): ProgressingCommand[] {
+  if (!paths) return [updateCommand(kind)];
+  return kind === 'partial' ? partialUpdateCommands(paths) : paths.map(fileUpdateCommand);
 }

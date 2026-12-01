@@ -65,9 +65,10 @@ export interface WorkspacesApi {
   /** Unregisters the workspace; files on disk are kept. */
   remove(workspacePath: string): Promise<void>;
   /**
-   * Downloads the latest changes of the loaded branch. `paths`, in a partial workspace only: just those items and what
-   * they hold, relative to the workspace (Incoming's checked items); none updates everything it loads. Files it
-   * couldn't write (held by another program) come back, the rest updated: updating again brings them.
+   * Downloads the latest changes of the loaded branch. `paths`, relative to the workspace: just those items, in a
+   * partial workspace with what they hold (Incoming's checked items); in a standard one, files of a workspace already at
+   * its branch's head (the files an update couldn't write). None updates everything it loads. Files it couldn't write
+   * (held by another program) come back, the rest updated: updating again brings them.
    */
   update(workspacePath: string, operationId: string, paths?: readonly string[]): Promise<UpdateOutcome>;
   /**

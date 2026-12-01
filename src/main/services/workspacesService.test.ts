@@ -8,7 +8,7 @@ import { loadedItemsArgs } from '../cm/loadedItems';
 import { statusRecordsArgs } from '../cm/pendingChangesRecords';
 import { change, formatOutput, machineReadableStatusHeader, pendingStatus, statusHeader, UNITY_ORGANIZATION } from '../cm/testing/cmOutput';
 import { cmFails, fakeCmClient, runsUntilCancelled, type CmAnswer } from '../cm/testing/fakeCmClient';
-import { updateCommand } from '../cm/updateArgs';
+import { fileUpdateCommand, updateCommand } from '../cm/updateArgs';
 import { runForCaller } from '../ipc/caller';
 import { memorySettings } from '../settings/testing/memorySettings';
 import type { WorkspaceWatchers } from '../watch/WorkspaceWatchers';
@@ -253,22 +253,35 @@ describe('update', () => {
   });
 
   it('updates only the items asked for in a partial workspace, with one cm partial update for them', async () => {
-    const { service, commands } = workspaces({ partial: '' });
+    const { service, commands } = workspaces({ getworkspacefrompath: formatOutput(['game', 'a0411612', 'partial', 'static']), partial: '' });
 
     await service.update(WORKSPACE, 'op-1', ['Code/Ship.cs', 'Code']);
 
-    expect(commands).toMatchObject([{ via: 'execute', args: ['partial', 'update', 'Code/Ship.cs', 'Code', '--dontmerge'], options: { cwd: WORKSPACE } }]);
+    expect(commands.slice(1)).toMatchObject([{ via: 'execute', args: ['partial', 'update', 'Code/Ship.cs', 'Code', '--dontmerge'], options: { cwd: WORKSPACE } }]);
+  });
+
+  // `cm update` takes one path per command, and `cm partial update` would make the workspace partial.
+  it('updates only the files asked for in a standard workspace, with one cm update for each', async () => {
+    const { service, commands } = workspaces({ ...WORKSPACE_NAMES, update: '' });
+
+    await service.update(WORKSPACE, 'op-1', ['Art/Ship.png', 'Docs/README.md']);
+
+    expect(commands.slice(1)).toMatchObject([
+      { via: 'execute', args: fileUpdateCommand('Art/Ship.png').args, options: { cwd: WORKSPACE } },
+      { via: 'execute', args: fileUpdateCommand('Docs/README.md').args, options: { cwd: WORKSPACE } },
+    ]);
   });
 
   it('updates the items asked for in as many cm partial updates as their paths need', async () => {
-    const { service, commands } = workspaces({ partial: '' });
+    const { service, commands } = workspaces({ getworkspacefrompath: formatOutput(['game', 'a0411612', 'partial', 'static']), partial: '' });
     const paths = Array.from({ length: 2_000 }, (_, index) => `Assets/Folder number ${index}/Texture.png`);
 
     await service.update(WORKSPACE, 'op-1', paths);
 
-    expect(commands.length).toBeGreaterThan(1);
-    expect(commands.every((command) => command.via === 'execute' && command.args.at(-1) === '--dontmerge')).toBe(true);
-    expect(commands.flatMap((command) => command.args.slice(2, -1))).toEqual(paths);
+    const updates = commands.slice(1);
+    expect(updates.length).toBeGreaterThan(1);
+    expect(updates.every((command) => command.via === 'execute' && command.args.at(-1) === '--dontmerge')).toBe(true);
+    expect(updates.flatMap((command) => command.args.slice(2, -1))).toEqual(paths);
   });
 
   it('explains an update stopped by local changes that collide with incoming ones', async () => {
