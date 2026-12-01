@@ -79,7 +79,7 @@ export function useFileCommands(
         icon: Trash2,
         shortcut: keys.delete,
         disabled: selected.length === 0 || hasRoot,
-        run: () => !hasRoot && void deleteItems(workspacePath, selected, pendingChanges),
+        run: () => !hasRoot && void deleteItems(workspacePath, selected),
       },
       {
         id: 'files.checkin',

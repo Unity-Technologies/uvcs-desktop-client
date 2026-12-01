@@ -12,12 +12,10 @@ import { shownToasts, watchRefreshes } from '../../testing/operationOutcome';
 import { directoryListingKey } from './directoryListing';
 import { addItems, checkoutItems, createItem, deleteItems, deleteQuestion, renameItem, targetDirectoryFor } from './fileOperations';
 import { useFilesViewStore } from './filesViewStore';
-import { PendingChangesIndex } from './itemStatus';
 
 const ws = '/ws';
 const item = (path: string, changes: Partial<TreeItem> = {}): TreeItem =>
   ({ path, name: path.slice(path.lastIndexOf('/') + 1), itemType: 'file', isPrivate: false, ...changes }) as TreeItem;
-const NO_CHANGES = new PendingChangesIndex([]);
 const folder = (path: string, changes: Partial<TreeItem> = {}): TreeItem => item(path, { itemType: 'directory', ...changes });
 
 /** Main does every change it is asked. */
@@ -50,7 +48,7 @@ describe('adding private items', () => {
 
 describe('deleting items', () => {
   it('moves private items to the trash and removes controlled ones from version control, each after asking', async () => {
-    await deleteItems(ws, [item('notes.txt', { isPrivate: true }), item('src/a.ts'), folder('old')], NO_CHANGES);
+    await deleteItems(ws, [item('notes.txt', { isPrivate: true }), item('src/a.ts'), folder('old')]);
     expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Move notes.txt to the trash?', 'Delete 2 items?']);
     expect(fakeApi.calls()).toEqual([
       { method: 'system.moveToTrash', args: [['/ws/notes.txt']] },
@@ -60,46 +58,38 @@ describe('deleting items', () => {
 
   it('deletes nothing the user said no to', async () => {
     answerConfirms(false);
-    await deleteItems(ws, [item('src/a.ts')], NO_CHANGES);
+    await deleteItems(ws, [item('src/a.ts')]);
     expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Delete a.ts?']);
     expect(fakeApi.calls()).toEqual([]);
   });
 
   it('asks once when every item is private', async () => {
-    await deleteItems(ws, [item('a.log', { isPrivate: true }), item('b.log', { isPrivate: true })], NO_CHANGES);
+    await deleteItems(ws, [item('a.log', { isPrivate: true }), item('b.log', { isPrivate: true })]);
     expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Move 2 files to the trash?']);
   });
 
-  describe('a file renamed outside the app', () => {
-    const renamed = new PendingChangesIndex([{ path: 'src/Gun.cs', oldPath: 'src/Weapon.cs', kinds: ['locallyMoved'], itemType: 'file', size: 0, lastModified: '' }]);
+  describe('an item renamed outside the app', () => {
+    const gun = item('src/Gun.cs', { loadedPath: 'src/Weapon.cs' });
 
     it('is deleted at its old name, then sent to the trash from its new one', async () => {
-      await deleteItems(ws, [item('src/Gun.cs', { isPrivate: true }), item('src/a.ts')], renamed);
+      await deleteItems(ws, [gun, item('src/a.ts')]);
       expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Delete 2 items?']);
       expect(fakeApi.calls()).toEqual([
-        { method: 'pendingChanges.remove', args: [ws, ['src/a.ts', 'src/Weapon.cs']] },
+        { method: 'pendingChanges.remove', args: [ws, ['src/Weapon.cs', 'src/a.ts']] },
         { method: 'system.moveToTrash', args: [['/ws/src/Gun.cs']] },
       ]);
     });
 
     it('is said to go to the trash', () => {
-      const gun = item('src/Gun.cs', { isPrivate: true });
-      const map = item('src/Map.cs', { isPrivate: true });
+      const map = item('src/Map.cs', { loadedPath: 'src/Level.cs' });
       const intro = 'They are removed from disk and marked as deleted. Undo the change before checking in to get them back.';
       expect(deleteQuestion([item('src/a.ts')], []).message).toBe(intro);
       expect(deleteQuestion([item('src/a.ts'), gun], [gun]).message).toBe(`${intro} Gun.cs goes to the trash.`);
-      expect(deleteQuestion([gun, map], [gun, map]).message).toBe(
-        `${intro} The files renamed outside the app go to the trash.`,
-      );
-    });
-
-    it('is deleted once when both its names are selected', async () => {
-      await deleteItems(ws, [item('src/Weapon.cs'), item('src/Gun.cs', { isPrivate: true })], renamed);
-      expect(fakeApi.argsOf('pendingChanges.remove')).toEqual([[ws, ['src/Weapon.cs']]]);
+      expect(deleteQuestion([gun, map], [gun, map]).message).toBe(`${intro} The items renamed outside the app go to the trash.`);
     });
 
     it('is asked about with the controlled items, after the private ones go to the trash', async () => {
-      await deleteItems(ws, [item('notes.txt', { isPrivate: true }), item('src/Gun.cs', { isPrivate: true })], renamed);
+      await deleteItems(ws, [item('notes.txt', { isPrivate: true }), gun]);
       expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Move notes.txt to the trash?', 'Delete Gun.cs?']);
       expect(fakeApi.calls()).toEqual([
         { method: 'system.moveToTrash', args: [['/ws/notes.txt']] },
@@ -110,7 +100,7 @@ describe('deleting items', () => {
 
     it('stays on disk when the delete fails', async () => {
       fakeApi.answer('pendingChanges.remove', () => { throw new Error('The item is locked'); });
-      await deleteItems(ws, [item('src/Gun.cs', { isPrivate: true })], renamed);
+      await deleteItems(ws, [gun]);
       expect(fakeApi.calls().map((call) => call.method)).toEqual(['pendingChanges.remove']);
     });
   });
