@@ -35,7 +35,7 @@ export class ShallowTreeWatch implements TreeWatch {
   private tryWatch(folder: string, relativeFolder: string): void {
     const { listener } = this.options;
     try {
-      const watch = this.watch(folder, false, (event, name) => {
+      const watch = this.watch(folder, (event, name) => {
         if (name === null) return listener.changed({ kind: 'lost' });
         const path = relativeFolder ? `${relativeFolder}/${name}` : name;
         listener.changed({ kind: 'item', path, listingChanged: event === 'rename' });

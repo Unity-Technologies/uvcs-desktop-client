@@ -7,7 +7,7 @@ import type { TreeChange } from './TreeWatch';
 
 const root = join('/', 'work', 'game');
 
-function setUp(unwatchable: { path: string }[] = []) {
+function setUp(unwatchable: string[] = []) {
   const watches = fakeFolderWatches(unwatchable);
   const changes: TreeChange[] = [];
   let broken = 0;
@@ -20,12 +20,7 @@ describe('ShallowTreeWatch', () => {
     const { tree, watches, changes } = setUp();
 
     expect(await tree.start()).toEqual({ coverage: 'partial', mayHaveMissedEdits: false });
-    expect(watches.watched()).toEqual(
-      new Map([
-        [root, false],
-        [join(root, '.plastic'), false],
-      ]),
-    );
+    expect(watches.watched()).toEqual([root, join(root, '.plastic')]);
     watches.emit(join(root, '.plastic'), 'change', 'plastic.selector');
     watches.emit(root, 'rename', 'README.md');
     watches.emit(root, 'change', null);
@@ -37,10 +32,10 @@ describe('ShallowTreeWatch', () => {
   });
 
   it('watches what it can when a folder cannot be watched', async () => {
-    const { tree, watches } = setUp([{ path: root }]);
+    const { tree, watches } = setUp([root]);
 
     expect((await tree.start()).coverage).toBe('partial');
-    expect([...watches.watched().keys()]).toEqual([join(root, '.plastic')]);
+    expect(watches.watched()).toEqual([join(root, '.plastic')]);
   });
 
   it('tells when a watch broke, and lets every watch go once closed', async () => {
@@ -50,6 +45,6 @@ describe('ShallowTreeWatch', () => {
     watches.break(root);
     expect(timesBroken()).toBe(1);
     tree.close();
-    expect(watches.watched().size).toBe(0);
+    expect(watches.watched()).toEqual([]);
   });
 });

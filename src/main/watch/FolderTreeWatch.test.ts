@@ -74,11 +74,11 @@ function setUp(options: Options = {}) {
   for (const folder of options.folders ?? ['src/deep', 'Library/Cache']) mkdirSync(join(root, ...folder.split('/')), { recursive: true });
   const at = (folder: string): string => (folder ? join(root, ...folder.split('/')) : root);
   const relative = (path: string): string => (path === root ? '' : path.slice(root.length + 1).split(/[\\/]/).join('/'));
-  const watches = fakeFolderWatches((options.unwatchable ?? []).map((folder) => ({ path: at(folder) })));
+  const watches = fakeFolderWatches((options.unwatchable ?? []).map(at));
   const everWatched: string[] = [];
-  const watch: WatchFolder = (path, recursive, onEvent) => {
+  const watch: WatchFolder = (path, onEvent) => {
     if (!existsSync(path)) throw Object.assign(new Error(`ENOENT: no such file or directory, watch '${path}'`), { code: 'ENOENT' });
-    const folderWatch = watches.watch(path, recursive, onEvent);
+    const folderWatch = watches.watch(path, onEvent);
     everWatched.push(relative(path));
     return folderWatch;
   };
@@ -104,7 +104,7 @@ function setUp(options: Options = {}) {
     events,
     listings,
     /** The watched folders, workspace-relative and sorted. */
-    watched: (): string[] => [...watches.watched().keys()].map(relative).sort(),
+    watched: (): string[] => watches.watched().map(relative).sort(),
     /** Every folder that was ever watched, even if it isn't anymore. */
     everWatched: (): string[] => [...everWatched].sort(),
     at,
@@ -121,11 +121,10 @@ function ignoring(names: string[]): IgnoreRules {
 
 describe('FolderTreeWatch', () => {
   it('watches each folder of the tree with a plain watch, and reports items by their workspace-relative path', async () => {
-    const { tree, watched, emit, events, watches } = setUp();
+    const { tree, watched, emit, events } = setUp();
 
     expect((await tree.start()).coverage).toBe('full');
     expect(watched()).toEqual(['', 'Library', 'Library/Cache', 'src', 'src/deep']);
-    expect([...watches.watched().values()].every((recursive) => !recursive)).toBe(true);
 
     emit('src/deep', 'change', 'app.ts');
     emit('', 'change', 'README.md');

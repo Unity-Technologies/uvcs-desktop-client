@@ -145,7 +145,7 @@ export class FolderTreeWatch implements TreeWatch {
 
   private watchFolder(folder: string): boolean {
     try {
-      const watch = this.watch(this.absolute(folder), false, (event, name) => this.onFolderEvent(folder, event, name));
+      const watch = this.watch(this.absolute(folder), (event, name) => this.onFolderEvent(folder, event, name));
       watch.onError(() => {
         this.unwatch(folder);
         this.becomeIncomplete();
