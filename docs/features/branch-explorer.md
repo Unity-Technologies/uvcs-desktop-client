@@ -111,14 +111,12 @@ the view's own history query, so opening it asks the server nothing.
 
 ## Date range
 
-The date chip (`DateRangePicker`) offers every view's presets, then "Since a date…" and "Between dates…", which ask
-for days on a calendar (`pickDays`) and keep them as `PickedDays` (`lib/dateRange`). Picked days are whole days in
-the user's time zone, both ends in: `historyRead` sends them as `sinceDate` and `untilDate`, and `whereClause` ends
-the changesets, merges and labels before midnight of the day after the last (`addDays`). Branches are read whole, as
-always; `relevantBranches` keeps those created within the days. Days that ended before today aren't read again when
-the window comes back, since they can't change (`historyRead`'s `rereadOnFocus`). A reveal from another view stretches the picked
-days to the target's day rather than dropping them for a preset (`nextRelaxation`). The other views keep the presets
-only (`SincePicker`).
+The date chip is every view's (`DateRangePicker`, docs/architecture/lists.md "Time range"). `historyRead` sends its
+`sinceDate` and `untilDate`, and `whereClause` bounds the changesets, merges and labels with them. Branches are read
+whole, as always; `relevantBranches` keeps those created within the days, at the user's midnight. Days that ended
+before today aren't read again when the window comes back, since they can't change (`historyRead`'s
+`rereadOnFocus`). A reveal from another view stretches the picked days to the target's day rather than dropping them
+for a preset (`nextRelaxation`).
 
 ## Loading
 
