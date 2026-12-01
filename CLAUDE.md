@@ -76,7 +76,8 @@ src/renderer/  React UI. Talks to main only through `api.<area>.<method>` (`rend
 Before adding or changing a `cm` call, answer these (the why and the numbers: docs/architecture/running-cm.md):
 
 1. **Is it needed at all?** Can a result already read answer it (a list's `--format` fields, `BranchNamesCache`, the
-   workspace info that follows `.plastic`, `cm status` already on screen)? Only local reads are free (the list is
+   workspace info that follows `.plastic`, `cm status` already on screen)? What's already read is a shortcut, never a
+   feature's only source: with nothing read yet, the feature reads it itself. Only local reads are free (the list is
    `LOCAL_COMMANDS` in `main/cm/repeatedCommands.ts`); everything else hits the server.
 2. **One call for N things.** Never loop a command over rows, files, branches or ids, and never OR ids together. One
    `cm find`/`cm ls` with `--format` holding just the fields needed, filtered on the server (date, `limit`, owners).
