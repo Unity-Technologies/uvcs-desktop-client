@@ -1,6 +1,5 @@
 import { ArrowDownToLine } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { UpdateResolutions } from '@shared/domain/incoming';
 import type { PartialIncomingChanges, PartialIncomingItem } from '@shared/domain/incoming';
 import { useWorkspaceInfo } from '../../app/workspace/useWorkspace';
 import { folderListScope } from '../../components/collapsedFoldersStore';
@@ -32,10 +31,10 @@ import { IncomingPanes } from './IncomingPanes';
 import { updatePartialToIncoming } from './updateOperations';
 import { firstPartialItemKey, partialItemGroups, partialItemKey, partialSelectionDetail } from './partialIncomingItems';
 import {
-  canUpdateSelection,
-  mergedItems,
   partialGroupCheckState,
   partialItemChecked,
+  partialUpdateButton,
+  partialUpdateMerges,
   partialUpdateMessage,
   partialUpdateSelection,
   withItemsChecked,
@@ -44,7 +43,7 @@ import {
 } from './partialIncomingSelection';
 import { PARTIAL_ITEM_FACTS, PARTIAL_VIEW_OFFER, partialItemAt, partialItemStatus, partialItemTones, partialItemTreeGroups } from './partialIncomingTree';
 import { partialUpdateConflicts } from './partialUpdateConflicts';
-import { UPDATE_LABELS, updateConflictFiles } from './updateConflictFiles';
+import { UPDATE_LABELS, decidedResolutionsOf, updateConflictFiles } from './updateConflictFiles';
 import barStyles from './UpdateBar.module.css';
 
 interface PartialIncomingSessionProps {
@@ -104,19 +103,13 @@ export function PartialIncomingSession({ workspacePath, incoming, header }: Part
 
   const [unchecked, setUnchecked] = useState<UncheckedItems>(() => new Set());
   const toBring = useMemo(() => partialUpdateSelection(items, unchecked), [items, unchecked]);
-  const merges: PartialMerges = {
-    mergeable: new Set(conflicts.map((conflict) => conflict.path)),
-    pending: new Set(states.filter((state) => !state.resolution).map((state) => state.file.key)),
-  };
-  const merged = mergedItems(toBring, merges);
+  const merges: PartialMerges = { mergeable: new Set(conflicts.map((conflict) => conflict.path)), resolutions: decidedResolutionsOf(states) };
+  const updateButton = partialUpdateButton(toBring, merges);
   const [updating, setUpdating] = useState(false);
   const update = async () => {
     setUpdating(true);
     try {
-      const mergedPaths = new Set(merged.map((item) => item.path));
-      const resolutions: UpdateResolutions = {};
-      for (const state of states) if (mergedPaths.has(state.file.key) && state.resolution) resolutions[state.file.key] = state.resolution;
-      await updatePartialToIncoming(workspacePath, incoming, toBring, { conflicts: conflicts.filter((conflict) => mergedPaths.has(conflict.path)), resolutions });
+      await updatePartialToIncoming(workspacePath, incoming, toBring, partialUpdateMerges(toBring, merges, conflicts));
     } finally {
       setUpdating(false);
     }
@@ -173,9 +166,9 @@ export function PartialIncomingSession({ workspacePath, incoming, header }: Part
         <ArrowDownToLine size={15} className={barStyles.icon} />
         <span className={barStyles.text}>{partialUpdateMessage(incoming.branch, toBring, unchecked, merges)}</span>
         {(run.progress || runPlans.length > 0) && <ResolveRunControl states={states} run={run} plans={runPlans} />}
-        {(merged.length > 0 || canUpdateSelection(toBring, merges)) && (
-          <Button variant="primary" loading={updating} disabled={!canUpdateSelection(toBring, merges)} onClick={() => void update()}>
-            {merged.length > 0 ? 'Update and apply merges' : 'Update workspace'}
+        {updateButton && (
+          <Button variant="primary" loading={updating} disabled={!updateButton.enabled} onClick={() => void update()}>
+            {updateButton.label}
           </Button>
         )}
       </div>

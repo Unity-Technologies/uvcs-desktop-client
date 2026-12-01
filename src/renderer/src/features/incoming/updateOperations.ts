@@ -1,4 +1,4 @@
-import type { BranchIncomingChanges, IncomingSummary, PartialIncomingChanges, UpdateConflict, UpdateResolutions } from '@shared/domain/incoming';
+import type { BranchIncomingChanges, IncomingSummary, PartialIncomingChanges, UpdateResolutions } from '@shared/domain/incoming';
 import { spec } from '@shared/domain/specs';
 import { ApiError, api } from '../../api/client';
 import { navigation } from '../../app/navigation/navigationStore';
@@ -10,7 +10,7 @@ import { useToastStore } from '../../ui/toast/toastStore';
 import { useSuccessMomentStore } from '../pendingChanges/successMoment';
 import { changesetsFrom, updatedMessage } from './updatedMessage';
 import { updateStoppedByConflicts } from './updateFailure';
-import { conflictsIn, type PartialUpdateSelection } from './partialIncomingSelection';
+import { conflictsIn, type PartialUpdateMerges, type PartialUpdateSelection } from './partialIncomingSelection';
 
 /**
  * Updates to the incoming changesets (known not to collide with local changes), then says what came in and offers
@@ -35,12 +35,6 @@ export async function updateToIncoming(workspacePath: string, incoming: BranchIn
   return updated === true;
 }
 
-/** The files a partial update merges, and how each is resolved. */
-export interface PartialUpdateMerges {
-  conflicts: UpdateConflict[];
-  resolutions: UpdateResolutions;
-}
-
 /**
  * Updates a partial workspace to the items its branch head changes (`cm partial update`: an item changed both locally
  * and on the branch stops it, and leads to Incoming), then says how many came. Given a `selection`, it updates just
@@ -51,7 +45,7 @@ export interface PartialUpdateMerges {
  */
 export async function updatePartialToIncoming(workspacePath: string, incoming: PartialIncomingChanges, selection?: PartialUpdateSelection, merges?: PartialUpdateMerges): Promise<boolean> {
   const brought = selection?.brought ?? incoming.items;
-  const conflicts = merges?.conflicts ?? [];
+  const { conflicts, resolutions } = merges ?? { conflicts: [], resolutions: {} };
   const itemCount = brought.length - conflictsIn(brought) + conflicts.length;
   const paths = selection === undefined || selection.paths === 'all' ? undefined : [...selection.paths];
   const updated = await runOperation({
@@ -63,7 +57,7 @@ export async function updatePartialToIncoming(workspacePath: string, incoming: P
         await api.workspaces.update(workspacePath, operationId, paths);
         return { backupDirectory: null };
       }
-      return api.merge.updatePartialResolvingConflicts(workspacePath, { ...(paths && { paths }), conflicts, resolutions: merges!.resolutions }, operationId);
+      return api.merge.updatePartialResolvingConflicts(workspacePath, { ...(paths && { paths }), conflicts, resolutions }, operationId);
     },
     affects: isAffectedByCheckinOrUpdate,
     success: ({ backupDirectory }) => ({

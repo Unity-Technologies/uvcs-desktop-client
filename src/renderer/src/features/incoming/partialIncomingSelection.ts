@@ -1,4 +1,4 @@
-import type { PartialIncomingItem } from '@shared/domain/incoming';
+import type { PartialIncomingItem, UpdateConflict, UpdateResolutions } from '@shared/domain/incoming';
 import type { CheckState } from '../../ui/Checkbox';
 import { branchLabel } from '../../lib/branchLabels';
 import { pluralize } from '../../lib/text';
@@ -139,7 +139,18 @@ export function conflictsIn(items: readonly PartialIncomingItem[]): number {
  */
 export interface PartialMerges {
   mergeable: ReadonlySet<string>;
-  pending: ReadonlySet<string>;
+  /** How each mergeable file the user decided is resolved; one with none waits for a decision. */
+  resolutions: UpdateResolutions;
+}
+
+/** The files a partial update merges, and how each is resolved. */
+export interface PartialUpdateMerges {
+  conflicts: UpdateConflict[];
+  resolutions: UpdateResolutions;
+}
+
+function isPending(item: PartialIncomingItem, merges: PartialMerges): boolean {
+  return !Object.hasOwn(merges.resolutions, item.path);
 }
 
 /** The items the update brings that it merges: a conflict that isn't merged keeps its local version. */
@@ -153,8 +164,25 @@ export function mergedItems(selection: PartialUpdateSelection, merges: PartialMe
  */
 export function canUpdateSelection(selection: PartialUpdateSelection, merges: PartialMerges): boolean {
   const merged = mergedItems(selection, merges);
-  if (merged.some((item) => merges.pending.has(item.path))) return false;
+  if (merged.some((item) => isPending(item, merges))) return false;
   return canUpdatePartial(selection.brought.length, conflictsIn(selection.brought) - merged.length);
+}
+
+/** What Update merges: the conflicts it brings that can be merged, each with its decision. */
+export function partialUpdateMerges(selection: PartialUpdateSelection, merges: PartialMerges, conflicts: readonly UpdateConflict[]): PartialUpdateMerges {
+  const merged = new Set(mergedItems(selection, merges).map((item) => item.path));
+  return {
+    conflicts: conflicts.filter((conflict) => merged.has(conflict.path)),
+    resolutions: Object.fromEntries(Object.entries(merges.resolutions).filter(([path]) => merged.has(path))),
+  };
+}
+
+/** The update bar's button: none while there is nothing to bring or merge, held while a merge waits for a decision. */
+export function partialUpdateButton(selection: PartialUpdateSelection, merges: PartialMerges): { label: string; enabled: boolean } | null {
+  const merging = mergedItems(selection, merges).length > 0;
+  const enabled = canUpdateSelection(selection, merges);
+  if (!merging && !enabled) return null;
+  return { label: merging ? 'Update and apply merges' : 'Update workspace', enabled };
 }
 
 /**
@@ -169,7 +197,7 @@ export function partialUpdateMessage(branch: string, selection: PartialUpdateSel
   const keptCount = conflictCount - merged.length;
   const bringCount = selection.brought.length - conflictCount;
   const alongCount = selection.brought.filter((item) => !item.conflict && !partialItemChecked(item, unchecked)).length;
-  const pendingCount = merged.filter((item) => merges.pending.has(item.path)).length;
+  const pendingCount = merged.filter((item) => isPending(item, merges)).length;
   const brings = bringCount > 0 ? `Updating brings ${pluralize(bringCount, 'item')} from ${branchLabel(branch)}.` : '';
   const along = alongCount === 0 ? '' : `That includes ${pluralize(alongCount, 'item')} you unchecked, in a folder it updates.`;
   const merging = merged.length === 0 ? '' : mergesMessage(branch, merged.length, pendingCount);

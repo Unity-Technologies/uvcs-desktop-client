@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { PartialIncomingItem } from '@shared/domain/incoming';
 import { partialItemKey } from './partialIncomingItems';
 import { countCalls } from '@shared/testing/countCalls';
-import { canUpdateSelection, mergedItems, partialGroupCheckState, partialItemChecked, partialUpdateMessage, partialUpdateSelection, withItemsChecked, type PartialMerges } from './partialIncomingSelection';
+import type { UpdateConflict } from '@shared/domain/incoming';
+import { canUpdateSelection, mergedItems, partialGroupCheckState, partialItemChecked, partialUpdateButton, partialUpdateMerges, partialUpdateMessage, partialUpdateSelection, withItemsChecked, type PartialMerges } from './partialIncomingSelection';
 
 const item = (kind: PartialIncomingItem['kind'], path: string, extra: Partial<PartialIncomingItem> = {}): PartialIncomingItem => ({
   kind,
@@ -17,8 +18,12 @@ const item = (kind: PartialIncomingItem['kind'], path: string, extra: Partial<Pa
 const uncheckedOf = (...items: PartialIncomingItem[]): ReadonlySet<string> => new Set(items.map(partialItemKey));
 
 /** No file is merged: every conflict keeps its local version. */
-const NO_MERGES: PartialMerges = { mergeable: new Set(), pending: new Set() };
-const mergesOf = (mergeable: string[], pending: string[] = []): PartialMerges => ({ mergeable: new Set(mergeable), pending: new Set(pending) });
+const NO_MERGES: PartialMerges = { mergeable: new Set(), resolutions: {} };
+const KEEP_YOURS = { choice: 'destination' } as const;
+const mergesOf = (mergeable: string[], pending: string[] = []): PartialMerges => ({
+  mergeable: new Set(mergeable),
+  resolutions: Object.fromEntries(mergeable.filter((path) => !pending.includes(path)).map((path) => [path, KEEP_YOURS])),
+});
 
 describe('checking items', () => {
   const ship = item('changed', 'Code/Ship.cs');
@@ -240,5 +245,39 @@ describe('partialUpdateSelection at scale', () => {
     const { result, calls } = countCalls(String.prototype, 'startsWith', () => partialUpdateSelection(items, unchecked));
     expect(result.brought.length).toBeGreaterThan(unchecked.size);
     expect(calls).toBeLessThan(items.length * 3);
+  });
+});
+
+describe('partialUpdateButton', () => {
+  const player = item('changed', 'Code/Player.cs', { conflict: true });
+  const sky = item('changed', 'Art/sky.png');
+
+  it('updates the workspace when nothing it brings is merged', () => {
+    expect(partialUpdateButton(partialUpdateSelection([sky], new Set()), NO_MERGES)).toEqual({ label: 'Update workspace', enabled: true });
+  });
+
+  it('applies the merges it brings, once every one is decided', () => {
+    const selection = partialUpdateSelection([player, sky], new Set());
+    expect(partialUpdateButton(selection, mergesOf(['Code/Player.cs'], ['Code/Player.cs']))).toEqual({ label: 'Update and apply merges', enabled: false });
+    expect(partialUpdateButton(selection, mergesOf(['Code/Player.cs']))).toEqual({ label: 'Update and apply merges', enabled: true });
+  });
+
+  it('shows none when the update would only bring conflicts it leaves alone', () => {
+    expect(partialUpdateButton(partialUpdateSelection([player, sky], uncheckedOf(sky)), NO_MERGES)).toBeNull();
+  });
+});
+
+describe('partialUpdateMerges', () => {
+  const conflictOf = (path: string): UpdateConflict => ({ path, isBinary: false, baseRevisionId: 1, incomingRevisionId: 2, repository: 'game@local' });
+
+  it('merges only the conflicts the update brings, with their decisions', () => {
+    const player = item('changed', 'Code/Player.cs', { conflict: true });
+    const enemy = item('changed', 'Code/Enemy.cs', { conflict: true });
+    const selection = partialUpdateSelection([player, enemy, item('changed', 'Art/sky.png')], uncheckedOf(enemy));
+    const merges = mergesOf(['Code/Player.cs', 'Code/Enemy.cs']);
+    expect(partialUpdateMerges(selection, merges, [conflictOf('Code/Player.cs'), conflictOf('Code/Enemy.cs')])).toEqual({
+      conflicts: [conflictOf('Code/Player.cs')],
+      resolutions: { 'Code/Player.cs': KEEP_YOURS },
+    });
   });
 });
