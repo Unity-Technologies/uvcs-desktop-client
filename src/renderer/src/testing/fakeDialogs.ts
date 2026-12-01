@@ -33,7 +33,7 @@ export function answerPrompts(...answers: (string | undefined)[]): void {
 }
 
 /** The value of the choice the user picks in the next choices, in order; undefined cancels one. */
-export function answerChoices(...answers: unknown[]): void {
+export function answerChoices<T>(...answers: (T | undefined)[]): void {
   choiceAnswers.push(...answers);
 }
 
