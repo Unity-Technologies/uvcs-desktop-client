@@ -1,8 +1,9 @@
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { calendarMonth, dayAfterKey, dayTitle, monthOf, monthStep, monthTitle, tabStopDay, weekdayNames, type DayLimits, type Month } from '../lib/calendarMonth';
 import styles from './Calendar.module.css';
 import { IconButton } from './IconButton';
+import { useDayDrag, type CalendarDrag } from './useDayDrag';
 
 interface CalendarProps {
   /** What the calendar picks ("From"), its name for screen readers. */
@@ -28,11 +29,6 @@ interface CalendarProps {
   grabbable?: readonly string[];
 }
 
-/** Picking by dragging across the days. */
-export interface CalendarDrag {
-  anchorFor: (pressed: string) => string;
-  onDrag: (anchor: string, day: string) => void;
-}
 
 /** One month to pick a day from: arrows for months and years, a grid of days the arrow keys move through. */
 export function Calendar({ label, month, onMonthChange, picked, range, today, limits, firstWeekday, value, onPick, onHover, drag, grabbable }: CalendarProps) {
@@ -128,55 +124,4 @@ export function Calendar({ label, month, onMonthChange, picked, range, today, li
       </div>
     </div>
   );
-}
-
-
-interface DayDrag {
-  active: boolean;
-  press: (event: PointerEvent<HTMLButtonElement>, day: string) => void;
-  enter: (day: string) => void;
-  /** False for the click a drag ends with, which the drag already picked. */
-  takesClick: () => boolean;
-}
-
-/** A press on a day that moves to another picks by dragging; a press that stays is a click. */
-function useDayDrag(drag: CalendarDrag | undefined): DayDrag {
-  const gesture = useRef<{ anchor: string; moved: boolean }>(undefined);
-  const dragged = useRef(false);
-  const [active, setActive] = useState(false);
-
-  useEffect(() => {
-    if (!active) return;
-    const release = (): void => {
-      dragged.current = gesture.current?.moved ?? false;
-      gesture.current = undefined;
-      setActive(false);
-      // The click after a drag lands on a day only when it ends where it started; any other is never seen.
-      setTimeout(() => (dragged.current = false));
-    };
-    window.addEventListener('pointerup', release);
-    window.addEventListener('pointercancel', release);
-    return () => {
-      window.removeEventListener('pointerup', release);
-      window.removeEventListener('pointercancel', release);
-    };
-  }, [active]);
-
-  return {
-    active,
-    press: (event, day) => {
-      if (!drag || event.button !== 0) return;
-      // Keeps the press from selecting text or dragging the button as an image; the click still follows.
-      event.preventDefault();
-      event.currentTarget.releasePointerCapture(event.pointerId);
-      gesture.current = { anchor: drag.anchorFor(day), moved: false };
-      setActive(true);
-    },
-    enter: (day) => {
-      if (!drag || !gesture.current) return;
-      gesture.current.moved = true;
-      drag.onDrag(gesture.current.anchor, day);
-    },
-    takesClick: () => !dragged.current,
-  };
 }
