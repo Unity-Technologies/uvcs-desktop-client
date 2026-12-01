@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PartialIncomingItem } from '@shared/domain/incoming';
 import { partialItemKey } from './partialIncomingItems';
 import { countCalls } from '@shared/testing/countCalls';
-import { canUpdateSelection, partialGroupCheckState, partialItemChecked, partialUpdateMessage, partialUpdateSelection, withItemsChecked } from './partialIncomingSelection';
+import { canUpdateSelection, mergedItems, partialGroupCheckState, partialItemChecked, partialUpdateMessage, partialUpdateSelection, withItemsChecked, type PartialMerges } from './partialIncomingSelection';
 
 const item = (kind: PartialIncomingItem['kind'], path: string, extra: Partial<PartialIncomingItem> = {}): PartialIncomingItem => ({
   kind,
@@ -15,6 +15,10 @@ const item = (kind: PartialIncomingItem['kind'], path: string, extra: Partial<Pa
 });
 
 const uncheckedOf = (...items: PartialIncomingItem[]): ReadonlySet<string> => new Set(items.map(partialItemKey));
+
+/** No file is merged: every conflict keeps its local version. */
+const NO_MERGES: PartialMerges = { mergeable: new Set(), pending: new Set() };
+const mergesOf = (mergeable: string[], pending: string[] = []): PartialMerges => ({ mergeable: new Set(mergeable), pending: new Set(pending) });
 
 describe('checking items', () => {
   const ship = item('changed', 'Code/Ship.cs');
@@ -138,8 +142,8 @@ describe('partialUpdateSelection', () => {
 });
 
 describe('partialUpdateMessage', () => {
-  const message = (items: PartialIncomingItem[], unchecked: ReadonlySet<string> = new Set()): string =>
-    partialUpdateMessage('/main/task', partialUpdateSelection(items, unchecked), unchecked);
+  const message = (items: PartialIncomingItem[], unchecked: ReadonlySet<string> = new Set(), merges = NO_MERGES): string =>
+    partialUpdateMessage('/main/task', partialUpdateSelection(items, unchecked), unchecked, merges);
 
   it('counts what updating brings from the branch', () => {
     expect(message([item('changed', 'Code/Ship.cs'), item('added', 'Art/new.png')])).toBe('Updating brings 2 items from task.');
@@ -169,6 +173,27 @@ describe('partialUpdateMessage', () => {
     );
   });
 
+  it('says which files it merges still need a decision, then that they are merged', () => {
+    const items = [item('changed', 'Code/Ship.cs'), item('changed', 'Code/Player.cs', { conflict: true }), item('changed', 'Code/Enemy.cs', { conflict: true })];
+    const both = ['Code/Player.cs', 'Code/Enemy.cs'];
+    expect(message(items, new Set(), mergesOf(both, both))).toBe('Updating brings 1 item from task. 2 files you changed also changed on task. Merge them to update.');
+    expect(message(items, new Set(), mergesOf(both, ['Code/Enemy.cs']))).toBe('Updating brings 1 item from task. 1 of 2 conflicts with your changes still needs merging.');
+    expect(message(items, new Set(), mergesOf(both))).toBe('Updating brings 1 item from task. All 2 files are merged. Update to apply them.');
+  });
+
+  it('says a conflict it cannot merge keeps the local version beside those it merges', () => {
+    const items = [item('changed', 'Code/Player.cs', { conflict: true }), item('moved', 'Code/Old.cs', { conflict: true, oldPath: 'Old.cs' })];
+    expect(message(items, new Set(), mergesOf(['Code/Player.cs']))).toBe(
+      'The file is merged. Update to apply it. 1 item you changed keeps your version until you check it in, shelve it or undo it.',
+    );
+  });
+
+  it('leaves out the merges of conflicts left unchecked', () => {
+    const player = item('changed', 'Code/Player.cs', { conflict: true });
+    const sky = item('changed', 'Art/sky.png');
+    expect(message([player, sky], uncheckedOf(player), mergesOf(['Code/Player.cs'], ['Code/Player.cs']))).toBe('Updating brings 1 item from task.');
+  });
+
   it('asks to check items when none is', () => {
     const ship = item('changed', 'Code/Ship.cs');
     expect(message([ship], uncheckedOf(ship))).toBe('Check the items to bring.');
@@ -180,14 +205,31 @@ describe('canUpdateSelection', () => {
     const hull = item('added', 'Code/Hull.cs', { conflict: true });
     const ship = item('changed', 'Code/Ship.cs');
     const sky = item('changed', 'Art/sky.png');
-    expect(canUpdateSelection(partialUpdateSelection([hull, ship, sky], uncheckedOf(ship)))).toBe(true);
+    expect(canUpdateSelection(partialUpdateSelection([hull, ship, sky], uncheckedOf(ship)), NO_MERGES)).toBe(true);
   });
 
   it('does not update when every item it brings conflicts, or none is checked', () => {
     const ship = item('changed', 'Code/Ship.cs', { conflict: true });
     const sky = item('changed', 'Art/sky.png');
-    expect(canUpdateSelection(partialUpdateSelection([ship, sky], uncheckedOf(sky)))).toBe(false);
-    expect(canUpdateSelection(partialUpdateSelection([ship, sky], uncheckedOf(ship, sky)))).toBe(false);
+    expect(canUpdateSelection(partialUpdateSelection([ship, sky], uncheckedOf(sky)), NO_MERGES)).toBe(false);
+    expect(canUpdateSelection(partialUpdateSelection([ship, sky], uncheckedOf(ship, sky)), NO_MERGES)).toBe(false);
+  });
+
+  it('updates to apply the merges once every file it merges is decided, even when it brings nothing else', () => {
+    const player = item('changed', 'Code/Player.cs', { conflict: true });
+    const sky = item('changed', 'Art/sky.png');
+    const selection = partialUpdateSelection([player, sky], uncheckedOf(sky));
+    expect(canUpdateSelection(selection, mergesOf(['Code/Player.cs'], ['Code/Player.cs']))).toBe(false);
+    expect(canUpdateSelection(selection, mergesOf(['Code/Player.cs']))).toBe(true);
+  });
+
+  it('waits for a file it merges that a folder brings along unchecked', () => {
+    const hull = item('added', 'Code/Hull.cs');
+    const player = item('changed', 'Code/Player.cs', { conflict: true });
+    const sky = item('changed', 'Art/sky.png');
+    const selection = partialUpdateSelection([hull, player, sky], uncheckedOf(player, sky));
+    expect(mergedItems(selection, mergesOf(['Code/Player.cs']))).toEqual([player]);
+    expect(canUpdateSelection(selection, mergesOf(['Code/Player.cs'], ['Code/Player.cs']))).toBe(false);
   });
 });
 

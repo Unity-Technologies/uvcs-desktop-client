@@ -1,4 +1,4 @@
-import type { BranchIncomingChanges, IncomingSummary, PartialIncomingChanges, UpdateResolutions } from '@shared/domain/incoming';
+import type { BranchIncomingChanges, IncomingSummary, PartialIncomingChanges, UpdateConflict, UpdateResolutions } from '@shared/domain/incoming';
 import { spec } from '@shared/domain/specs';
 import { ApiError, api } from '../../api/client';
 import { navigation } from '../../app/navigation/navigationStore';
@@ -35,31 +35,45 @@ export async function updateToIncoming(workspacePath: string, incoming: BranchIn
   return updated === true;
 }
 
+/** The files a partial update merges, and how each is resolved. */
+export interface PartialUpdateMerges {
+  conflicts: UpdateConflict[];
+  resolutions: UpdateResolutions;
+}
+
 /**
  * Updates a partial workspace to the items its branch head changes (`cm partial update`: an item changed both locally
  * and on the branch stops it, and leads to Incoming), then says how many came. Given a `selection`, it updates just
- * the paths it names (`partialUpdateSelection`) and counts what they bring; without one, every item. Conflicts
- * aren't counted: they keep the local version.
+ * the paths it names (`partialUpdateSelection`) and counts what they bring; without one, every item. The files in
+ * `merges` are merged as they say, with their local versions backed up; other conflicts aren't counted: they keep the
+ * local version.
  * Resolves to whether it updated.
  */
-export async function updatePartialToIncoming(workspacePath: string, incoming: PartialIncomingChanges, selection?: PartialUpdateSelection): Promise<boolean> {
+export async function updatePartialToIncoming(workspacePath: string, incoming: PartialIncomingChanges, selection?: PartialUpdateSelection, merges?: PartialUpdateMerges): Promise<boolean> {
   const brought = selection?.brought ?? incoming.items;
-  const itemCount = brought.length - conflictsIn(brought);
-  const paths = selection === undefined || selection.paths === 'all' ? undefined : selection.paths;
+  const conflicts = merges?.conflicts ?? [];
+  const itemCount = brought.length - conflictsIn(brought) + conflicts.length;
+  const paths = selection === undefined || selection.paths === 'all' ? undefined : [...selection.paths];
   const updated = await runOperation({
     title: 'Updating workspace',
     workspacePath,
     kind: 'update',
     run: async (operationId) => {
-      await api.workspaces.update(workspacePath, operationId, paths);
-      return true;
+      if (conflicts.length === 0) {
+        await api.workspaces.update(workspacePath, operationId, paths);
+        return { backupDirectory: null };
+      }
+      return api.merge.updatePartialResolvingConflicts(workspacePath, { ...(paths && { paths }), conflicts, resolutions: merges!.resolutions }, operationId);
     },
     affects: isAffectedByCheckinOrUpdate,
-    success: () => ({ title: `Updated ${pluralize(itemCount, 'item')} from ${branchLabel(incoming.branch)}` }),
+    success: ({ backupDirectory }) => ({
+      title: `Updated ${pluralize(itemCount, 'item')} from ${branchLabel(incoming.branch)}`,
+      action: backupDirectory ? { label: 'Show backups', run: () => void api.system.revealInFileManager(backupDirectory) } : undefined,
+    }),
     onFailure: explainUpdateConflicts,
   });
-  if (updated === true) showUpdatedMoment(workspacePath, { branch: incoming.branch, partial: true, headChangeset: incoming.headChangeset, itemCount });
-  return updated === true;
+  if (updated) showUpdatedMoment(workspacePath, { branch: incoming.branch, partial: true, headChangeset: incoming.headChangeset, itemCount });
+  return updated !== undefined;
 }
 
 /** Changes shows what the update brought until the next change, as it does after a check-in. */

@@ -20,6 +20,11 @@ export function updateBarMessage(
   pendingMergeCount: number,
 ): string {
   if (mergeCount === 0) return `Update to get ${pluralizeAtLeast(changesetCount, countCapped, 'new changeset')}. Your local changes stay as they are.`;
+  return mergesMessage(branch, mergeCount, pendingMergeCount);
+}
+
+/** Which of the files changed both here and on `branch` still need merging before updating, or that all are merged. */
+export function mergesMessage(branch: string, mergeCount: number, pendingMergeCount: number): string {
   if (pendingMergeCount === mergeCount) {
     return mergeCount === 1
       ? `A file you changed also changed on ${branchLabel(branch)}. Merge it to update.`

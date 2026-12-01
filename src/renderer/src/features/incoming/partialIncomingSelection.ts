@@ -2,6 +2,7 @@ import type { PartialIncomingItem } from '@shared/domain/incoming';
 import type { CheckState } from '../../ui/Checkbox';
 import { branchLabel } from '../../lib/branchLabels';
 import { pluralize } from '../../lib/text';
+import { mergesMessage } from './collisionMessages';
 import { canUpdatePartial, partialConflictNote, partialItemKey } from './partialIncomingItems';
 
 /**
@@ -132,24 +133,47 @@ export function conflictsIn(items: readonly PartialIncomingItem[]): number {
   return items.filter((item) => item.conflict).length;
 }
 
-/** Whether Update brings something: some item it brings, checked or along, doesn't conflict. */
-export function canUpdateSelection(selection: PartialUpdateSelection): boolean {
-  return canUpdatePartial(selection.brought.length, conflictsIn(selection.brought));
+/**
+ * The files changed both here and on the branch that Incoming merges as it updates (`partialUpdateConflicts`), by path,
+ * and those still waiting for a decision.
+ */
+export interface PartialMerges {
+  mergeable: ReadonlySet<string>;
+  pending: ReadonlySet<string>;
+}
+
+/** The items the update brings that it merges: a conflict that isn't merged keeps its local version. */
+export function mergedItems(selection: PartialUpdateSelection, merges: PartialMerges): PartialIncomingItem[] {
+  return selection.brought.filter((item) => item.conflict && merges.mergeable.has(item.path));
+}
+
+/**
+ * Whether Update can run: every file it merges is decided, and it brings something, a merge or an item that doesn't
+ * conflict, checked or along.
+ */
+export function canUpdateSelection(selection: PartialUpdateSelection, merges: PartialMerges): boolean {
+  const merged = mergedItems(selection, merges);
+  if (merged.some((item) => merges.pending.has(item.path))) return false;
+  return canUpdatePartial(selection.brought.length, conflictsIn(selection.brought) - merged.length);
 }
 
 /**
  * What the update bar says: how many items Update brings from the branch, the unchecked ones a folder update brings
- * along, and the conflicts it leaves alone (`cm partial update` keeps the local version until the change is checked
- * in, shelved or undone).
+ * along, the files it merges and which wait for a decision, and the conflicts it leaves alone (`cm partial update`
+ * keeps the local version until the change is checked in, shelved or undone).
  */
-export function partialUpdateMessage(branch: string, selection: PartialUpdateSelection, unchecked: UncheckedItems): string {
+export function partialUpdateMessage(branch: string, selection: PartialUpdateSelection, unchecked: UncheckedItems, merges: PartialMerges): string {
   if (selection.brought.length === 0) return 'Check the items to bring.';
   const conflictCount = conflictsIn(selection.brought);
+  const merged = mergedItems(selection, merges);
+  const keptCount = conflictCount - merged.length;
   const bringCount = selection.brought.length - conflictCount;
   const alongCount = selection.brought.filter((item) => !item.conflict && !partialItemChecked(item, unchecked)).length;
+  const pendingCount = merged.filter((item) => merges.pending.has(item.path)).length;
   const brings = bringCount > 0 ? `Updating brings ${pluralize(bringCount, 'item')} from ${branchLabel(branch)}.` : '';
   const along = alongCount === 0 ? '' : `That includes ${pluralize(alongCount, 'item')} you unchecked, in a folder it updates.`;
-  const them = conflictCount === 1 ? 'it' : 'them';
-  const kept = conflictCount === 0 ? '' : `${partialConflictNote(conflictCount)} until you check ${them} in, shelve ${them} or undo ${them}.`;
-  return [brings, along, kept].filter(Boolean).join(' ');
+  const merging = merged.length === 0 ? '' : mergesMessage(branch, merged.length, pendingCount);
+  const them = keptCount === 1 ? 'it' : 'them';
+  const kept = keptCount === 0 ? '' : `${partialConflictNote(keptCount)} until you check ${them} in, shelve ${them} or undo ${them}.`;
+  return [brings, along, merging, kept].filter(Boolean).join(' ');
 }
