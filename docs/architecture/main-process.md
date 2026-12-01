@@ -300,6 +300,50 @@ belong to it and aren't workspace windows: `features/page-windows.md`.
   are, shows none, and its details' Type line says it (`workspaceKindWords`). In the switcher's narrow rows the server
   gives way first, down to its icon, then the branch's name.
 
+## Watching a workspace
+
+A workspace is a developer's working folder: tests, builds and IDEs create, rename and delete folders in it all the
+time. Watching it must never get in their way: it never keeps another program from renaming or deleting what changed.
+`WorkspaceWatcher` makes sense of the changes (`classifyChange`, `ChangeBatcher`, own writes) and knows nothing of how a
+platform watches; each platform's way is one `TreeWatch` implementation, chosen in one place (`treeWatchOf`):
+
+| Platform | `TreeWatch` | How it watches |
+|---|---|---|
+| Windows, macOS | `NativeTreeWatch` | One native recursive watch, `@parcel/watcher` (ReadDirectoryChangesW, FSEvents), in a utility process of its own |
+| Linux | `FolderTreeWatch` | One inotify watch per folder, at most `MAX_WATCHED_FOLDERS`, walked `FOLDERS_PER_STEP` at a time |
+| Any, as a last resort | `ShallowTreeWatch` | The top folder and `.plastic` only, when `NativeTreeWatch` can't start: partial |
+
+- **Why not Node's `fs.watch` on Windows.** libuv looks up the long name of every created or changed path it reports
+  (`GetLongPathNameW`), which briefly opens each folder on the path. A program renaming a folder it just filled then
+  fails with "Access to the path is denied", 28 to 42 times in 500 renames when measured, against none with no watch or
+  with `@parcel/watcher`. `NativeTreeWatch` never asks for a long name either: a path that may be an 8.3 short name
+  (`PROGRA~1`) refreshes everything instead (`treeChangeOf`).
+- **Why not `@parcel/watcher` on Linux.** Measured on 20,000 and 50,000 folders: it lists and keeps every file (about
+  340 bytes each, 292 MB for a million files, against 94 MB for a watch per folder), starts about 5 times slower, fails
+  whole once inotify runs out of watches (`FolderTreeWatch` keeps what it has and says it's partial), and misses the
+  folders created inside a new folder before it watches it (`mkdir -p`, an update), and what's inside a renamed one.
+- **Why not Node's recursive `fs.watch` on Linux.** It adds an inotify watch per file, not per folder, and loses a file
+  for good once an editor saves it by replacing it.
+- **The watcher process.** `@parcel/watcher` is native code, so it runs in an Electron utility process
+  (`watcher/native/host/watcherProcess.ts`, `UtilityNativeWatcher`), started when a Windows or macOS workspace is first
+  watched and stopped once none is: a crash there ends that process, never the app. Each of its subscriptions hears that
+  it ended, and its `NativeTreeWatch` subscribes again, starting a new one.
+- **Lost events.** A burst that overflows what the platform keeps (a Windows buffer overflow, FSEvents asking for a
+  re-scan, the watcher process ending) is `lost`: the windows refresh everything, and `NativeTreeWatch` subscribes again
+  `RESTART_DELAY_MS` later, at most `MAX_RESTARTS` times in `RESTART_WINDOW_MS` before it stops for good and says so
+  (`broken`). On Linux, Node reports no inotify queue overflow: those events are lost unseen.
+- **Ignored folders.** The folders `ignore.conf` names (`IgnoreRules`) are left out natively on Windows and macOS
+  (`nativeIgnoreOf`, matching exactly what `isIgnored` ignores) and never walked on Linux; an edit of `ignore.conf`
+  resubscribes, or rewalks, with the new rules (`followIgnoreRules`).
+- **Parcel's own pitfalls**, each handled where named: its default backend is Watchman wherever Watchman is installed
+  (`parcelBackendOf` names the platform's own); FSEvents reports the real path of a folder reached through a link
+  (`/private/var` for `/var`: `NativeTreeWatch` subscribes to the real path); a watch at a drive's root doubles the
+  separator (`treeChangeOf`); Windows stops a watch whose buffer overflowed (the restart above).
+- **Packaging.** Parcel's prebuilt binary comes in one package per platform and architecture, and npm installs only the
+  machine's own. electron-builder's `afterExtract` hook (`scripts/build/watcherBinary.ts`) stages the one being packed,
+  as package-lock.json pins it, and electron-builder.yml copies it outside `app.asar` (`parcelBindingPath`). Windows
+  releases sign it with the app (`signExts`).
+
 ## Start-up
 
 What a launch does, in order (measure it with `scripts/perf/startup.mjs`; `--timeline` shows what waits for what):
