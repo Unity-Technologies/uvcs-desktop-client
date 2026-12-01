@@ -256,9 +256,9 @@ update card shows after the first check, `FIRST_CHECK_DELAY_MS` after launch.
   ad-hoc signature: it refuses Electron's frameworks (library validation).
 - **Windows** releases build with `electron-builder.windows-signed.yml`, whose sign hook (`signWindowsFile`,
   `scripts/build/signWindows.ts`) signs every .exe (the app, `elevate.exe`, the installers and their uninstallers), and
-  the native workspace watcher's .node (`signExts`: electron-builder signs an `extraResources` file as it copies it,
-  but only when the entry copies a folder, so electron-builder.yml copies the watcher's folder; an entry naming the
-  file itself shipped it unsigned), with
+  the native workspace watcher's .node (`signExts`). electron-builder (26.15) signs an `extraResources` file only when
+  its entry copies a folder, and copies an entry naming a single file unsigned, so electron-builder.yml copies the
+  watcher's folder. Each is signed with
   Unity's EV certificate in Key Vault through jsign, SHA-256 and timestamped; the hook reads the vault, the
   certificate, an access token and the jsign jar from `AZURE_SIGNING_VARIABLES`. jsign runs on any OS, so releases
   build the Windows installers on Unity's Linux runner, where Wine runs only the step that writes each installer's

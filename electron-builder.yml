@@ -62,8 +62,8 @@ win:
   target:
     - target: nsis
       arch: [x64, arm64]
-  # The folder, not the file: electron-builder signs what it copies (electron-builder.windows-signed.yml's signExts)
-  # only when an entry copies a folder, and copies a single file as it is, unsigned.
+  # The folder, not the file: electron-builder (26.15) signs what it copies (electron-builder.windows-signed.yml's
+  # signExts) only when an entry copies a folder, and copies an entry naming a single file unsigned.
   extraResources:
     - from: out/native/win32-${arch}
       to: native
