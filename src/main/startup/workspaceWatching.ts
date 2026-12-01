@@ -2,6 +2,7 @@ import { app, webContents, type WebContents } from 'electron';
 import { workspacePlace } from '@shared/domain/place';
 import type { BranchNamesCache } from '../cm/BranchNamesCache';
 import type { CmClient } from '../cm/CmClient';
+import { appLog } from '../diagnostics/appLog';
 import { sendEventTo } from '../ipc/sendEvent';
 import { parcelBindingPath } from '../watch/native/parcelBindingPath';
 import { startWatcherProcess } from '../watch/native/startWatcherProcess';
@@ -56,8 +57,12 @@ function platformWatcher(): CreateWatcher {
       arch: process.arch,
       resolvePackageFile: (request) => require.resolve(request),
     });
-  const native = new UtilityNativeWatcher(() => startWatcherProcess(bindingPath()));
-  const createTreeWatch = treeWatchOf(process.platform, native);
+  const log = (text: string): void => {
+    console.warn(text);
+    appLog.write(text);
+  };
+  const native = new UtilityNativeWatcher(() => startWatcherProcess(bindingPath(), log), log);
+  const createTreeWatch = treeWatchOf(process.platform, native, log);
   return (workspacePath, onChanged, onBroken) => new WorkspaceWatcher(workspacePath, onChanged, onBroken, process.platform, createTreeWatch);
 }
 

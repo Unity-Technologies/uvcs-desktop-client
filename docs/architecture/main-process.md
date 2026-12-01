@@ -51,7 +51,8 @@ for it (`.github/ISSUE_TEMPLATE/bug_report.yml`, `log-file`). It never leaves th
   output the command log kept), errors nothing caught in main (`handleUnexpectedErrors`' `record`) and in a window
   (`system.logUnexpectedError`, `unexpectedErrorTeller`; a render error with its components, `renderError`), each
   once per message as it's told, so one that repeats doesn't rotate away what led to it,
-  pages and processes that ended unexpectedly and windows that stop responding (`logAppHealth`), and failed updates.
+  pages and processes that ended unexpectedly and windows that stop responding (`logAppHealth`), the workspace
+  watcher's process and what stops its watches ("Watching a workspace"), and failed updates.
 - **What it doesn't**: levels, categories or tracing. A new record is an event a bug report needs, written with
   `DiagnosticWriter.write`; anything that repeats per item, frame or keystroke stays out.
 - **Secrets**: every record goes through `textForLog` ("Secrets"); the command lines are already hidden as the command
@@ -327,7 +328,10 @@ platform watches; each platform's way is one `TreeWatch` implementation, chosen 
 - **The watcher process.** `@parcel/watcher` is native code, so it runs in an Electron utility process
   (`main/watch/native/host/watcherProcess.ts`, `UtilityNativeWatcher`), started when a Windows or macOS workspace is first
   watched and stopped once none is: a crash there ends that process, never the app. Each of its subscriptions hears that
-  it ended, and its `NativeTreeWatch` subscribes again, starting a new one.
+  it ended, and its `NativeTreeWatch` subscribes again, starting a new one. The OS shows it as one more of the app's own processes, the
+  one with `--utility-sub-type=node.mojom.NodeService` (its `serviceName`, "Workspace watcher", appears in Electron's
+  metrics alone), and the log names its process id as it starts (`startWatcherProcess`). Its lines in the log (it
+  started, it ended, a watch that can't start or stopped for good) go through the `log` the watchers are given.
 - **Starting.** The native watch is in place once the watcher process has started and subscribed, a few hundred ms
   after a window shows the workspace; an edit in that moment shows with the next change or on focus. Reading
   everything again once it's in place (`mayHaveMissedEdits`) would cost a second `cm status` on every open for that

@@ -7,12 +7,10 @@ import { MAX_RESTARTS, NativeTreeWatch, RESTART_DELAY_MS, RESTART_WINDOW_MS } fr
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.restoreAllMocks();
 });
 
 const given = join('/', 'work', 'game');
@@ -24,6 +22,7 @@ function setUp({ rules = NO_IGNORE_RULES, platform = 'darwin' as NodeJS.Platform
   let broken = 0;
   let ignoreRules: IgnoreRules = rules;
   const fallback = { started: false, closed: false };
+  const logged: string[] = [];
   const fallbackWatch: TreeWatch = {
     start: () => Promise.resolve(void (fallback.started = true)).then(() => ({ coverage: 'partial' as const, mayHaveMissedEdits: false })),
     followIgnoreRules: () => {},
@@ -33,7 +32,7 @@ function setUp({ rules = NO_IGNORE_RULES, platform = 'darwin' as NodeJS.Platform
     { root: given, ignoreRules: () => ignoreRules, listener: { changed: (change) => changes.push(change), broken: () => broken++ } },
     platform,
     native.watcher,
-    { realPath: (path) => (path === given ? real : path), now: () => Date.now(), createFallback: () => fallbackWatch },
+    { realPath: (path) => (path === given ? real : path), now: () => Date.now(), createFallback: () => fallbackWatch, log: (text) => logged.push(text) },
   );
   return {
     tree,
@@ -41,6 +40,7 @@ function setUp({ rules = NO_IGNORE_RULES, platform = 'darwin' as NodeJS.Platform
     changes,
     fallback,
     timesBroken: () => broken,
+    logged,
     setRules: (next: IgnoreRules) => void (ignoreRules = next),
     at: (path: string) => join(real, ...path.split('/')),
   };
@@ -118,7 +118,7 @@ describe('NativeTreeWatch', () => {
   });
 
   it('keeps trying while a restart fails, reporting the loss once, then stops for good once it failed too often, and says so once', async () => {
-    const { tree, native, timesBroken, changes } = setUp();
+    const { tree, native, timesBroken, changes, logged } = setUp();
     await tree.start();
     native.refuse();
 
@@ -127,7 +127,7 @@ describe('NativeTreeWatch', () => {
     expect(timesBroken()).toBe(1);
     expect(native.active()).toHaveLength(0);
     expect(changes).toEqual([{ kind: 'lost' }]);
-    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining(`stopped ${MAX_RESTARTS} times in 10 minutes`));
+    expect(logged).toEqual([expect.stringContaining('watching it again'), expect.stringContaining(`stopped ${MAX_RESTARTS} times in 10 minutes`)]);
   });
 
   it('restarts as often as needed when the failures are far apart', async () => {
@@ -143,27 +143,27 @@ describe('NativeTreeWatch', () => {
   });
 
   it('stops for good when the workspace folder itself goes away, without blaming restarts it recovered from', async () => {
-    const { tree, native, timesBroken } = setUp();
+    const { tree, native, timesBroken, logged } = setUp();
     await tree.start();
     for (let failure = 0; failure < MAX_RESTARTS; failure++) {
       native.fail();
       await vi.advanceTimersByTimeAsync(RESTART_DELAY_MS);
     }
-    vi.mocked(console.warn).mockClear();
+    logged.length = 0;
 
     native.emit({ type: 'delete', path: real });
     expect(timesBroken()).toBe(1);
     expect(native.active()).toHaveLength(0);
-    expect(console.warn).not.toHaveBeenCalled();
+    expect(logged).toEqual([]);
   });
 
   it('falls back to a partial watch where the native watch cannot start, and says why in the log', async () => {
-    const { tree, native, fallback } = setUp();
+    const { tree, native, fallback, logged } = setUp();
     native.refuse();
 
     expect((await tree.start()).coverage).toBe('partial');
     expect(fallback.started).toBe(true);
-    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining(`Could not watch ${real}`));
+    expect(logged).toEqual([expect.stringContaining(`Could not watch ${real}`)]);
     tree.close();
     expect(fallback.closed).toBe(true);
   });

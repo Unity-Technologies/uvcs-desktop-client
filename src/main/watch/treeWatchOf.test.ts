@@ -10,8 +10,8 @@ const options = { root: '/work/game', ignoreRules: () => NO_IGNORE_RULES, listen
 describe('treeWatchOf', () => {
   it('watches the tree with one native watch on Windows and macOS, and folder by folder on Linux', () => {
     const native = fakeNativeWatcher().watcher;
-    expect(treeWatchOf('win32', native)(options)).toBeInstanceOf(NativeTreeWatch);
-    expect(treeWatchOf('darwin', native)(options)).toBeInstanceOf(NativeTreeWatch);
-    expect(treeWatchOf('linux', native)(options)).toBeInstanceOf(FolderTreeWatch);
+    expect(treeWatchOf('win32', native, () => {})(options)).toBeInstanceOf(NativeTreeWatch);
+    expect(treeWatchOf('darwin', native, () => {})(options)).toBeInstanceOf(NativeTreeWatch);
+    expect(treeWatchOf('linux', native, () => {})(options)).toBeInstanceOf(FolderTreeWatch);
   });
 });

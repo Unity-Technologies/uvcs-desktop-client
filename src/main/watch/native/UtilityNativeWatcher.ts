@@ -28,7 +28,11 @@ export class UtilityNativeWatcher implements NativeWatcher {
   private readonly pending = new Map<number, PendingSubscribe>();
   private readonly listeners = new Map<number, NativeEventsListener>();
 
-  constructor(private readonly startProcess: () => WatcherProcess) {}
+  constructor(
+    private readonly startProcess: () => WatcherProcess,
+    /** Writes a line to the app's log (`appLog`). */
+    private readonly log: (text: string) => void,
+  ) {}
 
   subscribe(root: string, onEvents: NativeEventsListener, ignore: NativeIgnore): Promise<NativeSubscription> {
     const id = this.nextId++;
@@ -79,7 +83,7 @@ export class UtilityNativeWatcher implements NativeWatcher {
 
   /** Every subscription stopped with the process: those starting fail, those running hear that they stopped. */
   private ended(): void {
-    console.warn(`${WATCHER_PROCESS_ENDED} unexpectedly; its workspaces subscribe again.`);
+    this.log(`${WATCHER_PROCESS_ENDED} unexpectedly; its workspaces subscribe again.`);
     this.process = null;
     const pending = [...this.pending.values()];
     const listeners = [...this.listeners.values()];

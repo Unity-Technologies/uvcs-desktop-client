@@ -1,14 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { FromWatcherHost, ToWatcherHost } from './host/watcherHostProtocol';
 import type { NativeEvent, NativeProblem } from './NativeWatcher';
 import { UtilityNativeWatcher, WATCHER_PROCESS_ENDED, type WatcherProcess } from './UtilityNativeWatcher';
 
 const NO_IGNORE = { paths: [], globs: [] };
 
-beforeEach(() => {
-  vi.spyOn(console, 'warn').mockImplementation(() => {});
-  return () => vi.restoreAllMocks();
-});
+
 
 /** Watcher processes the test plays: it reads what each was posted and answers as the host would. */
 function fakeProcesses() {
@@ -36,7 +33,7 @@ function batchesOf() {
 describe('UtilityNativeWatcher', () => {
   it('starts the watcher process for the first subscription, and hands each subscription its own batches', async () => {
     const { start, started } = fakeProcesses();
-    const watcher = new UtilityNativeWatcher(start);
+    const watcher = new UtilityNativeWatcher(start, () => {});
     const first = batchesOf();
     const second = batchesOf();
 
@@ -57,7 +54,7 @@ describe('UtilityNativeWatcher', () => {
 
   it('rejects a subscription the host refused, and stops the process once nothing is watched', async () => {
     const { start, started } = fakeProcesses();
-    const watcher = new UtilityNativeWatcher(start);
+    const watcher = new UtilityNativeWatcher(start, () => {});
 
     const subscribing = watcher.subscribe('/gone', () => {}, NO_IGNORE);
     started[0].answer({ kind: 'refused', id: 1, message: 'Could not watch /gone' });
@@ -67,7 +64,7 @@ describe('UtilityNativeWatcher', () => {
 
   it('stops the process once the last subscription goes, and starts a new one for the next', async () => {
     const { start, started } = fakeProcesses();
-    const watcher = new UtilityNativeWatcher(start);
+    const watcher = new UtilityNativeWatcher(start, () => {});
 
     const subscribing = watcher.subscribe('/a', () => {}, NO_IGNORE);
     started[0].answer({ kind: 'subscribed', id: 1 });
@@ -81,7 +78,8 @@ describe('UtilityNativeWatcher', () => {
 
   it('when the process ends, fails the subscriptions starting and tells the running ones they stopped', async () => {
     const { start, started } = fakeProcesses();
-    const watcher = new UtilityNativeWatcher(start);
+    const logged: string[] = [];
+    const watcher = new UtilityNativeWatcher(start, (text) => logged.push(text));
     const running = batchesOf();
 
     const runningSubscribe = watcher.subscribe('/a', running.listener, NO_IGNORE);
@@ -92,7 +90,7 @@ describe('UtilityNativeWatcher', () => {
     started[0].end();
     await expect(starting).rejects.toThrow(WATCHER_PROCESS_ENDED);
     expect(running.batches).toEqual([{ problem: { stopped: true, message: WATCHER_PROCESS_ENDED }, events: [] }]);
-    expect(console.warn).toHaveBeenCalledOnce();
+    expect(logged).toEqual([`${WATCHER_PROCESS_ENDED} unexpectedly; its workspaces subscribe again.`]);
 
     started[0].answer({ kind: 'events', id: 1, problem: null, events: [{ type: 'update', path: '/a/x' }] });
     expect(running.batches).toHaveLength(1);

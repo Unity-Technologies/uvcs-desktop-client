@@ -18,6 +18,8 @@ export interface NativeTreeWatchDependencies {
   now?: () => number;
   /** Watches what it can where the native watch can't start. */
   createFallback?: CreateTreeWatch;
+  /** Writes a line to the app's log (`appLog`): a watch that can't start, stops or stops for good. */
+  log?: (text: string) => void;
 }
 
 /**
@@ -35,6 +37,7 @@ export class NativeTreeWatch implements TreeWatch {
   private readonly realPath: (path: string) => string;
   private readonly now: () => number;
   private readonly createFallback: CreateTreeWatch;
+  private readonly log: (text: string) => void;
   private root = '';
   private subscription: NativeSubscription | null = null;
   /** The subscription in place; an error from an older one (replaced for new ignore rules) means nothing. */
@@ -51,11 +54,17 @@ export class NativeTreeWatch implements TreeWatch {
     private readonly options: TreeWatchOptions,
     private readonly platform: NodeJS.Platform,
     private readonly native: NativeWatcher,
-    { realPath = realpathSync.native, now = Date.now, createFallback = (fallbackOptions) => new ShallowTreeWatch(fallbackOptions) }: NativeTreeWatchDependencies = {},
+    {
+      realPath = realpathSync.native,
+      now = Date.now,
+      createFallback = (fallbackOptions) => new ShallowTreeWatch(fallbackOptions),
+      log = (text) => console.warn(text),
+    }: NativeTreeWatchDependencies = {},
   ) {
     this.realPath = realPath;
     this.now = now;
     this.createFallback = createFallback;
+    this.log = log;
   }
 
   async start(): Promise<TreeWatchStart> {
@@ -63,7 +72,7 @@ export class NativeTreeWatch implements TreeWatch {
     if (await this.subscribe()) return { coverage: 'full', mayHaveMissedEdits: false };
     if (this.stopped) return { coverage: 'partial', mayHaveMissedEdits: false };
     // For the rest of the session: the windows say the workspace is partly watched, and refresh on focus.
-    console.warn(`Couldn't watch ${this.options.root} natively (${this.lastRefusal}); watching only part of it.`);
+    this.log(`Couldn't watch ${this.options.root} natively (${this.lastRefusal}); watching only part of it.`);
     this.fallback = this.createFallback(this.options);
     return { ...(await this.fallback.start()), coverage: 'partial' };
   }
@@ -114,7 +123,7 @@ export class NativeTreeWatch implements TreeWatch {
     // watches (FSEvents asking for a re-scan) is kept.
     this.options.listener.changed({ kind: 'lost' });
     if (problem.stopped) {
-      console.warn(`The workspace watch stopped (${problem.message}); watching it again.`);
+      this.log(`The workspace watch stopped (${problem.message}); watching it again.`);
       this.dropSubscription();
       this.scheduleRestart();
     }
@@ -124,7 +133,7 @@ export class NativeTreeWatch implements TreeWatch {
   private scheduleRestart(): void {
     if (this.restartTimer) return;
     if (!this.withinRestartBudget()) {
-      console.warn(`Stopped watching ${this.options.root}: its watch stopped ${MAX_RESTARTS} times in ${RESTART_WINDOW_MS / 60_000} minutes.`);
+      this.log(`Stopped watching ${this.options.root}: its watch stopped ${MAX_RESTARTS} times in ${RESTART_WINDOW_MS / 60_000} minutes.`);
       return this.stopForGood();
     }
     this.restartTimer = setTimeout(() => void this.resubscribe(), RESTART_DELAY_MS);
