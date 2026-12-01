@@ -41,7 +41,7 @@ export function partialItemDetail(item: PartialIncomingItem): string {
   return KIND_GROUPS[item.kind].title;
 }
 
-/** What the incoming card notes about the items changed both here and on the branch: updating leaves them alone. */
+/** What is noted about the items changed both here and on the branch that an update leaves alone, unmerged. */
 export function partialConflictNote(conflictCount: number): string {
   return conflictCount === 1 ? '1 item you changed keeps your version' : `${pluralize(conflictCount, 'item')} you changed keep your version`;
 }

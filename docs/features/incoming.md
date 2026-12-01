@@ -132,18 +132,21 @@ loaded, as `cm partial update` would bring them.
   update may bring unchecked items too: the selection lists what it brings (`brought`), and names no path (`'all'`)
   when that is every item, or when an added or moved item lands at the top of the workspace.
 - **Updating** (`updatePartialToIncoming`) runs `cm partial update`, with the selection's paths or none. An item
-  changed locally keeps the local version until it is checked in, shelved or undone; the update bar says what updating
-  brings, and which unchecked items a folder brings along (`partialUpdateMessage`), offers Update only while some item
-  it brings doesn't conflict (`canUpdateSelection`), and an update stopped by a conflict leads to Incoming
-  (`explainUpdateConflicts`). The update's count leaves out the conflicts it brings, which keep the local version
-  (`conflictsIn`).
+  changed locally keeps the local version until it is checked in, shelved or undone, unless it is merged (below). The
+  update bar says what updating brings, which unchecked items a folder brings along, what it merges and the conflicts
+  it leaves alone (`partialUpdateMessage`). Its button (`partialUpdateButton`) shows while the update brings an item
+  that doesn't conflict or a merge, and waits for every merge it brings to be decided (`canUpdateSelection`). An
+  update stopped by a conflict leads to Incoming (`explainUpdateConflicts`). The update's count leaves out the
+  conflicts it doesn't merge, which keep the local version (`conflictsIn`).
 - **Merging a conflict**: a file changed both locally and on the branch (`partialUpdateConflicts`: kind 'changed', not
-  a folder) shows the conflict panel a standard workspace's Incoming shows (`useFileConflicts`, `FileConflictPanel`)
-  instead of its diff, merging the loaded revision, the head's and the local file. Once every such file the update
-  brings is decided (`PartialMerges`, `mergedItems`), the bar offers "Update and apply merges", which updates with the
-  user's merge (`merge.updatePartialResolvingConflicts`, `updatePartialWithMerge`): the file ends at the head's
-  revision, with the merged content as a local change (checked out again if it was). A file the branch
-  moved or removed has no merge and keeps the local version. The renderer passes the conflicts it already listed, so
-  the merge reads nothing again.
+  a folder, in no folder the branch moved) shows the conflict panel a standard workspace's Incoming shows
+  (`useFileConflicts`, `FileConflictPanel`) instead of its diff, merging the loaded revision, the head's and the local
+  file. Its type isn't listed, so a binary is told by its bytes. Once every such file the update brings is decided
+  (`PartialMerges`, `partialUpdateMerges`), the button reads "Update and apply merges" and updates with the user's
+  merge (`merge.updatePartialResolvingConflicts`, `updatePartialWithMerge`): the file ends at the head's revision,
+  with the merged content as a local change (checked out again if it was). A file the branch moved or removed, or
+  moved a folder of, has no merge and keeps the local version: updating would take it away from where its merge is
+  written. The renderer passes the conflicts it already listed, so the merge reads nothing again; a head that moves
+  on before the update is caught by the next incoming check, as in a standard workspace.
 
 Sandbox: `scripts/sandboxes/partial-operations.sh`.
