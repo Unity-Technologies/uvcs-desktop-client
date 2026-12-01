@@ -130,6 +130,11 @@ async function withTimeout(promise, ms, what) {
   }
 }
 
+/** Resolves once `condition` holds, checked every 50 ms: for what only the disk shows, outside any page. */
+async function until(condition) {
+  while (!condition()) await new Promise((resolve) => setTimeout(resolve, 50));
+}
+
 /** The fake `cm`'s log so far: the commands it ran and where each step started (`readCommandLog`). */
 function commandLog() {
   return existsSync(cmLog) ? readCommandLog(readFileSync(cmLog, 'utf8')) : [];
@@ -286,6 +291,20 @@ try {
       await settled();
     });
   }
+  // The workspace's real watch, in either build: on Windows and macOS the native watch in its own process, with the
+  // binary the build carries (main-process.md "Watching a workspace"). A watch that failed to start would leave the
+  // workspace partly watched without a word anywhere else.
+  await step('A file saved deep in the workspace refreshes Changes on its own', async () => {
+    await window.getByRole('navigation').getByRole('button', { name: /^Changes( \d+)?$/ }).click();
+    await main.getByRole('heading', { level: 1, name: 'Changes', exact: true }).waitFor();
+    await readsSettled();
+    const statusReads = () => commandLog().filter((line) => line.args?.[0] === 'status').length;
+    const before = statusReads();
+    const folder = join(workspace, 'Assets', 'Watched', 'Deep');
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'saved.txt'), 'saved');
+    await withTimeout(until(() => statusReads() > before), TIMEOUT_MS, 'a refresh for the file saved two folders deep');
+  }, { rereads: 'the refresh the saved file causes' });
   await step("A merge request's conversation", async () => {
     await window.getByRole('navigation').getByRole('button', { name: /^Merge requests( \d+)?$/ }).click();
     // The row's title: the details panel names the selected row too.
