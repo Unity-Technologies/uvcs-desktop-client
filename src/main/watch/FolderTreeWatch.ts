@@ -34,7 +34,7 @@ export const MAX_WATCHED_FOLDERS = 10_000;
  * The Linux tree watch (`TreeWatch`): one plain inotify watch per folder. Node's own recursive mode there adds an
  * inotify watch per file, not per folder, and loses a file for good once it's saved by replacing it (most editors'
  * safe save): a folder's watch reports its items by name, whatever happens to them. `@parcel/watcher`, which watches
- * the other platforms, was measured here and rejected (docs/architecture/renderer.md "Watching a workspace").
+ * the other platforms, was measured here and rejected (docs/architecture/main-process.md "Watching a workspace").
  * New folders are watched as they appear and removed ones dropped; ignored folders are never walked, and follow the
  * rules as they change (`followIgnoreRules`). Past `maxFolders` the rest goes unwatched, and the tree is incomplete.
  * Once started, a watch that breaks or a new folder that can't be watched makes it incomplete too, and it tells

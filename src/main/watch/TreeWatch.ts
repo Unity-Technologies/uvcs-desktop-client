@@ -5,12 +5,12 @@ import type { IgnoreRules } from './ignoreRules';
  * A watch of a workspace's folder tree: what changed on disk under it, as workspace-relative paths, whatever the
  * platform watches with. `WorkspaceWatcher` makes sense of the changes; how each platform sees them stays in its
  * implementation, chosen by `treeWatchOf`:
- * - Windows and macOS: `NodeRecursiveTreeWatch`, one native recursive stream.
+ * - Windows and macOS: `NativeTreeWatch`, one native recursive watch (`@parcel/watcher`).
  * - Linux: `FolderTreeWatch`, one inotify watch per folder.
  *
  * Every implementation is polite to the files it watches: a workspace is a developer's working folder, where tests,
- * builds and IDEs create, rename and delete folders all the time. Seeing a change never opens, lists or locks what
- * changed (docs/architecture/renderer.md "Watching a workspace").
+ * builds and IDEs create, rename and delete folders all the time. Watching never keeps another program from renaming
+ * or deleting what changed (docs/architecture/main-process.md "Watching a workspace").
  */
 export interface TreeWatch {
   /** Watches the tree; answers once watching, with how much it sees. */

@@ -7,7 +7,6 @@ import { ANY_FILE_EDIT, classifyChange, isChangelistFile, workspaceChangeOf } fr
 import { NO_IGNORE_RULES, readIgnoreRules, type IgnoreRules } from './ignoreRules';
 import { OwnWrites } from './OwnWrites';
 import type { CreateTreeWatch, TreeChange, TreeWatch } from './TreeWatch';
-import { treeWatchOf } from './treeWatchOf';
 
 const QUIET_MS = 300;
 const MAX_WAIT_MS = 2000;
@@ -33,8 +32,8 @@ export class WorkspaceWatcher {
     readonly workspacePath: string,
     private readonly onChanged: (change: WorkspaceChange) => void,
     private readonly onBroken: () => void,
-    private readonly platform: NodeJS.Platform = process.platform,
-    createTreeWatch: CreateTreeWatch = treeWatchOf(platform),
+    private readonly platform: NodeJS.Platform,
+    createTreeWatch: CreateTreeWatch,
   ) {
     this.batcher = new ChangeBatcher((change) => this.report(change), QUIET_MS, MAX_WAIT_MS);
     this.tree = createTreeWatch({

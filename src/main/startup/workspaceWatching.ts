@@ -1,8 +1,13 @@
-import { webContents, type WebContents } from 'electron';
+import { app, webContents, type WebContents } from 'electron';
 import { workspacePlace } from '@shared/domain/place';
 import type { BranchNamesCache } from '../cm/BranchNamesCache';
 import type { CmClient } from '../cm/CmClient';
 import { sendEventTo } from '../ipc/sendEvent';
+import { parcelBindingPath } from '../watch/native/parcelBindingPath';
+import { startWatcherProcess } from '../watch/native/startWatcherProcess';
+import { UtilityNativeWatcher } from '../watch/native/UtilityNativeWatcher';
+import { treeWatchOf } from '../watch/treeWatchOf';
+import { WorkspaceWatcher } from '../watch/WorkspaceWatcher';
 import { WorkspaceWatchers, type CreateWatcher, type WatchersListener } from '../watch/WorkspaceWatchers';
 import type { WorkspaceHeaders } from '../workspace/WorkspaceHeaders';
 
@@ -20,7 +25,7 @@ interface ShownWorkspaceState {
  */
 export function watchShownWorkspaces(
   { cm, headers, branchNames }: ShownWorkspaceState,
-  createWatcher?: CreateWatcher,
+  createWatcher: CreateWatcher = platformWatcher(),
 ): WorkspaceWatchers {
   const listener: WatchersListener = {
     changed: (viewers, workspacePath, change) => {
@@ -36,6 +41,24 @@ export function watchShownWorkspaces(
     },
   };
   return new WorkspaceWatchers(listener, createWatcher);
+}
+
+/**
+ * Each workspace's watcher, watching its tree as this platform does (`treeWatchOf`). On Windows and macOS the native
+ * watch runs in the watcher process, started when a workspace is first watched.
+ */
+function platformWatcher(): CreateWatcher {
+  const bindingPath = (): string =>
+    parcelBindingPath({
+      packaged: app.isPackaged,
+      resourcesPath: process.resourcesPath,
+      platform: process.platform,
+      arch: process.arch,
+      resolvePackageFile: (request) => require.resolve(request),
+    });
+  const native = new UtilityNativeWatcher(() => startWatcherProcess(bindingPath()));
+  const createTreeWatch = treeWatchOf(process.platform, native);
+  return (workspacePath, onChanged, onBroken) => new WorkspaceWatcher(workspacePath, onChanged, onBroken, process.platform, createTreeWatch);
 }
 
 function windowsOf(viewers: number[]): WebContents[] {
