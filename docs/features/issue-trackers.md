@@ -371,13 +371,14 @@ Where it shows, all from the name, so lists of thousands of branches ask no trac
 | The palette | "Open VCS-12 in Jira" for the branch the workspace is on (`workspace.openIssue`) |
 
 **Settings** (the Projects section, `projectRows`' `branchNames`): the project row grows a second, quiet line only when
-there's something to say. While the repository keeps no rule and its branch names show a habit (`useBranchNaming`, which reads every
-branch under the palette's key, `suggestionBranchesQuery`: no command when the palette or a comment's suggestions
-read them already) (`suggestedBranchNaming`: one word of two letters or more, maybe with a
-`-` or `_`, before a number, in at least three names and a quarter of them; names whose key the tracker reads already
-count for none), every project's row offers it, as the numbers may be any project's: "Branches like SCM1009636 are
-VCS-1009636", the sample as the name writes it, with Use it. A rule kept shows on its project's row, "Branches scm1234 → VCS-1234", removable on hover as a project is. Adding
-a project keeps the rule; removing its project removes it (`IssueTrackers.setBranchNames`, `removeProject`).
+there's something to say. While the repository keeps no rule and its branch names show a habit (`suggestedBranchNaming`:
+one word of two letters or more, maybe with a `-` or `_`, before a number, in at least three names and a quarter of
+them; names whose key the tracker reads already count for none), every project's row offers it, as the numbers may be
+any project's: "Branches like SCM1009636 are VCS-1009636", the sample as the name writes it, with Use it. A rule kept
+shows on its project's row, "Branches scm1234 → VCS-1234", removable on hover as a project is. The names are every
+visible branch, read under the palette's key (`useBranchNaming`, `suggestionBranchesQuery`), so a list the palette or a
+comment's suggestions read recently answers it with no command. Adding a project keeps the rule; removing its project
+removes it (`IssueTrackers.setBranchNames`, `removeProject`).
 
 ## Suggesting issues: `#` in the editor
 

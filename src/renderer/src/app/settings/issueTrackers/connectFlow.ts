@@ -392,7 +392,7 @@ export function connectFailureWords(failure: SignInFailure, context: { trackerNa
   }
 }
 
-/** A link the branch comments already read point to, offered (never filled in) when the field is empty. */
+/** A link the branch comments point to, offered (never filled in) when the field is empty. */
 export interface SuggestedLink {
   link: string;
   words: string;
@@ -406,8 +406,8 @@ export interface SuggestedLink {
 const ADDRESS = /https?:\/\/[^\s<>()[\]"'`]+/g;
 
 /**
- * The tracker the branch comments link to most (`recognizeTrackerLink` on every address in them), from the lists the
- * window already read: no command. None when they link to none.
+ * The tracker the branch comments link to most (`recognizeTrackerLink` on every address in them). None when they
+ * link to none.
  */
 export function suggestedTrackerLink(comments: readonly string[]): SuggestedLink | null {
   const seen = new Map<string, { link: string; reading: RecognizedLink; count: number }>();

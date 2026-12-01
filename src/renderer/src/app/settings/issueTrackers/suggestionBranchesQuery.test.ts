@@ -1,5 +1,5 @@
 import '../../../testing/fakeWindow';
-import type { QueryClient, QueryObserverOptions } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Branch } from '@shared/domain/branch';
 import { workspacePlace } from '@shared/domain/place';
@@ -25,7 +25,7 @@ afterEach(() => {
 
 /** Settings showing its suggestions for a moment, as `useBranchNaming` or `useSuggestedLink` reads their branches. */
 async function showSuggestions(place: typeof PLACE | null, wanted: boolean): Promise<void> {
-  await showOnce(client, suggestionBranchesQuery(place, wanted) as QueryObserverOptions);
+  await showOnce(client, suggestionBranchesQuery(place, wanted));
 }
 
 describe('the branches Settings suggests a rule or a tracker from (suggestionBranchesQuery)', () => {
