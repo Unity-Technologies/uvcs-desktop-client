@@ -37,6 +37,7 @@ const ALLOWED: Record<string, Allowance> = {
   'main/plasticConfig/recentBranchesConf.ts': { fileSystem: [], names: false, why: 'parses the plasticgui.conf text the first-run import reads' },
   'main/watch/classifyChange.ts': { fileSystem: [], why: 'the files cm rewrites in .plastic are refresh signals for the watcher' },
   'main/watch/NodeRecursiveTreeWatch.ts': { fileSystem: [], why: 'watches .plastic for rewrites when the tree can only be watched in part' },
+  'main/watch/ShallowTreeWatch.ts': { fileSystem: [], why: 'watches .plastic for rewrites where the tree can only be watched in part' },
   'main/files/listWorkspacePaths.ts': { fileSystem: ['readdir'], why: 'skips .plastic when listing the workspace’s own files' },
   'main/cm/setupCheck.ts': { fileSystem: [], why: 'tells cm’s “client.conf not found” error, what cm says without a configuration' },
   'main/cmRuntime/officialUpdate/officialEdition.ts': {
