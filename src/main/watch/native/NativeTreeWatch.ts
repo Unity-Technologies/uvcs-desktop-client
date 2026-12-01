@@ -5,9 +5,9 @@ import { nativeIgnoreOf } from './nativeIgnoreOf';
 import type { NativeEvent, NativeProblem, NativeSubscription, NativeWatcher } from './NativeWatcher';
 import { treeChangeOf } from './treeChangeOf';
 
-/** After the native watch stops or loses events, it is subscribed again this long after, once the burst is over. */
+/** After the native watch stops (`NativeProblem.stopped`), it is subscribed again this long after, once the burst is over. */
 export const RESTART_DELAY_MS = 800;
-/** At most this many restarts in `RESTART_WINDOW_MS`: a watch that keeps failing stops for good, and says so. */
+/** At most this many restarts in `RESTART_WINDOW_MS`: a watch that keeps stopping stops for good, and says so. */
 export const MAX_RESTARTS = 5;
 export const RESTART_WINDOW_MS = 10 * 60_000;
 
@@ -25,9 +25,10 @@ export interface NativeTreeWatchDependencies {
  * ReadDirectoryChangesW, FSEvents) that never holds what it reports open. Node's own `fs.watch` looks up each reported
  * path's long name on Windows, briefly opening every folder on it, which made other programs' renames fail
  * (docs/architecture/main-process.md "Watching a workspace"). Ignored folders are left out natively (`nativeIgnoreOf`).
- * When the native watch loses events or stops (a buffer overflow, the watcher process ending), everything may have
- * changed (`lost`) and it subscribes again, within a budget; when the workspace folder goes, or the budget runs out, it
- * stops for good (`broken`). Where it can't start, the fallback watches the top folder and `.plastic`
+ * When the native watch loses events, everything may have changed (`lost`). One that still watches (FSEvents asking
+ * for a re-scan) is kept; one that stopped (any Windows error, the watcher process ending: `NativeProblem.stopped`) is
+ * subscribed again, within a budget. When the workspace folder goes, or the budget runs out, it stops for good
+ * (`broken`). Where it can't start, the fallback watches the top folder and `.plastic`
  * (`ShallowTreeWatch`).
  */
 export class NativeTreeWatch implements TreeWatch {
@@ -122,7 +123,10 @@ export class NativeTreeWatch implements TreeWatch {
   /** Subscribes again once the burst is over, within the budget; past it, the watch stops for good. */
   private scheduleRestart(): void {
     if (this.restartTimer) return;
-    if (!this.withinRestartBudget()) return this.stopForGood();
+    if (!this.withinRestartBudget()) {
+      console.warn(`Stopped watching ${this.options.root}: its watch stopped ${MAX_RESTARTS} times in ${RESTART_WINDOW_MS / 60_000} minutes.`);
+      return this.stopForGood();
+    }
     this.restartTimer = setTimeout(() => void this.resubscribe(), RESTART_DELAY_MS);
   }
 
@@ -144,7 +148,6 @@ export class NativeTreeWatch implements TreeWatch {
   }
 
   private stopForGood(): void {
-    if (this.restartTimes.length >= MAX_RESTARTS) console.warn(`Stopped watching ${this.options.root}: its watch failed ${MAX_RESTARTS} times in a row.`);
     this.stopped = true;
     this.dropSubscription();
     this.options.listener.broken();

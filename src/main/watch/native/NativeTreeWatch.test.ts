@@ -127,6 +127,7 @@ describe('NativeTreeWatch', () => {
     expect(timesBroken()).toBe(1);
     expect(native.active()).toHaveLength(0);
     expect(changes).toEqual([{ kind: 'lost' }]);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining(`stopped ${MAX_RESTARTS} times in 10 minutes`));
   });
 
   it('restarts as often as needed when the failures are far apart', async () => {
@@ -141,13 +142,19 @@ describe('NativeTreeWatch', () => {
     expect(native.active()).toHaveLength(1);
   });
 
-  it('stops for good when the workspace folder itself goes away', async () => {
+  it('stops for good when the workspace folder itself goes away, without blaming restarts it recovered from', async () => {
     const { tree, native, timesBroken } = setUp();
     await tree.start();
+    for (let failure = 0; failure < MAX_RESTARTS; failure++) {
+      native.fail();
+      await vi.advanceTimersByTimeAsync(RESTART_DELAY_MS);
+    }
+    vi.mocked(console.warn).mockClear();
 
     native.emit({ type: 'delete', path: real });
     expect(timesBroken()).toBe(1);
     expect(native.active()).toHaveLength(0);
+    expect(console.warn).not.toHaveBeenCalled();
   });
 
   it('falls back to a partial watch where the native watch cannot start, and says why in the log', async () => {
