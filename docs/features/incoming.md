@@ -84,12 +84,22 @@ and skips a file changed locally ("The item won't be downloaded because it is al
 A line starting `Error:` refuses the whole command (a file locked before it starts, a private file where a folder goes),
 which fails as before. The words are `cm`'s English ones: in another language the failure shows as it always did.
 
-Afterwards `offerFilesNotUpdated` opens `FilesNotUpdatedDialog` (`notUpdatedViewOf`) with each file and why: Try
-again runs a plain update, which brings them, since `cm` walks the whole tree even when it says the workspace is up to
-date (`cm update --fast` wouldn't); after a partial workspace's update of the items the user picked, it updates just
-those files, so it brings nothing they didn't pick. Open Incoming for files changed here, which an update skips again. There is no
-"update forced": `cm` ignores `--forced`, and forcing doesn't help a file another program holds. Sandbox:
-`scripts/sandboxes/update-errors.sh`.
+Afterwards `offerFilesNotUpdated` opens `FilesNotUpdatedDialog` (`notUpdatedViewOf`) with each file, why, and a
+checkbox, every file checked at first; its ways out act on the checked files:
+
+- **Try again** updates them, but those changed here, which an update skips again. Every other file checked, it runs
+  the workspace's plain update, which brings them, since `cm` walks the whole tree even when it says the workspace is
+  up to date (`cm update --fast` wouldn't); after a partial workspace's update of the items the user picked, it updates
+  just those files, so it brings nothing they didn't pick. Some unchecked, it updates the checked ones:
+  `cm partial update <paths>` in a partial workspace; in a standard one, one `cm update <path>` each
+  (`fileUpdateCommand`), since `cm update` takes one path and `cm partial update` would make the workspace partial.
+  `cm update <path>` refuses a workspace behind its branch, which it isn't after an update: it moved.
+- **Discard my changes and update**, for files changed here (only a partial workspace skips them): `cm undo` of those,
+  then `cm partial update` of every checked file, as the official client's "Update forced" does. `cm`'s own
+  `--forced` changes nothing here, and doesn't help a file another program holds.
+- **Open Incoming**, for files changed here: it merges them with their new version.
+
+Sandbox: `scripts/sandboxes/update-errors.sh`.
 
 ## A partial workspace
 
