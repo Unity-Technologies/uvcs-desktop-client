@@ -43,6 +43,17 @@ export function addMonths(month: Month, count: number): Month {
   return `${String(Math.floor(index / 12)).padStart(4, '0')}-${String((index % 12) + 1).padStart(2, '0')}`;
 }
 
+/**
+ * The month `count` months away that a calendar's arrows show, stopped at the month of the nearest limit, or `null`
+ * when the calendar shows that month already.
+ */
+export function monthStep(month: Month, count: number, { min, max }: DayLimits): Month | null {
+  let next = addMonths(month, count);
+  if (min !== undefined && next < monthOf(min)) next = monthOf(min);
+  if (max !== undefined && next > monthOf(max)) next = monthOf(max);
+  return next === month ? null : next;
+}
+
 /** The month's weeks, `null` where a week holds a day of another month. */
 export function calendarMonth(month: Month, options: CalendarMonthOptions): (CalendarDay | null)[][] {
   const first = `${month}-01`;

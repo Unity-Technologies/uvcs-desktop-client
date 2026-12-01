@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addMonths, calendarMonth, dayAfterKey, firstWeekdayOf, monthTitle, tabStopDay, weekdayNames, type CalendarMonthOptions } from './calendarMonth';
+import { addMonths, calendarMonth, dayAfterKey, firstWeekdayOf, monthStep, monthTitle, tabStopDay, weekdayNames, type CalendarMonthOptions } from './calendarMonth';
 
 const SUNDAY = 0;
 const MONDAY = 1;
@@ -42,6 +42,22 @@ describe('addMonths', () => {
     expect(addMonths('2026-11', 2)).toBe('2027-01');
     expect(addMonths('2026-01', -1)).toBe('2025-12');
     expect(addMonths('2026-05', -12)).toBe('2025-05');
+  });
+});
+
+describe('monthStep', () => {
+  const limits = { min: '2025-03-10', max: '2026-11-30' };
+
+  it('moves by months and years', () => {
+    expect(monthStep('2026-05', 1, limits)).toBe('2026-06');
+    expect(monthStep('2026-05', -12, limits)).toBe('2025-05');
+  });
+
+  it('stops at the month of a limit, and goes nowhere from it', () => {
+    expect(monthStep('2026-05', 12, limits)).toBe('2026-11');
+    expect(monthStep('2026-11', 1, limits)).toBeNull();
+    expect(monthStep('2025-10', -12, limits)).toBe('2025-03');
+    expect(monthStep('2025-03', -1, limits)).toBeNull();
   });
 });
 
