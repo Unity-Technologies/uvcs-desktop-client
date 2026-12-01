@@ -15,18 +15,18 @@ function setUp() {
 }
 
 describe('WatcherHost', () => {
-  it("subscribes, says so, and posts the subscription's batches and errors under its id", async () => {
+  it("subscribes, says so, and posts the subscription's batches and problems under its id", async () => {
     const { host, native, posted, settle } = setUp();
 
     host.receive({ kind: 'subscribe', id: 7, root: '/game', ignore: { paths: ['/game/Build'], globs: [] } });
     await settle();
     native.emit({ type: 'create', path: '/game/a.cs' });
-    native.fail('Too many events. File system must be re-scanned.');
+    native.lose('Too many events. File system must be re-scanned.');
     expect(native.active()[0]).toMatchObject({ root: '/game', ignore: { paths: ['/game/Build'], globs: [] } });
     expect(posted).toEqual([
       { kind: 'subscribed', id: 7 },
-      { kind: 'events', id: 7, error: null, events: [{ type: 'create', path: '/game/a.cs' }] },
-      { kind: 'events', id: 7, error: 'Too many events. File system must be re-scanned.', events: [] },
+      { kind: 'events', id: 7, problem: null, events: [{ type: 'create', path: '/game/a.cs' }] },
+      { kind: 'events', id: 7, problem: { stopped: false, message: 'Too many events. File system must be re-scanned.' }, events: [] },
     ]);
   });
 

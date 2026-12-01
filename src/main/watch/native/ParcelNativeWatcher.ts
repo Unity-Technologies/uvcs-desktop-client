@@ -1,4 +1,4 @@
-import type { NativeEvent, NativeEventsListener, NativeIgnore, NativeWatcher } from './NativeWatcher';
+import type { NativeEvent, NativeEventsListener, NativeIgnore, NativeProblem, NativeWatcher } from './NativeWatcher';
 
 /** The parts of `@parcel/watcher`'s native binding (its `.node` file) the app uses. */
 export interface ParcelBinding {
@@ -28,9 +28,18 @@ export function parcelBackendOf(platform: NodeJS.Platform): ParcelBackend {
 }
 
 /**
+ * What an error Parcel reports means for the subscription. Its Windows backend stops a watch on any error it reports
+ * (a buffer overflow: `handleWatcherError` lets the watch go); its FSEvents backend reports events macOS dropped
+ * ("File system must be re-scanned") and keeps watching.
+ */
+export function parcelProblemOf(platform: NodeJS.Platform, error: Error): NativeProblem {
+  return { stopped: platform === 'win32', message: error.message };
+}
+
+/**
  * A `NativeWatcher` on `@parcel/watcher`'s binding, which it calls directly: the package's own JavaScript only turns
- * glob strings into the expressions `nativeIgnoreOf` already writes. It runs in the watcher process
- * (`watcherHost`), never in the app's main process.
+ * glob strings into the expressions `nativeIgnoreOf` already writes. It runs in the watcher process (`watcherProcess`,
+ * `WatcherHost`), never in the app's main process.
  */
 export class ParcelNativeWatcher implements NativeWatcher {
   constructor(
@@ -40,7 +49,7 @@ export class ParcelNativeWatcher implements NativeWatcher {
 
   async subscribe(root: string, onEvents: NativeEventsListener, ignore: NativeIgnore) {
     const options: ParcelOptions = { backend: parcelBackendOf(this.platform), ignorePaths: ignore.paths, ignoreGlobs: ignore.globs };
-    const callback: ParcelCallback = (error, events) => onEvents(error, events ?? []);
+    const callback: ParcelCallback = (error, events) => onEvents(error ? parcelProblemOf(this.platform, error) : null, events ?? []);
     await this.binding.subscribe(root, callback, options);
     return { unsubscribe: async () => void (await this.binding.unsubscribe(root, callback, options)) };
   }

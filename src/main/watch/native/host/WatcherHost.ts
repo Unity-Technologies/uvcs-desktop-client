@@ -20,7 +20,7 @@ export class WatcherHost {
 
   private subscribe(id: number, root: string, ignore: NativeIgnore): void {
     const subscribed = this.watcher
-      .subscribe(root, (error, events) => this.post({ kind: 'events', id, error: error ? error.message : null, events: [...events] }), ignore)
+      .subscribe(root, (problem, events) => this.post({ kind: 'events', id, problem, events: [...events] }), ignore)
       .then(
         (subscription) => {
           this.post({ kind: 'subscribed', id });

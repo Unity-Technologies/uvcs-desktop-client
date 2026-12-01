@@ -7,10 +7,12 @@ import { MAX_RESTARTS, NativeTreeWatch, RESTART_DELAY_MS, RESTART_WINDOW_MS } fr
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 const given = join('/', 'work', 'game');
@@ -94,8 +96,29 @@ describe('NativeTreeWatch', () => {
     expect(changes.at(-1)).toEqual({ kind: 'item', path: 'a.txt', listingChanged: false });
   });
 
-  it('keeps trying while a restart fails, then stops for good once it failed too often, and says so once', async () => {
+  it('after losing events while it still watches (an FSEvents re-scan), refreshes everything and keeps its subscription', async () => {
+    const { tree, native, changes } = setUp();
+    await tree.start();
+    const subscription = native.active()[0];
+
+    native.lose();
+    await vi.advanceTimersByTimeAsync(RESTART_DELAY_MS * 2);
+    expect(changes).toEqual([{ kind: 'lost' }]);
+    expect(native.active()).toEqual([subscription]);
+    expect(native.subscriptions()).toHaveLength(1);
+  });
+
+  it('never runs out of restarts on bursts that leave it watching', async () => {
     const { tree, native, timesBroken } = setUp();
+    await tree.start();
+
+    for (let burst = 0; burst < MAX_RESTARTS * 3; burst++) native.lose();
+    expect(timesBroken()).toBe(0);
+    expect(native.active()).toHaveLength(1);
+  });
+
+  it('keeps trying while a restart fails, reporting the loss once, then stops for good once it failed too often, and says so once', async () => {
+    const { tree, native, timesBroken, changes } = setUp();
     await tree.start();
     native.refuse();
 
@@ -103,6 +126,7 @@ describe('NativeTreeWatch', () => {
     await vi.advanceTimersByTimeAsync(RESTART_DELAY_MS * (MAX_RESTARTS + 2));
     expect(timesBroken()).toBe(1);
     expect(native.active()).toHaveLength(0);
+    expect(changes).toEqual([{ kind: 'lost' }]);
   });
 
   it('restarts as often as needed when the failures are far apart', async () => {
@@ -126,12 +150,13 @@ describe('NativeTreeWatch', () => {
     expect(native.active()).toHaveLength(0);
   });
 
-  it('falls back to a partial watch where the native watch cannot start', async () => {
+  it('falls back to a partial watch where the native watch cannot start, and says why in the log', async () => {
     const { tree, native, fallback } = setUp();
     native.refuse();
 
     expect((await tree.start()).coverage).toBe('partial');
     expect(fallback.started).toBe(true);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining(`Could not watch ${real}`));
     tree.close();
     expect(fallback.closed).toBe(true);
   });

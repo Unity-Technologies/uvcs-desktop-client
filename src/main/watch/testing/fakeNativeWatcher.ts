@@ -34,9 +34,12 @@ export function fakeNativeWatcher() {
     active,
     /** The active subscriptions report these changes. */
     emit: (...events: NativeEvent[]): void => active().forEach((subscription) => subscription.onEvents(null, events)),
-    /** The active subscriptions report an error, as an overflow or the watcher process ending would. */
+    /** The active subscriptions stop, as a Windows buffer overflow or the watcher process ending would stop them. */
     fail: (message = 'Buffer overflow. Some events may have been lost.'): void =>
-      active().forEach((subscription) => subscription.onEvents(new Error(message), [])),
+      active().forEach((subscription) => subscription.onEvents({ stopped: true, message }, [])),
+    /** The active subscriptions lost events and keep watching, as FSEvents asking for a re-scan. */
+    lose: (message = 'Too many events. File system must be re-scanned.'): void =>
+      active().forEach((subscription) => subscription.onEvents({ stopped: false, message }, [])),
     /** Whether subscribing fails from now on. */
     refuse: (refuse = true): void => void (refusing = refuse),
   };

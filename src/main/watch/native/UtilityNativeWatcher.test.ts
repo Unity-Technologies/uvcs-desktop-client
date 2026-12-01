@@ -1,9 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FromWatcherHost, ToWatcherHost } from './host/watcherHostProtocol';
-import type { NativeEvent } from './NativeWatcher';
+import type { NativeEvent, NativeProblem } from './NativeWatcher';
 import { UtilityNativeWatcher, WATCHER_PROCESS_ENDED, type WatcherProcess } from './UtilityNativeWatcher';
 
 const NO_IGNORE = { paths: [], globs: [] };
+
+beforeEach(() => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  return () => vi.restoreAllMocks();
+});
 
 /** Watcher processes the test plays: it reads what each was posted and answers as the host would. */
 function fakeProcesses() {
@@ -24,8 +29,8 @@ function fakeProcesses() {
 }
 
 function batchesOf() {
-  const batches: { error: string | null; events: readonly NativeEvent[] }[] = [];
-  return { batches, listener: (error: Error | null, events: readonly NativeEvent[]) => batches.push({ error: error?.message ?? null, events }) };
+  const batches: { problem: NativeProblem | null; events: readonly NativeEvent[] }[] = [];
+  return { batches, listener: (problem: NativeProblem | null, events: readonly NativeEvent[]) => batches.push({ problem, events }) };
 }
 
 describe('UtilityNativeWatcher', () => {
@@ -45,9 +50,9 @@ describe('UtilityNativeWatcher', () => {
     started[0].answer({ kind: 'subscribed', id: 2 });
     await Promise.all(subscribing);
 
-    started[0].answer({ kind: 'events', id: 2, error: null, events: [{ type: 'update', path: '/b/x' }] });
+    started[0].answer({ kind: 'events', id: 2, problem: null, events: [{ type: 'update', path: '/b/x' }] });
     expect(first.batches).toEqual([]);
-    expect(second.batches).toEqual([{ error: null, events: [{ type: 'update', path: '/b/x' }] }]);
+    expect(second.batches).toEqual([{ problem: null, events: [{ type: 'update', path: '/b/x' }] }]);
   });
 
   it('rejects a subscription the host refused, and stops the process once nothing is watched', async () => {
@@ -86,9 +91,10 @@ describe('UtilityNativeWatcher', () => {
 
     started[0].end();
     await expect(starting).rejects.toThrow(WATCHER_PROCESS_ENDED);
-    expect(running.batches).toEqual([{ error: WATCHER_PROCESS_ENDED, events: [] }]);
+    expect(running.batches).toEqual([{ problem: { stopped: true, message: WATCHER_PROCESS_ENDED }, events: [] }]);
+    expect(console.warn).toHaveBeenCalledOnce();
 
-    started[0].answer({ kind: 'events', id: 1, error: null, events: [{ type: 'update', path: '/a/x' }] });
+    started[0].answer({ kind: 'events', id: 1, problem: null, events: [{ type: 'update', path: '/a/x' }] });
     expect(running.batches).toHaveLength(1);
   });
 });

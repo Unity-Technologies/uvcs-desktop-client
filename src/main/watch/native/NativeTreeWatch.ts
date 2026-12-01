@@ -2,7 +2,7 @@ import { realpathSync } from 'node:fs';
 import { ShallowTreeWatch } from '../ShallowTreeWatch';
 import type { CreateTreeWatch, TreeWatch, TreeWatchOptions, TreeWatchStart } from '../TreeWatch';
 import { nativeIgnoreOf } from './nativeIgnoreOf';
-import type { NativeEvent, NativeSubscription, NativeWatcher } from './NativeWatcher';
+import type { NativeEvent, NativeProblem, NativeSubscription, NativeWatcher } from './NativeWatcher';
 import { treeChangeOf } from './treeChangeOf';
 
 /** After the native watch stops or loses events, it is subscribed again this long after, once the burst is over. */
@@ -43,6 +43,8 @@ export class NativeTreeWatch implements TreeWatch {
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly restartTimes: number[] = [];
   private stopped = false;
+  /** Why the last subscribe failed, for the log. */
+  private lastRefusal = '';
 
   constructor(
     private readonly options: TreeWatchOptions,
@@ -59,6 +61,8 @@ export class NativeTreeWatch implements TreeWatch {
     this.root = this.realRootOf(this.options.root);
     if (await this.subscribe()) return { coverage: 'full', mayHaveMissedEdits: false };
     if (this.stopped) return { coverage: 'partial', mayHaveMissedEdits: false };
+    // For the rest of the session: the windows say the workspace is partly watched, and refresh on focus.
+    console.warn(`Couldn't watch ${this.options.root} natively (${this.lastRefusal}); watching its top folder and .plastic only.`);
     this.fallback = this.createFallback(this.options);
     return { ...(await this.fallback.start()), coverage: 'partial' };
   }
@@ -82,8 +86,9 @@ export class NativeTreeWatch implements TreeWatch {
     let subscription: NativeSubscription;
     try {
       const ignore = nativeIgnoreOf(this.options.ignoreRules(), this.root);
-      subscription = await this.native.subscribe(this.root, (error, events) => this.onEvents(generation, error, events), ignore);
-    } catch {
+      subscription = await this.native.subscribe(this.root, (problem, events) => this.onEvents(generation, problem, events), ignore);
+    } catch (error) {
+      this.lastRefusal = error instanceof Error ? error.message : String(error);
       return false;
     }
     if (this.stopped) {
@@ -96,20 +101,26 @@ export class NativeTreeWatch implements TreeWatch {
     return true;
   }
 
-  private onEvents(generation: number, error: Error | null, events: readonly NativeEvent[]): void {
+  private onEvents(generation: number, problem: NativeProblem | null, events: readonly NativeEvent[]): void {
     if (this.stopped) return;
     for (const event of events) {
       const change = treeChangeOf(event, this.root, this.platform);
       if (change === 'rootGone') return this.stopForGood();
       if (change) this.options.listener.changed(change);
     }
-    if (error && generation === this.generation) this.restart();
+    if (!problem || generation !== this.generation) return;
+    // Events went missing: anything may have changed. A watch that stopped is subscribed again; one that still
+    // watches (FSEvents asking for a re-scan) is kept.
+    this.options.listener.changed({ kind: 'lost' });
+    if (problem.stopped) {
+      console.warn(`The workspace watch stopped (${problem.message}); watching it again.`);
+      this.dropSubscription();
+      this.scheduleRestart();
+    }
   }
 
-  /** The watch lost events or stopped: everything may have changed, and it subscribes again once the burst is over. */
-  private restart(): void {
-    this.options.listener.changed({ kind: 'lost' });
-    this.dropSubscription();
+  /** Subscribes again once the burst is over, within the budget; past it, the watch stops for good. */
+  private scheduleRestart(): void {
     if (this.restartTimer) return;
     if (!this.withinRestartBudget()) return this.stopForGood();
     this.restartTimer = setTimeout(() => void this.resubscribe(), RESTART_DELAY_MS);
@@ -118,9 +129,9 @@ export class NativeTreeWatch implements TreeWatch {
   private async resubscribe(): Promise<void> {
     this.restartTimer = null;
     if (this.stopped) return;
-    // What changed while nothing watched went unseen.
+    // What changed while nothing watched went unseen; a failed try reports nothing new, as nothing could be seen.
     if (await this.subscribe()) this.options.listener.changed({ kind: 'lost' });
-    else if (!this.stopped) this.restart();
+    else if (!this.stopped) this.scheduleRestart();
   }
 
   /** Counts this restart if fewer than `MAX_RESTARTS` happened in the last `RESTART_WINDOW_MS`. */
@@ -133,6 +144,7 @@ export class NativeTreeWatch implements TreeWatch {
   }
 
   private stopForGood(): void {
+    if (this.restartTimes.length >= MAX_RESTARTS) console.warn(`Stopped watching ${this.options.root}: its watch failed ${MAX_RESTARTS} times in a row.`);
     this.stopped = true;
     this.dropSubscription();
     this.options.listener.broken();

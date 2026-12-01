@@ -8,11 +8,17 @@ export interface NativeWatcher {
   subscribe(root: string, onEvents: NativeEventsListener, ignore: NativeIgnore): Promise<NativeSubscription>;
 }
 
+/** A batch of changes, or a problem with the subscription. */
+export type NativeEventsListener = (problem: NativeProblem | null, events: readonly NativeEvent[]) => void;
+
 /**
- * A batch of changes, or an error: the watch lost events (a buffer overflow, FSEvents asking for a re-scan) or
- * stopped (Windows stops a watch whose buffer overflowed; the watcher process ended).
+ * The subscription lost events: it still watches (FSEvents asking for a re-scan), or it `stopped` (Windows stops a
+ * watch whose buffer overflowed; the watcher process ended).
  */
-export type NativeEventsListener = (error: Error | null, events: readonly NativeEvent[]) => void;
+export interface NativeProblem {
+  stopped: boolean;
+  message: string;
+}
 
 /** A change as the native watch reports it. A move is a `delete` of the old path and a `create` of the new one. */
 export interface NativeEvent {

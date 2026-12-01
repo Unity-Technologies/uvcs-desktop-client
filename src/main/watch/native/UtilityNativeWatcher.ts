@@ -32,7 +32,7 @@ export class UtilityNativeWatcher implements NativeWatcher {
 
   subscribe(root: string, onEvents: NativeEventsListener, ignore: NativeIgnore): Promise<NativeSubscription> {
     const id = this.nextId++;
-    const process = this.running();
+    const watcherProcess = this.running();
     this.listeners.set(id, onEvents);
     return new Promise<NativeSubscription>((resolve, reject) => {
       this.pending.set(id, {
@@ -43,7 +43,7 @@ export class UtilityNativeWatcher implements NativeWatcher {
           reject(error);
         },
       });
-      process.post({ kind: 'subscribe', id, root, ignore });
+      watcherProcess.post({ kind: 'subscribe', id, root, ignore });
     });
   }
 
@@ -55,20 +55,20 @@ export class UtilityNativeWatcher implements NativeWatcher {
 
   private running(): WatcherProcess {
     if (this.process) return this.process;
-    const process = this.startProcess();
-    process.onMessage((message) => {
-      if (this.process === process) this.receive(message);
+    const watcherProcess = this.startProcess();
+    watcherProcess.onMessage((message) => {
+      if (this.process === watcherProcess) this.receive(message);
     });
-    process.onExit(() => {
-      if (this.process === process) this.ended();
+    watcherProcess.onExit(() => {
+      if (this.process === watcherProcess) this.ended();
     });
-    this.process = process;
-    return process;
+    this.process = watcherProcess;
+    return watcherProcess;
   }
 
   private receive(message: FromWatcherHost): void {
     if (message.kind === 'events') {
-      this.listeners.get(message.id)?.(message.error === null ? null : new Error(message.error), message.events);
+      this.listeners.get(message.id)?.(message.problem, message.events);
       return;
     }
     const pending = this.pending.get(message.id);
@@ -79,19 +79,20 @@ export class UtilityNativeWatcher implements NativeWatcher {
 
   /** Every subscription stopped with the process: those starting fail, those running hear that they stopped. */
   private ended(): void {
+    console.warn(`${WATCHER_PROCESS_ENDED} unexpectedly; the workspaces it watched are watched again.`);
     this.process = null;
     const pending = [...this.pending.values()];
     const listeners = [...this.listeners.values()];
     this.pending.clear();
     this.listeners.clear();
     for (const subscribe of pending) subscribe.reject(new Error(WATCHER_PROCESS_ENDED));
-    for (const listener of listeners) listener(new Error(WATCHER_PROCESS_ENDED), []);
+    for (const listener of listeners) listener({ stopped: true, message: WATCHER_PROCESS_ENDED }, []);
   }
 
   private stopWhenIdle(): void {
     if (this.listeners.size > 0 || this.pending.size > 0 || !this.process) return;
-    const process = this.process;
+    const watcherProcess = this.process;
     this.process = null;
-    process.kill();
+    watcherProcess.kill();
   }
 }
