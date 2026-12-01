@@ -170,6 +170,8 @@ export async function offerFilesNotUpdated(workspacePath: string, notUpdated: re
   const choice = await askAboutFilesNotUpdated(notUpdated);
   if (choice?.action === 'incoming') navigation.goToView('incoming');
   if (choice === undefined || choice.action === 'incoming') return;
+  const leftAlone = leftAloneBy(notUpdated, choice.files, choice.action);
+  const stillNotUpdated = (updated: UpdateOutcome): FileNotUpdated[] => uniqueByPath([...updated.notUpdated, ...leftAlone]);
   const updated = await runOperation({
     title: 'Updating workspace',
     workspacePath,
@@ -179,10 +181,20 @@ export async function offerFilesNotUpdated(workspacePath: string, notUpdated: re
         ? discardChangesAndUpdate(workspacePath, operationId, choice.files)
         : api.workspaces.update(workspacePath, operationId, retriedPaths(notUpdated, choice.files, onlyThem)),
     affects: isAffectedByCheckinOrUpdate,
-    success: ({ notUpdated: stillNotUpdated }) => (stillNotUpdated.length > 0 ? null : { title: 'Workspace is up to date' }),
+    success: (outcome) => (stillNotUpdated(outcome).length > 0 ? null : { title: 'Workspace is up to date' }),
     onFailure: explainUpdateConflicts,
   });
-  await offerFilesNotUpdated(workspacePath, updated?.notUpdated, onlyThem);
+  if (updated) await offerFilesNotUpdated(workspacePath, stillNotUpdated(updated), onlyThem);
+}
+
+/** The files the way out doesn't update keep their old version: the unchecked ones, and those changed here on a retry. */
+function leftAloneBy(notUpdated: readonly FileNotUpdated[], checked: readonly FileNotUpdated[], action: 'retry' | 'discard'): FileNotUpdated[] {
+  const updated = new Set(checked.filter((file) => action === 'discard' || file.reason !== 'changedHere').map((file) => file.path));
+  return notUpdated.filter((file) => !updated.has(file.path));
+}
+
+function uniqueByPath(files: readonly FileNotUpdated[]): FileNotUpdated[] {
+  return [...new Map(files.map((file) => [file.path, file])).values()];
 }
 
 /**

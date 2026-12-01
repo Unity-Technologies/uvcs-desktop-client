@@ -99,6 +99,9 @@ checkbox, every file checked at first; its ways out act on the checked files:
   `--forced` changes nothing here, and doesn't help a file another program holds.
 - **Open Incoming**, for files changed here: it merges them with their new version.
 
+The dialog comes back with what's still old: the files that failed again, plus those the way out left alone (the
+unchecked ones, and those changed here on Try again). "Workspace is up to date" shows only once none is left.
+
 Sandbox: `scripts/sandboxes/update-errors.sh`.
 
 ## A partial workspace

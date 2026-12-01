@@ -62,7 +62,7 @@ describe('offerFilesNotUpdated', () => {
   });
 
   it('tries again with just those files after an update of picked items, leaving the files changed here', async () => {
-    vi.mocked(askAboutFilesNotUpdated).mockResolvedValueOnce({ action: 'retry', files: [held, changedHere] });
+    vi.mocked(askAboutFilesNotUpdated).mockResolvedValueOnce({ action: 'retry', files: [held, changedHere] }).mockResolvedValueOnce(undefined);
     fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
 
     await offerFilesNotUpdated(ws, [held, changedHere], true);
@@ -70,13 +70,24 @@ describe('offerFilesNotUpdated', () => {
     expect(fakeApi.argsOf('workspaces.update')).toEqual([[ws, expect.any(String), ['Art/Ship.png']]]);
   });
 
-  it('tries again with just the checked files when the user unchecks some', async () => {
-    vi.mocked(askAboutFilesNotUpdated).mockResolvedValueOnce({ action: 'retry', files: [denied] });
+  it('tries again with just the checked files, and lists the unchecked ones again without saying the workspace is up to date', async () => {
+    vi.mocked(askAboutFilesNotUpdated).mockResolvedValueOnce({ action: 'retry', files: [denied] }).mockResolvedValueOnce(undefined);
     fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
 
     await offerFilesNotUpdated(ws, [held, denied]);
 
     expect(fakeApi.argsOf('workspaces.update')).toEqual([[ws, expect.any(String), ['Docs/README.md']]]);
+    expect(askAboutFilesNotUpdated).toHaveBeenLastCalledWith([held]);
+    expect(shownToasts().filter((toast) => toast.kind === 'success')).toEqual([]);
+  });
+
+  it('lists the files changed here again after trying the others again', async () => {
+    vi.mocked(askAboutFilesNotUpdated).mockResolvedValueOnce({ action: 'retry', files: [held, changedHere] }).mockResolvedValueOnce(undefined);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
+
+    await offerFilesNotUpdated(ws, [held, changedHere]);
+
+    expect(askAboutFilesNotUpdated).toHaveBeenLastCalledWith([changedHere]);
   });
 
   it('discards the changes made here to the checked files, then updates the checked files', async () => {
