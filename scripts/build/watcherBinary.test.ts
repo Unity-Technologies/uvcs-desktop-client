@@ -62,15 +62,11 @@ describe('the native watcher binary', () => {
     expect(builder).toContain(`- from: ${windowsFolder}\n      to: native\n      filter: [parcel-watcher.node]`);
   });
 
-  it('is signed in signed Windows builds as electron-builder copies its folder: signExts names .node', () => {
-    expect(read('electron-builder.windows-signed.yml')).toMatch(/^\s+signExts: \['\.node'\]$/m);
-  });
-
   it("is credited in the app's third-party notices", () => {
     expect(read('electron.vite.config.ts')).toContain("resolve(__dirname, 'node_modules/@parcel/watcher/package.json')");
   });
 
   it('is signed with the Windows app', () => {
-    expect(read('electron-builder.windows-signed.yml')).toMatch(/signExts: \['\.node'\]/);
+    expect(read('electron-builder.windows-signed.yml')).toMatch(/^\s+signExts: \['\.node'\]$/m);
   });
 });
