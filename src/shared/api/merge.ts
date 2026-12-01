@@ -1,4 +1,4 @@
-import type { BranchAtChangeset, IncomingChangesetPage, IncomingChangesetsRequest, IncomingChanges, IncomingSummary, ShelvedForUpdate, UpdateResolutions, UpdateResult } from '../domain/incoming';
+import type { BranchAtChangeset, IncomingChangesetPage, IncomingChangesetsRequest, IncomingChanges, IncomingSummary, PartialMergeUpdate, ShelvedForUpdate, UpdateResolutions, UpdateResult } from '../domain/incoming';
 import type { DecidedMerge, DirectoryDecision, MergeConflictCounts, MergeOperation, MergePlan, MergeResolutions, MergeResult } from '../domain/merge';
 
 export interface MergeApi {
@@ -50,6 +50,12 @@ export interface MergeApi {
   incomingChangesets(workspacePath: string, request: IncomingChangesetsRequest): Promise<IncomingChangesetPage>;
   /** Updates the workspace, merging locally changed files that also changed on the branch. */
   updateResolvingConflicts(workspacePath: string, resolutions: UpdateResolutions, operationId: string): Promise<UpdateResult>;
+  /**
+   * Updates a partial workspace on a branch, merging its files changed both locally and on the head as `update.resolutions`
+   * says: the local versions are saved and undone, `cm partial update` brings the head's, then each file is written as
+   * decided and checked out again if it was.
+   */
+  updatePartialResolvingConflicts(workspacePath: string, update: PartialMergeUpdate, operationId: string): Promise<UpdateResult>;
   /**
    * Shelves the locally changed files the branch deleted or moved (they block the update), undoes them and updates,
    * merging the files changed on both sides with `resolutions` (null or incomplete: it stops before updating).

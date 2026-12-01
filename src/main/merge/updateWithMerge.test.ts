@@ -7,7 +7,7 @@ import { change, changesetsFound, diffRecord, pendingStatus, statusHeader } from
 import { fakeCat } from '../cm/testing/fakeCat';
 import { cmFails, fakeCmClient, type CmAnswer } from '../cm/testing/fakeCmClient';
 import { recordingContext } from '../operations/testing/recordingContext';
-import { unresolvedConflicts, updateWithMerge } from './updateWithMerge';
+import { unresolvedConflicts, updatePartialWithMerge, updateWithMerge } from './updateWithMerge';
 
 // Writing in a later second than `cm` is `waitForNextSecond`'s own guarantee (nextSecond.test.ts): here it costs a real second.
 vi.mock('../files/nextSecond', () => ({ waitForNextSecond: async () => {} }));
@@ -71,6 +71,7 @@ function updatingCm(
       return '';
     },
     'partial update': async () => {
+      if (failUpdate) return cmFails(failUpdate);
       for (const name of FILES) await writeFile(file(name), `incoming ${name}\n`);
       return '';
     },
@@ -213,5 +214,61 @@ describe('updateWithMerge', () => {
     expect(commands.find((command) => command.args[0] === 'partial')?.args).toEqual(['partial', 'update', '--dontmerge']);
     expect(commands.some((command) => command.args[0] === 'update')).toBe(false);
     expect([await read('a.txt'), await read('b.txt'), await read('c.txt')]).toEqual(['combined\n', 'mine b.txt\n', 'incoming c.txt\n']);
+  });
+});
+
+describe('updatePartialWithMerge', () => {
+  const conflicts = FILES.map((name) => conflict(`src/${name}`));
+
+  it('updates only the paths asked, then leaves each file as decided, reading nothing of what comes in again', async () => {
+    const { cm, commands } = updatingCm(workspacePath, { incoming: changedOnBranch });
+
+    const { backupDirectory } = await updatePartialWithMerge(cm, workspacePath, { paths: ['src', 'docs/a.md'], conflicts, resolutions: resolved }, backupsRoot, recordingContext().context);
+
+    expect([await read('a.txt'), await read('b.txt'), await read('c.txt')]).toEqual(['combined\n', 'mine b.txt\n', 'incoming c.txt\n']);
+    expect(await readFile(join(backupDirectory!, 'src', 'c.txt'), 'utf8')).toBe('mine c.txt\n');
+    const update = commands.find((command) => command.args[0] === 'partial')!;
+    expect(update.args).toEqual(['partial', 'update', 'src', 'docs/a.md', '--dontmerge']);
+    expect(update.via).toBe('execute');
+    expect(commands.some((command) => ['diff', 'find'].includes(command.args[0]!))).toBe(false);
+  });
+
+  it('updates everything the workspace loads when no paths are given', async () => {
+    const { cm, commands } = updatingCm(workspacePath, { incoming: changedOnBranch });
+
+    await updatePartialWithMerge(cm, workspacePath, { conflicts, resolutions: resolved }, backupsRoot, recordingContext().context);
+
+    expect(commands.find((command) => command.args[0] === 'partial')?.args).toEqual(['partial', 'update', '--dontmerge']);
+  });
+
+  it('undoes only the conflicting files before updating, and checks out again those that were checked out', async () => {
+    const { cm, lines } = updatingCm(workspacePath, { incoming: changedOnBranch });
+
+    await updatePartialWithMerge(cm, workspacePath, { paths: ['src'], conflicts, resolutions: resolved }, backupsRoot, recordingContext().context);
+
+    const path = (name: string): string => join(workspacePath, 'src', name);
+    expect(lines().filter((line) => /^(undo|partial|checkout)/.test(line))).toEqual([
+      `undo ${path('a.txt')} ${path('b.txt')} ${path('c.txt')}`,
+      'partial update src --dontmerge',
+      `checkout ${path('a.txt')}`,
+    ]);
+  });
+
+  it('puts the local versions back when the update fails: nothing is lost', async () => {
+    const { cm } = updatingCm(workspacePath, { incoming: changedOnBranch, failUpdate: 'The server is unreachable.' });
+
+    await expect(updatePartialWithMerge(cm, workspacePath, { paths: ['src'], conflicts, resolutions: resolved }, backupsRoot, recordingContext().context)).rejects.toThrow(
+      'The server is unreachable. Your local changes were put back; nothing was lost.',
+    );
+    expect([await read('a.txt'), await read('b.txt'), await read('c.txt')]).toEqual(['mine a.txt\n', 'mine b.txt\n', 'mine c.txt\n']);
+  });
+
+  it('touches nothing while a conflicting file has no decision', async () => {
+    const { cm, commands } = updatingCm(workspacePath, { incoming: changedOnBranch });
+
+    await expect(updatePartialWithMerge(cm, workspacePath, { conflicts, resolutions: { 'src/a.txt': { choice: 'source' } } }, backupsRoot, recordingContext().context)).rejects.toThrow(
+      'Resolve src/b.txt, src/c.txt before updating.',
+    );
+    expect(commands).toEqual([]);
   });
 });

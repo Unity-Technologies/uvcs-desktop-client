@@ -8,7 +8,7 @@ import { findMergedInto } from '../merge/mergedInto';
 import { countMergeConflicts } from '../merge/mergeConflictCounts';
 import { previewMerge } from '../merge/previewMerge';
 import { runMerge } from '../merge/runMerge';
-import { updateWithMerge } from '../merge/updateWithMerge';
+import { updatePartialWithMerge, updateWithMerge } from '../merge/updateWithMerge';
 import { shelveBlockedAndUpdate } from '../workspace/shelveBlockedAndUpdate';
 import { kindDependencies } from '../workspace/shelveFlowDependencies';
 import type { ServiceContext, SwitchContext } from './ServiceContext';
@@ -46,6 +46,8 @@ export function createMergeService({ cm, operations, workspaceCopies, headers }:
     incomingChangesets: (workspacePath, request) => readIncomingChangesetPage(cm, workspacePath, request),
     updateResolvingConflicts: (workspacePath, resolutions, operationId) =>
       operations.run(operationId, async (context) => updateWithMerge(cm, workspacePath, await kindOf(workspacePath), resolutions, backupsRoot, context)),
+    updatePartialResolvingConflicts: (workspacePath, update, operationId) =>
+      operations.run(operationId, (context) => updatePartialWithMerge(cm, workspacePath, update, backupsRoot, context)),
     shelveBlockedAndUpdate: (workspacePath, resolutions, operationId) =>
       operations.run(operationId, (context) =>
         shelveBlockedAndUpdate({ cm, records: switchShelves, leftChanges, backupsRoot, kindOf, forgetKind }, workspacePath, resolutions, context),

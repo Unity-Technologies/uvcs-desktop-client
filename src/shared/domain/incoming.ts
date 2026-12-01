@@ -157,6 +157,15 @@ export interface IncomingChangesetsRequest {
  */
 export type UpdateResolutions = Record<string, FileConflictResolution>;
 
+/** A partial workspace's update that merges its files changed both locally and on the branch head. */
+export interface PartialMergeUpdate {
+  /** What `cm partial update` takes, relative to the workspace; none updates everything it loads. */
+  paths?: string[];
+  /** The files the update brings that changed locally too: each gets the resolution `resolutions` holds for its path. */
+  conflicts: UpdateConflict[];
+  resolutions: UpdateResolutions;
+}
+
 export interface UpdateResult {
   /** Where the local versions of the conflicting files were saved before updating. */
   backupDirectory: string | null;

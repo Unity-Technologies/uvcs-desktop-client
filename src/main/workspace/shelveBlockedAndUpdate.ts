@@ -56,7 +56,7 @@ export async function shelveBlockedAndUpdate(
     context.beginStep('Updating', 2, 2);
     if (incoming.conflicts.length > 0) {
       // The blocking files are undone: what came in, read before shelving, is all the update has to merge.
-      return { ...result, updated: true, ...(await updateMergingConflicts(cm, workspacePath, kind, incoming.conflicts, resolutions ?? {}, deps.backupsRoot, context)) };
+      return { ...result, updated: true, ...(await updateMergingConflicts(cm, workspacePath, [updateCommand(kind)], incoming.conflicts, resolutions ?? {}, deps.backupsRoot, context)) };
     }
     const { args, readProgress } = updateCommand(kind);
     await cm.execute(args, { cwd: workspacePath, onOutputLine: context.progressOf(readProgress) });
