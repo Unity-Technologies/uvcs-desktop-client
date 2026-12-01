@@ -325,9 +325,15 @@ platform watches; each platform's way is one `TreeWatch` implementation, chosen 
 - **Why not Node's recursive `fs.watch` on Linux.** It adds an inotify watch per file, not per folder, and loses a file
   for good once an editor saves it by replacing it.
 - **The watcher process.** `@parcel/watcher` is native code, so it runs in an Electron utility process
-  (`watcher/native/host/watcherProcess.ts`, `UtilityNativeWatcher`), started when a Windows or macOS workspace is first
+  (`main/watch/native/host/watcherProcess.ts`, `UtilityNativeWatcher`), started when a Windows or macOS workspace is first
   watched and stopped once none is: a crash there ends that process, never the app. Each of its subscriptions hears that
   it ended, and its `NativeTreeWatch` subscribes again, starting a new one.
+- **Starting.** The native watch is in place once the watcher process has started and subscribed, a few hundred ms
+  after a window shows the workspace; an edit in that moment shows with the next change or on focus. Reading
+  everything again once it's in place (`mayHaveMissedEdits`) would cost a second `cm status` on every open for that
+  rare case. Where the native watch can't start at all, `ShallowTreeWatch` watches for the rest of the session, the
+  windows say the workspace is partly watched, and the log says why. The smoke test saves a file two folders deep and
+  waits for the refresh it causes, so a build whose native watch can't start fails it on every OS.
 - **Lost events.** A burst that overflows what the platform keeps (a Windows buffer overflow, FSEvents asking for a
   re-scan, the watcher process ending) is `lost`: the windows refresh everything, and `NativeTreeWatch` subscribes again
   `RESTART_DELAY_MS` later, at most `MAX_RESTARTS` times in `RESTART_WINDOW_MS` before it stops for good and says so

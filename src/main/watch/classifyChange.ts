@@ -15,7 +15,7 @@ export type ChangeKind = 'content' | 'metadata' | 'anything' | null;
 /** Written by `cm` whenever the loaded tree, the selector or the list of changed items changes. */
 const WORKSPACE_STATE_FILES = new Set(['plastic.selector', 'plastic.wktree', 'plastic.changes']);
 
-/** `relativePath` as reported by `fs.watch`; either separator. Undefined when the platform can't tell. */
+/** `relativePath` as a `TreeWatch` reports it, workspace-relative and `/`-separated; undefined when the platform lost track. */
 export function classifyChange(relativePath: string | undefined, ignoreRules: IgnoreRules): ChangeKind {
   if (!relativePath) return 'anything';
   const path = relativePath.replaceAll('\\', '/');
