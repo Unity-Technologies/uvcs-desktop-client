@@ -48,12 +48,20 @@ item rows, lists of changed files and file icons. The summary every change respe
     (`pickedNames`), History and Attributes filter what they read. Merge requests have two people chips: who created
     them, and their reviewers (I'm a reviewer is the server's `reviewer = 'me'`; others picked narrow the rows read,
     code-reviews.md "The list"). `cm find` fails on an owner it doesn't know, so only people from the rows are offered.
-  - **Time range**: `DateRangePicker` (`components/dateRange`) is every view's time chip. Its popover lists the presets
-    of `lib/sincePresets` (any time last), which apply at once, beside "Since a date" or "Between dates" and calendars
-    in the app's style (`Calendar`, laid out by `lib/calendarMonth`): one for since, From and To for between, applied
-    with Show. The picker's choices are `lib/dateRange` (`daysDraftOf`, `pickDraftDay`, `draftLimits`): no day after
-    today, no To before From, so nothing it can apply is wrong. Picked days (`PickedDays`) are whole days in the user's
-    time zone, both ends in: `dateBoundsOf` turns a range into `sinceDate` and `untilDate`, and `whereClause` ends the
+  - **Time range**: `DateRangePicker` (`components/dateRange`) is every view's time chip. Its popover stays a short
+    menu: the presets of `lib/sincePresets` (any time last), which apply at once, then "Custom dates…", which opens
+    `CustomDatesDialog`; once custom dates apply, that row names them, checked, with "Change…" to reopen the dialog on
+    them (`customChoice`), and the menu widens to keep them on one line. Over a preset, the dialog opens since that preset's first day, so the user adjusts what the list
+    shows ("Any time" since a month ago: `customDatesDraftOf`). The dialog picks "Since a date" or "Between dates" on one calendar in the app's style (`Calendar`,
+    laid out by `lib/calendarMonth`, always six weeks tall so nothing moves as its months turn), applied with Show. A
+    range picks as on booking sites: the first click starts it, the band follows the pointer to the second click, which
+    ends it, and a click on a finished range starts a new one; a drag across days picks a range at once, and a drag on
+    an end moves that end. A click on a field changes only that end. Since a date marks its day alone, with no band,
+    so it never reads as a range. Two months side by side and a From and a To calendar were tried and dropped: wider,
+    and the second never shows what a long range needs. Every choice is `lib/customDates` (`pickDay`, `focusEnd`,
+    `dragAnchor`, `customDatesMarks`, `customDatesHint`; the fields show the days, so the footer holds only the buttons): no day after today, so nothing it can apply is wrong. Picked
+    days (`PickedDays`) are whole days in the user's time zone, both ends in: `dateBoundsOf` turns a range into
+    `sinceDate` and `untilDate`, and `whereClause` ends the
     find before midnight of the day after the last (`addDays`). They're remembered like a preset
     (`rememberedDateRange`).
   - **Branch** (Changesets): one chip, `BranchScopeFilter`, for every branch's changesets, "This branch" (the one the
