@@ -1,4 +1,5 @@
-import { SINCE_PRESETS, sinceDateFor, sincePresetLabel, type SincePreset } from './sincePresets';
+import { addMonths, monthOf, type DayLimits, type Month } from './calendarMonth';
+import { localDay, SINCE_PRESETS, sinceDateFor, sincePresetLabel, sincePresetOf, type SincePreset } from './sincePresets';
 
 /** Days picked on a calendar (`YYYY-MM-DD`): from `from` up to today, or through `to`, both days included. */
 export interface PickedDays {
@@ -22,11 +23,6 @@ export function isPickedDays(range: DateRange): range is PickedDays {
   return typeof range === 'object';
 }
 
-export function pickedDaysKind(range: DateRange): PickedDaysKind | null {
-  if (!isPickedDays(range)) return null;
-  return range.to ? 'between' : 'since';
-}
-
 export function dateBoundsOf(range: DateRange, now = new Date()): DateBounds {
   if (!isPickedDays(range)) return { sinceDate: sinceDateFor(range, now) };
   return range.to ? { sinceDate: range.from, untilDate: range.to } : { sinceDate: range.from };
@@ -41,42 +37,102 @@ export function dateRangeLabel(range: DateRange, today: string, locale?: string)
   return range.to ? `${from} – ${dayLabel(range.to, withYear, locale)}` : `Since ${from}`;
 }
 
-/** The days the dates dialog can apply, or why a field can't be used; none of these while a day is still empty. */
-export interface PickedDaysAnswer {
-  days?: PickedDays;
-  fromError?: string;
-  toError?: string;
+/** Which calendar of the picker: the first day's, or the last day's. */
+export type RangeEnd = 'from' | 'to';
+
+/** What the picker's calendars hold while the user picks; `from` stays empty until a day is picked. */
+export interface DaysDraft {
+  kind: PickedDaysKind;
+  from?: string;
+  to: string;
 }
 
-const NOT_AFTER_TODAY = 'Pick today or an earlier day.';
-
-export function pickedDaysOf(kind: PickedDaysKind, from: string, to: string, today: string): PickedDaysAnswer {
-  if (from > today) return { fromError: NOT_AFTER_TODAY };
-  if (kind === 'between' && to > today) return { toError: NOT_AFTER_TODAY };
-  if (!from) return {};
-  if (kind === 'since') return { days: { from } };
-  if (!to) return {};
-  if (to < from) return { toError: 'The end date comes before the start date.' };
-  return { days: { from, to } };
+/** The picker as it opens on `range`: its days, or a preset's first day up to today. */
+export function daysDraftOf(range: DateRange, now: Date): DaysDraft {
+  const today = localDay(now);
+  if (isPickedDays(range)) return { kind: range.to ? 'between' : 'since', from: range.from, to: range.to ?? today };
+  return { kind: 'between', from: sinceDateFor(range, now), to: today };
 }
 
-/** One entry of the date chip's menu: what choosing it does, and whether it is the range shown. */
-export interface DateRangeChoice<Pick> {
-  pick: Pick;
-  label: string;
-  checked: boolean;
+/** A day picked on one of the calendars; a first day after the last one moves the last one with it. */
+export function pickDraftDay(draft: DaysDraft, end: RangeEnd, day: string): DaysDraft {
+  if (end === 'to') return { ...draft, to: day };
+  return { ...draft, from: day, to: day > draft.to ? day : draft.to };
 }
 
-/** The date chip's menu: every preset, then the ways to pick days, the range shown checked. */
-export function dateRangeChoices(range: DateRange): { presets: DateRangeChoice<SincePreset>[]; picked: DateRangeChoice<PickedDaysKind>[] } {
-  const kind = pickedDaysKind(range);
-  return {
-    presets: SINCE_PRESETS.map((preset) => ({ pick: preset.value, label: preset.label, checked: preset.value === range })),
-    picked: [
-      { pick: 'since', label: 'Since a date…', checked: kind === 'since' },
-      { pick: 'between', label: 'Between dates…', checked: kind === 'between' },
-    ],
-  };
+/** The months the calendars open on: each one's day, or, before a first day is picked, the month before the last day's. */
+export function draftMonths(draft: DaysDraft): Record<RangeEnd, Month> {
+  return { from: draft.from ? monthOf(draft.from) : addMonths(monthOf(draft.to), -1), to: monthOf(draft.to) };
+}
+
+/** The calendars the picker shows for its kind, each with its heading: one for since, From and To for between. */
+export function draftCalendars(draft: DaysDraft): { end: RangeEnd; label: string }[] {
+  if (draft.kind === 'since') return [{ end: 'from', label: 'Since' }];
+  return [
+    { end: 'from', label: 'From' },
+    { end: 'to', label: 'To' },
+  ];
+}
+
+/** The picker while open: the days its calendars hold, and the month each one shows. */
+export interface PickerState {
+  draft: DaysDraft;
+  months: Record<RangeEnd, Month>;
+}
+
+export function pickerStateOf(range: DateRange, now: Date): PickerState {
+  const draft = daysDraftOf(range, now);
+  return { draft, months: draftMonths(draft) };
+}
+
+/** A day picked on a calendar; when it moves the last day along, the To calendar turns to that day's month. */
+export function pickInPicker({ draft, months }: PickerState, end: RangeEnd, day: string): PickerState {
+  const next = pickDraftDay(draft, end, day);
+  return { draft: next, months: next.to === draft.to ? months : { ...months, to: monthOf(next.to) } };
+}
+
+/** The days each calendar lets the user pick: none after today, and no last day before the first. */
+export function draftLimits(draft: DaysDraft, today: string): Record<RangeEnd, DayLimits> {
+  return { from: { max: today }, to: { min: draft.from, max: today } };
+}
+
+/** The days the calendars show as picked, and the range between them. */
+export function draftMarks(draft: DaysDraft): { picked: string[]; range?: { from: string; to: string } } {
+  if (!draft.from) return { picked: [] };
+  if (draft.kind === 'since') return { picked: [draft.from] };
+  return { picked: [draft.from, draft.to], range: { from: draft.from, to: draft.to } };
+}
+
+/** The days "Show" applies, or none until the first day is picked. */
+export function draftDays(draft: DaysDraft): PickedDays | undefined {
+  if (!draft.from) return undefined;
+  return draft.kind === 'since' ? { from: draft.from } : { from: draft.from, to: draft.to };
+}
+
+/** What "Show" would apply, as the chip will name it, or what is still to pick. */
+export function draftSummary(draft: DaysDraft, today: string, locale?: string): string {
+  const days = draftDays(draft);
+  return days ? dateRangeLabel(days, today, locale) : 'Pick the first day.';
+}
+
+/** The presets, the one shown checked. */
+export function presetChoices(range: DateRange): { value: SincePreset; label: string; checked: boolean }[] {
+  return SINCE_PRESETS.map((preset) => ({ value: preset.value, label: preset.label, checked: preset.value === range }));
+}
+
+/** A range remembered by an earlier session, if it still reads as one: a preset (by any of its names) or picked days. */
+export function rememberedDateRange(remembered: unknown): DateRange | undefined {
+  const preset = sincePresetOf(remembered);
+  if (preset !== undefined) return preset;
+  if (typeof remembered !== 'object' || remembered === null) return undefined;
+  const { from, to } = remembered as Record<string, unknown>;
+  if (!isDay(from)) return undefined;
+  if (to === undefined) return { from };
+  return isDay(to) && from <= to ? { from, to } : undefined;
+}
+
+function isDay(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
 // A day is read and written in UTC, so it names the same day in every time zone.

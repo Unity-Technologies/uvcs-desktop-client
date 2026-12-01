@@ -52,6 +52,16 @@ describe('toQueryFilter', () => {
     expect(filter).toEqual({ sinceDate: undefined, owners: ['me'], branch: '/main/ui', limit: 2000 });
   });
 
+  it('caps picked days, which can span years, and bounds them on both ends', () => {
+    expect(toQueryFilter({ since: { from: '2015-01-01', to: '2026-09-03' }, people: EVERYONE }, undefined, today)).toEqual({
+      sinceDate: '2015-01-01',
+      untilDate: '2026-09-03',
+      owners: undefined,
+      branch: undefined,
+      limit: 2000,
+    });
+  });
+
   it('asks for the people picked, so "any time" reaches their newest', () => {
     const filter = toQueryFilter({ since: 'anyTime', people: { mine: true, others: ['zoe', 'ana'] } }, undefined, today);
     expect(filter.owners).toEqual(['me', 'ana', 'zoe']);
@@ -185,6 +195,10 @@ describe('changesetsCap', () => {
     expect(changesetsCap(2000, 2000, 'anyTime')).toBe('The newest 2,000');
     expect(changesetsCap(12, 40, 'anyTime')).toBeUndefined();
     expect(changesetsCap(2000, 2000, 'lastMonth')).toBeUndefined();
+  });
+
+  it('says when picked days stopped at the cap too', () => {
+    expect(changesetsCap(2000, 2000, { from: '2015-01-01', to: '2026-09-03' })).toBe('The newest 2,000');
   });
 });
 

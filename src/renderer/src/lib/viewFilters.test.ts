@@ -53,6 +53,11 @@ describe('restoredFilters', () => {
     expect(restoredFilters({ since: 'fortnight' }, DEFAULTS)).toEqual({ since: 'lastMonth' });
   });
 
+  it('keeps the days picked for a time range, and falls back to the default for days that no longer read', () => {
+    expect(restoredFilters({ since: { from: '2026-08-17', to: '2026-09-03' } }, DEFAULTS)).toEqual({ since: { from: '2026-08-17', to: '2026-09-03' } });
+    expect(restoredFilters({ since: { from: '2026-09-03', to: '2026-08-17' } }, DEFAULTS)).toEqual({ since: 'lastMonth' });
+  });
+
   it("keeps what today's store remembers as it is, so a new version reads every view's filters again harmlessly", () => {
     const remembered = rememberedFilters({ ...DEFAULTS, people: MINE, since: 'anyTime', status: 'Open', layout: 'tree' });
     expect(restoredFilters(remembered, DEFAULTS)).toEqual(remembered);

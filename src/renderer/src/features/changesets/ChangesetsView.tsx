@@ -16,7 +16,7 @@ import { ChangesetDetails } from './ChangesetDetails';
 import { usePlaceUser } from '../../app/account/accounts';
 import { PeopleFilter } from '../../components/people/PeopleFilter';
 import { usePeopleSeen } from '../../components/people/usePeopleSeen';
-import { SincePicker } from '../../components/SincePicker';
+import { DateRangePicker } from '../../components/dateRange/DateRangePicker';
 import { matchesPeople, PICKING_PAUSE_MS } from '../../lib/peopleFilter';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { FilterBar } from '../../ui/FilterBar';
@@ -115,7 +115,7 @@ export function ChangesetsView() {
       <FilterBar
         text={<FilterField value={text} onChange={(value) => update({ text: value })} placeholder="Filter changesets" />}
         people={<PeopleFilter value={people} onChange={(value) => updateShown({ people: value })} people={offered} mineTip="Changesets you checked in" />}
-        time={<SincePicker value={since} onChange={(value) => updateShown({ since: value })} />}
+        time={<DateRangePicker value={since} onChange={(value) => updateShown({ since: value })} />}
         kinds={
           <BranchScopeFilter
             place={place}

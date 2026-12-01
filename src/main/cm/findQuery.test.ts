@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FOUND_BRANCHES, FOUND_CHANGESETS, foundObjects } from './foundObjects';
-import { caseTolerantPattern, dayAfter, equalsCondition, findArgs, findQueryArgs, roundTripDate } from './findQuery';
+import { caseTolerantPattern, equalsCondition, findArgs, findQueryArgs, roundTripDate } from './findQuery';
 import { FOUND_REVIEWS } from './codeReviewRecords';
 
 const LABELS = foundObjects('label', ['name'], (value) => value('name'));
@@ -46,12 +46,6 @@ describe('findArgs', () => {
     expect(findArgs(LABELS, { sinceDate: '2026-08-17', untilDate: '2026-08-31' }, null)[2]).toBe(
       `where date >= '${roundTripDate('2026-08-17')}' and date < '${roundTripDate('2026-09-01')}'`,
     );
-  });
-
-  it('finds the day after across months, years and leap days', () => {
-    expect(dayAfter('2026-08-31')).toBe('2026-09-01');
-    expect(dayAfter('2026-12-31')).toBe('2027-01-01');
-    expect(dayAfter('2028-02-28')).toBe('2028-02-29');
   });
 
   it('searches the text in the field that describes each object', () => {

@@ -76,6 +76,16 @@ describe('code review list', () => {
     ]);
   });
 
+  it('lists the reviews between two days, the last one included', async () => {
+    const { service, commands } = codeReviews({ 'find review': recordsOutput(FOUND_REVIEWS, ON_CHANGESET) });
+
+    await service.listSummaries(IN_WORKSPACE, { sinceDate: '2026-09-01', untilDate: '2026-09-30' });
+
+    expect(commands[0].args).toEqual(
+      findQueryArgs(FOUND_REVIEWS, `where date >= '${roundTripDate('2026-09-01')}' and date < '${roundTripDate('2026-10-01')}' order by date desc`),
+    );
+  });
+
   it("names the branches reviews target by their ids from the names of every branch, read once; a deleted one has none", async () => {
     const { service, lines } = codeReviews(EVERY_BRANCH_NAME);
 

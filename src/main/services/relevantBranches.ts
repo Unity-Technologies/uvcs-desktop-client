@@ -1,5 +1,5 @@
 import type { BranchExplorerQuery, GraphBranch, GraphChangeset } from '@shared/domain/branchExplorer';
-import { dayAfter } from '../cm/findQuery';
+import { addDays } from '@shared/calendarDays';
 
 /**
  * Keeps the branches worth drawing: those with changesets in the loaded range, those created within it,
@@ -8,7 +8,7 @@ import { dayAfter } from '../cm/findQuery';
 export function relevantBranches(branches: GraphBranch[], changesets: GraphChangeset[], { sinceDate, untilDate }: Pick<BranchExplorerQuery, 'sinceDate' | 'untilDate'>): GraphBranch[] {
   const byName = new Map(branches.map((branch) => [branch.name, branch]));
   const since = sinceDate ? localMidnight(sinceDate) : Number.NEGATIVE_INFINITY;
-  const before = untilDate ? localMidnight(dayAfter(untilDate)) : Number.POSITIVE_INFINITY;
+  const before = untilDate ? localMidnight(addDays(untilDate, 1)) : Number.POSITIVE_INFINITY;
   const kept = new Set<string>();
 
   const keepWithAncestors = (name: string): void => {

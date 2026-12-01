@@ -5,6 +5,13 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
+.options[data-placement='side'] {
+  flex: none;
+  min-width: 140px;
+  border-bottom: none;
+  border-right: 1px solid var(--border-subtle);
+}
+
 .option {
   display: flex;
   align-items: center;

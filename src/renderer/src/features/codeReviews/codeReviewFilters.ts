@@ -1,6 +1,6 @@
 import type { CodeReview, CodeReviewFilter, CodeReviewSummary } from '@shared/domain/codeReview';
 import { isEveryone, isOnlyMine, pickedOwners, type PeoplePick } from '../../lib/peopleFilter';
-import { sinceDateFor, type SincePreset } from '../../lib/sincePresets';
+import { dateBoundsOf, type DateRange } from '../../lib/dateRange';
 import { sameUser, userFilterTexts } from '../../lib/userName';
 import type { ReviewKindFilter, StatusFilter } from './codeReviewsViewStore';
 import { isActiveMergeRequest } from './mergeRequestState';
@@ -9,7 +9,7 @@ import { describeTarget } from './reviewTarget';
 import { waitingForMe } from './waitingForMe';
 
 interface CodeReviewsQueryFilters {
-  since: SincePreset;
+  since: DateRange;
   /** Who created them, once picking paused (`PICKING_PAUSE_MS`). */
   people: PeoplePick;
   status: StatusFilter;
@@ -30,7 +30,7 @@ interface CodeReviewsQueryFilters {
  * (`matchesStates`), as `cm find` takes one state, so they all share one query key.
  */
 export function codeReviewsQuery({ since, people, status, mergeRequestStates, reviewers }: CodeReviewsQueryFilters, today = new Date()): CodeReviewFilter {
-  return { owners: pickedOwners(people), reviewerIsMe: isOnlyMine(reviewers), status: status === 'any' ? undefined : status, mergeRequestState: serverStateOf(mergeRequestStates), sinceDate: sinceDateFor(since, today) };
+  return { owners: pickedOwners(people), reviewerIsMe: isOnlyMine(reviewers), status: status === 'any' ? undefined : status, mergeRequestState: serverStateOf(mergeRequestStates), ...dateBoundsOf(since, today) };
 }
 
 /**
