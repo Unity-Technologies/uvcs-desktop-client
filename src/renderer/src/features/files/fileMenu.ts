@@ -134,7 +134,7 @@ export function fileMenu(workspacePath: string, items: TreeItem[], pendingChange
     !hasRoot && cutAction(workspacePath, items),
     itemCopySubmenu(workspacePath, items.map((item) => item.path), single ? itemLinkText(workspacePath, single) : null),
     pasteAction(workspacePath, items),
-    single && !hasRoot && menuAction('rename', () => void renameItem(workspacePath, single), { shortcut: keys.rename }),
+    single && !hasRoot && views?.byPath && menuAction('rename', () => void renameItem(workspacePath, single), { shortcut: keys.rename }),
     editedXlink && menuAction('editXlink', () => void editXlink(workspacePath, editedXlink, isAdded(pendingChanges, editedXlink.path))),
     typedFiles.length > 0 &&
       menuSubmenu('revisionType', [
@@ -142,7 +142,7 @@ export function fileMenu(workspacePath: string, items: TreeItem[], pendingChange
         { id: 'type.txt', label: 'Text', run: () => void changeRevisionType(workspacePath, typedFiles, 'txt') },
       ]),
     !hasRoot && filterRulesSubmenu(workspacePath, items.map((item) => item.path)),
-    single && !single.isPrivate && pathPermissionsAction(workspacePath, single),
+    single && !single.isPrivate && views?.byPath && pathPermissionsAction(workspacePath, single),
     undoable.length > 0 &&
       menuAction('undo', () => void undoChanges(workspacePath, undoable), {
         label: undoable.length === 1 ? 'Undo changes…' : `Undo ${undoable.length} changes…`,

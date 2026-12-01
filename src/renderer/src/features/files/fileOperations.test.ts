@@ -98,6 +98,14 @@ describe('deleting items', () => {
       ]);
     });
 
+    it('goes to the trash with its folder when both are selected, the folder holding it', async () => {
+      await deleteItems(ws, [folder('Folder2', { loadedPath: 'Folder' }), item('Folder2/A.cs', { loadedPath: 'Folder/A.cs' })]);
+      expect(fakeApi.calls()).toEqual([
+        { method: 'pendingChanges.remove', args: [ws, ['Folder', 'Folder/A.cs']] },
+        { method: 'system.moveToTrash', args: [['/ws/Folder2']] },
+      ]);
+    });
+
     it('stays on disk when the delete fails', async () => {
       fakeApi.answer('pendingChanges.remove', () => { throw new Error('The item is locked'); });
       await deleteItems(ws, [gun]);

@@ -112,9 +112,12 @@ controlled item it was, though nothing is there, and at its new path as private,
 folder. Files shows it once, at its new path, with the revision it was loaded from (`withLocalMoves`,
 `features/files/localMoves.ts`): the old path's row goes, and the new path's takes that revision and keeps where the
 tree holds it (`TreeItem.loadedPath`). The revision is found in the old folder's listing, so Files lists that folder
-too while the new one is shown (`directoriesHoldingMoved`); until it is read, the item shows as private. `cm` takes
-neither path for such an item until the move is recorded, so its history is read by its revision (`historyPageOf`)
-and Delete removes it at `loadedPath`.
+too while the new one is shown (`directoriesHoldingMoved`); until it is read, the item shows as private. That costs one
+`cm ls` more for each such old folder, only while a folder holding a moved item is shown: what `cm status` reads holds
+no revision. `cm` takes neither path for such an item until the move is recorded, so its history is read by its
+revision (`historyPageOf`), Delete removes it at `loadedPath`, and what `cm` runs on its path (Annotate, Check out,
+Set type, Rename, Permissions, Cut) is off for it (`isAtItsPath`); Undo and Check in act on the move, which `cm`
+records at the new path.
 
 ## Deleting items
 

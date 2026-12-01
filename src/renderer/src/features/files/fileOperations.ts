@@ -53,7 +53,8 @@ export async function deleteItems(workspacePath: string, items: TreeItem[]): Pro
 
   await runAction(workspacePlace(workspacePath), "Couldn't delete the items", async () => {
     await api.pendingChanges.remove(workspacePath, controlled.map((item) => item.loadedPath ?? item.path));
-    if (movedOnDisk.length > 0) await api.system.moveToTrash(movedOnDisk.map((item) => absolutePath(workspacePath, item.path)));
+    const trashed = movedOnDisk.filter((item) => !movedOnDisk.some((other) => item.path.startsWith(`${other.path}/`)));
+    if (trashed.length > 0) await api.system.moveToTrash(trashed.map((item) => absolutePath(workspacePath, item.path)));
   }, isAffectedByPendingChangeEdit);
 }
 

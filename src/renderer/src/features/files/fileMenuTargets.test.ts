@@ -70,18 +70,18 @@ describe('itemViews', () => {
   const none = new PendingChangesIndex([]);
 
   it("leads a controlled file to its history, its annotations and its diff", () => {
-    expect(itemViews(item('app.ts'), none)).toEqual({ history: true, annotate: true, changes: true });
+    expect(itemViews(item('app.ts'), none)).toEqual({ history: true, annotate: true, changes: true, byPath: true });
   });
 
   it('leads a folder to its history only, and the workspace root nowhere: its history is the whole repository', () => {
-    expect(itemViews(item('src', { itemType: 'directory' }), none)).toEqual({ history: true, annotate: false, changes: false });
-    expect(itemViews(item('', { itemType: 'directory' }), none)).toEqual({ history: false, annotate: false, changes: false });
+    expect(itemViews(item('src', { itemType: 'directory' }), none)).toEqual({ history: true, annotate: false, changes: false, byPath: true });
+    expect(itemViews(item('', { itemType: 'directory' }), none)).toEqual({ history: false, annotate: false, changes: false, byPath: true });
   });
 
   it('has no history or annotations for a file without revisions yet', () => {
     const added = new PendingChangesIndex([change('new.ts', 'added')]);
-    expect(itemViews(item('new.ts'), added)).toEqual({ history: false, annotate: false, changes: true });
-    expect(itemViews(item('notes.txt', { isPrivate: true }), none)).toEqual({ history: false, annotate: false, changes: false });
+    expect(itemViews(item('new.ts'), added)).toEqual({ history: false, annotate: false, changes: true, byPath: true });
+    expect(itemViews(item('notes.txt', { isPrivate: true }), none)).toEqual({ history: false, annotate: false, changes: false, byPath: true });
   });
 });
 
@@ -94,5 +94,24 @@ describe('historyPageOf', () => {
     const revision = { revisionId: 2, repository: 'game@local' };
     expect(historyPageOf(item('src/a.cs'), { inWorkspace: false })).toEqual({ kind: 'history', path: 'src/a.cs', revision });
     expect(historyPageOf(item('src/b.cs', { loadedPath: 'src/a.cs' }))).toEqual({ kind: 'history', path: 'src/b.cs', revision });
+  });
+});
+
+describe('an item moved on disk', () => {
+  const moved = item('src/Gun.cs', { loadedPath: 'src/Weapon.cs' });
+  const inMovedFolder = item('Folder2/A.cs', { loadedPath: 'Folder/A.cs' });
+  const movedChange: PendingChange = { path: 'src/Gun.cs', oldPath: 'src/Weapon.cs', kinds: ['locallyMoved'], itemType: 'file', size: 1, lastModified: '' };
+  const index = new PendingChangesIndex([movedChange]);
+
+  it('offers nothing cm runs on its path: cm takes neither path until the move is recorded', () => {
+    const targets = fileMenuTargets([moved, inMovedFolder], index);
+    expect(targets.checkoutCandidates).toEqual([]);
+    expect(targets.typedFiles).toEqual([]);
+    expect(itemViews(moved, index)).toEqual({ history: true, annotate: false, changes: true, byPath: false });
+    expect(itemViews(inMovedFolder, index)).toMatchObject({ history: true, annotate: false, byPath: false });
+  });
+
+  it('undoes its move, which cm records at its new path', () => {
+    expect(fileMenuTargets([moved], index).undoable).toEqual([movedChange]);
   });
 });
