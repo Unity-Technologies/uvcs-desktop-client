@@ -1,7 +1,8 @@
 /**
  * Windows code signing: electron-builder's sign hook (`win.signtoolOptions.sign` in electron-builder.windows-signed.yml,
  * which releases build with: docs/features/updates.md). electron-builder calls it for every file it signs (the app's
- * .exe, `elevate.exe`, the installers and their uninstallers); it signs each with Unity's EV certificate in Azure Key
+ * .exe, `elevate.exe`, the native workspace watcher's .node by `signExts`, the installers and their uninstallers); it
+ * signs each with Unity's EV certificate in Azure Key
  * Vault through jsign, which runs on any OS: releases build the Windows installers on a macOS runner, far faster than
  * Unity's Windows runners. The files' signatures are checked on real Windows afterwards, the way the updater checks
  * them (`verifyWindowsSignatures.ts`).

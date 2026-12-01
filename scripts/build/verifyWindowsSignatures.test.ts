@@ -98,18 +98,19 @@ describe("PowerShell's report", () => {
 });
 
 describe('the files checked', () => {
-  it('are every .exe under the folders and files given, in any case, sorted', () => {
+  it('are every .exe and .node under the folders and files given, in any case, sorted', () => {
     const root = mkdtempSync(join(tmpdir(), 'executables-'));
     const app = join(root, 'win-unpacked');
-    mkdirSync(join(app, 'resources'), { recursive: true });
-    for (const file of [join(app, 'Unity Version Control.exe'), join(app, 'resources', 'elevate.EXE'), join(app, 'ffmpeg.dll')]) {
+    mkdirSync(join(app, 'resources', 'native'), { recursive: true });
+    const watcher = join(app, 'resources', 'native', 'parcel-watcher.node');
+    for (const file of [join(app, 'Unity Version Control.exe'), join(app, 'resources', 'elevate.EXE'), join(app, 'ffmpeg.dll'), watcher]) {
       writeFileSync(file, '');
     }
     const installer = join(root, 'UnityVersionControl-1.2.3-Windows-x64.exe');
     writeFileSync(installer, '');
 
     expect(executablesIn([app, installer])).toEqual(
-      [join(app, 'Unity Version Control.exe'), join(app, 'resources', 'elevate.EXE'), installer].sort(),
+      [join(app, 'Unity Version Control.exe'), join(app, 'resources', 'elevate.EXE'), watcher, installer].sort(),
     );
   });
 });
