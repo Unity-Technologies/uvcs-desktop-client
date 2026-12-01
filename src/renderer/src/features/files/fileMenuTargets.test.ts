@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TreeItem } from '@shared/domain/explorer';
 import type { ChangeKind, PendingChange } from '@shared/domain/pendingChanges';
-import { fileMenuTargets, hasRevisionsToShow, itemViews } from './fileMenuTargets';
+import { fileMenuTargets, hasRevisionsToShow, historyPageOf, itemViews } from './fileMenuTargets';
 import { PendingChangesIndex } from './itemStatus';
 
 const item = (path: string, overrides: Partial<TreeItem> = {}): TreeItem => ({
@@ -82,5 +82,17 @@ describe('itemViews', () => {
     const added = new PendingChangesIndex([change('new.ts', 'added')]);
     expect(itemViews(item('new.ts'), added)).toEqual({ history: false, annotate: false, changes: true });
     expect(itemViews(item('notes.txt', { isPrivate: true }), none)).toEqual({ history: false, annotate: false, changes: false });
+  });
+});
+
+describe('historyPageOf', () => {
+  it("reads a workspace file's history by its path", () => {
+    expect(historyPageOf(item('src/a.cs'))).toEqual({ kind: 'history', path: 'src/a.cs' });
+  });
+
+  it('reads it by its revision outside a workspace, or when it was moved on disk: cm knows neither path then', () => {
+    const revision = { revisionId: 2, repository: 'game@local' };
+    expect(historyPageOf(item('src/a.cs'), { inWorkspace: false })).toEqual({ kind: 'history', path: 'src/a.cs', revision });
+    expect(historyPageOf(item('src/b.cs', { loadedPath: 'src/a.cs' }))).toEqual({ kind: 'history', path: 'src/b.cs', revision });
   });
 });

@@ -1,6 +1,8 @@
 import { canAnnotate } from '@shared/domain/annotate';
 import type { TreeItem } from '@shared/domain/explorer';
 import type { PendingChange } from '@shared/domain/pendingChanges';
+import { revisionRef } from '@shared/domain/revision';
+import type { Page } from '../../app/navigation/pages';
 import { hasRevisions, isControlled } from '../pendingChanges/changeCategories';
 import { filesCheckinChanges } from './filesCheckin';
 import type { PendingChangesIndex } from './itemStatus';
@@ -55,4 +57,13 @@ export function itemViews(item: TreeItem, pendingChanges: PendingChangesIndex): 
     annotate: hasRevisions && canAnnotate(item.itemType),
     changes: !item.isPrivate && item.itemType !== 'directory',
   };
+}
+
+/**
+ * An item's history page. Outside a workspace, or moved on disk (`loadedPath`), it is read by the revision the item
+ * shows: `cm` knows neither path of an item moved on disk until the move is recorded.
+ */
+export function historyPageOf(item: TreeItem, { inWorkspace = true } = {}): Page {
+  const byRevision = !inWorkspace || item.loadedPath !== undefined;
+  return { kind: 'history', path: item.path, ...(byRevision && { revision: revisionRef(item) }) };
 }

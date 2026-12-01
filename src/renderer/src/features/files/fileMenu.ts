@@ -28,7 +28,7 @@ import {
 import { cutAction, pasteAction } from './cutPasteActions';
 import { checkinItems } from './filesCheckinOperation';
 import { filesItemLink } from './filesItemLink';
-import { fileMenuTargets, itemViews } from './fileMenuTargets';
+import { fileMenuTargets, historyPageOf, itemViews } from './fileMenuTargets';
 import type { FileView } from '../annotate/fileView';
 import { showFileView, useFilesViewStore } from './filesViewStore';
 import type { PendingChangesIndex } from './itemStatus';
@@ -125,7 +125,7 @@ export function fileMenu(workspacePath: string, items: TreeItem[], pendingChange
     xlinkDirectory !== null && menuAction('newXlink', () => createXlink(workspacePath, xlinkDirectory)),
     single && choosesDownloads && menuAction('chooseDownloads', () => openChooseDownloads(workspacePath, single.path)),
     single && views?.changes && menuAction('changes', () => showSelected(workspacePath, single.path, 'diff'), { shortcut: keys.showChanges }),
-    single && views?.history && menuAction('history', () => navigation.openPage({ kind: 'history', path: single.path }), { shortcut: keys.history }),
+    single && views?.history && menuAction('history', () => navigation.openPage(historyPageOf(single)), { shortcut: keys.history }),
     single && views?.annotate && menuAction('annotate', () => showSelected(workspacePath, single.path, 'annotate'), { shortcut: keys.annotate }),
     lock ? menuAction('showInLocks', () => showInLocks(workspacePath, lock)) : menuAction('locks', () => navigation.goToView('locks')),
     ...(single ? openOnDiskEntries({ path: absolutePath(workspacePath, single.path), isFolder: single.itemType === 'directory' }) : []),
