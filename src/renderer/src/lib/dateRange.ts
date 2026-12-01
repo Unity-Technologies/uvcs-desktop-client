@@ -1,4 +1,4 @@
-import type { DayLimits } from './calendarMonth';
+import { addMonths, monthOf, type DayLimits, type Month } from './calendarMonth';
 import { localDay, SINCE_PRESETS, sinceDateFor, sincePresetLabel, sincePresetOf, type SincePreset } from './sincePresets';
 
 /** Days picked on a calendar (`YYYY-MM-DD`): from `from` up to today, or through `to`, both days included. */
@@ -58,6 +58,11 @@ export function daysDraftOf(range: DateRange, now: Date): DaysDraft {
 export function pickDraftDay(draft: DaysDraft, end: RangeEnd, day: string): DaysDraft {
   if (end === 'to') return { ...draft, to: day };
   return { ...draft, from: day, to: day > draft.to ? day : draft.to };
+}
+
+/** The months the calendars open on: each one's day, or, before a first day is picked, the month before the last day's. */
+export function draftMonths(draft: DaysDraft): Record<RangeEnd, Month> {
+  return { from: draft.from ? monthOf(draft.from) : addMonths(monthOf(draft.to), -1), to: monthOf(draft.to) };
 }
 
 /** The days each calendar lets the user pick: none after today, and no last day before the first. */

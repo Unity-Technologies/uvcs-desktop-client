@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { firstWeekdayOf, monthOf } from '../../lib/calendarMonth';
-import { daysDraftOf, draftDays, draftLimits, draftMarks, draftSummary, pickDraftDay, presetChoices, type DateRange, type PickedDaysKind, type RangeEnd } from '../../lib/dateRange';
+import { daysDraftOf, draftDays, draftLimits, draftMarks, draftMonths, draftSummary, pickDraftDay, presetChoices, type DateRange, type PickedDaysKind, type RangeEnd } from '../../lib/dateRange';
 import { localDay } from '../../lib/sincePresets';
 import { Button } from '../../ui/Button';
 import { Calendar } from '../../ui/Calendar';
@@ -24,7 +24,7 @@ export function DateRangePanel({ value, onApply }: DateRangePanelProps) {
   const today = localDay(now);
   const firstWeekday = firstWeekdayOf(navigator.language);
   const [draft, setDraft] = useState(() => daysDraftOf(value, now));
-  const [months, setMonths] = useState<Record<RangeEnd, string>>(() => ({ from: monthOf(draft.from ?? today), to: monthOf(draft.to) }));
+  const [months, setMonths] = useState(() => draftMonths(draft));
   const limits = draftLimits(draft, today);
   const marks = draftMarks(draft);
   const days = draftDays(draft);

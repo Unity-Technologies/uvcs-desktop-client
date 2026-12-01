@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateBoundsOf, dateRangeLabel, daysDraftOf, draftDays, draftLimits, draftMarks, draftSummary, pickDraftDay, presetChoices, rememberedDateRange, type DaysDraft } from './dateRange';
+import { dateBoundsOf, dateRangeLabel, daysDraftOf, draftDays, draftLimits, draftMarks, draftMonths, draftSummary, pickDraftDay, presetChoices, rememberedDateRange, type DaysDraft } from './dateRange';
 import { SINCE_PRESETS } from './sincePresets';
 
 describe('dateBoundsOf', () => {
@@ -55,6 +55,11 @@ describe("the picker's draft", () => {
     expect(pickDraftDay(between, 'from', '2026-08-01')).toEqual({ ...between, from: '2026-08-01' });
     expect(pickDraftDay(between, 'from', '2026-10-05')).toEqual({ ...between, from: '2026-10-05', to: '2026-10-05' });
     expect(pickDraftDay(between, 'to', '2026-09-20')).toEqual({ ...between, to: '2026-09-20' });
+  });
+
+  it('opens each calendar on its day, the first one on the month before the last before a day is picked', () => {
+    expect(draftMonths(between)).toEqual({ from: '2026-08', to: '2026-09' });
+    expect(draftMonths({ kind: 'between', to: today })).toEqual({ from: '2026-10', to: '2026-11' });
   });
 
   it('lets no day after today be picked, nor a last day before the first', () => {
