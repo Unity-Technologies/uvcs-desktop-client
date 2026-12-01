@@ -7,13 +7,18 @@ import { EVERYONE, isEveryone, pickedOwners, type PeoplePick } from '../../lib/p
 import { longerRangeHint } from '../../lib/longerRangeHint';
 import { typedChangesetNumber } from '../../lib/changesetNumber';
 import { matchesWordFilter } from '../../lib/matchesAllWords';
-import { dateBoundsOf, type DateRange } from '../../lib/dateRange';
+import { dateBoundsOf, isPickedDays, type DateRange } from '../../lib/dateRange';
 import { firstLine, formatCount } from '../../lib/text';
 import { userFilterTexts } from '../../lib/userName';
 import type { ViewFilters } from '../../lib/viewFilters';
 
-/** Keeps "Any time" usable on huge repositories. */
+/** Keeps "Any time" and picked days, which can span years, usable on huge repositories. */
 const ANY_TIME_LIMIT = 2000;
+
+/** Whether a range reads at most `ANY_TIME_LIMIT` changesets: any time, or days picked, which no preset bounds. */
+function isCapped(since: DateRange): boolean {
+  return since === 'anyTime' || isPickedDays(since);
+}
 
 /**
  * A branch picked by name, with the place it was picked in (`placeId`): the store outlives the place a window shows,
@@ -114,7 +119,7 @@ export function toQueryFilter({ since, people }: Pick<ChangesetFilters, 'since' 
     ...dateBoundsOf(since, today),
     owners: pickedOwners(people),
     branch,
-    limit: since === 'anyTime' ? ANY_TIME_LIMIT : undefined,
+    limit: isCapped(since) ? ANY_TIME_LIMIT : undefined,
   };
 }
 
@@ -189,9 +194,9 @@ export function noChangesetsHint(since: DateRange, filtering: boolean): string {
   return filtering ? `Any time reads the newest ${formatCount(ANY_TIME_LIMIT)} changesets.` : 'Nothing was checked in yet.';
 }
 
-/** What the header says instead of a bare count once Any time stopped at its cap; undefined while the count tells it all. */
+/** What the header says instead of a bare count once Any time or picked days stopped at the cap; undefined while the count tells it all. */
 export function changesetsCap(shown: number, read: number, since: DateRange): string | undefined {
-  if (since !== 'anyTime' || read < ANY_TIME_LIMIT) return undefined;
+  if (!isCapped(since) || read < ANY_TIME_LIMIT) return undefined;
   const newest = `newest ${formatCount(ANY_TIME_LIMIT)}`;
   return shown === read ? `The ${newest}` : `${formatCount(shown)} shown of the ${newest}`;
 }
