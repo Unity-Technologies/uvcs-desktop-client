@@ -79,7 +79,7 @@ export class UtilityNativeWatcher implements NativeWatcher {
 
   /** Every subscription stopped with the process: those starting fail, those running hear that they stopped. */
   private ended(): void {
-    console.warn(`${WATCHER_PROCESS_ENDED} unexpectedly; the workspaces it watched are watched again.`);
+    console.warn(`${WATCHER_PROCESS_ENDED} unexpectedly; its workspaces subscribe again.`);
     this.process = null;
     const pending = [...this.pending.values()];
     const listeners = [...this.listeners.values()];

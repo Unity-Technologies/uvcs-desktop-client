@@ -333,11 +333,13 @@ platform watches; each platform's way is one `TreeWatch` implementation, chosen 
   everything again once it's in place (`mayHaveMissedEdits`) would cost a second `cm status` on every open for that
   rare case. Where the native watch can't start at all, `ShallowTreeWatch` watches for the rest of the session, the
   windows say the workspace is partly watched, and the log says why. The smoke test saves a file two folders deep and
-  waits for the refresh it causes, so a build whose native watch can't start fails it on every OS.
-- **Lost events.** A burst that overflows what the platform keeps (a Windows buffer overflow, FSEvents asking for a
-  re-scan, the watcher process ending) is `lost`: the windows refresh everything, and `NativeTreeWatch` subscribes again
-  `RESTART_DELAY_MS` later, at most `MAX_RESTARTS` times in `RESTART_WINDOW_MS` before it stops for good and says so
-  (`broken`). On Linux, Node reports no inotify queue overflow: those events are lost unseen.
+  waits for the refresh it causes, so a build whose native watch can't start fails it on Windows and macOS; on Linux it
+  checks the watch per folder.
+- **Lost events.** A burst that overflows what the platform keeps is `lost`: the windows refresh everything. FSEvents
+  asking for a re-scan keeps watching, and its subscription is kept. A watch that stopped (any Windows error, such as a
+  buffer overflow, or the watcher process ending: `NativeProblem.stopped`) is subscribed again `RESTART_DELAY_MS`
+  later, at most `MAX_RESTARTS` times in `RESTART_WINDOW_MS`, before it stops for good and says so (`broken`, and the
+  log). On Linux, Node reports no inotify queue overflow: those events are lost unseen.
 - **Ignored folders.** The folders `ignore.conf` names (`IgnoreRules`) are left out natively on Windows and macOS
   (`nativeIgnoreOf`, matching exactly what `isIgnored` ignores) and never walked on Linux; an edit of `ignore.conf`
   resubscribes, or rewalks, with the new rules (`followIgnoreRules`).
