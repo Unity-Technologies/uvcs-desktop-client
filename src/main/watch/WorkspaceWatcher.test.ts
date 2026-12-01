@@ -1,10 +1,11 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { WatchCoverage } from '@shared/api/workspaces';
 import type { WorkspaceChange } from '@shared/domain/workspaceChange';
 import { ANY_FILE_EDIT } from './classifyChange';
-import { fakeFolderWatches } from './testing/fakeFolderWatches';
+import { fakeTreeWatch } from './testing/fakeTreeWatch';
 import { WorkspaceWatcher } from './WorkspaceWatcher';
 
 let workspacePath: string;
@@ -18,16 +19,16 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** A watcher of a workspace on macOS (one recursive watch) whose file system events the test fires. */
-function watching({ platform = 'darwin' as NodeJS.Platform, unwatchable = [] as { path: string; recursive?: boolean }[] } = {}) {
-  const watches = fakeFolderWatches(unwatchable);
+/** A watcher of a workspace whose tree watch reports what the test says. */
+function watching({ coverage: treeCoverage = 'full' as WatchCoverage, mayHaveMissedEdits = false } = {}) {
+  const tree = fakeTreeWatch({ coverage: treeCoverage, mayHaveMissedEdits });
   const changes: WorkspaceChange[] = [];
   let broken = 0;
-  const watcher = new WorkspaceWatcher(workspacePath, (change) => changes.push(change), () => broken++, platform, watches.watch);
+  const watcher = new WorkspaceWatcher(workspacePath, (change) => changes.push(change), () => broken++, 'darwin', tree.create);
   const coverage = watcher.start();
-  /** An event of the recursive watch on the workspace, for a `/`-separated path (null: the platform didn't say). */
-  const event = (kind: 'rename' | 'change', path: string | null): void => watches.emit(workspacePath, kind, path === null ? null : join(...path.split('/')));
-  return { watcher, changes, coverage, watches, event, timesBroken: () => broken };
+  /** The tree watch saw the item at a `/`-separated path change (`rename`: added, deleted or moved; null: it lost track). */
+  const event = (kind: 'rename' | 'change', path: string | null): void => (path === null ? tree.lost() : tree.item(path, kind === 'rename'));
+  return { watcher, changes, coverage, tree, event, timesBroken: () => broken };
 }
 
 const fileEdit = (folder: string, pathsChanged = false): WorkspaceChange => ({ content: true, pathsChanged, metadata: false, folders: [folder] });
@@ -91,15 +92,16 @@ describe('WorkspaceWatcher tells apart', () => {
     expect(reported('.plastic')).toEqual([]);
   });
 
-  it('an event without a name (a Windows buffer overflow), which may be anything: everything refreshes', () => {
+  it('a burst the platform lost track of (a buffer overflow), which may be anything: everything refreshes', () => {
     expect(reported(null)).toEqual([{ content: true, pathsChanged: true, metadata: true, folders: null }]);
   });
 });
 
 describe('WorkspaceWatcher skips what ignore.conf ignores', () => {
-  it('from the start', () => {
+  it('from the start, giving the rules to the tree watch before it starts', () => {
     writeFileSync(join(workspacePath, 'ignore.conf'), 'Library\n/Build/Output\n');
-    const { event, changes } = watching();
+    const { event, changes, tree } = watching();
+    expect(tree.ignoreRules()).toEqual({ names: new Set(['Library']), rootedPaths: ['Build/Output'] });
 
     event('change', 'Library/Cache/blob');
     event('change', 'Build/Output/game.exe');
@@ -107,10 +109,12 @@ describe('WorkspaceWatcher skips what ignore.conf ignores', () => {
     expect(changes).toEqual([]);
   });
 
-  it('and as soon as ignore.conf changes', () => {
-    const { event, changes } = watching();
+  it('and as soon as ignore.conf changes, telling the tree watch to follow the new rules', () => {
+    const { event, changes, tree } = watching();
     writeFileSync(join(workspacePath, 'ignore.conf'), 'Temp\n');
     event('change', 'ignore.conf');
+    expect(tree.rulesFollowed()).toBe(1);
+    expect(tree.ignoreRules()?.names).toEqual(new Set(['Temp']));
     vi.advanceTimersByTime(300);
     changes.length = 0;
 
@@ -172,115 +176,60 @@ describe("WorkspaceWatcher drops what the app's own writes cause", () => {
 });
 
 describe('WorkspaceWatcher', () => {
-  it('reports nothing once stopped, not even a burst gathered before, and lets its watches go', () => {
-    const { watcher, event, changes, watches } = watching();
+  it('reports nothing once stopped, not even a burst gathered before, and lets its tree watch go', () => {
+    const { watcher, event, changes, tree } = watching();
 
     event('change', 'src/a.ts');
     watcher.stop();
     vi.advanceTimersByTime(2000);
     expect(changes).toEqual([]);
-    expect(watches.watched().size).toBe(0);
+    expect(tree.closed()).toBe(true);
   });
 
-  it('watches the whole tree with one recursive watch on macOS and Windows', async () => {
-    for (const platform of ['darwin', 'win32'] as const) {
-      const { coverage, watches } = watching({ platform });
-      expect(await coverage).toBe('full');
-      expect(watches.watched()).toEqual(new Map([[workspacePath, true]]));
-    }
+  it('answers how much the tree watch sees', async () => {
+    expect(await watching().coverage).toBe('full');
+    expect(await watching({ coverage: 'partial' }).coverage).toBe('partial');
   });
 
-  it('without recursion, still watches the root and .plastic for checkins and switches, and says the watch is partial', async () => {
-    const { coverage, watches } = watching({ unwatchable: [{ path: workspacePath, recursive: true }] });
-
-    expect(await coverage).toBe('partial');
-    expect(watches.watched()).toEqual(
-      new Map([
-        [workspacePath, false],
-        [join(workspacePath, '.plastic'), false],
-      ]),
-    );
-  });
-
-  it('watches folder by folder on Linux, skipping ignored folders', async () => {
-    mkdirSync(join(workspacePath, 'src'));
-    mkdirSync(join(workspacePath, 'Library'));
-    writeFileSync(join(workspacePath, 'ignore.conf'), 'Library\n');
-    const { coverage, watches, changes } = watching({ platform: 'linux' });
-
-    expect(await coverage).toBe('full');
-    expect([...watches.watched().keys()].sort()).toEqual([workspacePath, join(workspacePath, 'src')].sort());
-    watches.emit(join(workspacePath, 'src'), 'change', 'a.ts');
-    vi.advanceTimersByTime(300);
-    expect(changes).toEqual([ANY_FILE_EDIT, fileEdit('src')]);
-  });
-
-  it('on Linux, reports files edited anywhere once every folder is watched: an edit made while it walked went unseen', async () => {
-    mkdirSync(join(workspacePath, 'src'));
-    const { coverage, changes } = watching({ platform: 'linux' });
+  it('reports files edited anywhere once a tree watch that took a while to start sees every folder: an edit made meanwhile went unseen', async () => {
+    const { coverage, changes } = watching({ mayHaveMissedEdits: true });
 
     expect(changes).toEqual([]);
     expect(await coverage).toBe('full');
     expect(changes).toEqual([ANY_FILE_EDIT]);
   });
 
-  it('reports nothing when it starts watching in one go (macOS and Windows), or watches only part (the windows refresh on focus)', async () => {
-    const recursive = watching({ platform: 'darwin' });
-    expect(await recursive.coverage).toBe('full');
-    const partial = watching({ platform: 'linux', unwatchable: [{ path: workspacePath }] });
+  it('reports nothing when it starts watching in one go, or watches only part (the windows refresh on focus)', async () => {
+    const atOnce = watching();
+    expect(await atOnce.coverage).toBe('full');
+    const partial = watching({ coverage: 'partial', mayHaveMissedEdits: true });
     expect(await partial.coverage).toBe('partial');
-    expect([...recursive.changes, ...partial.changes]).toEqual([]);
+    expect([...atOnce.changes, ...partial.changes]).toEqual([]);
   });
 
-  it('on Linux, watches the folders ignore.conf leaves as it changes', async () => {
-    mkdirSync(join(workspacePath, 'src'));
-    mkdirSync(join(workspacePath, 'Library'));
-    writeFileSync(join(workspacePath, 'ignore.conf'), 'Library\n');
-    const { watches, coverage } = watching({ platform: 'linux' });
+  it('tells once that its watch broke, however many parts of the tree go', async () => {
+    const { coverage, tree, timesBroken } = watching();
     await coverage;
-    const watched = (): string[] => [...watches.watched().keys()].sort();
 
-    writeFileSync(join(workspacePath, 'ignore.conf'), 'src\n');
-    watches.emit(workspacePath, 'change', 'ignore.conf');
-    expect(watched()).toEqual([workspacePath, join(workspacePath, 'Library')].sort());
-  });
-
-  it('tells once that its watch broke on macOS and Windows', () => {
-    const { watches, timesBroken } = watching();
-
-    watches.break(workspacePath);
+    tree.break();
+    tree.break();
     expect(timesBroken()).toBe(1);
-    expect(watches.watched().size).toBe(0);
   });
 
-  it('tells nothing more of a watch that was partial from the start: the windows were told it is', () => {
-    const { watches, timesBroken } = watching({ unwatchable: [{ path: workspacePath, recursive: true }] });
+  it('tells nothing more of a watch that was partial from the start: the windows were told it is', async () => {
+    const { coverage, tree, timesBroken } = watching({ coverage: 'partial' });
+    await coverage;
 
-    watches.break(workspacePath);
+    tree.break();
     expect(timesBroken()).toBe(0);
   });
 
-  it("tells once on Linux that a folder's watch broke, or that a new folder couldn't be watched", async () => {
-    mkdirSync(join(workspacePath, 'src'));
-    const brokeFolder = watching({ platform: 'linux' });
-    await brokeFolder.coverage;
-    brokeFolder.watches.break(join(workspacePath, 'src'));
-    brokeFolder.watches.break(workspacePath);
-    expect(brokeFolder.timesBroken()).toBe(1);
-
-    const outOfWatches = watching({ platform: 'linux', unwatchable: [{ path: join(workspacePath, 'new') }] });
-    await outOfWatches.coverage;
-    mkdirSync(join(workspacePath, 'new'));
-    outOfWatches.watches.emit(workspacePath, 'rename', 'new');
-    expect(outOfWatches.timesBroken()).toBe(1);
-  });
-
   it('tells whether a command ran in the workspace, a Windows folder whatever its letter case', () => {
-    const { watcher } = watching({ platform: process.platform });
+    const { watcher } = watching();
     expect(watcher.covers(join(workspacePath, 'src'))).toBe(true);
     expect(watcher.covers(join(workspacePath, '..', 'other'))).toBe(false);
 
-    const onWindows = new WorkspaceWatcher('C:\\Work\\game', () => {}, () => {}, 'win32', fakeFolderWatches().watch);
+    const onWindows = new WorkspaceWatcher('C:\\Work\\game', () => {}, () => {}, 'win32', fakeTreeWatch().create);
     expect(onWindows.covers('c:\\work\\GAME\\src')).toBe(true);
     expect(onWindows.covers('C:\\Work\\game2')).toBe(false);
   });
