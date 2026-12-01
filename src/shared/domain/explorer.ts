@@ -40,6 +40,11 @@ export interface TreeItem {
   xlink?: XlinkTarget;
   /** Set for a symbolic link in the workspace: the path it points to, as written in the link. */
   symlinkTarget?: string;
+  /**
+   * Set for an item moved on disk, outside the app (or inside a folder that was): the path where the workspace's tree
+   * still holds it. `cm` refuses its new path until the move is recorded.
+   */
+  loadedPath?: string;
 }
 
 /** Where an xlinked directory points: a changeset (and path) of another repository. */
