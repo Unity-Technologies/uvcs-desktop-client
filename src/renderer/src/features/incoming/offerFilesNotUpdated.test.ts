@@ -11,6 +11,7 @@ import { offerFilesNotUpdated } from './updateOperations';
 const ws = '/ws';
 const held: FileNotUpdated = { path: 'Art/Ship.png', reason: 'inUse', message: 'The process cannot access the file because it is being used by another process.' };
 const changedHere: FileNotUpdated = { path: 'Code/Ship.cs', reason: 'changedHere', message: 'You changed this file here.' };
+const denied: FileNotUpdated = { path: 'Docs/README.md', reason: 'other', message: 'Access to the path is denied.' };
 
 afterEach(() => vi.mocked(askAboutFilesNotUpdated).mockReset());
 
@@ -31,7 +32,7 @@ describe('offerFilesNotUpdated', () => {
   });
 
   it('opens Incoming for files changed here', async () => {
-    vi.mocked(askAboutFilesNotUpdated).mockResolvedValueOnce('incoming');
+    vi.mocked(askAboutFilesNotUpdated).mockResolvedValueOnce({ action: 'incoming' });
 
     await offerFilesNotUpdated(ws, [changedHere]);
 
@@ -40,7 +41,7 @@ describe('offerFilesNotUpdated', () => {
   });
 
   it('tries again with one update, and lists what is still held without saying the workspace is up to date', async () => {
-    vi.mocked(askAboutFilesNotUpdated).mockResolvedValueOnce('retry').mockResolvedValueOnce(undefined);
+    vi.mocked(askAboutFilesNotUpdated).mockResolvedValueOnce({ action: 'retry', files: [held] }).mockResolvedValueOnce(undefined);
     fakeApi.answer('workspaces.update', () => ({ notUpdated: [held] }));
 
     await offerFilesNotUpdated(ws, [held]);
@@ -51,7 +52,7 @@ describe('offerFilesNotUpdated', () => {
   });
 
   it('says the workspace is up to date once trying again wrote them all', async () => {
-    vi.mocked(askAboutFilesNotUpdated).mockResolvedValueOnce('retry');
+    vi.mocked(askAboutFilesNotUpdated).mockResolvedValueOnce({ action: 'retry', files: [held] });
     fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
 
     await offerFilesNotUpdated(ws, [held]);
@@ -60,12 +61,33 @@ describe('offerFilesNotUpdated', () => {
     expect(shownToasts()).toContainEqual(expect.objectContaining({ kind: 'success', title: 'Workspace is up to date' }));
   });
 
-  it('tries again with just those files after an update of picked items, leaving the files changed here to Incoming', async () => {
-    vi.mocked(askAboutFilesNotUpdated).mockResolvedValueOnce('retry');
+  it('tries again with just those files after an update of picked items, leaving the files changed here', async () => {
+    vi.mocked(askAboutFilesNotUpdated).mockResolvedValueOnce({ action: 'retry', files: [held, changedHere] });
     fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
 
     await offerFilesNotUpdated(ws, [held, changedHere], true);
 
     expect(fakeApi.argsOf('workspaces.update')).toEqual([[ws, expect.any(String), ['Art/Ship.png']]]);
+  });
+
+  it('tries again with just the checked files when the user unchecks some', async () => {
+    vi.mocked(askAboutFilesNotUpdated).mockResolvedValueOnce({ action: 'retry', files: [denied] });
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
+
+    await offerFilesNotUpdated(ws, [held, denied]);
+
+    expect(fakeApi.argsOf('workspaces.update')).toEqual([[ws, expect.any(String), ['Docs/README.md']]]);
+  });
+
+  it('discards the changes made here to the checked files, then updates the checked files', async () => {
+    vi.mocked(askAboutFilesNotUpdated).mockResolvedValueOnce({ action: 'discard', files: [held, changedHere] });
+    fakeApi.answer('pendingChanges.undo', () => undefined);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
+
+    await offerFilesNotUpdated(ws, [held, changedHere]);
+
+    expect(fakeApi.argsOf('pendingChanges.undo')).toEqual([[ws, ['Code/Ship.cs']]]);
+    expect(fakeApi.argsOf('workspaces.update')).toEqual([[ws, expect.any(String), ['Art/Ship.png', 'Code/Ship.cs']]]);
+    expect(fakeApi.methods()).toEqual(['pendingChanges.undo', 'workspaces.update']);
   });
 });

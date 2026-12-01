@@ -1,5 +1,6 @@
 import type { FileNotUpdated, NotUpdatedReason } from '@shared/domain/filesNotUpdated';
 import { pluralize } from '../../lib/text';
+import type { CheckState } from '../../ui/Checkbox';
 
 export interface NotUpdatedRow {
   path: string;
@@ -7,15 +8,23 @@ export interface NotUpdatedRow {
   tag: string;
   /** The tag's tooltip: what happened, in full. */
   tip: string;
+  checked: boolean;
 }
+
+/** A button the dialog shows only when it applies to some file, enabled when it applies to a checked one. */
+export type NotUpdatedAction = 'hidden' | 'enabled' | 'disabled';
 
 /** What the dialog shows for the files an update or a switch couldn't write, and the ways out it offers. */
 export interface NotUpdatedView {
   title: string;
   intro: string;
   rows: NotUpdatedRow[];
-  /** Updating again brings the files once nothing holds them: not those changed here, which it skips again. */
-  canRetry: boolean;
+  /** The checkbox above the rows: every row checked, none, or some. */
+  allChecked: CheckState;
+  /** Updating the checked files again brings them once nothing holds them: not those changed here, skipped again. */
+  retry: NotUpdatedAction;
+  /** Undoing the checked files changed here, then updating the checked files, takes the new version over yours. */
+  discard: NotUpdatedAction;
   /** Incoming merges the files changed here with their new version. */
   offersIncoming: boolean;
   /** The way out most of them need: trying again, unless every file was changed here. */
@@ -24,24 +33,37 @@ export interface NotUpdatedView {
 
 const TAGS: Record<NotUpdatedReason, string> = { inUse: 'In use', changedHere: 'Changed here', other: 'Not written' };
 
-export function notUpdatedViewOf(files: readonly FileNotUpdated[]): NotUpdatedView {
+export function notUpdatedViewOf(files: readonly FileNotUpdated[], checked: ReadonlySet<string>): NotUpdatedView {
   const one = files.length === 1;
   const reasons = new Set(files.map((file) => file.reason));
+  const checkedFiles = checkedFilesOf(files, checked);
   const canRetry = [...reasons].some((reason) => reason !== 'changedHere');
   return {
     title: `${pluralize(files.length, 'file')} ${one ? 'wasn’t' : 'weren’t'} updated`,
     intro: introOf(reasons, one),
-    rows: files.map((file) => ({ path: file.path, tag: TAGS[file.reason], tip: tipOf(file) })),
-    canRetry,
+    rows: files.map((file) => ({ path: file.path, tag: TAGS[file.reason], tip: tipOf(file), checked: checked.has(file.path) })),
+    allChecked: checkedFiles.length === 0 ? false : checkedFiles.length === files.length ? true : 'mixed',
+    retry: actionOf(canRetry, checkedFiles.some((file) => file.reason !== 'changedHere')),
+    discard: actionOf(reasons.has('changedHere'), checkedFiles.some((file) => file.reason === 'changedHere')),
     offersIncoming: reasons.has('changedHere'),
     primary: canRetry ? 'retry' : 'incoming',
   };
 }
 
+/** The checked files, in the list's order. */
+export function checkedFilesOf(files: readonly FileNotUpdated[], checked: ReadonlySet<string>): FileNotUpdated[] {
+  return files.filter((file) => checked.has(file.path));
+}
+
+function actionOf(applies: boolean, appliesToChecked: boolean): NotUpdatedAction {
+  if (!applies) return 'hidden';
+  return appliesToChecked ? 'enabled' : 'disabled';
+}
+
 function introOf(reasons: ReadonlySet<NotUpdatedReason>, one: boolean): string {
   const only = reasons.size === 1 ? [...reasons][0] : undefined;
   if (only === 'inUse') return `Another program has ${one ? 'it' : 'them'} open. Close it, then try again.`;
-  if (only === 'changedHere') return `You changed ${one ? 'it' : 'them'} here, so ${one ? 'it keeps' : 'they keep'} your version. Merge the new one in Incoming.`;
+  if (only === 'changedHere') return `You changed ${one ? 'it' : 'them'} here, so ${one ? 'it keeps' : 'they keep'} your version. Merge the new one in Incoming, or discard your changes to take it.`;
   return `${one ? 'It keeps its' : 'They keep their'} old version. Fix what the list says, then try again.`;
 }
 

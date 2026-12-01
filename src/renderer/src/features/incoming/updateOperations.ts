@@ -1,4 +1,4 @@
-import type { FileNotUpdated } from '@shared/domain/filesNotUpdated';
+import type { FileNotUpdated, UpdateOutcome } from '@shared/domain/filesNotUpdated';
 import type { BranchIncomingChanges, IncomingSummary, PartialIncomingChanges, UpdateResolutions } from '@shared/domain/incoming';
 import { spec } from '@shared/domain/specs';
 import { ApiError, api } from '../../api/client';
@@ -159,29 +159,47 @@ export async function updateResolvingConflicts(workspacePath: string, incoming: 
 }
 
 /**
- * Shows the files an update or a switch couldn't write, if any, and takes the way out the user picks: updating again,
- * which brings them once nothing holds them (and shows what still couldn't be written), or Incoming. `onlyThem`, for a
- * partial workspace's update of the items the user picked: trying again updates just those files, not everything it loads.
+ * Shows the files an update or a switch couldn't write, if any, and takes the way out the user picks for the files
+ * they checked: updating them again, which brings them once nothing holds them (and shows what still couldn't be
+ * written); discarding the changes made here to them, then updating them; or Incoming. `onlyThem`, for a partial
+ * workspace's update of the items the user picked: trying them all again updates just those files, not everything it
+ * loads.
  */
 export async function offerFilesNotUpdated(workspacePath: string, notUpdated: readonly FileNotUpdated[] | undefined, onlyThem = false): Promise<void> {
   if (!notUpdated?.length) return;
   const choice = await askAboutFilesNotUpdated(notUpdated);
-  if (choice === 'incoming') navigation.goToView('incoming');
-  if (choice !== 'retry') return;
-  const paths = onlyThem ? retriedPaths(notUpdated) : undefined;
-  const retried = await runOperation({
+  if (choice?.action === 'incoming') navigation.goToView('incoming');
+  if (choice === undefined || choice.action === 'incoming') return;
+  const updated = await runOperation({
     title: 'Updating workspace',
     workspacePath,
     kind: 'update',
-    run: (operationId) => api.workspaces.update(workspacePath, operationId, paths),
+    run: (operationId) =>
+      choice.action === 'discard'
+        ? discardChangesAndUpdate(workspacePath, operationId, choice.files)
+        : api.workspaces.update(workspacePath, operationId, retriedPaths(notUpdated, choice.files, onlyThem)),
     affects: isAffectedByCheckinOrUpdate,
     success: ({ notUpdated: stillNotUpdated }) => (stillNotUpdated.length > 0 ? null : { title: 'Workspace is up to date' }),
     onFailure: explainUpdateConflicts,
   });
-  await offerFilesNotUpdated(workspacePath, retried?.notUpdated, onlyThem);
+  await offerFilesNotUpdated(workspacePath, updated?.notUpdated, onlyThem);
 }
 
-/** A file changed here would be skipped again: Incoming merges it. */
-function retriedPaths(notUpdated: readonly FileNotUpdated[]): string[] {
-  return notUpdated.filter((file) => file.reason !== 'changedHere').map((file) => file.path);
+/**
+ * The checked files, but those changed here: an update skips them again. Every other file checked, the workspace's
+ * whole update instead, which brings only what's missing; a standard workspace updates its files one per command.
+ */
+function retriedPaths(notUpdated: readonly FileNotUpdated[], checked: readonly FileNotUpdated[], onlyThem: boolean): string[] | undefined {
+  const retried = checked.filter((file) => file.reason !== 'changedHere');
+  const all = notUpdated.filter((file) => file.reason !== 'changedHere');
+  return !onlyThem && retried.length === all.length ? undefined : retried.map((file) => file.path);
+}
+
+/** Only a partial workspace skips a file changed here: undone, `cm partial update` brings its new version. */
+async function discardChangesAndUpdate(workspacePath: string, operationId: string, files: readonly FileNotUpdated[]): Promise<UpdateOutcome> {
+  await api.pendingChanges.undo(
+    workspacePath,
+    files.filter((file) => file.reason === 'changedHere').map((file) => file.path),
+  );
+  return api.workspaces.update(workspacePath, operationId, files.map((file) => file.path));
 }
