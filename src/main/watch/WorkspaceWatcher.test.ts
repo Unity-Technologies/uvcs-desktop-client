@@ -19,12 +19,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** A watcher of a workspace whose tree watch reports what the test says. */
-function watching({ coverage: treeCoverage = 'full' as WatchCoverage, mayHaveMissedEdits = false } = {}) {
+/** A watcher of a workspace whose tree watch reports what the test says, on this machine's platform by default. */
+function watching({ coverage: treeCoverage = 'full' as WatchCoverage, mayHaveMissedEdits = false, platform = process.platform } = {}) {
   const tree = fakeTreeWatch({ coverage: treeCoverage, mayHaveMissedEdits });
   const changes: WorkspaceChange[] = [];
   let broken = 0;
-  const watcher = new WorkspaceWatcher(workspacePath, (change) => changes.push(change), () => broken++, 'darwin', tree.create);
+  const watcher = new WorkspaceWatcher(workspacePath, (change) => changes.push(change), () => broken++, platform, tree.create);
   const coverage = watcher.start();
   /** The tree watch saw the item at a `/`-separated path change (`rename`: added, deleted or moved; null: it lost track). */
   const event = (kind: 'rename' | 'change', path: string | null): void => (path === null ? tree.lost() : tree.item(path, kind === 'rename'));

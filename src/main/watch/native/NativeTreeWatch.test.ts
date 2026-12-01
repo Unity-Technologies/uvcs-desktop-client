@@ -16,7 +16,8 @@ afterEach(() => {
 const given = join('/', 'work', 'game');
 const real = join('/', 'private', 'work', 'game');
 
-function setUp({ rules = NO_IGNORE_RULES, platform = 'darwin' as NodeJS.Platform } = {}) {
+/** Paths are built with this machine's separators (`join`), so the watch runs as this machine's platform. */
+function setUp({ rules = NO_IGNORE_RULES, platform = process.platform } = {}) {
   const native = fakeNativeWatcher();
   const changes: TreeChange[] = [];
   let broken = 0;
