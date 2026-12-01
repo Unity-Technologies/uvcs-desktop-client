@@ -19,8 +19,17 @@ export default defineConfig(({ mode }) => ({
   main: {
     plugins: [externalizeDepsPlugin(), thirdPartyNotices.plugin()],
     resolve: { alias: sharedAlias },
-    // `boot` turns the compile cache on, then loads `index`, the app (src/main/boot.ts).
-    build: { rollupOptions: { input: { boot: resolve(__dirname, 'src/main/boot.ts'), index: resolve(__dirname, 'src/main/index.ts') } } },
+    // `boot` turns the compile cache on, then loads `index`, the app (src/main/boot.ts). `watcherProcess` runs the
+    // native workspace watch in a utility process of its own (src/main/watch/native/host/watcherProcess.ts).
+    build: {
+      rollupOptions: {
+        input: {
+          boot: resolve(__dirname, 'src/main/boot.ts'),
+          index: resolve(__dirname, 'src/main/index.ts'),
+          watcherProcess: resolve(__dirname, 'src/main/watch/native/host/watcherProcess.ts'),
+        },
+      },
+    },
   },
   preload: {
     plugins: [externalizeDepsPlugin(), thirdPartyNotices.plugin()],
