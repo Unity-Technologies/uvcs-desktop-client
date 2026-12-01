@@ -15,6 +15,8 @@ export interface CalendarDay {
   number: number;
   picked: boolean;
   inRange: boolean;
+  /** Which end of a range of two days or more it is, where the band between them starts or stops. */
+  rangeEnd?: 'start' | 'end';
   today: boolean;
   disabled: boolean;
 }
@@ -124,6 +126,7 @@ function dayOf(day: string, { picked, range, today, limits }: CalendarMonthOptio
     number: Number(day.slice(8)),
     picked: picked.includes(day),
     inRange: range !== undefined && day > range.from && day < range.to,
+    rangeEnd: range === undefined || range.from === range.to ? undefined : day === range.from ? 'start' : day === range.to ? 'end' : undefined,
     today: day === today,
     disabled: !isInLimits(day, limits),
   };

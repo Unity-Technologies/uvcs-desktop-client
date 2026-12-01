@@ -28,9 +28,11 @@ describe('calendarMonth', () => {
   it('marks the picked days, the days between them, today and the days out of reach', () => {
     const days = calendarMonth('2026-11', { ...options, picked: ['2026-11-10', '2026-11-12'], range: { from: '2026-11-10', to: '2026-11-12' }, limits: { max: '2026-11-30' } }).flat();
     const look = (day: string) => days.find((each) => each?.day === day);
-    expect(look('2026-11-10')).toMatchObject({ picked: true, inRange: false });
-    expect(look('2026-11-11')).toMatchObject({ picked: false, inRange: true });
-    expect(look('2026-11-12')).toMatchObject({ picked: true, inRange: false });
+    expect(look('2026-11-10')).toMatchObject({ picked: true, inRange: false, rangeEnd: 'start' });
+    expect(look('2026-11-11')).toMatchObject({ picked: false, inRange: true, rangeEnd: undefined });
+    expect(look('2026-11-12')).toMatchObject({ picked: true, inRange: false, rangeEnd: 'end' });
+    const oneDay = calendarMonth('2026-11', { ...options, picked: ['2026-11-10'], range: { from: '2026-11-10', to: '2026-11-10' } }).flat();
+    expect(oneDay.find((each) => each?.day === '2026-11-10')?.rangeEnd).toBeUndefined();
     expect(look('2026-11-30')).toMatchObject({ today: true, disabled: false });
     expect(calendarMonth('2026-12', { ...options, limits: { max: '2026-11-30' } }).flat()[0]).toBeNull();
     expect(calendarMonth('2026-12', { ...options, limits: { max: '2026-11-30' } }).flat().find((day) => day !== null)).toMatchObject({ day: '2026-12-01', disabled: true });

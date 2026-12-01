@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateBoundsOf, dateRangeLabel, daysDraftOf, draftDays, draftLimits, draftMarks, pickDraftDay, presetChoices, rememberedDateRange, type DaysDraft } from './dateRange';
+import { dateBoundsOf, dateRangeLabel, daysDraftOf, draftDays, draftLimits, draftMarks, draftSummary, pickDraftDay, presetChoices, rememberedDateRange, type DaysDraft } from './dateRange';
 import { SINCE_PRESETS } from './sincePresets';
 
 describe('dateBoundsOf', () => {
@@ -71,6 +71,12 @@ describe("the picker's draft", () => {
     expect(draftDays(between)).toEqual({ from: '2026-08-17', to: '2026-09-03' });
     expect(draftDays({ ...between, kind: 'since' })).toEqual({ from: '2026-08-17' });
     expect(draftDays({ kind: 'between', to: today })).toBeUndefined();
+  });
+
+  it('names what Show applies as the chip will, or asks for the first day', () => {
+    expect(draftSummary(between, today, 'en-US')).toBe('Aug 17 – Sep 3');
+    expect(draftSummary({ ...between, kind: 'since' }, today, 'en-US')).toBe('Since Aug 17');
+    expect(draftSummary({ kind: 'between', to: today }, today, 'en-US')).toBe('Pick the first day.');
   });
 });
 

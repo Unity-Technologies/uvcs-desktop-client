@@ -78,6 +78,12 @@ export function draftDays(draft: DaysDraft): PickedDays | undefined {
   return draft.kind === 'since' ? { from: draft.from } : { from: draft.from, to: draft.to };
 }
 
+/** What "Show" would apply, as the chip will name it, or what is still to pick. */
+export function draftSummary(draft: DaysDraft, today: string, locale?: string): string {
+  const days = draftDays(draft);
+  return days ? dateRangeLabel(days, today, locale) : 'Pick the first day.';
+}
+
 /** The presets, the one shown checked. */
 export function presetChoices(range: DateRange): { value: SincePreset; label: string; checked: boolean }[] {
   return SINCE_PRESETS.map((preset) => ({ value: preset.value, label: preset.label, checked: preset.value === range }));
