@@ -103,8 +103,9 @@ export function createPendingChangesService({ cm, operations, revisionCat, heade
     await cm.query(['add', '--coparent', ...toAbsolutePaths(workspacePath, paths)], { cwd: workspacePath });
   }
 
-  async function remove(workspacePath: string, paths: string[]): Promise<void> {
-    await cm.query(['remove', ...toAbsolutePaths(workspacePath, paths)], { cwd: workspacePath });
+  async function remove(workspacePath: string, paths: string[], { keepOnDisk = false } = {}): Promise<void> {
+    const options = keepOnDisk ? ['--nodisk'] : [];
+    await cm.query(['remove', ...options, ...toAbsolutePaths(workspacePath, paths)], { cwd: workspacePath });
   }
 
   async function recordMove(workspacePath: string, deletedPath: string, newPath: string): Promise<void> {
