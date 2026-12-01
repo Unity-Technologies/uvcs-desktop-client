@@ -5,11 +5,8 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.options[data-placement='side'] {
-  flex: none;
-  min-width: 140px;
+.options:last-child {
   border-bottom: none;
-  border-right: 1px solid var(--border-subtle);
 }
 
 .option {
