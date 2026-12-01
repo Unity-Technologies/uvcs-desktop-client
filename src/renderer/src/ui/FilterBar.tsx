@@ -6,7 +6,7 @@ interface FilterBarProps {
   text?: ReactNode;
   /** Whose rows (`PeopleFilter`). */
   people?: ReactNode;
-  /** How far back (`SincePicker`). */
+  /** How far back (`DateRangePicker`). */
   time?: ReactNode;
   /** What kinds or statuses (chips, the branches picker). */
   kinds?: ReactNode;

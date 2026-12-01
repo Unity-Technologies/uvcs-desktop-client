@@ -2,11 +2,11 @@ import type { Branch } from '@shared/domain/branch';
 import type { QueryFilter } from '@shared/domain/query';
 import { matchesWordFilter } from '../../lib/matchesAllWords';
 import { pickedOwners, type PeoplePick } from '../../lib/peopleFilter';
-import { sinceDateFor, type SincePreset } from '../../lib/sincePresets';
+import { dateBoundsOf, type DateRange } from '../../lib/dateRange';
 import { userFilterTexts } from '../../lib/userName';
 
 interface BranchesQueryFilters {
-  since: SincePreset;
+  since: DateRange;
   /** The people picked, once picking paused (`PICKING_PAUSE_MS`). */
   people: PeoplePick;
   showHidden: boolean;
@@ -14,7 +14,7 @@ interface BranchesQueryFilters {
 
 /** What Branches asks `cm find branch` for: the time range, the people picked and the hidden ones; the text is matched locally. */
 export function branchesQuery({ since, people, showHidden }: BranchesQueryFilters, today = new Date()): QueryFilter {
-  return { sinceDate: sinceDateFor(since, today), owners: pickedOwners(people), includeHidden: showHidden };
+  return { ...dateBoundsOf(since, today), owners: pickedOwners(people), includeHidden: showHidden };
 }
 
 /** The branches by the people picked (`isPicked`) whose name, comment or creator has every word typed. */

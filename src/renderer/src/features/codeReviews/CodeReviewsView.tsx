@@ -23,7 +23,7 @@ import { SplitButton } from '../../ui/SplitButton';
 import { useSelectCreated } from './useSelectCreated';
 import { useCodeReviewsListFilter } from './useCodeReviewsListFilter';
 import { useCodeReviews } from './useCodeReviews';
-import { SincePicker } from '../../components/SincePicker';
+import { DateRangePicker } from '../../components/dateRange/DateRangePicker';
 import { usePlaceUser } from '../../app/account/accounts';
 import { PeopleFilter } from '../../components/people/PeopleFilter';
 import { usePeopleSeen } from '../../components/people/usePeopleSeen';
@@ -131,7 +131,7 @@ export function CodeReviewsView() {
       <FilterBar
         text={<FilterField value={search} onChange={(text) => update({ text })} placeholder="Filter merge requests" />}
         people={<PeopleFilter value={people} onChange={(value) => update({ people: value })} people={offered} mineTip="Reviews you created" />}
-        time={<SincePicker value={since} onChange={(value) => update({ since: value })} />}
+        time={<DateRangePicker value={since} onChange={(value) => update({ since: value })} />}
         kinds={
           <>
             <ToggleChip pressed={waitingForMe} icon={<Inbox size={13} />} onChange={(value) => update({ waitingForMe: value })}>

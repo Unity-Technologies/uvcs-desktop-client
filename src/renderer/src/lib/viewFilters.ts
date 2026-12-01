@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { EVERYONE, isEveryone, MINE, rememberedPick, type PeoplePick } from './peopleFilter';
+import { rememberedDateRange } from './dateRange';
 import { sincePresetOf } from './sincePresets';
 
 /**
@@ -95,7 +96,7 @@ export function restoredFilters<Filters extends ViewFilters>(persisted: unknown,
     if (!(key in defaults) || key === 'text') continue;
     const fallback = (defaults as Record<string, unknown>)[key];
     const since = typeof fallback === 'string' ? sincePresetOf(fallback) : undefined;
-    if (since !== undefined) restored[key] = sincePresetOf(value) ?? fallback;
+    if (since !== undefined) restored[key] = rememberedDateRange(value) ?? fallback;
     else if (typeof value === typeof fallback) restored[key] = value;
   }
   if (typeof old.onlyMine === 'boolean') restored.people = old.onlyMine ? MINE : EVERYONE;

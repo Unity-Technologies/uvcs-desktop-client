@@ -11,7 +11,7 @@ import { ObjectListView } from '../../components/ObjectListView';
 import { usePlaceUser } from '../../app/account/accounts';
 import { PeopleFilter } from '../../components/people/PeopleFilter';
 import { usePeopleSeen } from '../../components/people/usePeopleSeen';
-import { SincePicker } from '../../components/SincePicker';
+import { DateRangePicker } from '../../components/dateRange/DateRangePicker';
 import { branchWorkedOn } from '../../components/workingObject';
 import { matchesPeople, PICKING_PAUSE_MS } from '../../lib/peopleFilter';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
@@ -104,7 +104,7 @@ export function BranchesView() {
         <FilterBar
           text={<FilterField value={search} onChange={(text) => update({ text })} placeholder="Filter branches" />}
           people={<PeopleFilter value={people} onChange={(value) => update({ people: value })} people={offered} mineTip="Branches you created" />}
-          time={<SincePicker value={since} onChange={(value) => update({ since: value })} />}
+          time={<DateRangePicker value={since} onChange={(value) => update({ since: value })} />}
           kinds={
             <ToggleChip pressed={showHidden} onChange={(value) => update({ showHidden: value })} icon={<EyeOff size={13} />}>
               Hidden

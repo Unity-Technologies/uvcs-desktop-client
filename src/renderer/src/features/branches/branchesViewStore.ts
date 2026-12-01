@@ -1,11 +1,11 @@
 import { EVERYONE } from '../../lib/peopleFilter';
-import type { SincePreset } from '../../lib/sincePresets';
+import type { DateRange } from '../../lib/dateRange';
 import { createViewFilters, type ViewFilters } from '../../lib/viewFilters';
 
 export type BranchesLayout = 'list' | 'tree';
 
 interface BranchesFilters extends ViewFilters {
-  since: SincePreset;
+  since: DateRange;
   /** Adds the hidden branches: it shows more, so "Clear filters" leaves it. */
   showHidden: boolean;
   layout: BranchesLayout;

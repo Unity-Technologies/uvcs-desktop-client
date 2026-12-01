@@ -6,7 +6,7 @@ import { FilterBar } from '../../ui/FilterBar';
 import { ActionDropdownMenu } from '../../ui/menu/ActionDropdownMenu';
 import { MenuChip } from '../../ui/ToggleChip';
 import { BranchFilterPopover } from './BranchFilterPopover';
-import { DateRangePicker } from './DateRangePicker';
+import { DateRangePicker } from '../../components/dateRange/DateRangePicker';
 import { openBranchExplorerOptionsDialog } from './BranchExplorerOptionsDialog';
 import { FocusChip } from './FocusChip';
 import { timelineToggle } from './timeline/timelineToggle';
