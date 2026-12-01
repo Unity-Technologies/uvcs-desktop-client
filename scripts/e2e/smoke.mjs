@@ -307,11 +307,16 @@ try {
   await step('Branches between two picked days', async () => {
     await window.getByRole('navigation').getByRole('button', { name: /^Branches( \d+)?$/ }).click();
     await main.getByRole('button', { name: 'Any time', exact: true }).click();
-    const picker = window.getByRole('dialog');
+    await window.getByRole('dialog').getByRole('menuitemradio', { name: 'Custom dates…' }).click();
+    const picker = window.getByRole('dialog', { name: 'Custom dates' });
     await picker.getByRole('radio', { name: 'Between dates' }).click();
-    // The From calendar opens on last month, every day in reach; To on this month, where today always is.
-    await picker.getByRole('grid', { name: /^From/ }).getByRole('button').filter({ hasText: /^1$/ }).click();
-    await picker.getByRole('grid', { name: /^To/ }).locator('[aria-current="date"]').click();
+    // Over Any time the dialog opens a month back, every day in reach: the From field turns the calendar to it, and its
+    // first day starts the range. Today ends it, a month on unless that is the same month.
+    await picker.getByRole('button', { name: /^From/ }).click();
+    await picker.getByRole('grid').getByRole('button').filter({ hasText: /^1$/ }).click();
+    const nextMonth = picker.getByRole('button', { name: 'Next month' });
+    if (await nextMonth.isEnabled()) await nextMonth.click();
+    await picker.getByRole('grid').locator('[aria-current="date"]').click();
     await picker.getByRole('button', { name: 'Show', exact: true }).click();
     await main.getByRole('button', { name: /^[A-Z][a-z]{2} 1(, \d{4})? – / }).waitFor();
     await settled();
