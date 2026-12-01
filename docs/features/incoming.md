@@ -137,5 +137,13 @@ loaded, as `cm partial update` would bring them.
   it brings doesn't conflict (`canUpdateSelection`), and an update stopped by a conflict leads to Incoming
   (`explainUpdateConflicts`). The update's count leaves out the conflicts it brings, which keep the local version
   (`conflictsIn`).
+- **Merging a conflict**: a file changed both locally and on the branch (`partialUpdateConflicts`: kind 'changed', not
+  a folder) shows the conflict panel a standard workspace's Incoming shows (`useFileConflicts`, `FileConflictPanel`)
+  instead of its diff, merging the loaded revision, the head's and the local file. Once every such file the update
+  brings is decided (`PartialMerges`, `mergedItems`), the bar offers "Update and apply merges", which updates with the
+  user's merge (`merge.updatePartialResolvingConflicts`, `updatePartialWithMerge`): the file ends at the head's
+  revision, with the merged content as a local change (checked out again if it was). A file the branch
+  moved or removed has no merge and keeps the local version. The renderer passes the conflicts it already listed, so
+  the merge reads nothing again.
 
 Sandbox: `scripts/sandboxes/partial-operations.sh`.
