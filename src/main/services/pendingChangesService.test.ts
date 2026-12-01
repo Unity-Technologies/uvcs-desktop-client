@@ -255,6 +255,14 @@ describe('undo, add and remove', () => {
       ['remove', at('old.cs')],
     ]);
   });
+
+  it('removes items from version control and keeps them on disk when asked', async () => {
+    const { service, commands } = pendingChanges({ remove: '' });
+
+    await service.remove(WORKSPACE, ['old.cs', 'old'], { keepOnDisk: true });
+
+    expect(commands).toMatchObject([{ via: 'query', args: ['remove', '--nodisk', at('old.cs'), at('old')] }]);
+  });
 });
 
 describe('recording a move', () => {
