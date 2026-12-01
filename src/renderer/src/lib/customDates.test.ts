@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  customDatesCalendar,
   customDatesDraftOf,
+  customDatesFields,
   customDatesHint,
   customDatesLimits,
   customDatesMarks,
@@ -63,7 +65,7 @@ describe('pickDay', () => {
     expect(clicks(empty, '2026-11-03', '2026-11-03')).toMatchObject({ from: '2026-11-03', to: '2026-11-03' });
   });
 
-  it('moves the first day when the second click comes before it', () => {
+  it('starts at the second click instead when it comes before the first day', () => {
     expect(clicks(empty, '2026-11-12', '2026-11-03')).toMatchObject({ from: '2026-11-03', to: undefined, next: 'to' });
   });
 
@@ -88,6 +90,10 @@ describe('focusEnd', () => {
     expect(pickDay(focusEnd(finished, 'to'), '2026-11-25')).toMatchObject({ from: '2026-11-03', to: '2026-11-25', next: 'from' });
   });
 
+  it('starts again from a day before the first, after a click on To', () => {
+    expect(pickDay(focusEnd(finished, 'to'), '2026-11-01')).toMatchObject({ from: '2026-11-01', to: undefined, next: 'to' });
+  });
+
   it('turns the calendar to that end’s month', () => {
     const across: CustomDatesDraft = { ...finished, from: '2026-08-17', month: '2026-11' };
     expect(focusEnd(across, 'from').month).toBe('2026-08');
@@ -108,6 +114,12 @@ describe('dragging', () => {
     expect(dragTo(finished, dragAnchor(finished, '2026-11-12'), '2026-11-20')).toMatchObject({ from: '2026-11-03', to: '2026-11-20' });
   });
 
+  it('ends the range started by the first click when the second slips into a drag', () => {
+    const started = pickDay(empty, '2026-11-03');
+    expect(dragAnchor(started, '2026-11-09')).toBe('2026-11-03');
+    expect(dragTo(started, dragAnchor(started, '2026-11-09'), '2026-11-10')).toMatchObject({ from: '2026-11-03', to: '2026-11-10' });
+  });
+
   it('lets an end pass the other one, swapping them', () => {
     expect(dragTo(finished, dragAnchor(finished, '2026-11-12'), '2026-11-01')).toMatchObject({ from: '2026-11-01', to: '2026-11-03' });
   });
@@ -116,6 +128,32 @@ describe('dragging', () => {
     expect(grabbableDays(finished)).toEqual(['2026-11-03', '2026-11-12']);
     expect(grabbableDays(pickDay(empty, '2026-11-03'))).toEqual([]);
     expect(grabbableDays({ ...finished, mode: 'since' })).toEqual([]);
+  });
+});
+
+describe('customDatesFields', () => {
+  it('shows Since alone for a day to today, never outlined', () => {
+    expect(customDatesFields({ ...empty, mode: 'since' })).toEqual([{ end: 'from', label: 'Since', next: false }]);
+  });
+
+  it('shows From and To for a range, outlining the end the next click sets', () => {
+    expect(customDatesFields(empty)).toEqual([
+      { end: 'from', label: 'From', next: true },
+      { end: 'to', label: 'To', next: false },
+    ]);
+    expect(customDatesFields(pickDay(empty, '2026-11-03')).map((field) => field.next)).toEqual([false, true]);
+  });
+});
+
+describe('customDatesCalendar', () => {
+  it('names the end it sets, starts the keyboard on that end’s day, and picks by dragging for a range', () => {
+    expect(customDatesCalendar(finished)).toEqual({ label: 'From', keyboardDay: '2026-11-03', draggable: true });
+    expect(customDatesCalendar(focusEnd(finished, 'to'))).toEqual({ label: 'To', keyboardDay: '2026-11-12', draggable: true });
+    expect(customDatesCalendar(pickDay(empty, '2026-11-03'))).toEqual({ label: 'To', keyboardDay: '2026-11-03', draggable: true });
+  });
+
+  it('is Since, on its day, with no drag, for a day to today', () => {
+    expect(customDatesCalendar({ ...empty, mode: 'since', from: '2026-11-03' })).toEqual({ label: 'Since', keyboardDay: '2026-11-03', draggable: false });
   });
 });
 

@@ -39,12 +39,13 @@ export function withMode(draft: CustomDatesDraft, mode: CustomDatesMode): Custom
 
 /**
  * A click on a day, as booking sites pick: the first click starts the range and the second ends it; a click on a
- * finished range starts a new one; a click before the first day, while the last is awaited, moves the first instead.
+ * finished range starts a new one; a click before the first day, while the last is awaited, starts there instead.
  */
 export function pickDay(draft: CustomDatesDraft, day: string): CustomDatesDraft {
   if (draft.mode === 'since') return { ...draft, from: day };
   if (draft.next === 'to' && draft.from) {
-    if (day < draft.from) return { ...draft, from: day };
+    // Before the first day, it becomes the first day, and the last is asked for again (a click on To included).
+    if (day < draft.from) return { ...draft, from: day, to: undefined };
     return { ...draft, to: day, next: 'from', fromOnly: false };
   }
   if (draft.fromOnly && draft.to && day <= draft.to) return { ...draft, from: day, fromOnly: false };
@@ -58,11 +59,13 @@ export function focusEnd(draft: CustomDatesDraft, end: RangeEnd): CustomDatesDra
 }
 
 /**
- * The day a drag holds still: the other end when it starts on an end of a finished range (so that end moves), or the
- * day it starts on (so it draws a new range).
+ * The day a drag holds still: the other end when it starts on an end of a finished range (so that end moves), the
+ * first day while the last is awaited, or the day it starts on (so it draws a new range).
  */
 export function dragAnchor(draft: CustomDatesDraft, day: string): string {
-  if (draft.mode !== 'between' || !draft.from || !draft.to) return day;
+  if (draft.mode !== 'between' || !draft.from) return day;
+  // The second click of a range that slips onto the next day still ends the range started by the first.
+  if (!draft.to) return draft.next === 'to' ? draft.from : day;
   if (day === draft.from) return draft.to;
   if (day === draft.to) return draft.from;
   return day;
@@ -72,6 +75,28 @@ export function dragAnchor(draft: CustomDatesDraft, day: string): string {
 export function dragTo(draft: CustomDatesDraft, anchor: string, day: string): CustomDatesDraft {
   const [from, to] = anchor <= day ? [anchor, day] : [day, anchor];
   return { ...draft, from, to, next: 'from', fromOnly: false };
+}
+
+/** A field of the dialog: its end, its label, and whether the next click on the calendar sets it (outlined). */
+export interface CustomDatesField {
+  end: RangeEnd;
+  label: string;
+  next: boolean;
+}
+
+/** One field, Since, for a day to today; From and To for a range. */
+export function customDatesFields(draft: CustomDatesDraft): CustomDatesField[] {
+  if (draft.mode === 'since') return [{ end: 'from', label: 'Since', next: false }];
+  return [
+    { end: 'from', label: 'From', next: draft.next === 'from' },
+    { end: 'to', label: 'To', next: draft.next === 'to' },
+  ];
+}
+
+/** The calendar: its name for screen readers (the end it sets), the day the keyboard starts on, and whether drags pick. */
+export function customDatesCalendar(draft: CustomDatesDraft): { label: string; keyboardDay?: string; draggable: boolean } {
+  if (draft.mode === 'since') return { label: 'Since', keyboardDay: draft.from, draggable: false };
+  return { label: draft.next === 'from' ? 'From' : 'To', keyboardDay: draft[draft.next] ?? draft.from, draggable: true };
 }
 
 /** The ends of a finished range, which a drag moves. */
