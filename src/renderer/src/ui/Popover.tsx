@@ -7,8 +7,8 @@ interface PopoverProps {
   /** The control that opens it. */
   trigger: ReactNode;
   children: ReactNode;
-  /** Pixels. */
-  width?: number;
+  /** Pixels, or `auto` for content that sets its own width (calendars side by side). */
+  width?: number | 'auto';
   /** Which edge of the trigger it lines up with. */
   align?: 'start' | 'end';
   /** Controlled, for a popover that closes on a pick; left out, it opens and closes itself. */

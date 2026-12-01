@@ -37,6 +37,7 @@ import { itemStatus, PendingChangesIndex } from './itemStatus';
 import { useFileCommands } from './useFileCommands';
 import { useCutPasteCommands } from './useCutPasteCommands';
 import { useFilesItemLinks } from './useFilesItemLinks';
+import { directoriesHoldingMoved, localMovesOf, withLocalMoves } from './localMoves';
 import { useTreeListings } from './useTreeListings';
 import { singleSelection } from '../../lib/selection';
 import { alternativeKeys, hotkey } from '../../lib/shortcutRegistry';
@@ -62,8 +63,12 @@ export function FilesView() {
   const [reveal, setReveal] = useState<RowReveal>(NO_ROW_REVEAL);
   const diffExpanded = useDiffExpanded();
 
-  const { childrenByDirectory, isLoadingRoot, error } = useTreeListings((directory) => directoryListingQuery(workspacePath, directory), expanded);
   const pendingIndex = useMemo(() => new PendingChangesIndex(pendingChanges?.changes ?? []), [pendingChanges]);
+  const localMoves = useMemo(() => localMovesOf(pendingChanges?.changes ?? NO_CHANGES), [pendingChanges]);
+  const listed = useMemo(() => new Set([...expanded, ...directoriesHoldingMoved(localMoves, ['', ...expanded])]), [expanded, localMoves]);
+  const listings = useTreeListings((directory) => directoryListingQuery(workspacePath, directory), listed);
+  const { isLoadingRoot, error } = listings;
+  const childrenByDirectory = useMemo(() => withLocalMoves(listings.childrenByDirectory, localMoves), [listings.childrenByDirectory, localMoves]);
   const locks = usePendingLocks(workspacePath, workspace?.repository, pendingChanges?.changes ?? NO_CHANGES, pendingChangesUpdatedAt);
   const root = useMemo(() => workspace && { item: workspaceRootItem(workspace), expanded: rootExpanded }, [workspace, rootExpanded]);
   const rows = useMemo(() => buildFileTreeRows({ childrenByDirectory, expanded, root }), [childrenByDirectory, expanded, root]);

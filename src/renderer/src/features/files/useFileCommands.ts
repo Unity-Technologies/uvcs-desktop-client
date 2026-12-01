@@ -8,7 +8,7 @@ import { fileShortcuts } from './fileMenu';
 import { createItem, deleteItems, renameItem, targetDirectoryFor } from './fileOperations';
 import { filesCheckinChanges } from './filesCheckin';
 import { checkinItems } from './filesCheckinOperation';
-import { itemViews, type ItemViews } from './fileMenuTargets';
+import { historyPageOf, itemViews, type ItemViews } from './fileMenuTargets';
 import type { PendingChangesIndex } from './itemStatus';
 import { isWorkspaceRoot } from './workspaceRoot';
 import { showFileView, toggleAnnotated } from './filesViewStore';
@@ -18,7 +18,7 @@ import { hotkey } from '../../lib/shortcutRegistry';
 import { useKeymap } from '../../lib/keymapStore';
 
 
-const NO_VIEWS: ItemViews = { history: false, annotate: false, changes: false };
+const NO_VIEWS: ItemViews = { history: false, annotate: false, changes: false, byPath: false };
 
 /** Palette commands and shortcuts of the Files view, acting on the current selection. */
 export function useFileCommands(
@@ -69,8 +69,8 @@ export function useFileCommands(
         label: 'Rename selected item…',
         icon: TextCursorInput,
         shortcut: keys.rename,
-        disabled: !single || hasRoot,
-        run: () => single && !hasRoot && void renameItem(workspacePath, single),
+        disabled: !single || hasRoot || !views.byPath,
+        run: () => single && !hasRoot && views.byPath && void renameItem(workspacePath, single),
       },
       {
         id: 'files.delete',
@@ -96,7 +96,7 @@ export function useFileCommands(
         icon: History,
         shortcut: keys.history,
         disabled: !views.history,
-        run: () => single && views.history && navigation.openPage({ kind: 'history', path: single.path }),
+        run: () => single && views.history && navigation.openPage(historyPageOf(single)),
       },
       {
         id: 'files.annotate',

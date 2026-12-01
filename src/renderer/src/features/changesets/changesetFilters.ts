@@ -7,13 +7,18 @@ import { EVERYONE, isEveryone, pickedOwners, type PeoplePick } from '../../lib/p
 import { longerRangeHint } from '../../lib/longerRangeHint';
 import { typedChangesetNumber } from '../../lib/changesetNumber';
 import { matchesWordFilter } from '../../lib/matchesAllWords';
-import { sinceDateFor, type SincePreset } from '../../lib/sincePresets';
+import { dateBoundsOf, isPickedDays, type DateRange } from '../../lib/dateRange';
 import { firstLine, formatCount } from '../../lib/text';
 import { userFilterTexts } from '../../lib/userName';
 import type { ViewFilters } from '../../lib/viewFilters';
 
-/** Keeps "Any time" usable on huge repositories. */
+/** Keeps "Any time" and picked days, which can span years, usable on huge repositories. */
 const ANY_TIME_LIMIT = 2000;
+
+/** Whether a range reads at most `ANY_TIME_LIMIT` changesets: any time, or days picked, which no preset bounds. */
+function isCapped(since: DateRange): boolean {
+  return since === 'anyTime' || isPickedDays(since);
+}
 
 /**
  * A branch picked by name, with the place it was picked in (`placeId`): the store outlives the place a window shows,
@@ -23,12 +28,12 @@ const ANY_TIME_LIMIT = 2000;
 export interface PickedBranch {
   pickedIn: string;
   name: string;
-  since: SincePreset;
+  since: DateRange;
   people: PeoplePick;
 }
 
 export interface ChangesetFilters extends ViewFilters {
-  since: SincePreset;
+  since: DateRange;
   /** Only the branch the workspace is on, following it as the workspace switches ("This branch"). */
   onlyCurrentBranch: boolean;
   /** Only this branch, kept for the session (`CHANGESET_SESSION_FILTERS`); while it applies, "This branch" doesn't. */
@@ -111,10 +116,10 @@ export function isFilteringChangesets(text: string, shown: ShownFilters, scope: 
  */
 export function toQueryFilter({ since, people }: Pick<ChangesetFilters, 'since' | 'people'>, branch: string | undefined, today: Date): QueryFilter {
   return {
-    sinceDate: sinceDateFor(since, today),
+    ...dateBoundsOf(since, today),
     owners: pickedOwners(people),
     branch,
-    limit: since === 'anyTime' ? ANY_TIME_LIMIT : undefined,
+    limit: isCapped(since) ? ANY_TIME_LIMIT : undefined,
   };
 }
 
@@ -183,15 +188,15 @@ function typedChoice(id: number, recent: readonly Changeset[] | undefined, readL
 }
 
 /** What to try when nothing shows: the filters only look through what the time range read. */
-export function noChangesetsHint(since: SincePreset, filtering: boolean): string {
+export function noChangesetsHint(since: DateRange, filtering: boolean): string {
   const longerRange = longerRangeHint(since, filtering);
   if (longerRange) return longerRange;
   return filtering ? `Any time reads the newest ${formatCount(ANY_TIME_LIMIT)} changesets.` : 'Nothing was checked in yet.';
 }
 
-/** What the header says instead of a bare count once Any time stopped at its cap; undefined while the count tells it all. */
-export function changesetsCap(shown: number, read: number, since: SincePreset): string | undefined {
-  if (since !== 'anyTime' || read < ANY_TIME_LIMIT) return undefined;
+/** What the header says instead of a bare count once Any time or picked days stopped at the cap; undefined while the count tells it all. */
+export function changesetsCap(shown: number, read: number, since: DateRange): string | undefined {
+  if (!isCapped(since) || read < ANY_TIME_LIMIT) return undefined;
   const newest = `newest ${formatCount(ANY_TIME_LIMIT)}`;
   return shown === read ? `The ${newest}` : `${formatCount(shown)} shown of the ${newest}`;
 }

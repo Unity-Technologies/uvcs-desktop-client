@@ -105,6 +105,28 @@ folder has in any case (those stay, after asking); items already there are left.
 operation, a `cm move` per controlled item and a rename on disk per private one, refusing any existing target
 (`cm move` onto a folder moves inside it); then the moved items are selected, with Undo.
 
+## Items renamed outside the app
+
+`cm ls` lists a file or folder renamed on disk outside the app (`locallyMoved`) twice: at its old path, as the
+controlled item it was, though nothing is there, and at its new path as private, with everything inside a renamed
+folder. Files shows it once, at its new path, with the revision it was loaded from (`withLocalMoves`,
+`features/files/localMoves.ts`): the old path's row goes, and the new path's takes that revision and keeps where the
+tree holds it (`TreeItem.loadedPath`). The revision is found in the old folder's listing, so Files lists that folder
+too while the new one is shown (`directoriesHoldingMoved`); until it is read, the item shows as private. That costs one
+`cm ls` more for each such old folder, only while a folder holding a moved item is shown: what `cm status` reads holds
+no revision. `cm` takes neither path for such an item until the move is recorded, so its history is read by its
+revision (`historyPageOf`), Delete removes it at `loadedPath`, and what `cm` runs on its path (Annotate, Check out,
+Set type, Rename, Permissions, Cut) is off for it (`isAtItsPath`); Undo and Check in act on the move, which `cm`
+records at the new path.
+
+## Deleting items
+
+Delete… (the menu, the Delete key) runs `deleteItems`: private items go to the trash after one question
+(`deletePrivateFiles`), controlled ones are removed with `cm remove` after another (`deleteQuestion`). An item renamed
+outside the app is removed at its `loadedPath`, which `cm` records as a delete and leaves the item on disk, then sent
+to the trash. Trashing runs after `cm remove`, so a failed remove leaves the item on disk; a failed trash leaves the
+delete recorded and the item private, ready to delete again.
+
 ## Checking in
 
 Check in… (the menu; the palette's "Check in selected items…") checks in only the selected items, without leaving

@@ -304,6 +304,25 @@ try {
     writeFileSync(join(workspace, WATCHED_FOLDER, 'saved.txt'), 'saved');
     await withTimeout(until(() => statusReads() > before), TIMEOUT_MS, 'a refresh for the file saved two folders deep');
   }, { rereads: 'the refresh the saved file causes' });
+  await step('Branches between two picked days', async () => {
+    await window.getByRole('navigation').getByRole('button', { name: /^Branches( \d+)?$/ }).click();
+    await main.getByRole('button', { name: 'Any time', exact: true }).click();
+    const picker = window.getByRole('dialog');
+    await picker.getByRole('radio', { name: 'Between dates' }).click();
+    // The From calendar opens on last month, every day in reach; To on this month, where today always is.
+    await picker.getByRole('grid', { name: /^From/ }).getByRole('button').filter({ hasText: /^1$/ }).click();
+    await picker.getByRole('grid', { name: /^To/ }).locator('[aria-current="date"]').click();
+    await picker.getByRole('button', { name: 'Show', exact: true }).click();
+    await main.getByRole('button', { name: /^[A-Z][a-z]{2} 1(, \d{4})? – / }).waitFor();
+    await settled();
+  }, {
+    // Back to every branch, which the steps after it look for.
+    leave: async () => {
+      await main.getByRole('button', { name: /^[A-Z][a-z]{2} 1(, \d{4})? – / }).click();
+      await window.getByRole('dialog').getByRole('menuitemradio', { name: 'Any time' }).click();
+      await main.getByRole('button', { name: 'Any time', exact: true }).waitFor();
+    },
+  });
   await step("A merge request's conversation", async () => {
     await window.getByRole('navigation').getByRole('button', { name: /^Merge requests( \d+)?$/ }).click();
     // The row's title: the details panel names the selected row too.

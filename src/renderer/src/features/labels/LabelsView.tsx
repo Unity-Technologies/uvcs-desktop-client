@@ -13,7 +13,7 @@ import { PathLabel } from '../../components/PathLabel';
 import { usePlaceUser } from '../../app/account/accounts';
 import { PeopleFilter } from '../../components/people/PeopleFilter';
 import { usePeopleSeen } from '../../components/people/usePeopleSeen';
-import { SincePicker } from '../../components/SincePicker';
+import { DateRangePicker } from '../../components/dateRange/DateRangePicker';
 import { matchesPeople, PICKING_PAUSE_MS } from '../../lib/peopleFilter';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { longerRangeHint } from '../../lib/longerRangeHint';
@@ -134,7 +134,7 @@ export function LabelsView() {
         <FilterBar
           text={<FilterField value={search} onChange={(text) => update({ text })} placeholder="Filter labels" />}
           people={<PeopleFilter value={people} onChange={(value) => update({ people: value })} people={offered} mineTip="Labels you created" />}
-          time={<SincePicker value={since} onChange={(value) => update({ since: value })} />}
+          time={<DateRangePicker value={since} onChange={(value) => update({ since: value })} />}
         />
       </ViewHeader>
       <ObjectListView
