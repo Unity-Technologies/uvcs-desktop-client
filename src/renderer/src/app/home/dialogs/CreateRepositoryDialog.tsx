@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { UnityProject } from '@shared/domain/repository';
-import { PickField } from '../../../components/pick/PickField';
+import { ChoiceField } from '../../../components/pick/ChoiceField';
 import { ServerPicker } from '../../../components/ServerPicker';
 import { Button } from '../../../ui/Button';
 import { Checkbox } from '../../../ui/Checkbox';
@@ -99,7 +99,7 @@ function CreateRepositoryDialog({ server: initialServer, project: shownProject, 
     >
       <ServerPicker value={server} onChange={changeServer} readOnly={Boolean(created)} />
       {repository.asksProject && (
-        <PickField<ProjectChoice>
+        <ChoiceField<ProjectChoice>
           label="Project"
           picked={pickedProjectRow ? projectTrigger(pickedProjectRow) : undefined}
           placeholder="Choose a project"

@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import type { RepositorySummary } from '@shared/domain/repository';
-import { PickField } from '../../../components/pick/PickField';
+import { ChoiceField } from '../../../components/pick/ChoiceField';
 import { repositoryChoices, repositoryRow, repositoryTrigger, type RepositoryChoice } from '../../../components/repositoryChoices';
 import { ServerPicker } from '../../../components/ServerPicker';
 import styles from './HomeDialogs.module.css';
@@ -39,7 +39,7 @@ export function RepositoryNamePicker({ server, onServerChange, name, onNameChang
   return (
     <div className={styles.repositoryRow}>
       <ServerPicker value={server} onChange={onServerChange} readOnly={readOnly} />
-      <PickField<RepositoryChoice>
+      <ChoiceField<RepositoryChoice>
         label="Repository"
         picked={repositoryTrigger(name, fixed ? [fixed] : listed)}
         placeholder="Choose a repository"

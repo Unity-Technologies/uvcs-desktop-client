@@ -185,7 +185,7 @@ item rows, lists of changed files and file icons. The summary every change respe
   such a list is memoized on its inputs, so a hover or a key doesn't redo it (`memberCandidates` sorts once per list
   read). A suggestions list (`<datalist>`) holds the best few matches, never every object (`branchSuggestions`). A
   dialog's field that picks one of many (a server, a repository: `ServerPicker`, `RepositoryPicker`, the New workspace
-  dialog's `RepositoryNamePicker`) is a `PickField`: a button shaped as the field, opening a `PickList` as wide as it,
+  dialog's `RepositoryNamePicker`) is a `ChoiceField`: a button shaped as the field, opening a `PickList` as wide as it,
   with a search across its top; typing on the closed button opens it searching for what was typed
   (`searchTypedOn`). A field that may also name something new (the New workspace dialog's repository) offers it as the
   list's last row, for a name nothing listed has (`repositoryChoices`), so a new name is picked, never left in a field.

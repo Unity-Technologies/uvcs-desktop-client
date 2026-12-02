@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import type { RepositorySummary } from '@shared/domain/repository';
 import { useRepositories } from '../app/workspace/workspaceQueries';
 import { splitRepositorySpec } from '../lib/servers';
-import { PickField } from './pick/PickField';
+import { ChoiceField } from './pick/ChoiceField';
 import { repositoryChoices, repositoryRow, repositoryTrigger, type RepositoryChoice } from './repositoryChoices';
 import styles from './RepositoryPicker.module.css';
 import { ServerPicker } from './ServerPicker';
@@ -31,7 +31,7 @@ export function RepositoryPicker({ value, onChange, exclude, label = 'Repository
   return (
     <div className={styles.picker}>
       <ServerPicker value={server} onChange={setServer} />
-      <PickField<RepositoryChoice>
+      <ChoiceField<RepositoryChoice>
         label={label}
         picked={repositoryTrigger(pickedName, listed)}
         placeholder={isLoading ? 'Loading repositories…' : 'Choose a repository'}

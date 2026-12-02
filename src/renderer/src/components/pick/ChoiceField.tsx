@@ -7,7 +7,7 @@ import { searchTypedOn } from './pickFieldKeys';
 import type { PickRow, PickTrigger } from './pickRow';
 import { PICK_ROW_HEIGHT, PickRowView } from './PickRowView';
 
-interface PickFieldProps<Choice> extends FieldChrome {
+interface ChoiceFieldProps<Choice> extends FieldChrome {
   /** What the button shows: the choice picked, or none for `placeholder`. */
   picked: PickTrigger | undefined;
   placeholder: string;
@@ -34,7 +34,7 @@ interface PickFieldProps<Choice> extends FieldChrome {
  * choice, that opens a list as wide as it with a search across its top, only the rows in view rendered. Typing on the
  * closed button opens it searching for what was typed (`searchTypedOn`).
  */
-export function PickField<Choice>(props: PickFieldProps<Choice>) {
+export function ChoiceField<Choice>(props: ChoiceFieldProps<Choice>) {
   const { label, hint, error, picked, placeholder, rowsFor, rowOf, onPick, rowsLabel, searchPlaceholder, empty, loading, disabled, readOnly, autoFocus } = props;
   const id = useId();
   const [open, setOpen] = useState(false);

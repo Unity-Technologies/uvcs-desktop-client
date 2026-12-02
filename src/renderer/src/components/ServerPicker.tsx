@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { useServers } from '../app/workspace/workspaceQueries';
 import { useSettings } from '../app/settings/useSettings';
-import { PickField } from './pick/PickField';
+import { ChoiceField } from './pick/ChoiceField';
 import { matchingServers, serverChoices, serverRow, serverTrigger, type ServerChoice } from './serverChoices';
 
 interface ServerPickerProps {
@@ -17,7 +17,7 @@ export function ServerPicker({ value, onChange, readOnly }: ServerPickerProps) {
   const rowsFor = useCallback((search: string) => matchingServers(choices, search), [choices]);
 
   return (
-    <PickField<ServerChoice>
+    <ChoiceField<ServerChoice>
       label="Server"
       picked={serverTrigger(value)}
       placeholder="Choose a server"
