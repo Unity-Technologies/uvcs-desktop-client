@@ -81,8 +81,12 @@ export function createWorkspacesService(
    */
   function createPartial(request: CreatePartialWorkspaceRequest, operationId: string): Promise<WorkspaceSummary> {
     return operations.run(operationId, async ({ signal }) => {
+      // A partial workspace of nothing would be a regular one with nothing downloaded: never created.
+      if (request.downloads.length === 0) throw new Error('Pick at least one folder or file to download.');
       await createRegistered(request.path, () => cm.query(workspaceCreateArgs(request)));
       try {
+        // Stopped while the workspace was being created: nothing is downloaded.
+        if (signal.aborted) throw new Error('Creating the workspace was stopped.');
         const rules = request.downloads.map((path) => ({ path, load: true }));
         await cm.execute(partialConfigureArgs(rules), { cwd: request.path, signal });
       } catch (error) {

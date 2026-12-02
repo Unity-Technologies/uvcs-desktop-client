@@ -72,7 +72,8 @@ export interface WorkspacesApi {
   create(request: CreateWorkspaceRequest): Promise<WorkspaceSummary>;
   /**
    * Creates a partial workspace on /main and downloads what the request picked, as one operation: all of it or nothing.
-   * If the download fails or is stopped, the workspace is deleted, and its folder if this made it. One
+   * If the download fails or is stopped, the workspace is deleted, and its folder if this made it; with nothing to
+   * download, it refuses before creating anything. One
    * `cm workspace create`, then one `cm partial configure` in it.
    */
   createPartial(request: CreatePartialWorkspaceRequest, operationId: string): Promise<WorkspaceSummary>;

@@ -246,17 +246,53 @@ describe('creating a partial workspace', () => {
 
   it('removes the workspace when the download is stopped', async () => {
     const path = await emptyFolder();
+    const stopDownload: { run?: () => void } = {};
+    const stopped = runsUntilCancelled('Error: Operation cancelled.') as Extract<CmAnswer, (...args: never[]) => unknown>;
     const { service, operations, lines } = workspaces({
       'workspace create': '',
-      'partial configure': runsUntilCancelled('Error: Operation cancelled.'),
+      'partial configure': (call) => {
+        stopDownload.run?.();
+        return stopped(call);
+      },
       'workspace delete': '',
     });
+    stopDownload.run = () => operations.cancel('op-2');
 
     const creating = service.createPartial(request(path), 'op-2');
-    operations.cancel('op-2');
 
     await expect(creating).rejects.toThrow('Operation cancelled.');
     expect(lines().at(-1)).toBe(`workspace delete ${path}`);
+  });
+
+  it('removes the workspace without downloading when stopped while it was being created', async () => {
+    const path = await emptyFolder();
+    let created!: () => void;
+    let creatingStarted!: () => void;
+    const started = new Promise<void>((resolve) => (creatingStarted = resolve));
+    const { service, operations, lines } = workspaces({
+      'workspace create': () => {
+        creatingStarted();
+        return new Promise<string>((resolve) => (created = () => resolve('')));
+      },
+      'partial configure': '',
+      'workspace delete': '',
+    });
+
+    const creating = service.createPartial(request(path), 'op-3');
+    await started;
+    operations.cancel('op-3');
+    created();
+
+    await expect(creating).rejects.toThrow('Creating the workspace was stopped.');
+    expect(lines()).toEqual([`workspace create game ${path} game@local`, `workspace delete ${path}`]);
+  });
+
+  it('refuses to create a partial workspace with nothing to download, before asking cm anything', async () => {
+    const path = await emptyFolder();
+    const { service, lines } = workspaces({});
+
+    await expect(service.createPartial({ ...request(path), downloads: [] }, 'op-4')).rejects.toThrow('Pick at least one folder or file to download.');
+    expect(lines()).toEqual([]);
   });
 
   it('leaves nothing to remove when the workspace itself could not be created', async () => {
