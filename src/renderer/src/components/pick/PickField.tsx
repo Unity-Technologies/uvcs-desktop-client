@@ -62,6 +62,8 @@ export function PickField<Choice>(props: PickFieldProps<Choice>) {
       disabled={disabled}
       autoFocus={autoFocus}
       aria-haspopup="listbox"
+      // The label names the field; this says what's picked too, as a select reads both.
+      aria-label={`${label ?? rowsLabel}: ${picked?.label ?? placeholder}`}
       onKeyDown={(event) => {
         const typed = searchTypedOn(event);
         if (typed === undefined || open) return;
@@ -79,7 +81,15 @@ export function PickField<Choice>(props: PickFieldProps<Choice>) {
       {readOnly ? (
         button
       ) : (
-        <FilterPopover open={open} onOpenChange={openChanged} width="trigger" trigger={button}>
+        <FilterPopover
+          open={open}
+          onOpenChange={openChanged}
+          width="trigger"
+          trigger={button}
+          // The search takes the focus with its caret after what was typed on the button: the popover's own focus
+          // would select that text, and the next key would replace it.
+          onOpenAutoFocus={focusSearchAtEnd}
+        >
           <PickList
             inPopover
             items={rows}
@@ -99,4 +109,13 @@ export function PickField<Choice>(props: PickFieldProps<Choice>) {
       )}
     </FieldFrame>
   );
+}
+
+/** Focuses the popover's search, its caret at the end, instead of the popover's own focus, which selects its text. */
+function focusSearchAtEnd(event: Event): void {
+  const search = event.target instanceof HTMLElement ? event.target.querySelector('input') : null;
+  if (!search) return;
+  event.preventDefault();
+  search.focus();
+  search.setSelectionRange(search.value.length, search.value.length);
 }
