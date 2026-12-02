@@ -2,13 +2,33 @@ import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { FoundPathsSource } from '@shared/domain/explorer';
 import { repositoryPlace } from '@shared/domain/place';
 import { formatOutput } from '../cm/testing/cmOutput';
 import { cmFails, fakeCmClient, runsUntilCancelled, type CmAnswer, type CmFailure, type FakeCmCommand } from '../cm/testing/fakeCmClient';
 import { RepositoryPathSearch } from './RepositoryPathSearch';
 import { SessionFolder } from './SessionFolder';
+
+/** The lines read from a tree's file (`matchFile`), counted as `createInterface` yields them: work, never time. */
+const linesRead = vi.hoisted(() => ({ count: 0 }));
+vi.mock('node:readline', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:readline')>();
+  return {
+    ...actual,
+    createInterface: (...args: Parameters<typeof actual.createInterface>) => {
+      const lines = actual.createInterface(...args);
+      const iterate = lines[Symbol.asyncIterator].bind(lines);
+      lines[Symbol.asyncIterator] = async function* counted() {
+        for await (const line of iterate()) {
+          linesRead.count++;
+          yield line;
+        }
+      } as typeof lines[typeof Symbol.asyncIterator];
+      return lines;
+    },
+  };
+});
 
 const GAME = repositoryPlace('game@local');
 
@@ -44,6 +64,16 @@ describe('finding a file in a repository explored without a workspace', () => {
       { via: 'execute', args: ['ls', '/', '-R', '--tree=cs:12@game@local', '--format={type}\u001f{path}\u001f{name}\u001e'], outsideWorkspaces: true },
     ]);
     expect(fake.commands[0]!.readsRecords).toBe(true);
+  });
+
+  it('stops reading the file of the tree once a search by words holds all the matches it keeps', async () => {
+    const many = Array.from({ length: 1000 }, (_, index) => ['txt', `/Docs/note${index}.md`]);
+    const { search } = await setUp(formatOutput(['dir', '/'], ['dir', '/Docs'], ...many));
+    await search.search(GAME, 12, 'note', { limit: 3, matching: 'words' });
+
+    linesRead.count = 0;
+    expect(paths(await search.search(GAME, 12, 'note', { limit: 3, matching: 'words' }))).toEqual(['Docs/note0.md', 'Docs/note1.md', 'Docs/note2.md']);
+    expect(linesRead.count).toBeLessThan(10);
   });
 
   it('reads every later search of that changeset from its file, never the server again', async () => {
