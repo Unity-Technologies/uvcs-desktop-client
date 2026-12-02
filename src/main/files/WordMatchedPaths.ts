@@ -36,6 +36,11 @@ export class WordMatchedPaths {
     return true;
   }
 
+  /** Whether it holds all it keeps: no path read further can change what it found. */
+  get done(): boolean {
+    return this.found.length === this.limit;
+  }
+
   get changed(): boolean {
     return this.changedSinceTake;
   }

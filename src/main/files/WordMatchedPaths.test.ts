@@ -16,6 +16,7 @@ describe('WordMatchedPaths', () => {
     for (let index = 0; index < 1000; index++) matched.offer(file(`folder${index}/a${index}.txt`));
 
     expect(matched.take().map((item) => item.path)).toEqual(['folder0/a0.txt', 'folder1/a1.txt', 'folder2/a2.txt']);
+    expect(matched.done).toBe(true);
   });
 
   it('says whether an offer since the last take added a match', () => {

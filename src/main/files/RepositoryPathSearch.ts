@@ -157,7 +157,8 @@ export class RepositoryPathSearch {
     let sinceUpdate = 0;
     try {
       for await (const line of lines) {
-        if (signal?.aborted) break;
+        // Stopped, or the matches kept are all it keeps (`WordMatchedPaths`): the rest of the file can't change them.
+        if (signal?.aborted || best.done) break;
         const item = readListedPathLine(line);
         if (!item) continue;
         best.offer(item);
