@@ -3,7 +3,7 @@ import { pathMatchesWords, pathQueryWords } from '@shared/pathWords';
 import { parentOf } from '../../lib/paths';
 import { ancestorsOf } from '../files/fileTreeRows';
 import type { CheckState } from '../../ui/Checkbox';
-import { downloadSearchRow } from './downloadSearch';
+import { downloadSearchRow, type DownloadSearchRow } from './downloadSearch';
 import { isFolderRead, type DownloadTree, type DownloadedChoices } from './downloadSelection';
 import { rowMarker, type DownloadChange, type DownloadRow } from './downloadTree';
 
@@ -12,6 +12,13 @@ const ROOT = '';
 /** A row of the tree a search shows: an item it found (`matched`), or a folder above one, shown to place it. */
 export interface FoundRow extends DownloadRow {
   matched: boolean;
+}
+
+/** A row's checkbox and what Apply does to it, worked out once per path. */
+interface FoundState {
+  row: DownloadSearchRow;
+  check: CheckState;
+  change: DownloadChange;
 }
 
 /** The tree a search shows: its rows, and whether it found more than it shows (`WORD_MATCHES_SHOWN`). */
@@ -76,15 +83,33 @@ export function foundTreeOf({ query, found, tree, choices, failures, collapsed }
   const ordered = (parent: string): string[] =>
     [...(children.get(parent) ?? [])].sort((a, b) => Number(folders.has(b)) - Number(folders.has(a)) || byName(nameOf(a), nameOf(b)));
 
+  // Each row's checkbox and change, from the bottom up: a folder the tree hasn't read shows mixed when an item below it
+  // shows otherwise (`stateOf`).
+  const states = new Map<string, FoundState>();
+  const stateOf = (path: string): FoundState => {
+    const known = states.get(path);
+    if (known) return known;
+    const row = downloadSearchRow(path, tree, choices, failures);
+    let state: FoundState;
+    if (row.kind !== 'check') state = { row, check: false, change: 'none' };
+    else {
+      const below = ordered(path).map(stateOf);
+      const own = checkWithChoicesBelow(path, folders.has(path), row.check, tree, choices);
+      const unread = folders.has(path) && !isFolderRead(path, tree);
+      const differs = unread && own !== 'mixed' && below.some((child) => child.row.kind === 'check' && child.check !== own);
+      state = differs ? { row, check: 'mixed', change: 'mixed' } : { row, check: own, change: own === 'mixed' ? 'mixed' : row.change };
+    }
+    states.set(path, state);
+    return state;
+  };
+
   const rows: FoundRow[] = [];
   const visit = (path: string, level: number, parentChange: DownloadChange | undefined): void => {
     const isDirectory = folders.has(path);
     const below = ordered(path);
     const expandable = below.length > 0;
     const expanded = expandable && !collapsed.has(path);
-    const row = downloadSearchRow(path, tree, choices, failures);
-    const check = row.kind === 'check' ? checkWithChoicesBelow(path, isDirectory, row.check, tree, choices) : false;
-    const change = row.kind === 'check' ? row.change : 'none';
+    const { row, check, change } = stateOf(path);
     rows.push({
       path,
       name: nameOf(path),
