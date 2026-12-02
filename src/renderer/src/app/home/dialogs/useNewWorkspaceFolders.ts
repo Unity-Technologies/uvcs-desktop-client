@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { repositoryPlace } from '@shared/domain/place';
 import { SLOW_CHANGING_QUERY } from '../../queryClient';
 import { branchQuery } from '../../../features/branches/useBranches';
-import { choicesAwaitReads, downloadSearchRow } from '../../../features/partialWorkspace/downloadSearch';
+import { choicesAwaitReads } from '../../../features/partialWorkspace/downloadSearch';
 import { downloadRows, downloadSearchOf, rootStatus } from '../../../features/partialWorkspace/downloadTree';
 import { downloadTreeReads } from '../../../features/partialWorkspace/downloadTreeReads';
 import { useFolderListings } from '../../../features/partialWorkspace/useFolderListings';
@@ -22,7 +22,7 @@ export function useNewWorkspaceFolders(repository: string, picks: FolderPicks, q
   const listings = useFolderListings(place, shown ? NEW_WORKSPACE_TREE : null, picks.expanded);
   const branchHead = useQuery({ ...branchQuery(place, NEW_WORKSPACE_TREE.branch), ...SLOW_CHANGING_QUERY, enabled: shown && searchesFor(query) }).data?.headChangeset;
   const searchOf = downloadSearchOf(NEW_WORKSPACE_TREE, branchHead);
-  const search = repositoryFileSearchView(useRepositoryFileSearch(place, searchOf?.changeset ?? null, query), query, NEW_WORKSPACE_TREE.branch);
+  const search = repositoryFileSearchView(useRepositoryFileSearch(place, searchOf?.changeset ?? null, query, 'words'), query, NEW_WORKSPACE_TREE.branch);
 
   const { listings: read, failures } = downloadTreeReads({ treeless: false, listings, loaded: [] });
   const tree = pickTreeOf(read);
@@ -34,6 +34,5 @@ export function useNewWorkspaceFolders(repository: string, picks: FolderPicks, q
     paths: pickedPaths(tree, picks.choices),
     awaitingReads: choicesAwaitReads(tree, picks.choices, failures),
     search,
-    foundRows: new Map(search.rows.map((row) => [row.path, downloadSearchRow(row.path, tree, picks.choices, failures)])),
   };
 }

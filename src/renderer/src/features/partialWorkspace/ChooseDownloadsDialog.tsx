@@ -15,7 +15,7 @@ import { useRepositoryFileSearch } from '../repositoryFiles/useRepositoryFileSea
 import { applyDownloads } from './applyDownloads';
 import { DownloadPicker } from './DownloadPicker';
 import { initialPicks, withCheckToggled, withExpandToggled, withFoundToggled, withRevealed } from './downloadPicks';
-import { choicesAwaitReads, downloadSearchRow, foldersOfResultsSoFar } from './downloadSearch';
+import { choicesAwaitReads, foldersOfResultsSoFar } from './downloadSearch';
 import { downloadRules } from './downloadSelection';
 import { downloadRows, downloadSearchOf, downloadTreeOf, downloadTreePoint, foldersToReadLoaded, rootStatus, rulesSummary } from './downloadTree';
 import { canApply, dataByFolder, downloadTreeReads, rootFailure } from './downloadTreeReads';
@@ -55,7 +55,7 @@ function ChooseDownloadsDialog({ workspacePath, initialPath, close }: { workspac
   }).data?.headChangeset;
   const searchOf = downloadSearchOf(treePoint, branchHead);
   const searchPlace = useMemo(() => repositoryPlace(info?.repository ?? ''), [info?.repository]);
-  const search = repositoryFileSearchView(useRepositoryFileSearch(searchPlace, searchOf?.changeset ?? null, query), query, searchOf?.name ?? '');
+  const search = repositoryFileSearchView(useRepositoryFileSearch(searchPlace, searchOf?.changeset ?? null, query, 'words'), query, searchOf?.name ?? '');
   const foundPaths = search.rows.map((row) => row.path);
 
   // Each result shows whether the workspace holds it, so the folders above the results have their loaded items read
@@ -99,7 +99,6 @@ function ChooseDownloadsDialog({ workspacePath, initialPath, close }: { workspac
   const status = rootStatus(tree, failures);
   const rows = downloadRows(tree, choices, expanded, failures);
   const rules = downloadRules(tree, choices);
-  const foundRows = new Map(foundPaths.map((path) => [path, downloadSearchRow(path, tree, choices, failures)]));
 
   const apply = async (): Promise<void> => {
     setApplying(true);
@@ -135,6 +134,9 @@ function ChooseDownloadsDialog({ workspacePath, initialPath, close }: { workspac
         <DownloadPicker
           label="Choose what to download"
           rows={rows}
+          tree={tree}
+          choices={choices}
+          failures={failures}
           selected={picks.selected}
           showsChanges
           searchable={searchOf !== null}
@@ -142,7 +144,6 @@ function ChooseDownloadsDialog({ workspacePath, initialPath, close }: { workspac
           query={query}
           onQueryChange={setQuery}
           search={search}
-          foundRows={foundRows}
           frameClassName={styles.frame}
           onSelect={(path) => setPicks((current) => ({ ...current, selected: path }))}
           onToggleExpanded={(path) => setPicks((current) => withExpandToggled(current, path))}

@@ -3,9 +3,10 @@ import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState, ty
 import { ItemIcon } from '../../components/ItemIcon';
 import { ItemRow } from '../../components/ItemRow';
 import { Checkbox } from '../../ui/Checkbox';
+import { Highlight } from '../../ui/Highlight';
 import { Spinner } from '../../ui/Spinner';
 import { classNames } from '../../lib/classNames';
-import { treeKeyAction } from './downloadPickerKeys';
+import { foundKeyAction, treeKeyAction, type FoundKeyAction } from './downloadPickerKeys';
 import { downloadChangeMarker, type DownloadRow } from './downloadTree';
 import styles from './DownloadTreeView.module.css';
 
@@ -25,16 +26,27 @@ interface DownloadTreeViewProps {
   onToggleChecked: (path: string) => void;
   /** The tree has the keyboard as it shows (`keyboardStartsIn`). */
   takesKeyboard?: boolean;
-  /** The search field above the tree takes the keyboard back: ↑ on the first row, or a letter typed (`typed`). */
-  onFocusField?: (typed?: string) => void;
+  /**
+   * The search field above the tree takes the keyboard back: ↑ on the first row, which leaves no row active
+   * (`deselect`), or a letter typed (`typed`).
+   */
+  onFocusField?: (back: { typed?: string; deselect?: boolean }) => void;
+  /**
+   * Given, the tree is the one a search shows (`foundKeyAction`): Enter shows the selected row in the whole tree, and
+   * Esc goes back to it.
+   */
+  found?: { onReveal: (path: string) => void; onClearSearch: () => void };
+  /** Draws its own frame; a tree inside another frame (a search's, with its keys under it) doesn't. */
+  framed?: boolean;
 }
 
 /**
  * A repository's files and folders with a checkbox each, to pick what a workspace downloads: rows from `downloadRows`,
- * a desktop tree's keys (`treeKeyAction`). The selection stays in sight as the keyboard moves it. Its ref focuses it.
+ * or from `foundTreeOf` for what a search found, a desktop tree's keys (`treeKeyAction`). Names mark the words of the
+ * surrounding `HighlightQuery`. The selection stays in sight as the keyboard moves it. Its ref focuses it.
  */
 export const DownloadTreeView = forwardRef<{ focus: () => void }, DownloadTreeViewProps>(function DownloadTreeView(
-  { rows, selected, label, showsChanges, hidden, className, onSelect, onToggleExpanded, onToggleChecked, onFocusField, takesKeyboard = false },
+  { rows, selected, label, showsChanges, hidden, className, onSelect, onToggleExpanded, onToggleChecked, onFocusField, takesKeyboard = false, found, framed = true },
   ref,
 ) {
   const treeRef = useRef<HTMLDivElement>(null);
@@ -56,10 +68,12 @@ export const DownloadTreeView = forwardRef<{ focus: () => void }, DownloadTreeVi
 
   const onKeyDown = (event: KeyboardEvent): void => {
     const pressed = { key: event.key, modified: event.metaKey || event.ctrlKey || event.altKey };
-    const outcome = treeKeyAction(pressed, rows, selected, onFocusField !== undefined);
+    const outcome: FoundKeyAction | undefined = found ? foundKeyAction(pressed, rows, selected) : treeKeyAction(pressed, rows, selected, onFocusField !== undefined);
     if (!outcome) return;
     event.preventDefault();
-    if ('focusField' in outcome) return onFocusField?.(outcome.typed);
+    if ('focusField' in outcome) return onFocusField?.({ typed: outcome.typed, deselect: outcome.deselect });
+    if ('reveal' in outcome) return found?.onReveal(outcome.reveal);
+    if ('clearSearch' in outcome) return found?.onClearSearch();
     if (outcome.select !== undefined) onSelect(outcome.select);
     if (outcome.expand !== undefined) onToggleExpanded(outcome.expand);
     if (outcome.check !== undefined) onToggleChecked(outcome.check);
@@ -69,7 +83,7 @@ export const DownloadTreeView = forwardRef<{ focus: () => void }, DownloadTreeVi
     <div
       ref={treeRef}
       hidden={hidden}
-      className={classNames(styles.tree, className)}
+      className={classNames(styles.tree, !framed && styles.unframed, className)}
       role="tree"
       aria-label={label}
       aria-activedescendant={selectedIndex >= 0 ? rowId(selectedIndex) : undefined}
@@ -109,7 +123,7 @@ export const DownloadTreeView = forwardRef<{ focus: () => void }, DownloadTreeVi
               <span className={styles.chevronSpace} />
             )}
             <Checkbox checked={row.check} focusable={false} ariaLabel={row.name} onChange={() => onToggleChecked(row.path)} />
-            <ItemRow icon={<ItemIcon itemType={row.iconType} name={row.name} />} label={<span className={styles.name}>{row.name}</span>} />
+            <ItemRow icon={<ItemIcon itemType={row.iconType} name={row.name} />} label={<span className={styles.name}><Highlight text={row.name} /></span>} />
             {marker && (
               <span className={styles.marker} data-change={row.change}>
                 {marker}

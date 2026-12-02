@@ -17,7 +17,7 @@ interface PickFoldersPageProps {
 
 /** The New workspace dialog's folder page: the tree of /main to tick what the workspace downloads, and how much is picked. */
 export function PickFoldersPage({ folders, picks, onPicksChange, height }: PickFoldersPageProps) {
-  const { tree, status, failures, rows, paths, search, foundRows } = folders;
+  const { tree, status, failures, rows, paths, search } = folders;
   const bulk = bulkPick(tree, picks.choices);
   return (
     <div className={styles.pickPage} style={{ height }}>
@@ -33,13 +33,15 @@ export function PickFoldersPage({ folders, picks, onPicksChange, height }: PickF
           <DownloadPicker
             label="Folders and files to download"
             rows={rows}
+            tree={tree}
+            choices={picks.choices}
+            failures={failures}
             selected={picks.selected}
             showsChanges={false}
             searchable
             query={picks.query}
             onQueryChange={(query) => onPicksChange((current) => ({ ...current, query }))}
             search={search}
-            foundRows={foundRows}
             frameClassName={styles.pickFrame}
             onSelect={(path) => onPicksChange((current) => ({ ...current, selected: path }))}
             onToggleExpanded={(path) => onPicksChange((current) => withExpandToggled(current, path))}

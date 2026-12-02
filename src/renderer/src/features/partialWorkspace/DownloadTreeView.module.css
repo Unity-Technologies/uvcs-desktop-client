@@ -7,6 +7,12 @@
   outline: none;
 }
 
+/* Inside a frame of its own (what a search shows, with its keys under it): the frame draws the border. */
+.unframed {
+  border: none;
+  border-radius: 0;
+}
+
 .tree:focus-visible {
   box-shadow: var(--focus-ring);
 }

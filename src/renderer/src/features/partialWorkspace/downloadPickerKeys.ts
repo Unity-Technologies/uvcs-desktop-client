@@ -1,12 +1,14 @@
 import type { KeyHint } from '../../ui/KeyHints';
-import type { RepositoryFileSearchView } from '../repositoryFiles/repositoryFileSearch';
 import { downloadKey, type DownloadKeyOutcome, type DownloadRow } from './downloadTree';
 
 /**
  * The keys of a folder chooser (Choose what to download, and the New workspace dialog's folder page): a search field
- * above a list, the tree or, while searching, what the search found. The field types (a space too, as names hold
- * spaces); ↓ or Tab goes into the list. In the list, ↑↓ move, Space ticks the active row, → and ← open and close
- * folders, ↑ on the first row goes back to the field, and typing a letter goes back to the field with it.
+ * above a tree, the whole tree or, while searching, the tree of what it found. While typing, only the field has the
+ * keyboard and no row is active: it types every key, a space too, as names hold spaces, and Enter does nothing. ↓
+ * (or Tab) goes into the tree, onto its first row unless one is active already, which shows the tree's own focus. In
+ * either tree, ↑↓ move, Space ticks the active row, → and ← open and close folders, ↑ on the first row goes back to
+ * the field with no row active, and typing a letter goes back to the field with it. In the tree a search shows, Enter
+ * shows the row in the whole tree and Esc goes back to the whole tree.
  */
 
 /** A key as the chooser reads it: its name (`KeyboardEvent.key`), and whether ⌘, Ctrl or Alt was held. */
@@ -15,80 +17,35 @@ export interface PickerKey {
   modified: boolean;
 }
 
-/** What a key does in the search field. Null: the field types it, a space included. */
+/** What a key does in the search field. Null: the field types it, a space included, and Enter does nothing. */
 export type FieldKeyAction =
-  /** Into the list: the highlighted result, or the tree's selected row, the first one (`select`) when none is. */
-  | { kind: 'focusList'; select?: string }
-  /** Enter on a search: it clears and the tree shows the result, selected, with the folders above it open. */
-  | { kind: 'reveal'; path: string };
+  /** Into the tree below: its active row, the first one (`select`) when none is. */
+  { kind: 'focusList'; select?: string };
 
-/** What the search field holds below it: the search's results, or the tree when nothing is typed. */
+/** The tree below the search field: the one a search shows while searching, else the whole tree. */
 interface FieldState {
-  searching: boolean;
-  view: RepositoryFileSearchView;
-  highlighted: number;
-  treeRows: readonly Pick<DownloadRow, 'path'>[];
+  rows: readonly Pick<DownloadRow, 'path'>[];
   selected: string;
 }
 
-export function fieldKeyAction({ key, modified }: PickerKey, { searching, view, highlighted, treeRows, selected }: FieldState): FieldKeyAction | null {
-  if (modified) return null;
-  if (key === 'ArrowDown' && searching && view.rows.length > 0) return { kind: 'focusList' };
-  if (key === 'ArrowDown' && !searching && treeRows.length > 0) {
-    return treeRows.some((row) => row.path === selected) ? { kind: 'focusList' } : { kind: 'focusList', select: treeRows[0]!.path };
-  }
-  const path = view.rows[Math.min(highlighted, view.rows.length - 1)]?.path;
-  if (key === 'Enter' && searching && view.current && path !== undefined) return { kind: 'reveal', path };
-  return null;
+export function fieldKeyAction({ key, modified }: PickerKey, { rows, selected }: FieldState): FieldKeyAction | null {
+  if (modified || key !== 'ArrowDown' || rows.length === 0) return null;
+  return rows.some((row) => row.path === selected) ? { kind: 'focusList' } : { kind: 'focusList', select: rows[0]!.path };
 }
-
-/** What a key does in the list, the results' or the tree's: the field takes the keyboard back for typing and above the first row. */
-export type ListKeyAction =
-  | { kind: 'highlight'; index: number }
-  | { kind: 'toggle'; path: string }
-  | { kind: 'reveal'; path: string }
-  /** Back to the field, the letter typed added to the search when there is one. */
-  | { kind: 'focusField'; typed?: string }
-  /** Esc in the results: the search clears and the tree shows again, as it was. */
-  | { kind: 'clearSearch' }
-  /** A key the list takes and does nothing with (Space on a result that can't be ticked yet). */
-  | { kind: 'none' };
 
 /** A letter, digit or sign that types: one character, no modifier held. Space is the list's own. */
 function typedText({ key, modified }: PickerKey): string | undefined {
   return !modified && key.length === 1 && key !== ' ' ? key : undefined;
 }
 
-interface ResultsState {
-  highlighted: number;
-  view: RepositoryFileSearchView;
-  /** Whether a result's checkbox can be ticked now (`downloadSearchRow` is `check`). */
-  checkable: (path: string) => boolean;
-}
-
-export function resultsKeyAction(pressed: PickerKey, { highlighted, view, checkable }: ResultsState): ListKeyAction | null {
-  const typed = typedText(pressed);
-  if (typed !== undefined) return { kind: 'focusField', typed };
-  if (pressed.modified) return null;
-  const count = view.rows.length;
-  const at = Math.min(Math.max(0, highlighted), count - 1);
-  const path = view.rows[at]?.path;
-  switch (pressed.key) {
-    case 'ArrowDown':
-      return count > 0 ? { kind: 'highlight', index: Math.min(count - 1, at + 1) } : null;
-    case 'ArrowUp':
-      return at <= 0 ? { kind: 'focusField' } : { kind: 'highlight', index: at - 1 };
-    case ' ':
-      if (path === undefined) return { kind: 'none' };
-      return checkable(path) ? { kind: 'toggle', path } : { kind: 'none' };
-    case 'Enter':
-      // Only a result that answers what's typed, never one of a query typed past.
-      return path !== undefined && view.current ? { kind: 'reveal', path } : null;
-    case 'Escape':
-      return { kind: 'clearSearch' };
-    default:
-      return null;
-  }
+/**
+ * Back to the search field: with the letter typed added to the search (`typed`), or from above the first row, which
+ * leaves no row active (`deselect`), so only the field looks focused.
+ */
+export interface FocusField {
+  focusField: true;
+  typed?: string;
+  deselect?: true;
 }
 
 /**
@@ -101,12 +58,12 @@ export function treeKeyAction(
   rows: readonly DownloadRow[],
   selected: string,
   hasField: boolean,
-): DownloadKeyOutcome | { focusField: true; typed?: string } | undefined {
+): DownloadKeyOutcome | FocusField | undefined {
   const index = rows.findIndex((row) => row.path === selected);
   if (hasField) {
     const typed = typedText(pressed);
     if (typed !== undefined) return { focusField: true, typed };
-    if (!pressed.modified && pressed.key === 'ArrowUp' && index === 0) return { focusField: true };
+    if (!pressed.modified && pressed.key === 'ArrowUp' && index === 0) return { focusField: true, deselect: true };
   }
   if (pressed.modified) return undefined;
   const outcome = downloadKey(rows, selected, pressed.key);
@@ -123,10 +80,24 @@ export function keyboardStartsIn({ searchable, opensOnItem }: { searchable: bool
   return searchable && !opensOnItem ? 'field' : 'tree';
 }
 
-/** The keys the results take, told under them: Space and Enter don't do there what they do in other searches. */
-export const RESULTS_KEY_HINTS: readonly KeyHint[] = [
+/** What a key does in the tree a search shows, besides the tree's own keys (`treeKeyAction`). */
+export type FoundKeyAction = DownloadKeyOutcome | FocusField | { reveal: string } | { clearSearch: true };
+
+/**
+ * The tree a search shows takes the tree's keys (`treeKeyAction`), and two of its own: Enter shows the selected row in
+ * the whole tree, its folders open (once a row is selected), and Esc goes back to the whole tree as it was.
+ */
+export function foundKeyAction(pressed: PickerKey, rows: readonly DownloadRow[], selected: string): FoundKeyAction | undefined {
+  if (!pressed.modified && pressed.key === 'Escape') return { clearSearch: true };
+  if (!pressed.modified && pressed.key === 'Enter') return rows.some((row) => row.path === selected) ? { reveal: selected } : undefined;
+  return treeKeyAction(pressed, rows, selected, true);
+}
+
+/** The keys the tree a search shows takes, told under it: Enter and Esc don't do there what they do in the whole tree. */
+export const FOUND_KEY_HINTS: readonly KeyHint[] = [
   { keys: ['up', 'down'], label: 'move' },
   { keys: 'space', label: 'tick' },
-  { keys: 'enter', label: 'show in folders' },
-  { keys: 'escape', label: 'back to folders' },
+  { keys: ['left', 'right'], label: 'close or open' },
+  { keys: 'enter', label: 'show in all folders' },
+  { keys: 'escape', label: 'back to all folders' },
 ];

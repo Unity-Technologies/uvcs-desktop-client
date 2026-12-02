@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { WORD_MATCHES_SHOWN } from '@shared/domain/explorer';
+import type { DownloadTree } from './downloadSelection';
+import { toggled } from './downloadSelection';
+import { foundTreeOf, foundTreeViewFor } from './foundTree';
+
+const file = (path: string) => ({ path, isDirectory: false });
+const folder = (path: string) => ({ path, isDirectory: true });
+
+/** A new workspace's tree: nothing loaded, only the root read (Art, Code and network at the top). */
+const tree: DownloadTree = {
+  items: new Map([
+    [
+      '',
+      [
+        { path: 'Art', isDirectory: true, iconType: 'directory' },
+        { path: 'Code', isDirectory: true, iconType: 'directory' },
+        { path: 'network', isDirectory: true, iconType: 'directory' },
+      ],
+    ],
+  ]),
+  loadedIn: new Map([['', []]]),
+};
+
+const found = [file('network/UNIX tools.pdf'), file('Art/Archive/unix.png'), folder('Code/Unix'), file('network/books/unix.epub')];
+const none = new Map<string, boolean>();
+
+function shape(rows: ReturnType<typeof foundTreeOf>['rows']) {
+  return rows.map((row) => `${'  '.repeat(row.level)}${row.name}${row.matched ? ' *' : ''}${row.expandable ? (row.expanded ? ' v' : ' >') : ''}`);
+}
+
+describe('foundTreeOf', () => {
+  it('shows what was found and the folders above it, open, folders first, by name, from the paths alone', () => {
+    expect(shape(foundTreeOf({ found, tree, choices: none, failures: new Map(), collapsed: new Set() }).rows)).toEqual([
+      'Art v',
+      '  Archive v',
+      '    unix.png *',
+      'Code v',
+      '  Unix *',
+      'network v',
+      '  books v',
+      '    unix.epub *',
+      '  UNIX tools.pdf *',
+    ]);
+  });
+
+  it('hides what is below a folder the user closed', () => {
+    expect(shape(foundTreeOf({ found, tree, choices: none, failures: new Map(), collapsed: new Set(['network']) }).rows)).toEqual([
+      'Art v',
+      '  Archive v',
+      '    unix.png *',
+      'Code v',
+      '  Unix *',
+      'network >',
+    ]);
+  });
+
+  it('ticks a found item as the whole tree does: a folder ticked means all it holds', () => {
+    const choices = toggled('network', tree, none);
+    const rows = foundTreeOf({ found, tree, choices, failures: new Map(), collapsed: new Set() }).rows;
+    expect(rows.filter((row) => row.check === true).map((row) => row.path)).toEqual(['network', 'network/books', 'network/books/unix.epub', 'network/UNIX tools.pdf']);
+  });
+
+  it('shows a folder not read yet as mixed when something below it is ticked', () => {
+    const choices = new Map([['network/books/unix.epub', true]]);
+    const rows = foundTreeOf({ found, tree, choices, failures: new Map(), collapsed: new Set() }).rows;
+    expect(rows.find((row) => row.path === 'network')?.check).toBe('mixed');
+    expect(rows.find((row) => row.path === 'network/books')?.check).toBe('mixed');
+    expect(rows.find((row) => row.path === 'Art')?.check).toBe(false);
+  });
+
+  it('says a folder above that could not be read on its items', () => {
+    const rows = foundTreeOf({ found, tree, choices: none, failures: new Map([['Art', 'Couldn’t read this folder']]), collapsed: new Set() }).rows;
+    expect(rows.find((row) => row.path === 'Art/Archive/unix.png')).toMatchObject({ note: 'failed', failure: 'Couldn’t read this folder' });
+  });
+
+  it('shows at most the matches it can draw quickly, and says there are more', () => {
+    const many = Array.from({ length: WORD_MATCHES_SHOWN + 1 }, (_, index) => file(`Docs/note${index}.md`));
+    const shown = foundTreeOf({ found: many, tree, choices: none, failures: new Map(), collapsed: new Set() });
+    expect(shown.capped).toBe(true);
+    expect(shown.rows.filter((row) => row.matched)).toHaveLength(WORD_MATCHES_SHOWN);
+    expect(foundTreeOf({ found: many.slice(0, WORD_MATCHES_SHOWN), tree, choices: none, failures: new Map(), collapsed: new Set() }).capped).toBe(false);
+  });
+
+  it('shows nothing when nothing was found', () => {
+    expect(foundTreeOf({ found: [], tree, choices: none, failures: new Map(), collapsed: new Set() })).toEqual({ rows: [], capped: false });
+  });
+});
+
+describe('foundTreeViewFor', () => {
+  it('keeps the selection and closed folders while the query is the same, and starts afresh for another', () => {
+    const kept = { query: 'unix', selected: 'network', collapsed: new Set(['Art']) };
+    expect(foundTreeViewFor(kept, 'unix')).toBe(kept);
+    expect(foundTreeViewFor(kept, 'unix tools')).toEqual({ query: 'unix tools', selected: '', collapsed: new Set() });
+    expect(foundTreeViewFor(undefined, 'unix')).toEqual({ query: 'unix', selected: '', collapsed: new Set() });
+  });
+});

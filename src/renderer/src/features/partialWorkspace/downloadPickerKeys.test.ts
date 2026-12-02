@@ -1,103 +1,74 @@
 import { describe, expect, it } from 'vitest';
-import type { RepositoryFileSearchView } from '../repositoryFiles/repositoryFileSearch';
 import type { DownloadRow } from './downloadTree';
-import { fieldKeyAction, keyboardStartsIn, resultsKeyAction, treeKeyAction } from './downloadPickerKeys';
+import { fieldKeyAction, foundKeyAction, keyboardStartsIn, treeKeyAction } from './downloadPickerKeys';
 
 const press = (key: string, modified = false) => ({ key, modified });
-
-const view: RepositoryFileSearchView = {
-  rows: [
-    { path: 'devops/Continuous Delivery.pdf', itemType: 'file', matches: [] },
-    { path: 'design/Discovery', itemType: 'directory', matches: [] },
-  ],
-  loading: false,
-  note: null,
-  current: true,
-};
-const noResults: RepositoryFileSearchView = { rows: [], loading: false, note: 'No files match', current: true };
 
 function row(path: string, level = 0): DownloadRow {
   return { path, name: path, level, isDirectory: true, iconType: 'directory', expanded: false, expandable: true, check: false, change: 'none', note: undefined, failure: undefined };
 }
 const rows = [row('Art'), row('Code'), row('Docs')];
 
+/** The tree a search for "delivery" shows: a folder above, then two items found. */
+const found = [
+  { path: 'Docs', matched: false },
+  { path: 'Docs/Delivery checklist.md', matched: true },
+  { path: 'Docs/Continuous Delivery.md', matched: true },
+];
+
 describe('the search field', () => {
-  const searching = { searching: true, view, highlighted: 0, treeRows: rows, selected: 'Code' };
+  const typing = { rows: found, selected: '' };
 
   it('types a space, as names hold spaces: "Continuous Delivery"', () => {
-    expect(fieldKeyAction(press(' '), searching)).toBeNull();
-    expect(fieldKeyAction(press(' '), { ...searching, searching: false })).toBeNull();
+    expect(fieldKeyAction(press(' '), typing)).toBeNull();
+    expect(fieldKeyAction(press(' '), { rows, selected: 'Code' })).toBeNull();
   });
 
-  it('types letters', () => {
-    expect(fieldKeyAction(press('D'), searching)).toBeNull();
+  it('types letters, and Enter does nothing: no row is active while typing', () => {
+    expect(fieldKeyAction(press('D'), typing)).toBeNull();
+    expect(fieldKeyAction(press('Enter'), typing)).toBeNull();
   });
 
-  it('goes into the results with ↓, and into the tree when nothing is typed', () => {
-    expect(fieldKeyAction(press('ArrowDown'), searching)).toEqual({ kind: 'focusList' });
-    expect(fieldKeyAction(press('ArrowDown'), { ...searching, searching: false })).toEqual({ kind: 'focusList' });
+  it('goes into the tree below with ↓, activating its first row when none is', () => {
+    expect(fieldKeyAction(press('ArrowDown'), typing)).toEqual({ kind: 'focusList', select: 'Docs' });
+    expect(fieldKeyAction(press('ArrowDown'), { rows: found, selected: 'Docs/Continuous Delivery.md' })).toEqual({ kind: 'focusList' });
+    expect(fieldKeyAction(press('ArrowDown'), { rows, selected: 'Code' })).toEqual({ kind: 'focusList' });
   });
 
-  it('selects the first row going into a tree where none is selected yet', () => {
-    expect(fieldKeyAction(press('ArrowDown'), { ...searching, searching: false, selected: '' })).toEqual({ kind: 'focusList', select: 'Art' });
-  });
-
-  it('stays when there is no list to go into', () => {
-    expect(fieldKeyAction(press('ArrowDown'), { ...searching, view: noResults })).toBeNull();
-    expect(fieldKeyAction(press('ArrowDown'), { searching: false, view: noResults, highlighted: 0, treeRows: [], selected: '' })).toBeNull();
-  });
-
-  it('shows the highlighted result in the tree on Enter, the first one unless the mouse moved to another', () => {
-    expect(fieldKeyAction(press('Enter'), searching)).toEqual({ kind: 'reveal', path: 'devops/Continuous Delivery.pdf' });
-    expect(fieldKeyAction(press('Enter'), { ...searching, highlighted: 1 })).toEqual({ kind: 'reveal', path: 'design/Discovery' });
-  });
-
-  it('shows nothing on Enter while the results answer an older query', () => {
-    expect(fieldKeyAction(press('Enter'), { ...searching, view: { ...view, current: false } })).toBeNull();
+  it('stays when there is no tree to go into', () => {
+    expect(fieldKeyAction(press('ArrowDown'), { rows: [], selected: '' })).toBeNull();
   });
 
   it('leaves a modified key to the field and the window (⌘A selects the text)', () => {
-    expect(fieldKeyAction(press('ArrowDown', true), searching)).toBeNull();
+    expect(fieldKeyAction(press('ArrowDown', true), typing)).toBeNull();
   });
 });
 
-describe('the search results', () => {
-  const state = { highlighted: 0, view, checkable: () => true };
+describe('the tree a search shows', () => {
+  const foundRows = [row('Docs'), row('Docs/Delivery checklist.md', 1), row('Docs/Continuous Delivery.md', 1)];
 
-  it('ticks the active result with Space', () => {
-    expect(resultsKeyAction(press(' '), { ...state, highlighted: 1 })).toEqual({ kind: 'toggle', path: 'design/Discovery' });
+  it('ticks the selected row with Space, the field keeping the space it typed before', () => {
+    expect(foundKeyAction(press(' '), foundRows, 'Docs/Continuous Delivery.md')).toEqual({ check: 'Docs/Continuous Delivery.md' });
   });
 
-  it("takes Space and does nothing on a result that can't be ticked yet", () => {
-    expect(resultsKeyAction(press(' '), { ...state, checkable: () => false })).toEqual({ kind: 'none' });
+  it('moves, opens and closes as the whole tree does', () => {
+    expect(foundKeyAction(press('ArrowDown'), foundRows, 'Docs')).toEqual({ select: 'Docs/Delivery checklist.md' });
+    expect(foundKeyAction(press('ArrowLeft'), foundRows, 'Docs/Delivery checklist.md')).toEqual({ select: 'Docs' });
+    expect(foundKeyAction(press('ArrowRight'), foundRows, 'Docs')).toEqual({ expand: 'Docs' });
   });
 
-  it('moves with the arrows, and goes back to the field from the first result', () => {
-    expect(resultsKeyAction(press('ArrowDown'), state)).toEqual({ kind: 'highlight', index: 1 });
-    expect(resultsKeyAction(press('ArrowDown'), { ...state, highlighted: 1 })).toEqual({ kind: 'highlight', index: 1 });
-    expect(resultsKeyAction(press('ArrowUp'), { ...state, highlighted: 1 })).toEqual({ kind: 'highlight', index: 0 });
-    expect(resultsKeyAction(press('ArrowUp'), state)).toEqual({ kind: 'focusField' });
+  it('goes back to the field from the first row with no row active, or with a letter typed', () => {
+    expect(foundKeyAction(press('ArrowUp'), foundRows, 'Docs')).toEqual({ focusField: true, deselect: true });
+    expect(foundKeyAction(press('x'), foundRows, 'Docs')).toEqual({ focusField: true, typed: 'x' });
   });
 
-  it('sends a letter typed back to the field, with the letter', () => {
-    expect(resultsKeyAction(press('x'), state)).toEqual({ kind: 'focusField', typed: 'x' });
-    expect(resultsKeyAction(press('x', true), state)).toBeNull();
+  it('shows the selected row in the whole tree on Enter, and nothing with none selected', () => {
+    expect(foundKeyAction(press('Enter'), foundRows, 'Docs/Continuous Delivery.md')).toEqual({ reveal: 'Docs/Continuous Delivery.md' });
+    expect(foundKeyAction(press('Enter'), foundRows, '')).toBeUndefined();
   });
 
-  it('shows the active result in the tree on Enter', () => {
-    expect(resultsKeyAction(press('Enter'), { ...state, highlighted: 1 })).toEqual({ kind: 'reveal', path: 'design/Discovery' });
-  });
-
-  it('shows nothing on Enter while the results answer an older query', () => {
-    expect(resultsKeyAction(press('Enter'), { ...state, view: { ...view, current: false } })).toBeNull();
-  });
-
-  it('goes back to the tree on Esc', () => {
-    expect(resultsKeyAction(press('Escape'), state)).toEqual({ kind: 'clearSearch' });
-  });
-
-  it('lets other keys through', () => {
-    expect(resultsKeyAction(press('Tab'), state)).toBeNull();
+  it('goes back to the whole tree on Esc', () => {
+    expect(foundKeyAction(press('Escape'), foundRows, 'Docs')).toEqual({ clearSearch: true });
   });
 });
 
@@ -109,7 +80,7 @@ describe('the tree', () => {
   });
 
   it('goes back to the field from the first row, or when a letter is typed', () => {
-    expect(treeKeyAction(press('ArrowUp'), rows, 'Art', true)).toEqual({ focusField: true });
+    expect(treeKeyAction(press('ArrowUp'), rows, 'Art', true)).toEqual({ focusField: true, deselect: true });
     expect(treeKeyAction(press('d'), rows, 'Code', true)).toEqual({ focusField: true, typed: 'd' });
     expect(treeKeyAction(press('ArrowUp'), rows, 'Code', true)).toEqual({ select: 'Art' });
   });
