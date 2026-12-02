@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react';
-import { forwardRef, useEffect, useId, useImperativeHandle, useRef, type KeyboardEvent } from 'react';
+import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState, type KeyboardEvent } from 'react';
 import { ItemIcon } from '../../components/ItemIcon';
 import { ItemRow } from '../../components/ItemRow';
 import { Checkbox } from '../../ui/Checkbox';
@@ -23,6 +23,8 @@ interface DownloadTreeViewProps {
   onSelect: (path: string) => void;
   onToggleExpanded: (path: string) => void;
   onToggleChecked: (path: string) => void;
+  /** The tree has the keyboard as it shows (`keyboardStartsIn`). */
+  takesKeyboard?: boolean;
   /** The search field above the tree takes the keyboard back: ↑ on the first row, or a letter typed (`typed`). */
   onFocusField?: (typed?: string) => void;
 }
@@ -32,7 +34,7 @@ interface DownloadTreeViewProps {
  * a desktop tree's keys (`treeKeyAction`). The selection stays in sight as the keyboard moves it. Its ref focuses it.
  */
 export const DownloadTreeView = forwardRef<{ focus: () => void }, DownloadTreeViewProps>(function DownloadTreeView(
-  { rows, selected, label, showsChanges, hidden, className, onSelect, onToggleExpanded, onToggleChecked, onFocusField },
+  { rows, selected, label, showsChanges, hidden, className, onSelect, onToggleExpanded, onToggleChecked, onFocusField, takesKeyboard = false },
   ref,
 ) {
   const treeRef = useRef<HTMLDivElement>(null);
@@ -40,6 +42,12 @@ export const DownloadTreeView = forwardRef<{ focus: () => void }, DownloadTreeVi
   const treeId = useId();
   const rowId = (index: number) => `${treeId}-${index}`;
   const selectedIndex = rows.findIndex((row) => row.path === selected);
+
+  // A div's `autoFocus` does nothing in React, so the tree takes the keyboard itself, once, as it shows.
+  const [focusesAsItShows] = useState(takesKeyboard);
+  useEffect(() => {
+    if (focusesAsItShows) treeRef.current?.focus();
+  }, [focusesAsItShows]);
 
   // The selection moved by the keyboard stays in sight in a tree taller than the dialog.
   useEffect(() => {

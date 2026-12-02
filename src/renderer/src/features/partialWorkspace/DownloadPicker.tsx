@@ -7,7 +7,7 @@ import { SearchField } from '../../ui/SearchField';
 import { Spinner } from '../../ui/Spinner';
 import { searchesFor, type RepositoryFileSearchView } from '../repositoryFiles/repositoryFileSearch';
 import { RepositoryFileSearchList } from '../repositoryFiles/RepositoryFileSearchList';
-import { fieldKeyAction, RESULTS_KEY_HINTS, resultsKeyAction, type PickerKey } from './downloadPickerKeys';
+import { fieldKeyAction, keyboardStartsIn, RESULTS_KEY_HINTS, resultsKeyAction, type PickerKey } from './downloadPickerKeys';
 import type { DownloadSearchRow } from './downloadSearch';
 import type { DownloadRow } from './downloadTree';
 import { DownloadTreeView } from './DownloadTreeView';
@@ -23,6 +23,8 @@ interface DownloadPickerProps {
   showsChanges: boolean;
   /** Whether the search field shows: only once there's a tree to search. */
   searchable: boolean;
+  /** Opened on an item (Files' menu): the keyboard starts in the tree, on it (`keyboardStartsIn`). */
+  opensOnItem?: boolean;
   query: string;
   onQueryChange: (query: string) => void;
   /** What the search found (`repositoryFileSearchView`), and each result's checkbox (`downloadSearchRow`). */
@@ -49,9 +51,10 @@ function pickerKey(event: KeyboardEvent): PickerKey {
  * the tree as it was left. The keyboard moves between the field and the list (`downloadPickerKeys`).
  */
 export function DownloadPicker(props: DownloadPickerProps) {
-  const { label, rows, selected, showsChanges, searchable, query, onQueryChange, search, foundRows, frameClassName } = props;
+  const { label, rows, selected, showsChanges, searchable, opensOnItem = false, query, onQueryChange, search, foundRows, frameClassName } = props;
   const { onSelect, onToggleExpanded, onToggleChecked, onToggleFound, onReveal } = props;
   const [highlighted, setHighlighted] = useState(0);
+  const [startsIn] = useState(() => keyboardStartsIn({ searchable, opensOnItem }));
   const [treeFocusAsked, setTreeFocusAsked] = useState(0);
   const fieldRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -109,7 +112,6 @@ export function DownloadPicker(props: DownloadPickerProps) {
     <>
       {searchable && (
         <div className={styles.search} {...(searching ? TAKES_ESCAPE : {})}>
-          {/* The keyboard starts in the search, the way into the list below it (`downloadPickerKeys`). */}
           <SearchField
             ref={fieldRef}
             value={query}
@@ -118,7 +120,7 @@ export function DownloadPicker(props: DownloadPickerProps) {
             placeholder="Find files and folders by name"
             width="100%"
             clearable
-            autoFocus
+            autoFocus={startsIn === 'field'}
           />
         </div>
       )}
@@ -163,6 +165,7 @@ export function DownloadPicker(props: DownloadPickerProps) {
         onToggleExpanded={onToggleExpanded}
         onToggleChecked={onToggleChecked}
         onFocusField={searchable ? focusField : undefined}
+        takesKeyboard={startsIn === 'tree'}
       />
     </>
   );

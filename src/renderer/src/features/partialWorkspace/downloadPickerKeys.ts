@@ -114,6 +114,15 @@ export function treeKeyAction(
   return outcome;
 }
 
+/**
+ * Where the keyboard starts as the chooser opens, decided once: in the search when it shows, else in the tree, so
+ * nothing else (the dialog's Cancel) holds it and Space can't close the dialog. Opened on an item (Files' menu), in
+ * the tree, on that item. A search that shows later (it waits for the branch's head) never takes the keyboard.
+ */
+export function keyboardStartsIn({ searchable, opensOnItem }: { searchable: boolean; opensOnItem: boolean }): 'field' | 'tree' {
+  return searchable && !opensOnItem ? 'field' : 'tree';
+}
+
 /** The keys the results take, told under them: Space and Enter don't do there what they do in other searches. */
 export const RESULTS_KEY_HINTS: readonly KeyHint[] = [
   { keys: ['up', 'down'], label: 'move' },
