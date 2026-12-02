@@ -88,6 +88,10 @@ describe('the search results', () => {
     expect(resultsKeyAction(press('Enter'), { ...state, highlighted: 1 })).toEqual({ kind: 'reveal', path: 'design/Discovery' });
   });
 
+  it('shows nothing on Enter while the results answer an older query', () => {
+    expect(resultsKeyAction(press('Enter'), { ...state, view: { ...view, current: false } })).toBeNull();
+  });
+
   it('goes back to the tree on Esc', () => {
     expect(resultsKeyAction(press('Escape'), state)).toEqual({ kind: 'clearSearch' });
   });
@@ -108,6 +112,21 @@ describe('the tree', () => {
     expect(treeKeyAction(press('ArrowUp'), rows, 'Art', true)).toEqual({ focusField: true });
     expect(treeKeyAction(press('d'), rows, 'Code', true)).toEqual({ focusField: true, typed: 'd' });
     expect(treeKeyAction(press('ArrowUp'), rows, 'Code', true)).toEqual({ select: 'Art' });
+  });
+
+  it('selects the first row with the first key when none is selected yet, ticking, moving and opening nothing', () => {
+    for (const key of [' ', 'ArrowDown', 'ArrowUp', 'ArrowRight', 'End']) {
+      expect(treeKeyAction(press(key), rows, '', true)).toEqual({ select: 'Art' });
+      expect(treeKeyAction(press(key), rows, '', false)).toEqual({ select: 'Art' });
+    }
+  });
+
+  it('still sends a letter typed with no row selected to the field', () => {
+    expect(treeKeyAction(press('d'), rows, '', true)).toEqual({ focusField: true, typed: 'd' });
+  });
+
+  it('lets keys it does not take through with no row selected', () => {
+    expect(treeKeyAction(press('Tab'), rows, '', true)).toBeUndefined();
   });
 
   it('stays in the tree when there is no field above it', () => {

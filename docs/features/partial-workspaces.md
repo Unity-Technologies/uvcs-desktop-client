@@ -140,7 +140,8 @@ count under the tree is the same in either. The keys move between the field and 
 - in the search field, every key types, Space too, as names hold spaces ("Continuous Delivery"); ↓ or Tab goes into
   the list below, the results or the tree, and Enter shows the first result in the tree;
 - in the list, ↑ and ↓ move, Space ticks or unticks the active row, → and ← open and close folders in the tree, ↑ on
-  the first row goes back to the field, and typing a letter goes back to the field with that letter added.
+  the first row goes back to the field, and typing a letter goes back to the field with that letter added. A tree
+  reached with no row selected (Tab) selects its first row with the first key, ticking or skipping nothing unseen.
 
 The results' keys are told under them (`RESULTS_KEY_HINTS`), as Space and Enter don't do there what they do in other
 searches.

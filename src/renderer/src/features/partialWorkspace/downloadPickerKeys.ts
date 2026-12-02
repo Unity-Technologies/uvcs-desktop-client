@@ -82,7 +82,8 @@ export function resultsKeyAction(pressed: PickerKey, { highlighted, view, checka
       if (path === undefined) return { kind: 'none' };
       return checkable(path) ? { kind: 'toggle', path } : { kind: 'none' };
     case 'Enter':
-      return path !== undefined ? { kind: 'reveal', path } : null;
+      // Only a result that answers what's typed, never one of a query typed past.
+      return path !== undefined && view.current ? { kind: 'reveal', path } : null;
     case 'Escape':
       return { kind: 'clearSearch' };
     default:
@@ -92,7 +93,8 @@ export function resultsKeyAction(pressed: PickerKey, { highlighted, view, checka
 
 /**
  * The tree's keys (`downloadKey`: ↑↓, Page Up and Down, Home, End, → and ←, Space), plus the way back to the field
- * above it, when there is one: ↑ on the first row, or typing.
+ * above it, when there is one: ↑ on the first row, or typing. With no row selected yet (the tree reached with Tab),
+ * the first key the tree takes selects the first row and does nothing else, so nothing unseen is ticked or skipped.
  */
 export function treeKeyAction(
   pressed: PickerKey,
@@ -100,14 +102,16 @@ export function treeKeyAction(
   selected: string,
   hasField: boolean,
 ): DownloadKeyOutcome | { focusField: true; typed?: string } | undefined {
+  const index = rows.findIndex((row) => row.path === selected);
   if (hasField) {
     const typed = typedText(pressed);
     if (typed !== undefined) return { focusField: true, typed };
-    const onFirstRow = rows.length === 0 || rows.findIndex((row) => row.path === selected) <= 0;
-    if (!pressed.modified && pressed.key === 'ArrowUp' && onFirstRow) return { focusField: true };
+    if (!pressed.modified && pressed.key === 'ArrowUp' && index === 0) return { focusField: true };
   }
   if (pressed.modified) return undefined;
-  return downloadKey(rows, selected, pressed.key);
+  const outcome = downloadKey(rows, selected, pressed.key);
+  if (outcome && index < 0) return { select: rows[0]!.path };
+  return outcome;
 }
 
 /** The keys the results take, told under them: Space and Enter don't do there what they do in other searches. */
