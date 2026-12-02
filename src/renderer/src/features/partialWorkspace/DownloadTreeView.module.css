@@ -13,6 +13,12 @@
   border-radius: 0;
 }
 
+/* Its frame shows the keyboard's ring instead (`.found:has(:focus-visible)`): its own, drawn outside it, would be cut
+   by the frame, leaving only a line above the keys. */
+.unframed:focus-visible {
+  box-shadow: none;
+}
+
 .tree:focus-visible {
   box-shadow: var(--focus-ring);
 }
