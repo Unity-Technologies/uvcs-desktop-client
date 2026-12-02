@@ -1,9 +1,17 @@
 /**
- * The words of a query, lower case, as every list filter splits them (the renderer's `queryWords` is this): what a
- * path must hold and what its names mark. A backslash reads as a slash, so a path typed the Windows way matches.
+ * The words of a filter's query, lower case, in the order typed: what a row must hold and `Highlight` marks. Every list
+ * filter splits a query with it (the renderer's `queryWords`), and so does a search of paths (`pathQueryWords`).
+ */
+export function queryWordsOf(query: string): string[] {
+  return query.toLowerCase().split(/\s+/).filter(Boolean);
+}
+
+/**
+ * The words of a search of paths (`queryWordsOf`), a backslash read as a slash, so a path typed the Windows way
+ * matches the paths `cm` lists with slashes.
  */
 export function pathQueryWords(query: string): string[] {
-  return query.toLowerCase().replaceAll('\\', '/').split(/\s+/).filter(Boolean);
+  return queryWordsOf(query.replaceAll('\\', '/'));
 }
 
 /**
