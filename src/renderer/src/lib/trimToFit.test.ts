@@ -73,6 +73,15 @@ describe('trimFolderToFit', () => {
     expect(trimFolderToFit(branchParent, 19, measure)).toBe('/main/…/child_1/');
   });
 
+  it('keeps whole folders when the cut lands on a slash', () => {
+    expect(trimFolderToFit(branchParent, 16, measure)).toBe('/main/…/child_1/');
+  });
+
+  it('falls back to whole folders when the parts fit but joined they are wider', () => {
+    const joinCosts = (text: string): number => Array.from(text).length + (text.includes('/…') ? 1 : 0);
+    expect(trimFolderToFit(branchParent, 20, joinCosts)).toBe('/main/…/child_1/');
+  });
+
   it('works on relative paths', () => {
     expect(trimFolderToFit('Assets/Scripts/Gameplay/', 20, measure)).toBe('Assets/…/Gameplay/');
   });
