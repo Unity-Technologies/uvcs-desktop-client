@@ -107,7 +107,7 @@ item rows, lists of changed files and file icons. The summary every change respe
   - **Counts and empty lists**: the header counts what shows, "12 of 340" while filters hide some of what was read
     (`shownCount`). A list its filters empty says "No matching <things>" with Clear filters (`NoMatches`), which
     empties the text, shows everyone and turns the kinds off (`clear`, `isFiltering`); the time range stays, and the
-    hint says when a longer one could find more (`longerRangeHint`). A list with nothing to filter shows its own first-use empty state there too, beside blank details (renderer.md "One layout from the first frame").
+    hint says when a longer one could find more (`longerRangeHint`). A list with nothing to filter shows its own first-use empty state under its column titles too, beside blank details (renderer.md "One layout from the first frame").
     Revealing a row the filters hide clears them (Show in Locks, the Branch Explorer's reveal).
   - **What shows is what goes in**: Changes checks in and shelves only the checked changes its text and status filters
     show (`checkinSelectionOf` over `ListedChanges`, given `useChangeFilter`'s `visible`); a file under a collapsed
