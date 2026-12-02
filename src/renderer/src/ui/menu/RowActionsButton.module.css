@@ -25,6 +25,11 @@
   transform: none;
 }
 
+/* Its ring is drawn inside it: at a list's edge a ring drawn outside would be cut by the pane. */
+.actions:focus-visible {
+  box-shadow: var(--focus-ring-inset);
+}
+
 .actions:hover,
 .actions[data-state='open'] {
   background: var(--bg-active);
