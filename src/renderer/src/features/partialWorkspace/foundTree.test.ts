@@ -27,7 +27,7 @@ const found = [file('network/UNIX tools.pdf'), file('Art/Archive/unix.png'), fol
 const none = new Map<string, boolean>();
 
 function shape(rows: ReturnType<typeof foundTreeOf>['rows']) {
-  return rows.map((row) => `${'  '.repeat(row.level)}${row.name}${row.matched ? ' *' : ''}${row.expandable ? (row.expanded ? ' v' : ' >') : ''}`);
+  return rows.map((row) => `${'  '.repeat(row.level)}${row.name}${row.expandable ? (row.expanded ? ' v' : ' >') : ''}`);
 }
 
 describe('foundTreeOf', () => {
@@ -35,13 +35,13 @@ describe('foundTreeOf', () => {
     expect(shape(foundTreeOf({ query: 'unix', found, tree, choices: none, failures: new Map(), collapsed: new Set() }).rows)).toEqual([
       'Art v',
       '  Archive v',
-      '    unix.png *',
+      '    unix.png',
       'Code v',
-      '  Unix *',
+      '  Unix',
       'network v',
       '  books v',
-      '    unix.epub *',
-      '  UNIX tools.pdf *',
+      '    unix.epub',
+      '  UNIX tools.pdf',
     ]);
   });
 
@@ -68,9 +68,9 @@ describe('foundTreeOf', () => {
     expect(shape(foundTreeOf({ query: 'unix', found, tree, choices: none, failures: new Map(), collapsed: new Set(['network']) }).rows)).toEqual([
       'Art v',
       '  Archive v',
-      '    unix.png *',
+      '    unix.png',
       'Code v',
-      '  Unix *',
+      '  Unix',
       'network >',
     ]);
   });
@@ -125,11 +125,7 @@ describe('foundTreeOf', () => {
       loadedIn: new Map([['', []]]),
     };
     const rows = foundTreeOf({ query: 'NutS', found: [file('algorithms/classics/Algorithms in a Nutshell.pdf')], tree: books, choices: none, failures: new Map(), collapsed: new Set() }).rows;
-    expect(rows.map((row) => [row.path, row.matched])).toEqual([
-      ['algorithms', false],
-      ['algorithms/classics', false],
-      ['algorithms/classics/Algorithms in a Nutshell.pdf', true],
-    ]);
+    expect(rows.map((row) => row.path)).toEqual(['algorithms', 'algorithms/classics', 'algorithms/classics/Algorithms in a Nutshell.pdf']);
   });
 
   it('shows only what holds every word typed now, never what an earlier query found or letters scattered', () => {
@@ -142,7 +138,7 @@ describe('foundTreeOf', () => {
     const many = Array.from({ length: WORD_MATCHES_SHOWN + 1 }, (_, index) => file(`Docs/note${index}.md`));
     const shown = foundTreeOf({ query: 'note', found: many, tree, choices: none, failures: new Map(), collapsed: new Set() });
     expect(shown.capped).toBe(true);
-    expect(shown.rows.filter((row) => row.matched)).toHaveLength(WORD_MATCHES_SHOWN);
+    expect(shown.rows.filter((row) => row.path.startsWith('Docs/'))).toHaveLength(WORD_MATCHES_SHOWN);
     expect(foundTreeOf({ query: 'note', found: many.slice(0, WORD_MATCHES_SHOWN), tree, choices: none, failures: new Map(), collapsed: new Set() }).capped).toBe(false);
   });
 

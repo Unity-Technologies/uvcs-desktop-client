@@ -9,11 +9,6 @@ import { rowMarker, type DownloadChange, type DownloadRow } from './downloadTree
 
 const ROOT = '';
 
-/** A row of the tree a search shows: an item it found (`matched`), or a folder above one, shown to place it. */
-export interface FoundRow extends DownloadRow {
-  matched: boolean;
-}
-
 /** A row's checkbox and what Apply does to it, worked out once per path. */
 interface FoundState {
   row: DownloadSearchRow;
@@ -23,7 +18,7 @@ interface FoundState {
 
 /** The tree a search shows: its rows, and whether it found more than it shows (`WORD_MATCHES_SHOWN`). */
 export interface FoundTree {
-  rows: FoundRow[];
+  rows: DownloadRow[];
   capped: boolean;
 }
 
@@ -69,7 +64,6 @@ export function foundTreeOf({ query, found, tree, choices, failures, collapsed }
   const words = pathQueryWords(query);
   // An xlink stands for what matched inside it (`WordMatchedPaths`), so its own name may hold no word.
   const shown = found.slice(0, WORD_MATCHES_SHOWN).filter((item) => item.xlink || pathMatchesWords(item.path, words));
-  const matched = new Set(shown.map((item) => item.path));
   // An xlink is downloaded whole, like a file: its own repository's folders aren't chosen here.
   const xlinks = new Set(shown.filter((item) => item.xlink).map((item) => item.path));
   const folders = new Set(shown.filter((item) => item.isDirectory && !item.xlink).map((item) => item.path));
@@ -106,7 +100,7 @@ export function foundTreeOf({ query, found, tree, choices, failures, collapsed }
     return state;
   };
 
-  const rows: FoundRow[] = [];
+  const rows: DownloadRow[] = [];
   const visit = (path: string, level: number, parentChange: DownloadChange | undefined): void => {
     const isDirectory = folders.has(path);
     const below = ordered(path);
@@ -126,7 +120,6 @@ export function foundTreeOf({ query, found, tree, choices, failures, collapsed }
       marker: rowMarker(change, parentChange),
       note: row.kind === 'loading' ? 'loading' : row.kind === 'failed' ? 'failed' : undefined,
       failure: row.kind === 'failed' ? row.failure : undefined,
-      matched: matched.has(path),
     });
     if (expanded) for (const child of below) visit(child, level + 1, change);
   };
@@ -149,7 +142,7 @@ function nameOf(path: string): string {
 }
 
 /** What the frame of a search shows: a spinner while it reads, what it says when it found nothing, or its tree. */
-export type FoundTreeBody = { kind: 'loading' } | { kind: 'note'; text: string } | { kind: 'rows'; rows: FoundRow[]; capped: boolean };
+export type FoundTreeBody = { kind: 'loading' } | { kind: 'note'; text: string } | { kind: 'rows'; rows: DownloadRow[]; capped: boolean };
 
 /**
  * The frame of a search, from what it read (`repositoryFileSearchView`) and its tree (`foundTreeOf`): the tree when it

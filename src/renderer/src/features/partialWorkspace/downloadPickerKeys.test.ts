@@ -11,9 +11,9 @@ const rows = [row('Art'), row('Code'), row('Docs')];
 
 /** The tree a search for "delivery" shows: a folder above, then two items found. */
 const found = [
-  { path: 'Docs', matched: false },
-  { path: 'Docs/Delivery checklist.md', matched: true },
-  { path: 'Docs/Continuous Delivery.md', matched: true },
+  { path: 'Docs' },
+  { path: 'Docs/Delivery checklist.md' },
+  { path: 'Docs/Continuous Delivery.md' },
 ];
 
 describe('the search field', () => {
