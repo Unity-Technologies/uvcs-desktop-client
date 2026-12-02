@@ -1,6 +1,6 @@
 import type { ChangeKind, PendingChange } from '@shared/domain/pendingChanges';
 import { parentOf } from '../../lib/paths';
-import { isCheckinCandidate } from './changeCategories';
+import { isCheckinCandidate, isPrivateItem } from './changeCategories';
 
 /**
  * A folder's changes that a change inside it can't go in without: cm refuses it ("depend on others that need to be
@@ -179,7 +179,7 @@ function closure(
 
 /** A change cm takes with the moved folder holding it: any it checks in, but private items (only with `--private`). */
 function goesInWithMovedFolder(change: PendingChange): boolean {
-  return isCheckinCandidate(change) && !change.kinds.includes('private');
+  return isCheckinCandidate(change) && !isPrivateItem(change);
 }
 
 function needsIt(folder: PendingChange): boolean {

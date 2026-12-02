@@ -1,5 +1,5 @@
 import type { ChangeKind, PendingChange } from '@shared/domain/pendingChanges';
-import { isCheckinCandidate } from './changeCategories';
+import { isCheckinCandidate, isPrivateItem } from './changeCategories';
 import { parentOf } from '../../lib/paths';
 
 /**
@@ -34,9 +34,9 @@ export interface CheckinPaths {
  * One pass over the changes, each folder's answer worked out once.
  */
 export function checkinPathsOf(included: PendingChange[], pending: PendingChange[]): CheckinPaths {
-  const addsPrivate = included.some((change) => change.kinds.includes('private'));
+  const addsPrivate = included.some(isPrivateItem);
   const includedPaths = new Set(included.map((change) => change.path));
-  const left = pending.filter((change) => !includedPaths.has(change.path) && isCheckinCandidate(change) && (addsPrivate || !change.kinds.includes('private')));
+  const left = pending.filter((change) => !includedPaths.has(change.path) && isCheckinCandidate(change) && (addsPrivate || !isPrivateItem(change)));
   const holdingLeft = foldersHolding(left);
   const holdingIncluded = foldersHolding(included);
   const whole = new Set(included.filter((change) => isFolder(change) && hasOwnChange(change) && !holdingLeft.has(change.path)).map((change) => change.path));
