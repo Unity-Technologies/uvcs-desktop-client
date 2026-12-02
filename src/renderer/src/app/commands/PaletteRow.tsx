@@ -4,11 +4,12 @@ import { COPY_ENTRY_IDS } from '../../components/copyMenu';
 import { PathLabel } from '../../components/PathLabel';
 import { StatusBadge } from '../../components/StatusBadge';
 import { runningFirst } from '../../lib/actions';
-import { ROW_CONTENT, rowActionsShown } from '../../lib/rowMenu';
+import { ROW_NAME, rowActionsShown } from '../../lib/rowMenu';
 import { hotkey } from '../../lib/shortcutRegistry';
 import { Highlight } from '../../ui/Highlight';
 import { Kbd } from '../../ui/Kbd';
 import { RowActionsButton } from '../../ui/menu/RowActionsButton';
+import { RowActionsSlot, RowActionsSlotContext } from '../../ui/menu/RowActionsSlot';
 import type { SearchResult } from './searchResults';
 import styles from './CommandPalette.module.css';
 
@@ -35,12 +36,26 @@ export function PaletteRow({ result, selected, menuOpen, onMenuOpenChange, onRun
   const Icon = result.icon;
   const actionsRef = useRef<HTMLButtonElement>(null);
   const showsActions = !!result.menu && (selected || menuOpen);
+  const actions = showsActions && (
+    <RowActionsButton
+      place="beforeMarks"
+      shortcut={hotkey('rowActions')}
+      ref={actionsRef}
+      entries={runningFirst(result.menu!(), onLeave, KEEP_OPEN)}
+      open={menuOpen}
+      onOpenChange={onMenuOpenChange}
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        onMenuClosed();
+      }}
+    />
+  );
   return (
     <Cmdk.Item
       value={result.id}
       className={styles.item}
       data-menu-open={menuOpen}
-      {...rowActionsShown(showsActions ? 'always' : null)}
+      {...rowActionsShown(showsActions ? 'highlighted' : null)}
       disabled={result.disabled}
       onSelect={onRun}
       // cmdk's click runs the result here, so a Shift-click that opens it in a new window is taken first (the actions
@@ -56,11 +71,11 @@ export function PaletteRow({ result, selected, menuOpen, onMenuOpenChange, onRun
         if (result.menu) onMenuOpenChange(true);
       }}
     >
-      <span className={styles.content} {...ROW_CONTENT}>
+      <span className={styles.content}>
         <span className={styles.icon}>
           <Icon size={15} className={result.busy ? 'spinning' : undefined} />
         </span>
-        <span className={styles.main}>
+        <span className={styles.main} {...ROW_NAME}>
           <span className={styles.label}>
             {result.labelIsBranch ? (
               <PathLabel path={result.label} matches={result.labelMatches} fitContent />
@@ -74,28 +89,21 @@ export function PaletteRow({ result, selected, menuOpen, onMenuOpenChange, onRun
             </span>
           )}
         </span>
-        {result.isCurrent && <span className={styles.current}>current</span>}
-        {result.isHidden && (
-          <span className={styles.hidden} data-tip="Hidden branch">
-            hidden
-          </span>
-        )}
-        {result.status && <StatusBadge tone={result.status.tone} title={result.status.title} />}
-        {result.shortcut && <Kbd keys={result.shortcut} />}
+        {/* Its chips, status and shortcut; the "…" lies just left of them, over the end of the name and detail. */}
+        <span className={styles.marks}>
+          <RowActionsSlotContext.Provider value={actions}>
+            <RowActionsSlot />
+          </RowActionsSlotContext.Provider>
+          {result.isCurrent && <span className={styles.current}>current</span>}
+          {result.isHidden && (
+            <span className={styles.hidden} data-tip="Hidden branch">
+              hidden
+            </span>
+          )}
+          {result.status && <StatusBadge tone={result.status.tone} title={result.status.title} />}
+          {result.shortcut && <Kbd keys={result.shortcut} />}
+        </span>
       </span>
-      {showsActions && (
-        <RowActionsButton
-          shortcut={hotkey('rowActions')}
-          ref={actionsRef}
-          entries={runningFirst(result.menu!(), onLeave, KEEP_OPEN)}
-          open={menuOpen}
-          onOpenChange={onMenuOpenChange}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            onMenuClosed();
-          }}
-        />
-      )}
     </Cmdk.Item>
   );
 }
