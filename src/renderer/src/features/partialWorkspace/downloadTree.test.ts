@@ -129,6 +129,12 @@ describe('downloadRows', () => {
     ]);
   });
 
+  it('tags a folder removed whole once, on its own row', () => {
+    const loaded = downloadTreeOf(listings, new Map([['', ['Assets']], ['Assets', ['Assets/Textures', 'Assets/hero.fbx']], ['Assets/Textures', ['Assets/Textures/a.png']]]));
+    const rows = downloadRows(loaded, new Map([['Assets', false]]), new Set(['Assets', 'Assets/Textures']), new Map());
+    expect(rows.filter((row) => row.marker).map((row) => [row.path, row.marker])).toEqual([['Assets', 'Remove']]);
+  });
+
   it('tags each item ticked on its own in a folder partly picked', () => {
     const rows = downloadRows(nothingLoaded, new Map([['Assets/hero.fbx', true]]), new Set(['Assets']), new Map());
     expect(rows.filter((row) => row.marker).map((row) => [row.path, row.marker])).toEqual([['Assets/hero.fbx', 'Download']]);

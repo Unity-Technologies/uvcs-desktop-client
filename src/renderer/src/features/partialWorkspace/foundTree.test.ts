@@ -64,6 +64,11 @@ describe('foundTreeOf', () => {
     expect(rows.map((row) => row.path)).toEqual(['Packages', 'Packages/Engine']);
   });
 
+  it('shows a folder found with what was found inside it below it, open', () => {
+    const rows = foundTreeOf({ query: 'unix', found: [folder('Code/Unix'), file('Code/Unix/unix.c')], tree, choices: none, failures: new Map(), collapsed: new Set() }).rows;
+    expect(shape(rows)).toEqual(['Code v', '  Unix v', '    unix.c']);
+  });
+
   it('hides what is below a folder the user closed', () => {
     expect(shape(foundTreeOf({ query: 'unix', found, tree, choices: none, failures: new Map(), collapsed: new Set(['network']) }).rows)).toEqual([
       'Art v',
