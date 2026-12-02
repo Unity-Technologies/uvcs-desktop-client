@@ -218,10 +218,13 @@ item (its last revision against nothing) and the Added group the new one (nothin
 changed item (M and C) is one entry, as it is one item.
 
 Rows are keyed by path, so the deleted entry of a replaced path takes another key (`diffEntryKey`, `pathOfDiffEntryKey`).
-A path asked for, as a link or a review's comment names it, finds the item now at it, the added one
-(`entryWithPath`, `entryAt`). The deleted item has no review mark of its own (`diffReviewStatusOf`): marks are kept by
-path and the added item's holds it. A review's "How it was applied" for a file a changeset replaced still shows the move
-that made it continue the older file (docs/features/code-reviews.md, "Comments in the code", See in context).
+A list row opens the diff of its own item: the details panels pass the row's key as the page's `focusPath`, which
+`entryAt` resolves. A path asked for by name, as a link or a review's comment does, finds the item now at it, the added
+one (`entryWithPath`), as do the Find in files hits (`diffSearchedFiles`). The deleted item has no review mark
+(`diffReviewStatusOf`), no comment count (`reviewFileFlag`) and no Restore (`restoredEntries`): all are kept by path and
+the added item holds them, and the path is taken. A review's "How it was applied" for a file a changeset replaced shows
+the move that made it continue the older file when the review's diff has it, else the added item as a whole, since it
+has no older side (docs/features/code-reviews.md, "Comments in the code", See in context).
 
 ## Dates
 

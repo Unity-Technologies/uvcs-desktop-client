@@ -34,7 +34,7 @@ export function olderSideOf(target: DiffTarget): OlderSide | null {
  */
 export function canRevertFromDiff(entry: DiffEntry, workspaceRepository: string | undefined): boolean {
   const isFile = entry.itemType !== 'directory' && entry.itemType !== 'xlink';
-  return isFile && changedContent(entry) &&workspaceRepository !== undefined && entry.repository === workspaceRepository;
+  return isFile && changedContent(entry) && workspaceRepository !== undefined && entry.repository === workspaceRepository;
 }
 
 /**

@@ -40,7 +40,11 @@ export async function queryDiffEntries(cm: Pick<CmClient, 'queryRecords'>, specs
  */
 export function mergedDiffEntries(entries: readonly DiffEntry[]): DiffEntry[] {
   const entriesByPath = new Map<string, DiffEntry[]>();
-  for (const entry of entries) entriesByPath.set(entry.path, [...(entriesByPath.get(entry.path) ?? []), entry]);
+  for (const entry of entries) {
+    const atPath = entriesByPath.get(entry.path);
+    if (atPath) atPath.push(entry);
+    else entriesByPath.set(entry.path, [entry]);
+  }
   const merged = [...entriesByPath.values()].flatMap((atPath) => markReplaced(mergeMovedAndChanged(atPath)));
   return merged.sort((a, b) => comparePaths(a.path, b.path) || Number(b.status === 'deleted') - Number(a.status === 'deleted'));
 }

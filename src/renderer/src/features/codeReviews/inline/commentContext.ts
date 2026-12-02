@@ -36,7 +36,7 @@ export interface ContextComparison extends LineRange {
 }
 
 /** The file as a diff names it: its revisions, its path, its repository. */
-export type ShownEntry = Pick<DiffEntry, 'path' | 'oldPath' | 'baseRevisionId' | 'revisionId' | 'repository' | 'replaced'> & Partial<Pick<DiffEntry, 'status'>>;
+export type ShownEntry = Pick<DiffEntry, 'path' | 'oldPath' | 'baseRevisionId' | 'revisionId' | 'repository' | 'replaced' | 'status'>;
 
 /** The file's diff the dialog was opened from, and which of the review's diffs it is; none from elsewhere (the conversation). */
 export interface OnScreen {

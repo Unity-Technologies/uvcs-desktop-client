@@ -36,7 +36,7 @@ interface ChangedFilesSectionProps {
   /** For a branch, its head: the list is reused until the branch moves. */
   branchHead?: number;
   /** Opens the full diff, focused on the file. */
-  onOpen: (focusPath: string) => void;
+  onOpen: (focusKey: string) => void;
 }
 
 /** A details panel's short list is never grouped: its view menu offers the layout and the order. */
@@ -66,7 +66,7 @@ export function ChangedFilesSection({ target, branchHead, onOpen }: ChangedFiles
   const listRef = useRef<HTMLDivElement>(null);
   // The same menu as in the diff, review marks included, read once the files are asked for or shown from the cache.
   const review = useDiffReview(target, entries ?? NO_ENTRIES, requested || entries !== undefined);
-  const menuOptions = { review, workspaceRepository, diffEntries, metaOf, onMetaDiff: (meta: DiffEntry) => onOpen(meta.path) };
+  const menuOptions = { review, workspaceRepository, diffEntries, metaOf, onMetaDiff: (meta: DiffEntry) => onOpen(diffEntryKey(meta)) };
   const view = changedFilesView({ listedCount: entries?.length, matchingCount: visible.length, requested, failed: Boolean(error), collapsed });
 
   const onListKeyDown = (event: KeyboardEvent): void => {
@@ -125,7 +125,7 @@ export function ChangedFilesSection({ target, branchHead, onOpen }: ChangedFiles
                 </ActionContextMenu>
               ) : (
                 <ActionContextMenu key={row.key} entries={() => diffEntryMenu(place, target, [row.item], menuOptions)}>
-                  <button className={styles.file} onClick={() => onOpen(row.item.path)} {...ROVING_ITEM}>
+                  <button className={styles.file} onClick={() => onOpen(diffEntryKey(row.item))} {...ROVING_ITEM}>
                     <DiffEntryRow row={row} tree={tree} hasMeta={metaOf(row.item) !== undefined} />
                   </button>
                 </ActionContextMenu>
