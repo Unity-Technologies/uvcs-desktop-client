@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { RepositorySummary } from '@shared/domain/repository';
 import { useRepositories } from '../app/workspace/workspaceQueries';
 import { splitRepositorySpec } from '../lib/servers';
-import { SelectField } from '../ui/TextField';
+import { PickField } from './pick/PickField';
+import { repositoryChoices, repositoryRow, repositoryTrigger, type RepositoryChoice } from './repositoryChoices';
 import styles from './RepositoryPicker.module.css';
 import { ServerPicker } from './ServerPicker';
+
+const NO_REPOSITORIES: RepositorySummary[] = [];
 
 interface RepositoryPickerProps {
   /** Selected repository spec (`name@server`). */
@@ -17,34 +20,31 @@ interface RepositoryPickerProps {
   disabled?: boolean;
 }
 
-/** Picks a server, then one of its repositories. */
+/** Picks a server, then one of its repositories, each found by typing. */
 export function RepositoryPicker({ value, onChange, exclude, label = 'Repository', disabled = false }: RepositoryPickerProps) {
   const [server, setServer] = useState(() => (value ? splitRepositorySpec(value).server : 'local'));
-  const { data: repositories, isLoading, error } = useRepositories(server);
-  const choices = (repositories ?? []).filter((repository) => repository.spec !== exclude);
+  const { data: listed, isLoading, error } = useRepositories(server);
+  const repositories = listed ?? NO_REPOSITORIES;
+  const rowsFor = useCallback((search: string) => repositoryChoices(repositories, search, { offersNew: false, exclude }), [repositories, exclude]);
+  const pickedName = value && splitRepositorySpec(value).server === server ? splitRepositorySpec(value).name : '';
 
   return (
     <div className={styles.picker}>
       <ServerPicker value={server} onChange={setServer} />
-      <SelectField
+      <PickField<RepositoryChoice>
         label={label}
-        value={value && splitRepositorySpec(value).server === server ? value : ''}
-        disabled={disabled || isLoading || Boolean(error)}
+        picked={repositoryTrigger(pickedName, listed)}
+        placeholder={isLoading ? 'Loading repositories…' : 'Choose a repository'}
+        rowsFor={rowsFor}
+        rowOf={(choice) => repositoryRow(choice, pickedName)}
+        onPick={(choice) => choice.kind === 'existing' && onChange(choice.repository)}
+        rowsLabel="Repositories"
+        searchPlaceholder="Find a repository"
+        empty="No repositories match"
+        loading={isLoading}
+        disabled={disabled || Boolean(error)}
         error={error?.message}
-        onChange={(event) => {
-          const picked = choices.find((repository) => repository.spec === event.target.value);
-          if (picked) onChange(picked);
-        }}
-      >
-        <option value="" disabled>
-          {isLoading ? 'Loading repositories…' : choices.length === 0 ? 'No repositories' : 'Choose a repository'}
-        </option>
-        {choices.map((repository) => (
-          <option key={repository.spec} value={repository.spec}>
-            {repository.name}
-          </option>
-        ))}
-      </SelectField>
+      />
     </div>
   );
 }
