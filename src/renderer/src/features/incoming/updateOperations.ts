@@ -83,7 +83,7 @@ export async function updateToBranchHead(workspacePath: string, nothing: Nothing
     run: (operationId) => api.workspaces.update(workspacePath, operationId),
     affects: isAffectedByCheckinOrUpdate,
     success: () => ({ title: `Updated to cs:${nothing.headChangeset}` }),
-    onFailure: explainUpdateConflicts,
+    onFailure: (error) => explainFirstUpdateConflicts(error, nothing.branch),
   });
   if (!updated) return false;
   showUpdatedMoment(workspacePath, nothing);
@@ -136,6 +136,22 @@ export async function shelveBlockedAndUpdate(workspacePath: string, incoming: Br
   if (result?.updated) showUpdatedMoment(workspacePath, incoming);
   await offerFilesNotUpdated(workspacePath, result?.notUpdated);
   return result !== undefined;
+}
+
+/**
+ * A first update stopped by files of the workspace's own that the branch holds too (added at the same paths): Incoming
+ * has nothing to merge them with, since nothing was downloaded, so this says what to do with them and leads to Changes.
+ */
+function explainFirstUpdateConflicts(error: unknown, branch: string): boolean {
+  if (!(error instanceof ApiError) || !updateStoppedByConflicts(error.command)) return false;
+  const name = branchLabel(branch);
+  useToastStore.getState().show({
+    kind: 'error',
+    title: `Couldn't download ${name}`,
+    detail: `Some files you added are also on ${name}. Shelve them or undo them, then update.`,
+    action: { label: 'Open Changes', run: () => navigation.goToView('changes') },
+  });
+  return true;
 }
 
 /** An update that stopped at local changes colliding with incoming ones leads to Incoming rather than to an error. */
