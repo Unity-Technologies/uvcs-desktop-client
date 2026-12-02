@@ -16,7 +16,7 @@ import { useDetailsLayoutStore } from '../../ui/detailsLayoutStore';
 import { DetailsEmpty, DetailsSkeleton } from '../../ui/DetailsSection';
 import { HighlightQuery } from '../../ui/Highlight';
 import { ActionContextMenu } from '../../ui/menu/ActionContextMenu';
-import { diffEntryKey } from '../diff/DiffEntryList';
+import { diffEntryKey } from '../diff/diffEntryKey';
 import { diffEntryMenu } from '../diff/diffEntryMenu';
 import { listedEntries } from '../diff/listedEntries';
 import { pairDiffMetas } from '../diff/diffMetaPairs';

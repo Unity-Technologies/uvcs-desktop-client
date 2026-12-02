@@ -1,5 +1,6 @@
 import type { DiffEntry } from '@shared/domain/diff';
 import { assetOfMeta, type MetaPairs } from '../../lib/unityMetaPairs';
+import { entryWithPath } from './diffEntryKey';
 
 /**
  * The file a diff opens on: the one asked for, found by its path or, for a move, by the path it had before;
@@ -10,9 +11,12 @@ export function entryToFocus(entries: readonly DiffEntry[], focusPath?: string):
   return entryAt(entries, focusPath) ?? entries[0];
 }
 
-/** The entry of a file by its path, or the path it moved from; none when the diff doesn't hold it. */
+/**
+ * The entry of a file by its path, or the path it moved from; none when the diff doesn't hold it. A path replaced
+ * (`DiffEntry.replaced`) is the item now at it, the added one.
+ */
 export function entryAt(entries: readonly DiffEntry[], path: string): DiffEntry | undefined {
-  return entries.find((entry) => entry.path === path) ?? entries.find((entry) => entry.oldPath === path);
+  return entryWithPath(entries, path) ?? entries.find((entry) => entry.oldPath === path);
 }
 
 /** The row a diff opens on, and the asset whose `.meta` it shows instead (`diffedItem`), if any. */

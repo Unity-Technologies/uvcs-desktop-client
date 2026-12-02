@@ -5,7 +5,7 @@ import { folderListScope } from '../../components/collapsedFoldersStore';
 import { useChangeFilter } from '../../components/useChangeFilter';
 import { useGroupedFileTree, type FileListContent } from '../../components/useGroupedFileTree';
 import { useSettledValue } from '../../lib/useSettled';
-import { diffEntryKey } from '../diff/DiffEntryList';
+import { diffEntryKey } from '../diff/diffEntryKey';
 import { listedEntries } from '../diff/listedEntries';
 import { useDiffEntries } from '../diff/useDiffEntries';
 import { pairIncomingMetas } from './incomingMetaPairs';

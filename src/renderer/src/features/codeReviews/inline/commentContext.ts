@@ -7,6 +7,7 @@ import { locationText } from '../conversation/threadBadges';
 import type { StatusMark } from '../../../components/ItemStatusMark';
 import { fileNameOf } from '../../../lib/text';
 import { diffEntryStatus } from '../../diff/diffEntrySources';
+import { entryWithPath } from '../../diff/diffEntryKey';
 import { rangeWords, rangeWordsInline } from '../../../lib/rangeWords';
 import { reviewDiffTarget } from '../reviewTarget';
 import type { StepGroup } from '../rounds/reviewRounds';
@@ -35,7 +36,7 @@ export interface ContextComparison extends LineRange {
 }
 
 /** The file as a diff names it: its revisions, its path, its repository. */
-export type ShownEntry = Pick<DiffEntry, 'path' | 'oldPath' | 'baseRevisionId' | 'revisionId' | 'repository' | 'replaced'>;
+export type ShownEntry = Pick<DiffEntry, 'path' | 'oldPath' | 'baseRevisionId' | 'revisionId' | 'repository' | 'replaced'> & Partial<Pick<DiffEntry, 'status'>>;
 
 /** The file's diff the dialog was opened from, and which of the review's diffs it is; none from elsewhere (the conversation). */
 export interface OnScreen {
@@ -94,7 +95,7 @@ function wholeReviewEntry(review: CodeReviewTarget, onScreen: Pick<OnScreen, 'vi
 /** The thread's file among the entries of a diff: by its path then, or the one it moved from. */
 export function entryOfThread(entries: readonly ShownEntry[], thread: LineThread): ShownEntry | undefined {
   const path = anchorPath(thread.root.anchor);
-  return entries.find((entry) => entry.path === path || entry.oldPath === path);
+  return entryWithPath(entries, path) ?? entries.find((entry) => entry.oldPath === path);
 }
 
 /**
