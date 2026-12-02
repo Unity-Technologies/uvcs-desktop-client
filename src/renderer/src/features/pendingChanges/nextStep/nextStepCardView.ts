@@ -1,4 +1,5 @@
 import type { SelectorKind } from '@shared/domain/workspace';
+import type { ShortcutId } from '@shared/shortcuts/shortcutRegistry';
 import { branchLabel } from '../../../lib/branchLabels';
 import { listNames, pluralize, pluralizeAtLeast } from '../../../lib/text';
 import { displayName } from '../../../lib/userName';
@@ -26,6 +27,9 @@ export type NextStepIcon = 'incoming' | 'shelve' | 'fixedPoint' | 'startTask' | 
 
 /** A button of a step that isn't the task's (`taskNextStepView` names those). */
 export type NextStepAction = { id: 'update' | 'applyShelve' | 'viewShelve' | 'switchBranch' | 'newBranch'; label: string; tip?: string; primary: boolean };
+
+/** The shortcut that does what a button does, shown in its tooltip so the keyboard is learned along the way. */
+export const NEXT_STEP_SHORTCUTS: Partial<Record<NextStepAction['id'], ShortcutId>> = { update: 'updateWorkspace', switchBranch: 'switchBranch', newBranch: 'newBranch' };
 
 /** What the next step's card says (`NextStepCard` draws it). */
 export interface NextStepCardView {

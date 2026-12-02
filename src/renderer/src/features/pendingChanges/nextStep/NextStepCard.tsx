@@ -16,7 +16,8 @@ import { FinishedTaskCard } from '../../mergeTask/FinishedTaskCard';
 import { taskNextStepView } from '../../mergeTask/taskNextStep';
 import { TaskNextStepButtons } from '../../mergeTask/TaskNextStepButtons';
 import { applyShelve, showShelveChanges } from '../../shelves/shelveOperations';
-import { cardOf, nextStepCardOf, stacksActions, type NextStepAction, type NextStepIcon, type ShownNextStep } from './nextStepCardView';
+import { hotkey } from '../../../lib/shortcutRegistry';
+import { cardOf, NEXT_STEP_SHORTCUTS, nextStepCardOf, stacksActions, type NextStepAction, type NextStepIcon, type ShownNextStep } from './nextStepCardView';
 
 interface NextStepCardProps {
   workspacePath: string;
@@ -80,7 +81,7 @@ export function NextStepCard({ workspacePath, workspace, step, task, open, dismi
           <TaskNextStepButtons task={task} step={shown.step} view={taskView} placement="card" />
         ) : (
           view.actions.map((action) => (
-            <Button key={action.id} size="small" variant={action.primary ? 'primary' : 'secondary'} icon={ACTION_ICONS[action.id]} data-tip={action.tip} onClick={() => run(action)}>
+            <Button key={action.id} size="small" variant={action.primary ? 'primary' : 'secondary'} icon={ACTION_ICONS[action.id]} data-tip={action.tip ?? action.label} data-tip-shortcut={shortcutOf(action)} onClick={() => run(action)}>
               {action.label}
             </Button>
           ))
@@ -107,3 +108,8 @@ const ACTION_ICONS: Record<NextStepAction['id'], ReactNode> = {
   switchBranch: <GitBranch size={13} />,
   newBranch: <GitBranchPlus size={13} />,
 };
+
+function shortcutOf(action: NextStepAction): string | undefined {
+  const id = NEXT_STEP_SHORTCUTS[action.id];
+  return id && hotkey(id);
+}
