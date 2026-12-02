@@ -79,24 +79,37 @@ describe('reading diff entries', () => {
     ]);
   });
 
-  it('reads a file deleted and another put at its path as one replaced entry: the deleted revision against the new one', () => {
-    // `cm diff cs:282104 --repositorypaths --format=…`: the file added on the branch, deleted, and its path given back to
-    // the item it was moved from, so its history follows that file's. `cm` prints A then D; either order reads the same.
-    const added = formatOutput(['A', '"/src/ShelvesColumnComparers.cs"', '""', '-1', '31408478', 'F', GAME]);
-    const deleted = formatOutput(['D', '"/src/ShelvesColumnComparers.cs"', '""', '-1', '31407468', 'F', GAME]);
-    const replaced = { status: 'changed', path: 'src/ShelvesColumnComparers.cs', oldPath: undefined, itemType: 'file', baseRevisionId: 31407468, revisionId: 31408478, repository: 'game@local', replaced: true };
+  it('keeps a file deleted and another put at its path as two entries, the deleted one first, each marked replaced', () => {
+    // `cm diff cs:7 --repositorypaths --format=…`: the file was deleted and a different item (another id) was added at its
+    // path. `cm` prints A then D, or D then A; either order reads the same.
+    const added = formatOutput(['A', '"/src/Boss.cs"', '""', '-1', '31408478', 'F', GAME]);
+    const deleted = formatOutput(['D', '"/src/Boss.cs"', '""', '-1', '31407468', 'F', GAME]);
+    const entries = [
+      { status: 'deleted', path: 'src/Boss.cs', oldPath: undefined, itemType: 'file', baseRevisionId: 31407468, revisionId: -1, repository: 'game@local', replaced: true },
+      { status: 'added', path: 'src/Boss.cs', oldPath: undefined, itemType: 'file', baseRevisionId: -1, revisionId: 31408478, repository: 'game@local', replaced: true },
+    ];
 
-    expect(diffEntriesIn(added + deleted)).toEqual([replaced]);
-    expect(diffEntriesIn(deleted + added)).toEqual([replaced]);
+    expect(diffEntriesIn(added + deleted)).toEqual(entries);
+    expect(diffEntriesIn(deleted + added)).toEqual(entries);
   });
 
-  it('reads a path given to an item of another kind as it was read before, the added item: its older side would be no content', () => {
-    // A folder deleted and a file added at its path, and the other way round: nothing to compare between the two.
+  it('keeps a path given to an item of another kind as two entries too', () => {
     const folderGone = formatOutput(['D', '"/src/Score"', '""', '-1', '40', 'D', GAME]) + formatOutput(['A', '"/src/Score"', '""', '-1', '41', 'F', GAME]);
     const fileGone = formatOutput(['A', '"/src/Score"', '""', '-1', '41', 'D', GAME]) + formatOutput(['D', '"/src/Score"', '""', '-1', '40', 'F', GAME]);
 
-    expect(diffEntriesIn(folderGone)).toEqual([{ status: 'added', path: 'src/Score', oldPath: undefined, itemType: 'file', baseRevisionId: -1, revisionId: 41, repository: 'game@local' }]);
-    expect(diffEntriesIn(fileGone)).toEqual([{ status: 'added', path: 'src/Score', oldPath: undefined, itemType: 'directory', baseRevisionId: -1, revisionId: 41, repository: 'game@local' }]);
+    expect(diffEntriesIn(folderGone).map(({ status, itemType, replaced }) => ({ status, itemType, replaced }))).toEqual([
+      { status: 'deleted', itemType: 'directory', replaced: true },
+      { status: 'added', itemType: 'file', replaced: true },
+    ]);
+    expect(diffEntriesIn(fileGone).map(({ status, itemType, replaced }) => ({ status, itemType, replaced }))).toEqual([
+      { status: 'deleted', itemType: 'file', replaced: true },
+      { status: 'added', itemType: 'directory', replaced: true },
+    ]);
+  });
+
+  it('marks no entry replaced when its path holds one item', () => {
+    const output = formatOutput(['D', '"/src/old.cs"', '""', '-1', '12', 'F', GAME]) + formatOutput(['A', '"/src/new.cs"', '""', '-1', '13', 'F', GAME]);
+    expect(diffEntriesIn(output).map((entry) => entry.replaced)).toEqual([undefined, undefined]);
   });
 
   it('reads an item whose file permissions alone changed as the same revision on both sides, with its permissions', () => {
@@ -158,10 +171,10 @@ describe('reading diff entries', () => {
     expect(diffEntriesIn(output).map((entry) => entry.date)).toEqual([undefined, undefined, undefined]);
   });
 
-  it("dates a path given to another item by the new item's revision", () => {
+  it("dates the item put at a path by its own revision, and the deleted one by none", () => {
     const added = formatOutput(['A', '"/src/Score.cs"', '""', '-1', '41', 'F', GAME, '""', '""', '"2026-11-20T09:15:02.0000000+01:00"']);
     const deleted = formatOutput(['D', '"/src/Score.cs"', '""', '-1', '40', 'F', GAME, '""', '""', '"2024-01-05T10:00:00.0000000+01:00"']);
-    expect(diffEntriesIn(added + deleted)[0]).toMatchObject({ replaced: true, date: '2026-11-20T09:15:02.0000000+01:00' });
+    expect(diffEntriesIn(added + deleted).map((entry) => entry.date)).toEqual([undefined, '2026-11-20T09:15:02.0000000+01:00']);
   });
 
   it('reads no date where cm prints none, or the empty date of a revision it knows nothing of', () => {
