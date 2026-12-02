@@ -20,23 +20,23 @@ import { conversationToRead, keepsPreviousMergedCheck, mergedCheckDestinationOf,
  * where the task merges. The branch's reviews are the read Changes already makes (`branchReviewsQuery`, for the change
  * requests a check-in applies), and so is the conversation that counts a rework's change requests.
  */
-export function useTaskNextStep(workspacePath: string, branchName: string) {
+export function useTaskNextStep(workspacePath: string, branchName: string | undefined) {
   const place = usePlace();
   const branchRead = useBranch(branchName);
   const branch = branchRead.data ?? undefined;
   const task = isTaskBranch(branch) ? branch : undefined;
   const changesets = useQuery({
     queryKey: queryKeys.inWorkspace(workspacePath, 'mergeTaskHasChangesets', branchName, task?.headChangeset),
-    queryFn: async () => (await api.changesets.list(workspacePlace(workspacePath), { branch: branchName, limit: 1 })).length > 0,
+    queryFn: async () => (await api.changesets.list(workspacePlace(workspacePath), { branch: task!.name, limit: 1 })).length > 0,
     enabled: task !== undefined,
     // Keyed by the branch head: the answer only changes when the head moves, so refreshes skip it.
     staleTime: Infinity,
     meta: IMMUTABLE_QUERY,
   });
   const hasChangesets = changesets.data;
-  const reviews = useQuery({ ...branchReviewsQuery(place, branchName), enabled: task !== undefined });
+  const reviews = useQuery({ ...branchReviewsQuery(place, task?.name ?? ''), enabled: task !== undefined });
   const destination = mergedCheckDestinationOf(task, reviews.data, reviews.isError);
-  const check: MergedCheck | undefined = task && destination !== undefined ? { branch: branchName, head: task.headChangeset, destination } : undefined;
+  const check: MergedCheck | undefined = task && destination !== undefined ? { branch: task.name, head: task.headChangeset, destination } : undefined;
   const merges = useQuery({
     // The check last, whole: what `placeholderData` compares the previous one with.
     queryKey: queryKeys.inWorkspace(workspacePath, 'mergeTaskMergedInto', check),
@@ -54,7 +54,8 @@ export function useTaskNextStep(workspacePath: string, branchName: string) {
   const merged = useFinishedTasksStore((state) => state.merged[workspacePath]);
   const dismissed = useFinishedTasksStore((state) => state.dismissed);
 
-  const finished = finishedTaskFor({ branch: branchName, destination, merged, mergedInto, dismissed });
+  // Off a branch no task is finished: no merged task is recorded for an empty name.
+  const finished = finishedTaskFor({ branch: branchName ?? '', destination, merged, mergedInto, dismissed });
   const step = taskNextStepOf({ branch: task, hasChangesets, mergedInto, reviewsOfBranch: reviews.data, finished });
   const toRead = conversationToRead(step);
   const { data: conversation } = useQuery({ ...reviewConversationQuery(place, toRead ?? 0), ...SLOW_CHANGING_QUERY, enabled: toRead !== undefined });
