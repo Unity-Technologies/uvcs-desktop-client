@@ -38,12 +38,14 @@ describe('PendingChangesIndex', () => {
   const change = (path: string): PendingChange => ({ path, kinds: ['changed'], itemType: 'file', size: 1, lastModified: '' });
   const index = new PendingChangesIndex([change('src/a.ts'), change('src/ui/b.ts'), change('README.md')]);
 
-  it('tells the item on disk at a path, not the deleted item whose path it has, and counts both', () => {
-    const deleted: PendingChange = { ...change('app.ts'), kinds: ['deleted'], pathTaken: true };
-    const nowPrivate: PendingChange = { ...change('app.ts'), kinds: ['private'] };
+  it('tells the item on disk at a path, not the deleted item whose path it has, and counts each controlled one', () => {
+    const deleted: PendingChange = { ...change('src/app.ts'), kinds: ['deleted'], pathTaken: true };
+    const nowPrivate: PendingChange = { ...change('src/app.ts'), kinds: ['private'] };
+    const added: PendingChange = { ...change('src/app.ts'), kinds: ['added'] };
 
-    expect(new PendingChangesIndex([nowPrivate, deleted]).changeAt('app.ts')).toBe(nowPrivate);
-    expect(new PendingChangesIndex([deleted, nowPrivate]).countInside('')).toBe(2);
+    expect(new PendingChangesIndex([nowPrivate, deleted]).changeAt('src/app.ts')).toBe(nowPrivate);
+    expect(new PendingChangesIndex([deleted, nowPrivate]).countInside('src')).toBe(1);
+    expect(new PendingChangesIndex([deleted, added]).countInside('src')).toBe(2);
   });
 
   it('counts the changes anywhere below a folder, and all of them at the root', () => {
