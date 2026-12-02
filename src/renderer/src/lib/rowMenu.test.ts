@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 await vi.hoisted(async () => (await import('../testing/fakeWindow')).setPlatform('win32'));
 
-import { holdBackMenuKeyRelease, isListMenuKey, isRowMenuKey, listRowActionsShown, rowActionsShown, rowShowingSelectionActions, showsRowActions } from './rowMenu';
+import { holdBackMenuKeyRelease, isListMenuKey, isRowMenuKey, listRowActionsShown, rowActionsShown, selectionForRowActions, rowShowingSelectionActions, showsRowActions } from './rowMenu';
 import type { SelectionState } from './selection';
 
 /** A key press as React hands it to a list's handler. */
@@ -85,5 +85,17 @@ describe('when a row of a table or a list of files shows its "…"', () => {
   it('always on the row the selection\'s actions stand on, on hover on the others', () => {
     expect(listRowActionsShown(true)).toBe('always');
     expect(listRowActionsShown(false)).toBe('onHover');
+  });
+});
+
+describe('the selection a row\'s "…" acts on', () => {
+  const selection = { selected: new Set(['a', 'b']), anchor: 'a' };
+
+  it('becomes the row when it is outside the selection, as a right click on it makes it', () => {
+    expect(selectionForRowActions(selection, 'c')).toEqual({ selected: new Set(['c']), anchor: 'c' });
+  });
+
+  it('stays the whole selection when the row is in it', () => {
+    expect(selectionForRowActions(selection, 'b')).toBeNull();
   });
 });

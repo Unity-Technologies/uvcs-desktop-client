@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from 'react';
-import type { SelectionState } from './selection';
+import { singleSelection, type SelectionState } from './selection';
 import { hotkeys } from './shortcutRegistry';
 import { matchesShortcut } from './shortcuts';
 
@@ -67,11 +67,20 @@ export function listRowActionsShown(standsForSelection: boolean): RowActionsShow
 /**
  * The row of a table whose "…" shows: the selected row the keyboard is on, else the selection's anchor, so it stands
  * where the selection's actions act; the one whose menu is open while it is. None when nothing selected is focused or
- * anchored. Hovering shows none: a table's "…" acts on the selection, as its right click and the details' "…" do.
+ * anchored. Another row's "…" shows on hover (`listRowActionsShown`) and selects that row first (`selectionForRowActions`).
  */
 export function rowShowingSelectionActions(selection: SelectionState, focused: string | null, menuOpenFor: string | null): string | null {
   if (menuOpenFor !== null) return menuOpenFor;
   if (focused !== null && selection.selected.has(focused)) return focused;
   if (selection.anchor !== null && selection.selected.has(selection.anchor)) return selection.anchor;
   return null;
+}
+
+/**
+ * The selection a row's "…" acts on as its menu opens: a row outside the selection (its "…" shown on hover) becomes the
+ * selection, as a right click on it makes it; a row inside keeps the whole selection, so the menu acts on all of it.
+ * Null when it stays as it is.
+ */
+export function selectionForRowActions(selection: SelectionState, key: string): SelectionState | null {
+  return selection.selected.has(key) ? null : singleSelection(key);
 }
