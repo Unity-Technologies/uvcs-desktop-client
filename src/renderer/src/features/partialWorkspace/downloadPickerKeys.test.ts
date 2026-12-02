@@ -52,7 +52,7 @@ describe('the tree a search shows', () => {
   const foundRows = [row('Docs'), row('Docs/Delivery checklist.md', 1), row('Docs/Continuous Delivery.md', 1)];
 
   it('ticks the selected row with Space, the field keeping the space it typed before', () => {
-    expect(foundKeyAction(press(' '), foundRows, 'Docs/Continuous Delivery.md')).toEqual({ check: 'Docs/Continuous Delivery.md' });
+    expect(foundKeyAction(press(' '), foundRows, 'Docs/Continuous Delivery.md')).toEqual({ check: 'Docs/Continuous Delivery.md', shown: false });
   });
 
   it('moves, opens and closes as the whole tree does', () => {
@@ -67,18 +67,19 @@ describe('the tree a search shows', () => {
   });
 
   it('shows the selected row in the whole tree on Enter, and nothing with none selected', () => {
-    expect(foundKeyAction(press('Enter'), foundRows, 'Docs/Continuous Delivery.md')).toEqual({ reveal: 'Docs/Continuous Delivery.md' });
+    expect(foundKeyAction(press('Enter'), foundRows, 'Docs/Continuous Delivery.md')).toEqual({ reveal: 'Docs/Continuous Delivery.md', focus: 'tree' });
     expect(foundKeyAction(press('Enter'), foundRows, '')).toBeUndefined();
   });
 
   it('goes back to the search field, emptied, on Esc from a row', () => {
-    expect(foundKeyAction(press('Escape'), foundRows, 'Docs/Continuous Delivery.md')).toEqual({ clearSearch: true });
+    expect(foundKeyAction(press('Escape'), foundRows, 'Docs/Continuous Delivery.md')).toEqual({ clearSearch: true, focus: 'field' });
   });
 });
 
 describe('the tree', () => {
   it('ticks the selected row with Space and opens a folder with →, as a desktop tree does', () => {
-    expect(treeKeyAction(press(' '), rows, 'Code', true)).toEqual({ check: 'Code' });
+    expect(treeKeyAction(press(' '), rows, 'Code', true)).toEqual({ check: 'Code', shown: false });
+    expect(treeKeyAction(press(' '), [row('Art'), { ...row('Code'), check: 'mixed' }], 'Code', true)).toEqual({ check: 'Code', shown: 'mixed' });
     expect(treeKeyAction(press('ArrowRight'), rows, 'Code', true)).toEqual({ expand: 'Code' });
     expect(treeKeyAction(press('ArrowDown'), rows, 'Code', true)).toEqual({ select: 'Docs' });
   });
