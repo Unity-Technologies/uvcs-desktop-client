@@ -4,6 +4,7 @@ import type { PathMove } from './followTip';
 import { Kbd } from './Kbd';
 import { PathMoveLines } from './PathMoveLines';
 import styles from './TooltipLayer.module.css';
+import { trimTipText } from './tipText';
 import { placeTooltip, type TooltipPlacement, type TooltipSide } from './tooltipPlacement';
 
 interface TooltipBubbleProps {
@@ -25,7 +26,10 @@ interface TooltipBubbleProps {
   side?: TooltipSide;
 }
 
-/** The look of the app's tooltips: a small plain bubble by the cursor (or on the element it's about), its caret pointing at it. It never takes the pointer. */
+/**
+ * The look of the app's tooltips: a small plain bubble by the cursor (or on the element it's about), its caret pointing
+ * at it. It never takes the pointer, so it can't scroll: a long text and second line show their first rows (`trimTipText`).
+ */
 export function TooltipBubble({ text, sub, shortcut, move, pointerX, pointerY, wide = false, element, side }: TooltipBubbleProps) {
   const [placement, setPlacement] = useState<TooltipPlacement | null>(null);
   const tipRef = useRef<HTMLDivElement>(null);
@@ -58,12 +62,12 @@ export function TooltipBubble({ text, sub, shortcut, move, pointerX, pointerY, w
     >
       {(text || shortcut) && (
         <div className={styles.main}>
-          <span>{text}</span>
+          <span>{trimTipText(text)}</span>
           {shortcut && <Kbd keys={shortcut} />}
         </div>
       )}
       {move && <PathMoveLines move={move} />}
-      {sub && <div className={styles.sub}>{sub}</div>}
+      {sub && <div className={styles.sub}>{trimTipText(sub)}</div>}
       {placement && <span className={styles.arrow} style={{ left: placement.arrowX - 5 }} />}
     </div>,
     document.body,
