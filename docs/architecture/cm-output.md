@@ -66,7 +66,7 @@ parsing a command's output or building its arguments.
   app's in case, composition or a link resolved (`PrintedWorkspacePaths`); an item printed twice is one change with
   both kinds, as `--xml` merged it (one in several changelists is in the first), but a deleted item and the item now
   at its path are different items and two changes: a file kept on disk prints `PR` and `DE`, a new item added there
-  `AD` and `DE`, and the deleted one is marked `pathTaken` (`changeIdOf` tells them apart in rows and checks); a change with other fields than these fails the read rather
+  `AD` and `DE`, and the deleted one is marked `pathTaken` (`changeIdOf` tells them apart in rows and checks); a path names the item now there (`changesByPath`), and undoing both gives that path once. `cm undo` of a delete kept on disk restores the item and moves a private file whose content differs aside to `<name>.private.0`; a change with other fields than these fails the read rather
   than show a clean workspace; merges are joined by `+` (`Merge from 3+Cherrypick from 7`), shown joined by `, ` as `--xml` did; the
   similarity comes in `cm`'s culture (`85,5%`). Records hold no size, date or file type: Changes reads the size, the
   date and whether a file is a link from the disk as the records arrive (`DiskDetails`, a local read; what `--xml`
