@@ -172,26 +172,28 @@ names, item rows, lists of changed files and file icons. The summary every chang
     Mac keyboard has no menu key, so it's the keyboard's way to the menu there.
 
   Where it sits (`RowActionsPlace`; a table decides it from the columns it shows, `rowActionsPlacementOf`), so nothing
-  on a row moves as the pointer passes and no list keeps empty room for it:
-  - **Over the row's end** (`overContent`, the default): the row's content fades under it (`ROW_CONTENT` marks what
-    fades, a CSS mask, so it works on any highlight and theme); a focused content's ring moves to the row. Pickers,
-    Home's workspaces, and tables of things (Branches, Changesets, Labels…), whose last cell (a date, an owner) starts
-    at its left and has room on its right.
+  on a row moves as the pointer passes: room is kept for it where a list has room, and it lies over the row where it
+  hasn't:
+  - **In a column of its own** (`ownColumn`): tables of things (Branches, Changesets, Labels, Sync, Files with its
+    columns) keep a narrow column at their rows' end, the header too, so the "…" covers nothing and nothing moves.
+    These lists are wide; a kept column feels natural there.
+  - **Over the row's end** (`overContent`, the default), only where there's no room to keep: the narrow pickers (the
+    branch and workspace switchers, Search everything, Go to file), where it shows on the highlighted result alone. The
+    row's content fades under it (`ROW_CONTENT` marks what fades, a CSS mask, so it works on any highlight and theme);
+    a focused content's ring moves to the row.
   - **Over the name's end, left of an item's tags and status letter** (`beforeMarks`, through `RowActionsSlot`, which
     `ItemRow`'s marks and a group header's count hold): every list of files (Changes, a diff's files, Find in files,
-    Files while its name column shows alone: `holdsRowActions`, `rowActionsColumnOf`). On hover the name fades under it
+    Files while its name column shows alone: `holdsRowActions`). On hover the name fades under it
     (`ROW_NAME`), so nothing moves as the pointer passes; on the selected row it takes its room before the tags, the
     name giving way, cut in its middle so its end stays readable: the row changes on a click only. The status letter,
     what such a row says, and the tags stay readable and in place.
-  - **Last among the row's own buttons** (`inline`), its room kept so they never move: the shelves popup's Apply, a
-    repository's Explore and New workspace, Settings' rules, whose last cell is the tool's name; and at the end of a
-    table's last cell when that cell holds buttons (Sync's Push and Pull, an `ActionsColumn`) or a value aligned to its
-    end (Files' Size), its content giving way: over them, it would hide a button or a number.
+  - **At the row's end, its room kept** (`inline`): Home's workspaces and repositories (after Explore and New
+    workspace), the shelves popup (after Apply), Settings' rules and tools, whose last cell is the tool's name.
 
-  Tried and dropped: a "…" always shown (the shelves popup's; noise on every row); room kept for it on every row
-  (Home's; a narrow list lost width for nothing); a row that grew it in (the pickers'; the date slid left); over the
-  row's end in lists of files (it hid the status letter of the selected row); a column kept for it at every table's end
-  (every file name lost 20px); taking room before the tags on hover in lists of files (long names jumped as the pointer
+  Tried and dropped: a "…" always shown (the shelves popup's; noise on every row); over the row's end in tables and
+  Home (it hid a date, a size, Sync's Pull, and felt less natural than a kept column where there's room); a row that grew it in (the pickers'; the date slid left); over the
+  row's end in lists of files (it hid the status letter of the selected row); a column kept for it in lists of files
+  (every file name lost 20px, often beside a diff); taking room before the tags on hover in lists of files (long names jumped as the pointer
   passed); over the name on the selected row too (its end, the file's extension, was lost); right click only in tables (nothing on screen said the actions were there). The
   sidebar's items open their menu by right click only: navigation, not a list of objects.
 - **Hiding the details**: every view and page laid out with `ListWithDetails` hides its details and shows them again
