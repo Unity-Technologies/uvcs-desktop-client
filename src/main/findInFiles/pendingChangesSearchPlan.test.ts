@@ -38,6 +38,18 @@ describe('pendingChangesSearchPlan', () => {
     ]);
   });
 
+  it('reads the item now at a path, not the deleted item whose path it has, in either order', () => {
+    const deleted = change('a.cs', ['deleted'], { pathTaken: true });
+    const nowPrivate = change('a.cs', ['private']);
+
+    expect(planned([deleted, nowPrivate])).toEqual(['after a.cs from disk (only)']);
+    expect(planned([nowPrivate, deleted])).toEqual(['after a.cs from disk (only)']);
+  });
+
+  it('reads a deleted file whose path nothing shown has', () => {
+    expect(planned([change('a.cs', ['deleted'], { pathTaken: true })])).toEqual(['before a.cs from removed (only)']);
+  });
+
   it('reads a deleted file before alone, every line of it removed: removed with cm rm, or from the disk', () => {
     expect(planned([change('a.cs', ['deleted']), change('b.cs', ['locallyDeleted'])])).toEqual(['before a.cs from removed (only)', 'before b.cs from loaded at b.cs (only)']);
   });

@@ -216,6 +216,10 @@ results are the diff's, and only what is read differs.
   read by its spec (`RevisionDownloads.readSpec`) in one `cm cat` of those asked together, and kept for its change as
   any version before is (above, "What's kept, and for how long").
 
+- **A deleted file whose path another change has** (`pathTaken`: a delete kept on disk beside the private file at its
+  path) is not read: results are named by path, and a path is the item now there (`changesByPath`), the one the row,
+  the diff and Files open.
+
 So a first search sends one `cm ls`, one `cm fileinfo` if a removed file is searched, and `cm cat`s for the versions
 before; the next sends nothing until the workspace changes, when it sends the `cm ls` and the `cm fileinfo` again. A
 search of files with no version before (added, private) or whose versions are one (below) sends none. What the `cm ls`
