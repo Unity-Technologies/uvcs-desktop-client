@@ -188,7 +188,10 @@ names, item rows, lists of changed files and file icons. The summary every chang
     name giving way, cut in its middle so its end stays readable: the row changes on a click only. The status letter,
     what such a row says, and the tags stay readable and in place.
   - **At the row's end, its room kept** (`inline`): Home's workspaces and repositories (after Explore and New
-    workspace), the shelves popup (after Apply), Settings' rules and tools, whose last cell is the tool's name.
+    workspace), Settings' rules and tools, whose last cell is the tool's name.
+  - **Just left of a row's own button** (`RowActionsSlot`, as in lists of files): the shelves popup, where Apply stays
+    at the row's end and the "…" lies over the end of the shelve's title on hover; room kept after Apply left a gap on
+    every row.
 
   Tried and dropped: a "…" always shown (the shelves popup's; noise on every row); over the row's end in tables and
   Home (it hid a date, a size, Sync's Pull, and felt less natural than a kept column where there's room); a row that grew it in (the pickers'; the date slid left); over the
