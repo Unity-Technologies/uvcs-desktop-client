@@ -187,7 +187,7 @@ that deleted the item is empty. The base only in a merge (undoing, `cm`'s base i
 the picked one's parent) and for an incoming item that was there before; it is read at the item's old path, so a folder
 above it moved too finds nothing and the diff says so. No `cm` command beyond the versions read. A folder or an xlink
 has no comparison, nor a plan that didn't name the changesets. Sandbox:
-`scripts/sandboxes/merge-conflicts.sh`. A text with a line too long to draw unwrapped wraps, as in a diff, and isn't edited in the app:
+`scripts/sandboxes/merge-conflicts.sh`; conflicts on xlinks, read-only and inside a writable one: `scripts/sandboxes/xlink-conflicts.sh`. A text with a line too long to draw unwrapped wraps, as in a diff, and isn't edited in the app:
 diff.md "Long lines".
 Every status reads as what the merge will do, never as done (`mergeStatus`): "Will merge automatically", "Needs your
 decision", then the user's choice ("Keeping yours", "Keeping incoming", "Keeping base", "Combined", "Edited by you"; "Open in VS Code…",
