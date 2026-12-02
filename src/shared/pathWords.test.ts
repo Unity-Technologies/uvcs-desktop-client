@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { pathMatchesWords, pathQueryWords } from './pathWords';
+
+const matches = (path: string, query: string) => pathMatchesWords(path, pathQueryWords(query));
+
+describe('pathMatchesWords', () => {
+  it('never matches letters scattered along the path', () => {
+    expect(matches('UNIX.Network.Programming.Nov.pdf', 'nuths')).toBe(false);
+    expect(matches('books/UNIX.Network.Programming.Nov.pdf', 'unx')).toBe(false);
+  });
+
+  it('matches each word as a substring, in any order and case', () => {
+    expect(matches('books/UNIX.Network.Programming.pdf', 'network unix')).toBe(true);
+    expect(matches('books/UNIX.Network.Programming.pdf', 'PROGRAM')).toBe(true);
+    expect(matches('books/UNIX.Network.Programming.pdf', 'unix windows')).toBe(false);
+  });
+
+  it('takes a word from the folders above when another is in the name', () => {
+    expect(matches('network/UNIX tools.pdf', 'network unix')).toBe(true);
+  });
+
+  it('matches only items with a word in their own name: a folder, not all it holds', () => {
+    expect(matches('network', 'network')).toBe(true);
+    expect(matches('network/UNIX tools.pdf', 'network')).toBe(false);
+  });
+
+  it('matches names with accents and other scripts as typed', () => {
+    expect(matches('Docs/Résumé.txt', 'résumé')).toBe(true);
+    expect(matches('Docs/Résumé.txt', 'RÉSUMÉ')).toBe(true);
+    expect(matches('Ñandú/Μουσική.wav', 'ñandú μουσ')).toBe(true);
+  });
+
+  it('matches nothing for a blank query', () => {
+    expect(matches('README.md', '   ')).toBe(false);
+  });
+});
+
+describe('pathQueryWords', () => {
+  it('splits on any spaces, lower case', () => {
+    expect(pathQueryWords('  Continuous   DELIVERY ')).toEqual(['continuous', 'delivery']);
+  });
+});
