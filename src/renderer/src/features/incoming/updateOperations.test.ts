@@ -229,7 +229,7 @@ describe('updateToBranchHead', () => {
     expect(await updateToBranchHead(ws, nothingDownloaded)).toBe(false);
 
     expect(shownToasts()).toEqual([
-      { kind: 'error', title: "Couldn't download main", detail: 'Some files you added are also on main. Shelve them or undo them, then update.', action: 'Open Changes' },
+      { kind: 'error', title: "Couldn't download main", detail: 'Files you added stop the download. Shelve them or undo them, then update.', action: 'Open Changes' },
     ]);
     pressToastAction("Couldn't download main");
     expect(whereTheWindowIs().view).toBe('changes');
