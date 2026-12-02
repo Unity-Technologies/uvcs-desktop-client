@@ -93,7 +93,11 @@ export function IncomingChangesView() {
           icon={<ArrowDownToLine size={22} />}
           title={NOTHING_DOWNLOADED_TITLE}
           description={nothingDownloadedDetail(state.branch)}
-          action={<Button onClick={() => void updateUnlessUpToDate(workspacePath)}>Update</Button>}
+          action={
+            <Button variant="primary" icon={<ArrowDownToLine size={14} />} onClick={() => void updateUnlessUpToDate(workspacePath)}>
+              Update
+            </Button>
+          }
         />
       </>
     );
