@@ -70,6 +70,42 @@ workspace had loaded: its text as read, or, for a binary, the file undoing the c
 before updating (`saveBasesKept`; downloaded by `cm cat` only where undoing left no file). A base that can't be saved
 stops the update and puts the local versions back. Sandbox: `scripts/sandboxes/incoming.sh`.
 
+### Files an update couldn't write
+
+`cm` writes every file it can and fails at the end when some couldn't be written (a file another program holds
+open, on Windows above all), after moving the workspace all the same: its changeset, and a switch's branch, are the
+target's. So a failure that names only such files isn't one: `runUpdating` (`main/workspace/`) returns them
+(`readFilesNotUpdated`, `FileNotUpdated`), and every update and switch hands them back with its result
+(`UpdateOutcome.notUpdated`, `SwitchResult.notUpdated`); a switch with changes then goes on as if nothing failed,
+since rolling back would undo a switch that landed. `cm update` and `cm switch` name each file in their summary
+(`Error updating '<path>': <message>`); `cm partial update` prints the OS's message alone, the path quoted inside it
+(only the messages of a file that couldn't be written count: "The process cannot access the file…", "Access to the path…"),
+and skips a file changed locally ("The item won't be downloaded because it is already changed…", its path relative).
+A line starting `Error:` refuses the whole command (a file locked before it starts, a private file where a folder goes),
+which fails as before. The words are `cm`'s English ones: in another language the failure shows as it always did.
+
+Afterwards `offerFilesNotUpdated` opens `FilesNotUpdatedDialog` (`notUpdatedViewOf`) with each file, why, and a
+checkbox, every file checked at first. Under the list, the selected file (the first, at first; the arrow keys move
+it, `pathAfter`) shows what happened to it in `cm`'s words and what to do about it (`NotUpdatedDetail`). Its ways out
+act on the checked files:
+
+- **Try again** updates them, but those changed here, which an update skips again. Every other file checked, it runs
+  the workspace's plain update, which brings them, since `cm` walks the whole tree even when it says the workspace is
+  up to date (`cm update --fast` wouldn't); after a partial workspace's update of the items the user picked, it updates
+  just those files, so it brings nothing they didn't pick. Some unchecked, it updates the checked ones:
+  `cm partial update <paths>` in a partial workspace; in a standard one, one `cm update <path>` each
+  (`fileUpdateCommand`), since `cm update` takes one path and `cm partial update` would make the workspace partial.
+  `cm update <path>` refuses a workspace behind its branch, which it isn't after an update: it moved.
+- **Discard my changes and update**, for files changed here (only a partial workspace skips them): `cm undo` of those,
+  then `cm partial update` of every checked file, as the official client's "Update forced" does. `cm`'s own
+  `--forced` changes nothing here, and doesn't help a file another program holds.
+- **Open Incoming**, for files changed here: it merges them with their new version.
+
+The dialog comes back with what's still old: the files that failed again, plus those the way out left alone (the
+unchecked ones, and those changed here on Try again). "Workspace is up to date" shows only once none is left.
+
+Sandbox: `scripts/sandboxes/update-errors.sh`.
+
 ## A partial workspace
 
 A partial workspace on a branch loads no one changeset (docs/features/shelves-and-switching.md), so Incoming can't list the

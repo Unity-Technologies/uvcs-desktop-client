@@ -201,7 +201,7 @@ describe('updateWithMerge', () => {
     const { cm, commands } = updatingCm(workspacePath, { incoming: diffRecord('A', 'src/new.txt') });
     const { context } = recordingContext();
 
-    expect(await updateWithMerge(cm, workspacePath, 'standard', {}, backupsRoot, context)).toEqual({ backupDirectory: null });
+    expect(await updateWithMerge(cm, workspacePath, 'standard', {}, backupsRoot, context)).toEqual({ backupDirectory: null, notUpdated: [] });
     const update = commands.find((command) => command.args[0] === 'update')!;
     expect(update.via).toBe('execute');
     expect(update.options.signal).toBe(context.signal);

@@ -3,6 +3,7 @@ import type { RepositorySummary } from '@shared/domain/repository';
 import { api } from '../../../api/client';
 import { queryKeys } from '../../../api/queryKeys';
 import { RepositoryPicker } from '../../../components/RepositoryPicker';
+import { offerFilesNotUpdated } from '../../../features/incoming/updateOperations';
 import { Button } from '../../../ui/Button';
 import { Dialog } from '../../../ui/dialog/Dialog';
 import { openDialog } from '../../../ui/dialog/dialogStore';
@@ -41,11 +42,12 @@ function RecreateWorkspaceDialog({ name: initialName, path, onClose }: RecreateW
     void queryClient.invalidateQueries({ queryKey: queryKeys.workspaces });
     // The folder exists again: the workspace opens while its files download.
     void invalidateWorkspace(path);
-    await runOperation({
+    const downloaded = await runOperation({
       title: 'Downloading files',
       workspacePath: path,
       run: (operationId) => api.workspaces.update(path, operationId),
     });
+    await offerFilesNotUpdated(path, downloaded?.notUpdated);
   };
 
   return (

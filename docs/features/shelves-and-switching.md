@@ -16,7 +16,9 @@ shelves them with the official automatic-shelve comment (`createAutomaticShelve`
 added files aside (`moveNewItemsAside`, until the shelve brings them back: `putBack`, which never overwrites another
 item that took a file's place meanwhile; that file stays in the app's data folder and the window says so, naming it,
 with a way to reveal it: `filesKeptAside`, `noteKeptAside`), switches, and merges the shelve on the target (bring,
-`applyShelveCleanly`). Stopping is honoured only until the changes are shelved. Failures put the changes back
+`applyShelveCleanly`). Stopping is honoured only until the changes are shelved. A switch that landed but couldn't
+write some files counts as done, and names them (docs/features/incoming.md "Files an update couldn't write"). The switch
+back of a rollback doesn't: a file it can't write keeps the target's content until the next update brings it. Failures put the changes back
 (`rollBackSwitch`), switching back first if the switch moved the workspace halfway; when that isn't possible the error
 says which shelve holds them and where to restore them. Every flow that shelves changes out of the workspace (switch,
 shelve away, update, loading an xlink's files: docs/features/xlinks.md) puts them back the same way

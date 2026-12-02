@@ -31,6 +31,7 @@ async function returnToSource(deps: ShelveFlowDependencies, workspacePath: strin
   const { cm } = deps;
   const isOnSource = async (): Promise<boolean> => selectorSpec((await readWorkspaceLoad(cm, workspacePath)).selector) === sourceSpec;
   if (await isOnSource()) return true;
+  // A file it can't write keeps its old content until the next update, which brings it.
   await runSwitch(cm, workspacePath, sourceSpec, await deps.kindOf(workspacePath), context);
   return isOnSource();
 }
