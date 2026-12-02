@@ -1,8 +1,13 @@
-/* A segment joined to the branch pill (`ToolbarSegment`): color only on the icons and the counts. */
+/*
+ * A segment joined to the branch pill (`ToolbarSegment`): color on the icons and the counts, and the accent's lightest
+ * wash, as Changes' Update row: what came in holds the next check-in back.
+ */
 .chip {
   composes: segment from '../../ui/ToolbarSegment.module.css';
 
   --tone: var(--accent-text);
+
+  background: var(--accent-wash);
 }
 
 .conflicts {
