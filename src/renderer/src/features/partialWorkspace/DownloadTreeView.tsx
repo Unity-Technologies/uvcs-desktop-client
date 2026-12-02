@@ -2,7 +2,7 @@ import { ChevronRight } from 'lucide-react';
 import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState, type KeyboardEvent } from 'react';
 import { ItemIcon } from '../../components/ItemIcon';
 import { ItemRow } from '../../components/ItemRow';
-import { Checkbox } from '../../ui/Checkbox';
+import { Checkbox, type CheckState } from '../../ui/Checkbox';
 import { Highlight } from '../../ui/Highlight';
 import { Spinner } from '../../ui/Spinner';
 import { classNames } from '../../lib/classNames';
@@ -21,7 +21,8 @@ interface DownloadTreeViewProps {
   className?: string;
   onSelect: (path: string) => void;
   onToggleExpanded: (path: string) => void;
-  onToggleChecked: (path: string) => void;
+  /** An item ticked or unticked, with the checkbox its row shows. */
+  onToggleChecked: (path: string, shown: CheckState) => void;
   /** The tree has the keyboard as it shows (`keyboardStartsIn`). */
   takesKeyboard?: boolean;
   /**
@@ -74,7 +75,7 @@ export const DownloadTreeView = forwardRef<{ focus: () => void }, DownloadTreeVi
     if ('clearSearch' in outcome) return found?.onClearSearch();
     if (outcome.select !== undefined) onSelect(outcome.select);
     if (outcome.expand !== undefined) onToggleExpanded(outcome.expand);
-    if (outcome.check !== undefined) onToggleChecked(outcome.check);
+    if (outcome.check !== undefined) onToggleChecked(outcome.check, rows.find((row) => row.path === outcome.check)?.check ?? false);
   };
 
   return (
@@ -124,7 +125,7 @@ export const DownloadTreeView = forwardRef<{ focus: () => void }, DownloadTreeVi
             ) : (
               <span className={styles.chevronSpace} />
             )}
-            <Checkbox checked={row.check} focusable={false} ariaLabel={row.name} onChange={() => onToggleChecked(row.path)} />
+            <Checkbox checked={row.check} focusable={false} ariaLabel={row.name} onChange={() => onToggleChecked(row.path, row.check)} />
             <ItemRow icon={<ItemIcon itemType={row.iconType} name={row.name} />} label={<span className={styles.name}><Highlight text={row.name} /></span>} />
             {row.marker && (
               <span className={styles.marker} data-change={row.change}>

@@ -65,7 +65,15 @@ export function checkStateOf(path: string, tree: DownloadTree, choices: Download
 
 /** The choices after the user clicks an item: an unticked or mixed one is ticked whole, a ticked one unticked whole. */
 export function toggled(path: string, tree: DownloadTree, choices: DownloadedChoices): DownloadedChoices {
-  const tick = checkStateOf(path, tree, choices) !== true;
+  return toggledFrom(path, checkStateOf(path, tree, choices), choices);
+}
+
+/**
+ * The choices after the user clicks an item whose checkbox shows `shown`: unticked or mixed is ticked whole, ticked is
+ * unticked whole. What a tree shows may know more than `checkStateOf` (the tree a search shows: `foundTreeOf`).
+ */
+export function toggledFrom(path: string, shown: CheckState, choices: DownloadedChoices): DownloadedChoices {
+  const tick = shown !== true;
   const next = new Map([...choices].filter(([at]) => !isAtOrBelow(at, path)));
   next.set(path, tick);
   return next;

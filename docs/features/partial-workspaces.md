@@ -137,8 +137,10 @@ any order and case, of the item's name or the names of the folders above it, and
 
 While searching, the tree shows only what it found and the folders above each match, open, the words marked in the
 names (`foundTreeOf`, `HighlightQuery`), built from the paths alone, so it reads nothing more from the server. Each
-row ticks as in the whole tree: a folder ticked means all it holds, and a folder not read yet shows mixed when
-something below it is ticked the other way (`checkWithChoicesBelow`). Ticking opens the folders above the item in the
+row ticks as in the whole tree: a folder ticked means all it holds, and a folder the whole tree hasn't read shows mixed
+when something below it is ticked the other way (`checkWithChoicesBelow`), or when an item found below it shows
+otherwise, as a loaded folder does where the workspace holds only part of it (`stateOf`). A click acts on what the row
+shows (`withFoundToggled`, `toggledFrom`): a folder shown mixed is ticked whole, never removed. Ticking opens the folders above the item in the
 whole tree, so they're read: the rules walk the tree from its root and would leave out a choice in a folder not read
 yet, so Apply waits for them (`choicesAwaitReads`, `canApply`). A row's checkbox shows once whether it's loaded is
 known (`isLoadKnown`, `downloadSearchRow`): the folders above the matches have their loaded items read

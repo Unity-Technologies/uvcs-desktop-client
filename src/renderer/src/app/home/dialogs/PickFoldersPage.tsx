@@ -45,7 +45,7 @@ export function PickFoldersPage({ folders, picks, onPicksChange, height }: PickF
             onSelect={(path) => onPicksChange((current) => ({ ...current, selected: path }))}
             onToggleExpanded={(path) => onPicksChange((current) => withExpandToggled(current, path))}
             onToggleChecked={(path) => onPicksChange((current) => withCheckToggled(current, path, tree))}
-            onToggleFound={(path) => onPicksChange((current) => withFoundToggled(current, path, tree))}
+            onToggleFound={(path, shown) => onPicksChange((current) => withFoundToggled(current, path, shown))}
             onReveal={(path) => onPicksChange((current) => withRevealed(current, path))}
           />
           <div className={styles.pickBar}>

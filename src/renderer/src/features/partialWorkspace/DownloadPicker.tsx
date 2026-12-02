@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { TAKES_ESCAPE } from '../../lib/modalDialog';
 import { classNames } from '../../lib/classNames';
+import type { CheckState } from '../../ui/Checkbox';
 import { HighlightQuery } from '../../ui/Highlight';
 import { KeyHints } from '../../ui/KeyHints';
 import { SearchField } from '../../ui/SearchField';
@@ -36,7 +37,7 @@ interface DownloadPickerProps {
   onToggleExpanded: (path: string) => void;
   onToggleChecked: (path: string) => void;
   /** A row of the tree a search shows ticked: the folders above it have to be read too. */
-  onToggleFound: (path: string) => void;
+  onToggleFound: (path: string, shown: CheckState) => void;
   /** Shows a found item in the whole tree: the folders above it open, and it selected. */
   onReveal: (path: string) => void;
 }

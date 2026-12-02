@@ -1,4 +1,5 @@
-import { toggled, type DownloadTree, type DownloadedChoices } from './downloadSelection';
+import type { CheckState } from '../../ui/Checkbox';
+import { toggled, toggledFrom, type DownloadTree, type DownloadedChoices } from './downloadSelection';
 import { revealedDownload } from './downloadTree';
 
 /**
@@ -31,12 +32,13 @@ export function withCheckToggled<T extends DownloadPicks>(picks: T, path: string
 }
 
 /**
- * A search's result ticked or unticked: the folders above it open too, so they're read and the rules can reach it
- * (`choicesAwaitReads`), and the tree shows it once the search is cleared. The row selected stays.
+ * A row of the tree a search shows ticked or unticked, from the checkbox it shows (`shown`), which knows what the whole
+ * tree hasn't read: a folder shown mixed is ticked whole, as in the whole tree (`toggledFrom`). The folders above it
+ * open too, so they're read and the rules can reach it (`choicesAwaitReads`), and the whole tree shows it once the
+ * search is cleared. The row selected stays.
  */
-export function withFoundToggled<T extends DownloadPicks>(picks: T, path: string, tree: DownloadTree): T {
-  const ticked = withCheckToggled(picks, path, tree);
-  return { ...ticked, expanded: revealedDownload(path, picks.expanded).expanded };
+export function withFoundToggled<T extends DownloadPicks>(picks: T, path: string, shown: CheckState): T {
+  return { ...picks, choices: toggledFrom(path, shown, picks.choices), expanded: revealedDownload(path, picks.expanded).expanded };
 }
 
 /** A search's result shown in the tree: the folders above it open, it selected, what's ticked kept. */

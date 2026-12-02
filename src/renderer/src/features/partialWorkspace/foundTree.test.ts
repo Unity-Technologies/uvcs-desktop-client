@@ -162,17 +162,17 @@ describe('ticking a row of the tree a search shows', () => {
     const rows = foundTreeOf({ query: 'md', found, tree: partlyLoaded, choices: none, failures: new Map(), collapsed: new Set() }).rows;
     expect(shownCheck(rows, 'Art')).toBe('mixed');
 
-    const picks = withFoundToggled(initialPicks(), 'Art', partlyLoaded, shownCheck(rows, 'Art'));
+    const picks = withFoundToggled(initialPicks(), 'Art', shownCheck(rows, 'Art'));
     expect(picks.choices).toEqual(new Map([['Art', true]]));
   });
 
   it('ticks whole a folder ticked with one found item unticked below it, as the whole tree does', () => {
-    let picks = withFoundToggled(initialPicks(), 'network', tree, false);
+    let picks = withFoundToggled(initialPicks(), 'network', false);
     const rowsOf = () => foundTreeOf({ query: 'unix', found, tree, choices: picks.choices, failures: new Map(), collapsed: new Set() }).rows;
-    picks = withFoundToggled(picks, 'network/UNIX tools.pdf', tree, shownCheck(rowsOf(), 'network/UNIX tools.pdf'));
+    picks = withFoundToggled(picks, 'network/UNIX tools.pdf', shownCheck(rowsOf(), 'network/UNIX tools.pdf'));
     expect(shownCheck(rowsOf(), 'network')).toBe('mixed');
 
-    picks = withFoundToggled(picks, 'network', tree, shownCheck(rowsOf(), 'network'));
+    picks = withFoundToggled(picks, 'network', shownCheck(rowsOf(), 'network'));
     expect(picks.choices).toEqual(new Map([['network', true]]));
     expect(shownCheck(rowsOf(), 'network')).toBe(true);
   });
