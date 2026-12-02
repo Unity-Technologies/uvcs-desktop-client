@@ -10,6 +10,13 @@ const changed: DiffEntry = { status: 'changed', path: 'src/Game.cs', itemType: '
 const words = (entries: DiffEntry[], workspaceRepository: string | undefined = repository, diffEntries: DiffEntry[] = entries) =>
   restoreMenuEntries('/ws', entries, diffEntries, workspaceRepository).map((entry) => `${entry.id} | ${entry.label}`);
 
+describe('a path replaced', () => {
+  it('restores nothing of the deleted item of a path that holds another: the path is taken', () => {
+    const gone = { ...deleted('src/Boss.cs'), replaced: true as const };
+    expect(deletedItemRestores([gone], [gone], repository)).toBeNull();
+  });
+});
+
 describe('deletedItemRestores', () => {
   it('brings each deleted item back where it was, from the revision its deletion removed', () => {
     expect(deletedItemRestores([deleted('src/Enemy.cs'), deleted('docs', 'directory', 24)], [deleted('src/Enemy.cs'), deleted('docs', 'directory', 24)], repository)).toEqual([
