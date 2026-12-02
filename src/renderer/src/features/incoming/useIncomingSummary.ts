@@ -12,7 +12,7 @@ import { isAffectedByNewChangesets } from '../../app/refresh/refreshScopes';
 import { useWorkspaceInfo, useWorkspacePath } from '../../app/workspace/useWorkspace';
 import { branchWorkedOn } from '../../components/workingObject';
 import { notifyIncoming } from './incomingNotifications';
-import { incomingCheckWaits, summaryWhileChecking } from './nothingDownloaded';
+import { incomingCheckWaits, infoPredatesRewrite, summaryWhileChecking } from './nothingDownloaded';
 import { incomingPollInterval } from './incomingPollInterval';
 import { incomingChangesKey } from './incomingChangesRead';
 
@@ -65,10 +65,15 @@ export function useIncomingSummary() {
  */
 export function useIncomingCheckWaits(): { waits: boolean; downloading: boolean } {
   const workspacePath = useWorkspacePath();
-  const { data: workspace, isFetching: readingInfo } = useWorkspaceInfo();
+  const { data: workspace, dataUpdatedAt: infoUpdatedAt } = useWorkspaceInfo();
   const rewritingFiles = useRunningOperationsStore((state) => rewritesFiles(state.operations, workspacePath));
+  const rewriteEndedAt = useRunningOperationsStore((state) => state.rewritesEndedAt[workspacePath]);
   const loaded = workspace && loadedBranchOf(workspace);
-  return { waits: incomingCheckWaits(loaded, { rewritingFiles, readingInfo }), downloading: incomingCheckWaits(loaded, { rewritingFiles, readingInfo: false }) };
+  const predates = infoPredatesRewrite(workspace && infoUpdatedAt, rewriteEndedAt);
+  return {
+    waits: incomingCheckWaits(loaded, { rewritingFiles, infoPredatesRewrite: predates }),
+    downloading: incomingCheckWaits(loaded, { rewritingFiles, infoPredatesRewrite: false }),
+  };
 }
 
 /** An update or a switch runs on the workspace: what blocks any other operation there (`blockingOperation`). */
@@ -97,9 +102,10 @@ export async function recheckIncoming(workspacePath: string): Promise<IncomingSu
   const workspace = queryClient.getQueryData<WorkspaceInfo>(queryKeys.inWorkspace(workspacePath, 'info'));
   if (!workspace) return undefined;
   const loaded = loadedBranchOf(workspace);
-  const rewritingFiles = rewritesFiles(useRunningOperationsStore.getState().operations, workspacePath);
-  const readingInfo = queryClient.isFetching({ queryKey: queryKeys.inWorkspace(workspacePath, 'info'), exact: true }) > 0;
-  if (incomingCheckWaits(loaded, { rewritingFiles, readingInfo })) return undefined;
+  const { operations, rewritesEndedAt } = useRunningOperationsStore.getState();
+  const infoUpdatedAt = queryClient.getQueryState(queryKeys.inWorkspace(workspacePath, 'info'))?.dataUpdatedAt;
+  const predates = infoPredatesRewrite(infoUpdatedAt, rewritesEndedAt[workspacePath]);
+  if (incomingCheckWaits(loaded, { rewritingFiles: rewritesFiles(operations, workspacePath), infoPredatesRewrite: predates })) return undefined;
   const queryKey = incomingSummaryKey(workspacePath, loaded);
   return queryClient.fetchQuery({ queryKey, queryFn: () => checkIncoming(workspacePath, loaded, queryKey), staleTime: 0 });
 }

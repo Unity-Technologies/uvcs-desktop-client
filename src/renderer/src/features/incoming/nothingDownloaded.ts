@@ -14,11 +14,20 @@ export const NOTHING_DOWNLOADED_DETAIL = 'Update to download its latest files.';
 /**
  * Whether the incoming check waits, asking nothing: while an update or a switch rewrites a workspace that has
  * downloaded nothing (`hasDownloadedNothing`), such as a new workspace's first update, which brings the whole branch,
- * and while its workspace info is read again (`readingInfo`), as it is right after the update ends: until that read
- * names the changeset the update loaded, the info still says changeset 0. The check then runs from that changeset.
+ * and while its workspace info predates that rewrite (`infoPredatesRewrite`): until the info is read again, it still
+ * says changeset 0. The check then runs from the changeset the update loaded. Any other read of the info (a focus, a
+ * change to `.plastic`) leaves the check as it was.
  */
-export function incomingCheckWaits(loaded: LoadedBranch | undefined, { rewritingFiles, readingInfo }: { rewritingFiles: boolean; readingInfo: boolean }): boolean {
-  return (rewritingFiles || readingInfo) && Boolean(loaded && 'loadedChangeset' in loaded && hasDownloadedNothing(loaded));
+export function incomingCheckWaits(loaded: LoadedBranch | undefined, { rewritingFiles, infoPredatesRewrite }: { rewritingFiles: boolean; infoPredatesRewrite: boolean }): boolean {
+  return (rewritingFiles || infoPredatesRewrite) && Boolean(loaded && 'loadedChangeset' in loaded && hasDownloadedNothing(loaded));
+}
+
+/**
+ * Whether the workspace info was read before the last update or switch on the workspace ended (`rewritesEndedAt`),
+ * so it may still say where the workspace stood before it. False with no rewrite ended, or no info read.
+ */
+export function infoPredatesRewrite(infoUpdatedAt: number | undefined, rewriteEndedAt: number | undefined): boolean {
+  return infoUpdatedAt !== undefined && rewriteEndedAt !== undefined && infoUpdatedAt < rewriteEndedAt;
 }
 
 /**
