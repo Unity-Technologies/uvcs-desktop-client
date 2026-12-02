@@ -26,6 +26,12 @@ interface RowActionsButtonProps {
    * it shows (`beforeMarks`, through `RowActionsSlot`: Changes and every list of files).
    */
   place?: RowActionsPlace;
+  /**
+   * Reached with Tab, for a row that isn't in a list the keyboard moves through (Home, the shelves popup, Settings): the
+   * only way a Mac keyboard, which has no menu key, opens that row's menu. A list the arrows move through (a picker, a
+   * table, Changes) keeps it out of the Tab order: its keys open the same menu.
+   */
+  focusable?: boolean;
   ref?: Ref<HTMLButtonElement>;
 }
 
@@ -36,20 +42,21 @@ export type RowActionsPlace = 'overContent' | 'inline' | 'beforeMarks';
  * (docs/architecture/lists.md "Row actions"). The row says when it shows, with `rowActionsShown`; over the content, it
  * takes no room and what's under it fades (`ROW_CONTENT`).
  */
-export function RowActionsButton({ entries, open, onOpenChange, onCloseAutoFocus, shortcut, label = 'Actions', place = 'overContent', ref }: RowActionsButtonProps) {
+export function RowActionsButton({ entries, open, onOpenChange, onCloseAutoFocus, shortcut, label = 'Actions', place = 'overContent', focusable = false, ref }: RowActionsButtonProps) {
   return (
     <ActionDropdownMenu entries={entries} open={open} onOpenChange={onOpenChange} onCloseAutoFocus={onCloseAutoFocus}>
       <button
         ref={ref}
         type="button"
-        tabIndex={-1}
+        tabIndex={focusable ? 0 : -1}
         className={place === 'overContent' ? styles.actions : `${styles.actions} ${styles.inline}`}
         data-place={place}
         aria-label={label}
         data-tip="Actions"
         data-tip-shortcut={shortcut}
-        // The row picks or selects on a press and a click; its actions button must do neither.
-        onMouseDown={(event) => event.stopPropagation()}
+        // The row picks or selects on a press and a click; its actions button must do neither. A right press still reaches
+        // the row, which selects it before its context menu opens, as a right click anywhere else on it does.
+        onMouseDown={(event) => event.button === 0 && event.stopPropagation()}
         onClick={(event) => event.stopPropagation()}
       >
         <Ellipsis size={15} />
@@ -57,3 +64,4 @@ export function RowActionsButton({ entries, open, onOpenChange, onCloseAutoFocus
     </ActionDropdownMenu>
   );
 }
+

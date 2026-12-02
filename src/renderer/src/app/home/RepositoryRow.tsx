@@ -95,7 +95,7 @@ export function RepositoryRow({ repository, project, workspaces, expanded, onTog
             </Button>
           </>
         )}
-        <RowActionsButton entries={menu} label={`Actions for ${title.name}`} place="inline" />
+        <RowActionsButton entries={menu} label={`Actions for ${title.name}`} place="inline" focusable />
       </div>
     </ActionContextMenu>
   );

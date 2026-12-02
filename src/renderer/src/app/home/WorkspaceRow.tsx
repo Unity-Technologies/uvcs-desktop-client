@@ -61,7 +61,7 @@ export function WorkspaceRow({ workspace, repository, repositoryName: knownName,
           {!compact && !missing && selector && <SelectorChip selector={selector} className={styles.rowChip} />}
           {!compact && !missing && repository && <ServerChip repository={repository} className={styles.rowChip} />}
         </button>
-        <RowActionsButton entries={menu} label={`Actions for ${workspace.name}`} />
+        <RowActionsButton entries={menu} label={`Actions for ${workspace.name}`} focusable />
       </div>
     </ActionContextMenu>
   );

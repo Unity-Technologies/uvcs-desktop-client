@@ -62,7 +62,7 @@ export function MyShelveRow({ workspacePath, row, onDone }: MyShelveRowProps) {
         >
           {left ? 'Restore' : 'Apply'}
         </Button>
-        <RowActionsButton entries={menu} label={`Actions for ${spec}`} place="inline" />
+        <RowActionsButton entries={menu} label={`Actions for ${spec}`} place="inline" focusable />
       </li>
     </ActionContextMenu>
   );

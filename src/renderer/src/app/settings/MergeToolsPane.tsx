@@ -5,6 +5,7 @@ import { useMergeTools } from '../../features/merge/mergeTools/useMergeTools';
 import { rowActionsShown } from '../../lib/rowMenu';
 import { Button } from '../../ui/Button';
 import { Checkbox } from '../../ui/Checkbox';
+import { ActionContextMenu } from '../../ui/menu/ActionContextMenu';
 import { RowActionsButton } from '../../ui/menu/RowActionsButton';
 import { openMergeRuleDialog } from './MergeRuleDialog';
 import { rowMenuEntries } from './mergeToolRules';
@@ -70,19 +71,21 @@ interface MergeToolRowProps {
 function MergeToolRow({ row, filesRef, onEdit, menu }: MergeToolRowProps) {
   const ToolIcon = row.toolIcon;
   return (
-    <div className={styles.rule} role="listitem" {...rowActionsShown('onHover')}>
-      <button type="button" className={styles.ruleMain} onClick={onEdit} aria-label={row.label}>
-        <span ref={filesRef} className={styles.ruleFiles} data-code={row.filesAreCode || undefined} data-tip={row.filesTip}>
-          <span className={styles.ruleFilesShown}>{row.files}</span>
-          {row.moreFiles > 0 && <span className={styles.ruleFilesMore}> +{row.moreFiles}</span>}
-        </span>
-        <span className={styles.ruleTool} data-missing={row.missing || undefined} data-tip={row.toolTip}>
-          <span className={styles.ruleToolIcon}>{ToolIcon && <ToolIcon size={16} />}</span>
-          <span className={styles.ruleToolName}>{row.toolName}</span>
-          {row.toolDetail && <span className={styles.ruleToolDetail}>{row.toolDetail}</span>}
-        </span>
-      </button>
-      <RowActionsButton entries={menu} label={row.menuLabel} place="inline" />
-    </div>
+    <ActionContextMenu entries={() => menu}>
+      <div className={styles.rule} role="listitem" {...rowActionsShown('onHover')}>
+        <button type="button" className={styles.ruleMain} onClick={onEdit} aria-label={row.label}>
+          <span ref={filesRef} className={styles.ruleFiles} data-code={row.filesAreCode || undefined} data-tip={row.filesTip}>
+            <span className={styles.ruleFilesShown}>{row.files}</span>
+            {row.moreFiles > 0 && <span className={styles.ruleFilesMore}> +{row.moreFiles}</span>}
+          </span>
+          <span className={styles.ruleTool} data-missing={row.missing || undefined} data-tip={row.toolTip}>
+            <span className={styles.ruleToolIcon}>{ToolIcon && <ToolIcon size={16} />}</span>
+            <span className={styles.ruleToolName}>{row.toolName}</span>
+            {row.toolDetail && <span className={styles.ruleToolDetail}>{row.toolDetail}</span>}
+          </span>
+        </button>
+        <RowActionsButton entries={menu} label={row.menuLabel} place="inline" focusable />
+      </div>
+    </ActionContextMenu>
   );
 }
