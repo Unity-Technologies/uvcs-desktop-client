@@ -37,6 +37,7 @@ import {
   selectionsLaidOut,
   selectionFor,
   selectionHighlights,
+  selectionOfHit,
   severalSelected,
   type GraphSelection,
   type GraphSelections,
@@ -224,19 +225,16 @@ export function BranchExplorerView() {
     clearFilters,
     reveal: (hit) => {
       if (hit.kind === 'branch') return frameBranch(hit.name);
-      setSelection({ kind: 'changeset', id: hit.id });
-      canvasRef.current?.frameChangeset(hit.id);
+      setSelection(selectionOfHit(hit));
+      canvasRef.current?.frameChangeset(hit.kind === 'label' ? hit.changeset : hit.id);
     },
   });
   const revealCreatedBranch = useCreatedBranchReveal(layout, frameBranch);
 
   const goToHit = (hit: SearchHit): void => {
-    if (hit.kind === 'branch') {
-      setSelection({ kind: 'branch', name: hit.name });
-      canvasRef.current?.revealBranch(hit.name);
-    } else {
-      goToChangeset(hit.kind === 'label' ? hit.changeset : hit.id);
-    }
+    setSelection(selectionOfHit(hit));
+    if (hit.kind === 'branch') canvasRef.current?.revealBranch(hit.name);
+    else canvasRef.current?.revealChangeset(hit.kind === 'label' ? hit.changeset : hit.id);
   };
 
   const stepSearch = (direction: 1 | -1): void => {
