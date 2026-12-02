@@ -52,40 +52,59 @@ function mostCharactersFitting(length: number, fits: (kept: number) => boolean):
   return fitting;
 }
 
-/** The fewest characters of a last folder worth showing once it is cut; with less room it is dropped whole. */
+/** The fewest characters of a folder worth showing once it is cut; with less room it is dropped whole. */
 const MIN_CUT_FOLDER_CHARS = 4;
 
 /**
- * A folder (ending in `/`) shortened to fit by dropping whole segments from its middle, so what is left still reads
- * as a path: `/main/…/child_1/` for `/main/child-br/empty-branch2/child_1/`. Keeps the first segment and as many of
- * the last ones as fit; when not even the last one does, it is cut rather than dropped, since it tells rows apart
- * (`trimLastFolderToFit`); when not even `/main/…/` fits, just `…/`, or nothing.
+ * A folder (ending in `/`) shortened to fit with one ellipsis after its first segment, so what is left still reads as
+ * a path. With two or more folders after the first, it keeps as much of their end as fits, the room left by those cut
+ * out filled with the end of the last one cut (`01plastic/…unitclient/helpers/`, `fillFromEnd`); a sliver of a folder
+ * under `MIN_CUT_FOLDER_CHARS` goes whole instead (`/main/…/child_1/`). A single folder after the first is cut in its
+ * middle, since both ends tell rows apart (`3DModels/heart_-_an…_3d_model/`, `cutOnlyFolder`). When none of that
+ * fits, `/main/…/`, then just `…/`, or nothing.
  */
 export function trimFolderToFit(folder: string, maxWidth: number, measure: Measure): string {
   if (measure(folder) <= maxWidth) return folder;
   const headEnd = folder.indexOf('/', folder.startsWith('/') ? 1 : 0) + 1;
-  const segments = folder.slice(headEnd, -1).split('/');
-  const head = folder.slice(0, headEnd) + ELLIPSIS + '/';
-  for (let kept = segments.length - 1; headEnd > 0 && kept >= 1; kept--) {
-    const shortened = head + segments.slice(segments.length - kept).map((segment) => `${segment}/`).join('');
-    if (measure(shortened) <= maxWidth) return shortened;
+  const first = folder.slice(0, headEnd);
+  const rest = folder.slice(headEnd);
+  const segments = rest.slice(0, -1).split('/');
+  const head = first + ELLIPSIS + '/';
+  if (headEnd > 0 && segments.length > 1) {
+    const filled = fillFromEnd(first, rest, maxWidth, measure);
+    if (filled) return filled;
+    for (let kept = segments.length - 1; kept >= 1; kept--) {
+      const shortened = head + segments.slice(segments.length - kept).map((segment) => `${segment}/`).join('');
+      if (measure(shortened) <= maxWidth) return shortened;
+    }
   }
-  const lastCut = headEnd > 0 ? trimLastFolderToFit(folder.slice(0, headEnd), folder.slice(headEnd), segments.length, maxWidth, measure) : '';
-  if (lastCut) return lastCut;
+  const onlyCut = headEnd > 0 && segments.length === 1 ? cutOnlyFolder(first, rest, maxWidth, measure) : '';
+  if (onlyCut) return onlyCut;
   if (headEnd > 0 && measure(head) <= maxWidth) return head;
   return measure(`${ELLIPSIS}/`) <= maxWidth ? `${ELLIPSIS}/` : '';
 }
 
 /**
- * The first segment and what follows it cut to fit with a single ellipsis, so the path still has one cut: the last
- * folder from its middle when it is the only one after the first (`3DModels/heart_-_an…_3d_model/`), else everything
- * after the first from its start, the dropped folders with the start of the last (`Assets/…-_animated_model/`). The
- * whole folder doesn't fit, so either cut always leaves an ellipsis. '' when fewer than `MIN_CUT_FOLDER_CHARS` of the
- * last folder would be left.
+ * The first segment, then as much of the end of the rest as fits after one ellipsis: `01plastic/…unitclient/helpers/`,
+ * `/main/…/child_1/` when the cut lands on a `/`, `Assets/…-_animated_model/` when it lands in the last folder. '' when
+ * the folder it lands in would show fewer than `MIN_CUT_FOLDER_CHARS` (`…t/`): a sliver reads worse than the folder
+ * dropped whole.
  */
-function trimLastFolderToFit(first: string, rest: string, segmentCount: number, maxWidth: number, measure: Measure): string {
-  const room = maxWidth - measure(first);
-  const cut = segmentCount === 1 ? trimMiddleToFit(rest, room, measure) : trimStartToFit(rest, room, measure);
+function fillFromEnd(first: string, rest: string, maxWidth: number, measure: Measure): string {
+  const cut = trimStartToFit(rest, maxWidth - measure(first), measure);
+  const kept = cut.slice(ELLIPSIS.length);
+  const shownOfCutFolder = Array.from(kept.split('/')[0]!).length;
+  const readable = kept.length > 1 && (shownOfCutFolder === 0 || shownOfCutFolder >= MIN_CUT_FOLDER_CHARS);
+  // Measured joined too: kerning can make the whole a fraction wider than its parts.
+  return readable && measure(first + cut) <= maxWidth ? first + cut : '';
+}
+
+/**
+ * The first segment and the only folder after it, cut in its middle to fit: `3DModels/heart_-_an…_3d_model/`. '' when
+ * fewer than `MIN_CUT_FOLDER_CHARS` of it would be left.
+ */
+function cutOnlyFolder(first: string, rest: string, maxWidth: number, measure: Measure): string {
+  const cut = trimMiddleToFit(rest, maxWidth - measure(first), measure);
   const keptChars = Array.from(cut).length - ELLIPSIS.length - '/'.length;
   // Measured joined too: kerning can make the whole a fraction wider than its parts.
   return keptChars >= MIN_CUT_FOLDER_CHARS && measure(first + cut) <= maxWidth ? first + cut : '';
@@ -95,8 +114,8 @@ function trimLastFolderToFit(first: string, rest: string, segmentCount: number, 
 const MIN_NAME_CHARS = 4;
 
 /**
- * A path (`/main/task/login`, `src/app/main.ts`) as a folder and a name shortened to fit, always the same way: whole
- * folders go from the middle of the folder first (`/main/…/login`), then the last folder is cut (`trimFolderToFit`),
+ * A path (`/main/task/login`, `src/app/main.ts`) as a folder and a name shortened to fit, always the same way: folders
+ * go from the middle of the folder first, as much of their end kept as fits (`/main/…ask/login`, `trimFolderToFit`),
  * then the folder down to `…/`, and only then the name, from its middle so both ends still tell it apart
  * (`…/ghost-mo…fix`). The `…/` stays while the name keeps a few characters, so a shortened path never reads as a
  * top-level one.

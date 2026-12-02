@@ -198,10 +198,11 @@ item rows, lists of changed files and file icons. The summary every change respe
     keeps fewer, `serverMergeLabel`), two side by side told apart by `branchLabels` ("Merge merge-test into subtask").
     The full name goes in the tooltip where the control has one.
   - **On its own** (a row, a cell, a chip, a header, a field's button): the whole path fitted to the room by
-    `PathLabel` (parents dropped from the middle, `/main/…/child_1/subtask`, then the last parent cut rather than
-    dropped while `MIN_CUT_FOLDER_CHARS` of it stay, `/main/child…mple/subtask`, the name cut in its middle last: the
+    `PathLabel` (parents dropped from the middle, the room left filled with the end of the last one dropped when at
+    least `MIN_CUT_FOLDER_CHARS` of it show, `/main/…nch2/child_1/subtask`, else `/main/…/child_1/subtask`; then the
+    last parent cut rather than dropped while `MIN_CUT_FOLDER_CHARS` of it stay, `/main/child…mple/subtask`, the name cut in its middle last: the
     one rule for every path and branch, `trimFolderToFit`), the full name in its tooltip; the Branch Explorer's canvas
-    the same way (`fitBranchName`, a tooltip on a cut name), the merge page's title both branches together (`fitMergeTitle`). A table cell may show just the own name, its tooltip
+    the same way (`fitBranchName`, a tooltip on a cut name), the merge page's title both branches together (`fitMergeTitle`, by whole folders, so the two stay balanced). A table cell may show just the own name, its tooltip
     the path (Changesets' Branch column).
   - The full path stays in words only where the user must know exactly which branch: the confirmation to delete it,
     the rename dialog's description, the new branch's "A child of …" and "Full name: …". There it wraps anywhere
