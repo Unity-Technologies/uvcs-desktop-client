@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { BranchIncoming, BranchIncomingChanges, PartialIncoming, PartialIncomingChanges, PartialIncomingItem } from '@shared/domain/incoming';
+import type { BranchIncoming, BranchIncomingChanges, IncomingChanges, PartialIncoming, PartialIncomingChanges, PartialIncomingItem } from '@shared/domain/incoming';
 import { nextProgressBar, SWEEP } from '../../app/operations/progressBar';
 import type { Changeset } from '@shared/domain/changeset';
-import { cardChangesets, cardCheck, cardItems, cardFailed, cardReadsNewest, chipCount, chipLabel, chipReadsIncomingChanges, incomingChipState, knownIncomingSummary } from './incomingChipState';
+import { cardChangesets, cardCheck, cardItems, cardFailed, cardReadsNewest, chipCount, chipLabel, chipReadsIncomingChanges, chipUpdateStep, incomingChipState, knownIncomingSummary } from './incomingChipState';
 
 const summary = (changesetCount: number, countCapped = false): BranchIncoming => ({
   branch: '/main',
@@ -253,5 +253,24 @@ describe('the chip of a workspace that has downloaded nothing', () => {
 
   it('keeps the check as every screen counts it', () => {
     expect(knownIncomingSummary(nothingDownloaded, undefined)).toBe(nothingDownloaded);
+  });
+});
+
+describe("chipUpdateStep, what the card's Update does with what it read again", () => {
+  it('updates when nothing collides, and leads to Incoming when something does', () => {
+    expect(chipUpdateStep(changes(0))).toEqual({ kind: 'update', read: changes(0) });
+    expect(chipUpdateStep(changes(1))).toEqual({ kind: 'review', read: changes(1) });
+    expect(chipUpdateStep(changes(0, 1))).toEqual({ kind: 'review', read: changes(0, 1) });
+  });
+
+  it('only keeps what it read off a branch or in a partial workspace', () => {
+    const partial: PartialIncomingChanges = { branch: '/main', partial: true, headChangeset: 7, items: [] };
+    expect(chipUpdateStep(partial)).toEqual({ kind: 'keep', read: partial });
+    const offBranch: IncomingChanges = { branch: null, changesetCount: 0, countCapped: false, authors: [], changesets: [], moreChangesets: false, files: [], conflicts: [], blockedPaths: [] };
+    expect(chipUpdateStep(offBranch)).toEqual({ kind: 'keep', read: offBranch });
+  });
+
+  it('does nothing for a workspace that has downloaded nothing: no chip shows, and Incoming offers its first update', () => {
+    expect(chipUpdateStep({ branch: '/main', nothingDownloaded: true, headChangeset: 432654 })).toEqual({ kind: 'nothing' });
   });
 });

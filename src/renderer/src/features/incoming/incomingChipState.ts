@@ -1,5 +1,5 @@
 import type { Changeset } from '@shared/domain/changeset';
-import type { BranchIncoming, BranchIncomingChanges, IncomingChanges, IncomingSummary, PartialIncomingItem } from '@shared/domain/incoming';
+import type { BranchIncoming, BranchIncomingChanges, IncomingChanges, IncomingSummary, NothingDownloaded, PartialIncomingItem } from '@shared/domain/incoming';
 import { describeProgressBriefly } from '../../app/operations/describeProgress';
 import { ringValue } from '../../app/operations/progressBar';
 import type { RunningOperation } from '../../app/operations/runningOperationsStore';
@@ -104,6 +104,23 @@ export function chipReadsIncomingChanges(summary: IncomingSummary | undefined, c
   // A partial workspace's check already compared its items with the head: there is nothing more to read.
   if (!checked || checked.changesetCount === 0) return false;
   return !checked.countCapped || cardPinned;
+}
+
+/**
+ * What the card's Update does with the incoming changes read again right before it: keeps them (`read`), then updates
+ * when nothing collides, or leads to Incoming to decide what does. Off a branch or in a partial workspace, it only
+ * keeps them (the card updates a partial one from its own items). A workspace that has downloaded nothing shows no
+ * chip, so nothing is kept or updated: Incoming offers its first update.
+ */
+export type ChipUpdateStep =
+  | { kind: 'nothing' }
+  | { kind: 'keep'; read: Exclude<IncomingChanges, NothingDownloaded> }
+  | { kind: 'review' | 'update'; read: BranchIncomingChanges };
+
+export function chipUpdateStep(fresh: IncomingChanges): ChipUpdateStep {
+  if ('nothingDownloaded' in fresh) return { kind: 'nothing' };
+  if (!fresh.branch || 'partial' in fresh) return { kind: 'keep', read: fresh };
+  return { kind: fresh.conflicts.length + fresh.blockedPaths.length > 0 ? 'review' : 'update', read: fresh };
 }
 
 /** How many changesets, or items in a partial workspace, the incoming card lists before "and N more". */

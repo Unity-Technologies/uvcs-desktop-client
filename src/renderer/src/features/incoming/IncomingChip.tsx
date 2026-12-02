@@ -22,6 +22,7 @@ import {
   chipCount,
   chipLabel,
   chipReadsIncomingChanges,
+  chipUpdateStep,
   incomingChipState,
 } from './incomingChipState';
 import { PartialIncomingCard } from './PartialIncomingCard';
@@ -70,13 +71,11 @@ export function IncomingChip() {
     }
     setVerifying(true);
     try {
-      const fresh = await api.merge.incomingChanges(workspacePath);
-      // A workspace that has downloaded nothing shows no chip: Incoming offers its first update.
-      if ('nothingDownloaded' in fresh) return;
-      queryClient.setQueryData(incomingChangesKey(workspacePath, incomingChangesReadFor(fresh)), fresh);
-      if (!fresh.branch || 'partial' in fresh) return;
-      if (fresh.conflicts.length + fresh.blockedPaths.length > 0) navigation.goToView('incoming');
-      else void updateToIncoming(workspacePath, fresh);
+      const step = chipUpdateStep(await api.merge.incomingChanges(workspacePath));
+      if (step.kind === 'nothing') return;
+      queryClient.setQueryData(incomingChangesKey(workspacePath, incomingChangesReadFor(step.read)), step.read);
+      if (step.kind === 'review') navigation.goToView('incoming');
+      else if (step.kind === 'update') void updateToIncoming(workspacePath, step.read);
     } catch (error) {
       toast.error("Couldn't check the incoming changes", error);
     } finally {
