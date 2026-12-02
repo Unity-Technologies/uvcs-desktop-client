@@ -18,8 +18,8 @@ describe('objectListState', () => {
 });
 
 describe('objectListLayout', () => {
-  it("shows the view's first-use state beside the empty list, or in it while the details are hidden", () => {
-    expect(objectListLayout('nothing', false)).toEqual({ inList: null, inDetails: 'emptyState' });
+  it("shows the view's first-use state in the empty list beside blank details, the details hidden or not", () => {
+    expect(objectListLayout('nothing', false)).toEqual({ inList: 'emptyState', inDetails: 'blank' });
     expect(objectListLayout('nothing', true)).toEqual({ inList: 'emptyState', inDetails: 'blank' });
   });
 
