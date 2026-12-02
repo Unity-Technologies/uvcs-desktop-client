@@ -176,19 +176,23 @@ describe('ticking a row of the tree a search shows', () => {
     const rows = foundTreeOf({ query: 'md', found, tree: partlyLoaded, choices: none, failures: new Map(), collapsed: new Set() }).rows;
     expect(shownCheck(rows, 'Art')).toBe('mixed');
 
-    const picks = withFoundToggled(initialPicks(), 'Art', shownCheck(rows, 'Art'));
+    const picks = withFoundToggled(initialPicks(), 'Art', shownCheck(rows, 'Art'), partlyLoaded);
     expect(picks.choices).toEqual(new Map([['Art', true]]));
+    // What it holds is read, so Apply can complete it item by item: `cm` won't download a folder it holds part of.
+    expect(picks.expanded).toEqual(new Set(['Art']));
   });
 
   it('ticks whole a folder ticked with one found item unticked below it, as the whole tree does', () => {
-    let picks = withFoundToggled(initialPicks(), 'network', false);
+    let picks = withFoundToggled(initialPicks(), 'network', false, tree);
     const rowsOf = () => foundTreeOf({ query: 'unix', found, tree, choices: picks.choices, failures: new Map(), collapsed: new Set() }).rows;
-    picks = withFoundToggled(picks, 'network/UNIX tools.pdf', shownCheck(rowsOf(), 'network/UNIX tools.pdf'));
+    picks = withFoundToggled(picks, 'network/UNIX tools.pdf', shownCheck(rowsOf(), 'network/UNIX tools.pdf'), tree);
     expect(shownCheck(rowsOf(), 'network')).toBe('mixed');
 
-    picks = withFoundToggled(picks, 'network', shownCheck(rowsOf(), 'network'));
+    picks = withFoundToggled(picks, 'network', shownCheck(rowsOf(), 'network'), tree);
     expect(picks.choices).toEqual(new Map([['network', true]]));
     expect(shownCheck(rowsOf(), 'network')).toBe(true);
+    // Nothing of it is loaded: one rule downloads it whole, with nothing to read first.
+    expect(picks.expanded).toEqual(new Set(['network']));
   });
 });
 
