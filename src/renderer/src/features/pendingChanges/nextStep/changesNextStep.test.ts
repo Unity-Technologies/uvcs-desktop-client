@@ -4,7 +4,7 @@ import type { MergeRequestReview } from '../../codeReviews/mergeRequestState';
 import type { FinishedTask } from '../../mergeTask/finishedTask';
 import type { TaskNextStep } from '../../mergeTask/taskNextStep';
 import type { MyShelve } from '../../shelves/myShelves';
-import { changesNextStepOf, type ChangesNextStepInput } from './changesNextStep';
+import { changesNextStepOf, incomingInputOf, shelveInputOf, type ChangesNextStepInput } from './changesNextStep';
 
 const onTask = { kind: 'branch', name: '/main/task' } as const;
 const taskBranch = { name: '/main/task', parent: '/main' };
@@ -93,5 +93,35 @@ describe('changesNextStepOf, the one next step Changes offers on a clean workspa
 
   it('goes on without what could not be read', () => {
     expect(kindOf({ incoming: null, shelve })).toBe('shelve');
+  });
+});
+
+describe('incomingInputOf', () => {
+  it('waits for the check, and goes on without it once it failed', () => {
+    expect(incomingInputOf(incoming(2), false)).toEqual(incoming(2));
+    expect(incomingInputOf(undefined, true)).toBeUndefined();
+    expect(incomingInputOf(undefined, false)).toBeNull();
+  });
+});
+
+describe('shelveInputOf', () => {
+  const reads = { shelvesPending: false, madeHere: shelve, notDismissed: shelve, guidKnown: true, guidUnreadable: false };
+
+  it('waits for the shelves, and offers none when none was made here', () => {
+    expect(shelveInputOf({ ...reads, shelvesPending: true })).toBeUndefined();
+    expect(shelveInputOf({ ...reads, madeHere: undefined, notDismissed: undefined, guidKnown: false })).toBeNull();
+  });
+
+  it("waits for the repository's GUID only when there is a shelve to offer", () => {
+    expect(shelveInputOf({ ...reads, guidKnown: false, notDismissed: undefined })).toBeUndefined();
+  });
+
+  it('offers the shelve unless the user dismissed it', () => {
+    expect(shelveInputOf(reads)).toBe(shelve);
+    expect(shelveInputOf({ ...reads, notDismissed: undefined })).toBeNull();
+  });
+
+  it("offers it when the GUID can't be read: no dismissal could have been kept", () => {
+    expect(shelveInputOf({ ...reads, guidKnown: false, guidUnreadable: true, notDismissed: undefined })).toBe(shelve);
   });
 });

@@ -62,3 +62,33 @@ const NONE: ChangesNextStep = { kind: 'none' };
 export function shownNextStep(step: ChangesNextStep): Exclude<ChangesNextStep, { kind: 'reading' | 'none' }> | undefined {
   return step.kind === 'reading' || step.kind === 'none' ? undefined : step;
 }
+
+/** What came in, as `changesNextStepOf` takes it: a check that failed holds back nothing ranked below it. */
+export function incomingInputOf(known: IncomingSummary | undefined, checkPending: boolean): IncomingSummary | null | undefined {
+  return known ?? (checkPending ? undefined : null);
+}
+
+/** Where the shelve to offer stands (`useChangesNextStep`): the shelves listed, and the repository's GUID, which keeps the dismissed ones. */
+export interface ShelveReads {
+  shelvesPending: boolean;
+  /** The shelve made on the changeset loaded, dismissed or not; undefined when there's none. */
+  madeHere: MyShelve | undefined;
+  /** The same, less those the user dismissed: known once the GUID is. */
+  notDismissed: MyShelve | undefined;
+  /** The repository's GUID is known, so its dismissed shelves are. */
+  guidKnown: boolean;
+  /** The GUID couldn't be read: nothing counts as dismissed. */
+  guidUnreadable: boolean;
+}
+
+/**
+ * The shelve to offer, as `changesNextStepOf` takes it. The GUID is asked for only once there's a shelve made here, and
+ * waited for only then; one that can't be read lets the shelve show, as dismissing it couldn't have been kept.
+ */
+export function shelveInputOf({ shelvesPending, madeHere, notDismissed, guidKnown, guidUnreadable }: ShelveReads): MyShelve | null | undefined {
+  if (shelvesPending) return undefined;
+  if (!madeHere) return null;
+  if (guidUnreadable) return madeHere;
+  if (!guidKnown) return undefined;
+  return notDismissed ?? null;
+}
