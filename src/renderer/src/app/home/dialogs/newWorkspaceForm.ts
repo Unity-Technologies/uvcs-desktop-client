@@ -119,12 +119,18 @@ export interface NewWorkspaceForm {
    * from. It can be while no repository is named yet, so the choice reads the same from the start.
    */
   partialAllowed: boolean;
-  /** The workspace is created partial, with nothing downloaded until the user chooses: chosen, and allowed. */
+  /** The workspace is created partial, with only the folders the user picks downloaded: chosen, and allowed. */
   partial: boolean;
+  /**
+   * The primary button goes on to the page where the user picks the folders (`firstPageButton`): a partial workspace
+   * of an existing repository. Nothing is created until that page's Create workspace.
+   */
+  picksFolders: boolean;
   /** The download card selected. */
   downloads: DownloadChoice;
   /** The kind the workspace is created as: the one chosen if offered, else standard. */
   kind: WorkspaceKind;
+  /** The primary button can be clicked: to create the workspace, or to go on and pick its folders. */
   canCreate: boolean;
 }
 
@@ -151,10 +157,17 @@ export function newWorkspaceFormOf(input: NewWorkspaceFormInput): NewWorkspaceFo
     dynamicDisabled: partial,
     partialAllowed,
     partial,
+    picksFolders: partial && repository?.kind === 'existing',
     downloads: partial ? 'folders' : 'branch',
     kind: dynamic ? 'dynamic' : partial ? 'partial' : 'standard',
     canCreate: Boolean(repository && workspaceName.trim() && path && !workspaceNameTaken && !input.creating),
   };
+}
+
+/** The first page's primary button: on to the folders to pick, or create what the dialog names. */
+export function firstPageButton(form: Pick<NewWorkspaceForm, 'picksFolders' | 'createsRepository'>): string {
+  if (form.picksFolders) return 'Next: pick folders';
+  return form.createsRepository ? 'Create repository and workspace' : 'Create workspace';
 }
 
 /**

@@ -5,6 +5,7 @@ import {
   dialogServer,
   downloadCards,
   downloadSummary,
+  firstPageButton,
   initialRepositoryName,
   kindForDownloads,
   newWorkspaceFormOf,
@@ -55,6 +56,7 @@ describe('newWorkspaceFormOf', () => {
         dynamicDisabled: false,
         partialAllowed: true,
         partial: false,
+        picksFolders: false,
         downloads: 'branch',
         kind: 'standard',
         canCreate: true,
@@ -221,7 +223,7 @@ describe('newWorkspaceFormOf: what to download', () => {
     });
   });
 
-  it('makes the workspace partial, not dynamic, when folders are picked, ready to create: which ones is chosen after', () => {
+  it('makes the workspace partial, not dynamic, when folders are picked', () => {
     expect(newWorkspaceFormOf({ ...inGame, dynamicAvailable: true, kindChosen: 'partial' })).toMatchObject({
       downloads: 'folders',
       partial: true,
@@ -231,9 +233,27 @@ describe('newWorkspaceFormOf: what to download', () => {
     });
   });
 
+  it('goes on to pick the folders of an existing repository, creating nothing yet', () => {
+    expect(newWorkspaceFormOf({ ...inGame, kindChosen: 'partial' })).toMatchObject({ picksFolders: true, canCreate: true });
+    expect(newWorkspaceFormOf(inGame)).toMatchObject({ picksFolders: false });
+  });
+
+  it('has no folders to pick before a repository is named, nor for a new one', () => {
+    expect(newWorkspaceFormOf({ ...input, kindChosen: 'partial' })).toMatchObject({ picksFolders: false, canCreate: false });
+    expect(newWorkspaceFormOf({ ...input, repositoryName: 'jump', kindChosen: 'partial' })).toMatchObject({ picksFolders: false });
+  });
+
   it('greys the dynamic choice while folders are picked: a dynamic workspace has the whole branch', () => {
     expect(newWorkspaceFormOf({ ...inGame, dynamicAvailable: true, kindChosen: 'partial' })).toMatchObject({ dynamicDisabled: true });
     expect(newWorkspaceFormOf({ ...inGame, dynamicAvailable: true, kindChosen: 'dynamic' })).toMatchObject({ dynamicDisabled: false, downloads: 'branch' });
+  });
+});
+
+describe('firstPageButton', () => {
+  it('names the next step when folders are to be picked, else what Create makes', () => {
+    expect(firstPageButton({ picksFolders: true, createsRepository: false })).toBe('Next: pick folders');
+    expect(firstPageButton({ picksFolders: false, createsRepository: false })).toBe('Create workspace');
+    expect(firstPageButton({ picksFolders: false, createsRepository: true })).toBe('Create repository and workspace');
   });
 });
 
