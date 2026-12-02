@@ -161,39 +161,12 @@ describe('creating a workspace', () => {
     expect(commands[0]).toMatchObject({ via: 'execute', args: ['workspace', 'create', 'game', path, '--dynamic', '--tree=br:/main@game@local'] });
   });
 
-  it('creates a partial workspace with nothing loaded: a regular one, then an empty partial update run in it', async () => {
-    const path = await emptyFolder();
-    const { service, commands } = workspaces({ 'workspace create': '', 'partial update': '', 'workspace list': formatOutput(['game', path, 'g1']) });
-
-    expect(await service.create({ name: 'game', path, repository: 'game@local', kind: 'partial' })).toEqual({ name: 'game', path, guid: 'g1' });
-    expect(commands.slice(0, 2)).toMatchObject([
-      { via: 'query', args: ['workspace', 'create', 'game', path, 'game@local'] },
-      { via: 'execute', args: ['partial', 'update', '--silent'], options: { cwd: path } },
-    ]);
-  });
-
   it('fails as cm reported when a dynamic workspace is not created, and lists nothing after it', async () => {
     const path = await emptyFolder();
     const { service, lines } = workspaces({ 'workspace create': cmFails('Error: The workspace could not be mounted.') });
 
     await expect(service.create({ name: 'game', path, repository: 'game@local', kind: 'dynamic' })).rejects.toThrow('The workspace could not be mounted.');
     expect(lines()).toEqual([`workspace create game ${path} --dynamic --tree=br:/main@game@local`]);
-  });
-
-  it("removes a partial workspace whose partial update failed, and the folder it made, so creating it again works", async () => {
-    const path = await emptyFolder();
-    const { service, lines } = workspaces({
-      'workspace create': async () => {
-        await mkdir(path);
-        return '';
-      },
-      'partial update': cmFails('Error: The server is not reachable.'),
-      'workspace delete': '',
-    });
-
-    await expect(service.create({ name: 'game', path, repository: 'game@local', kind: 'partial' })).rejects.toThrow('The server is not reachable.');
-    expect(lines().at(-1)).toBe(`workspace delete ${path}`);
-    expect(existsSync(path)).toBe(false);
   });
 
   it("fails when the new workspace isn't listed", async () => {
@@ -231,6 +204,67 @@ describe('creating a workspace', () => {
     await service.discardNew(path);
 
     expect(existsSync(join(path, 'notes.txt'))).toBe(true);
+  });
+});
+
+describe('creating a partial workspace', () => {
+  async function emptyFolder(): Promise<string> {
+    return join(await mkdtemp(join(tmpdir(), 'uvcs-partial-')), 'game');
+  }
+
+  const request = (path: string) => ({ name: 'game', path, repository: 'game@local', downloads: ['Code', 'Audio/engine.wav'] });
+
+  it('creates a regular workspace in a pooled shell, then downloads what was picked with one cm partial configure of its own process', async () => {
+    const path = await emptyFolder();
+    const { service, commands } = workspaces({ 'workspace create': '', 'partial configure': '', 'workspace list': formatOutput(['game', path, 'g1']) });
+
+    expect(await service.createPartial(request(path), 'op-1')).toEqual({ name: 'game', path, guid: 'g1' });
+    expect(commands.map(({ via, args }) => ({ via, args: args.slice(0, 2) }))).toEqual([
+      { via: 'query', args: ['workspace', 'create'] },
+      { via: 'execute', args: ['partial', 'configure'] },
+      { via: 'query', args: ['workspace', 'list'] },
+    ]);
+    expect(commands[0]!.args).toEqual(['workspace', 'create', 'game', path, 'game@local']);
+    expect(commands[1]).toMatchObject({ args: ['partial', 'configure', '+/Code', '+/Audio/engine.wav', '--silent'], options: { cwd: path } });
+  });
+
+  it('removes the workspace, and the folder it made, when the download fails, so creating it again works', async () => {
+    const path = await emptyFolder();
+    const { service, lines } = workspaces({
+      'workspace create': async () => {
+        await mkdir(path);
+        return '';
+      },
+      'partial configure': cmFails('The path /Code was not found.'),
+      'workspace delete': '',
+    });
+
+    await expect(service.createPartial(request(path), 'op-1')).rejects.toThrow('The path /Code was not found.');
+    expect(lines().at(-1)).toBe(`workspace delete ${path}`);
+    expect(existsSync(path)).toBe(false);
+  });
+
+  it('removes the workspace when the download is stopped', async () => {
+    const path = await emptyFolder();
+    const { service, operations, lines } = workspaces({
+      'workspace create': '',
+      'partial configure': runsUntilCancelled('Error: Operation cancelled.'),
+      'workspace delete': '',
+    });
+
+    const creating = service.createPartial(request(path), 'op-2');
+    operations.cancel('op-2');
+
+    await expect(creating).rejects.toThrow('Operation cancelled.');
+    expect(lines().at(-1)).toBe(`workspace delete ${path}`);
+  });
+
+  it('leaves nothing to remove when the workspace itself could not be created', async () => {
+    const path = await emptyFolder();
+    const { service, lines } = workspaces({ 'workspace create': cmFails('Error: The workspace name is already in use.') });
+
+    await expect(service.createPartial(request(path), 'op-1')).rejects.toThrow('The workspace name is already in use.');
+    expect(lines()).toEqual([`workspace create game ${path} game@local`]);
   });
 });
 

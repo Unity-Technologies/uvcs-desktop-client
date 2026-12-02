@@ -8,9 +8,19 @@ export interface CreateWorkspaceRequest {
   repository: string;
   /**
    * How it holds its files; standard when not given. A dynamic workspace fetches its files from the server as they're
-   * opened, instead of downloading them with an update: only where `canCreateDynamic` says so.
+   * opened, instead of downloading them with an update: only where `canCreateDynamic` says so. A partial one is made
+   * with what it downloads (`createPartial`).
    */
-  kind?: WorkspaceKind;
+  kind?: Exclude<WorkspaceKind, 'partial'>;
+}
+
+/** A partial workspace to create, with the files and folders it downloads. */
+export interface CreatePartialWorkspaceRequest {
+  name: string;
+  path: string;
+  repository: string;
+  /** What it downloads, from the root of /main (forward slashes, no leading slash): a folder with everything below it. */
+  downloads: string[];
 }
 
 /**
@@ -57,10 +67,15 @@ export interface WorkspacesApi {
    */
   canCreateDynamic(): Promise<boolean>;
   /**
-   * Creates a workspace on /main. A dynamic one is mounted before this answers, ready to open, with nothing to update;
-   * a partial one has nothing loaded until `configurePartial` loads what the user chooses.
+   * Creates a workspace on /main. A dynamic one is mounted before this answers, ready to open, with nothing to update.
    */
   create(request: CreateWorkspaceRequest): Promise<WorkspaceSummary>;
+  /**
+   * Creates a partial workspace on /main and downloads what the request picked, as one operation: all of it or nothing.
+   * If the download fails or is stopped, the workspace is deleted, and its folder if this made it. One
+   * `cm workspace create`, then one `cm partial configure` in it.
+   */
+  createPartial(request: CreatePartialWorkspaceRequest, operationId: string): Promise<WorkspaceSummary>;
   rename(workspacePath: string, newName: string): Promise<void>;
   /** Unregisters the workspace; files on disk are kept. */
   remove(workspacePath: string): Promise<void>;
