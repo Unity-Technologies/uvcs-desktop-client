@@ -48,8 +48,8 @@ interface CheckinPanelProps {
   workingOn: WorkspaceSelector | undefined;
   /** A merge is pending: checking in completes it. */
   merging: boolean;
-  /** Changesets on the branch the workspace doesn't have: checking in updates first. */
-  behindCount: number;
+  /** The branch has what the workspace doesn't (`behindBranch`): checking in updates first. */
+  behind: boolean;
   /** Under the button while behind, e.g. "1 new changeset from Ana on this branch". */
   behindDescription: string | null;
   /** Says which changelist's files alone are checked ("Check in this changelist"): "Changelist ui"; or null. */
@@ -79,7 +79,7 @@ export function CheckinPanel({
   shelvable,
   workingOn,
   merging,
-  behindCount,
+  behind,
   behindDescription,
   preparedChangelistNote,
   allReviewed,
@@ -119,12 +119,12 @@ export function CheckinPanel({
     workingOn,
     uploadBytes: uploaded.bytes,
     merging,
-    behindCount,
+    behind,
     allReviewed,
     keepShelved,
     hiddenIncludedCount,
   });
-  const updatesFirst = mode === 'checkin' && includedCount > 0 && behindCount > 0 && !merging;
+  const updatesFirst = mode === 'checkin' && includedCount > 0 && behind && !merging;
 
   // A shelve is a detour: once it's done, the panel is back to checking in, and keeping the changes is asked for each time.
   const act = async (): Promise<void> => {

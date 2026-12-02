@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { canChangeCheckinMode, checkinButtonLabel, checkinButtonTipSub, checkinDisabledReason } from './checkinButton';
 
 describe('checkinButtonLabel', () => {
-  const base = { mode: 'checkin' as const, listedCount: 6, includedCount: 4, workingOn: { kind: 'branch' as const, name: '/main' }, uploadBytes: 1_150_000, merging: false, behindCount: 0, allReviewed: false, hiddenIncludedCount: 0 };
+  const base = { mode: 'checkin' as const, listedCount: 6, includedCount: 4, workingOn: { kind: 'branch' as const, name: '/main' }, uploadBytes: 1_150_000, merging: false, behind: false, allReviewed: false, hiddenIncludedCount: 0 };
 
   const wordings = (label: ReturnType<typeof checkinButtonLabel>): string[] =>
     label.forms.map(({ action, size, target }) => [action, size && `(${size})`, target].filter(Boolean).join(' '));
@@ -62,7 +62,7 @@ describe('checkinButtonLabel', () => {
   });
 
   it('updates first when the branch moved on', () => {
-    const label = checkinButtonLabel({ ...base, includedCount: 3, behindCount: 1 });
+    const label = checkinButtonLabel({ ...base, includedCount: 3, behind: true });
     expect(wordings(label)).toEqual([
       'Update & check in 3 changes (1.1 MB) to main',
       'Update & check in 3 changes (1.1 MB)',
@@ -82,8 +82,8 @@ describe('checkinButtonLabel', () => {
   });
 
   it('prefers updating first over the reviewed wording, and never updates for a merge', () => {
-    expect(wordings(checkinButtonLabel({ ...base, uploadBytes: 0, behindCount: 2, allReviewed: true }))[0]).toBe('Update & check in 4 changes to main');
-    expect(wordings(checkinButtonLabel({ ...base, uploadBytes: 0, behindCount: 2, merging: true }))[0]).toBe('Check in merge to main');
+    expect(wordings(checkinButtonLabel({ ...base, uploadBytes: 0, behind: true, allReviewed: true }))[0]).toBe('Update & check in 4 changes to main');
+    expect(wordings(checkinButtonLabel({ ...base, uploadBytes: 0, behind: true, merging: true }))[0]).toBe('Check in merge to main');
   });
 
   it('shelves without naming the branch', () => {
@@ -97,7 +97,7 @@ describe('checkinButtonLabel', () => {
 });
 
 describe('checkinButtonLabel while the filter hides checked changes', () => {
-  const base = { mode: 'checkin' as const, listedCount: 9, includedCount: 1, workingOn: { kind: 'branch' as const, name: '/main/task' }, uploadBytes: 0, merging: false, behindCount: 0, allReviewed: false, hiddenIncludedCount: 8 };
+  const base = { mode: 'checkin' as const, listedCount: 9, includedCount: 1, workingOn: { kind: 'branch' as const, name: '/main/task' }, uploadBytes: 0, merging: false, behind: false, allReviewed: false, hiddenIncludedCount: 8 };
 
   const actions = (label: ReturnType<typeof checkinButtonLabel>): string[] => label.forms.map((form) => form.action);
 
@@ -111,7 +111,7 @@ describe('checkinButtonLabel while the filter hides checked changes', () => {
   });
 
   it('counts out of every checked change when updating first and when shelving', () => {
-    expect(actions(checkinButtonLabel({ ...base, behindCount: 2 }))[0]).toBe('Update & check in 1 of 9 changes');
+    expect(actions(checkinButtonLabel({ ...base, behind: true }))[0]).toBe('Update & check in 1 of 9 changes');
     expect(actions(checkinButtonLabel({ ...base, mode: 'shelve' }))).toEqual(['Shelve 1 of 9 changes', 'Shelve 1 of 9']);
     expect(checkinButtonLabel({ ...base, mode: 'shelve' }).hiddenNote).toBe('Leaves out 8 checked changes the filter hides');
   });

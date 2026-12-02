@@ -16,8 +16,8 @@ interface CheckinButtonState {
   uploadBytes: number;
   /** A merge is pending: checking in completes it. */
   merging: boolean;
-  /** Changesets on the branch the workspace doesn't have yet: the button updates first. */
-  behindCount: number;
+  /** The branch has what the workspace doesn't yet (`behindBranch`): the button updates first. */
+  behind: boolean;
   /** Review mode is on and every change checked in is reviewed. */
   allReviewed: boolean;
   /** Shelving keeps the changes in the workspace instead of undoing them. */
@@ -50,7 +50,7 @@ interface CheckinButtonLabel {
  * checked changes, it counts out of every checked one ("Check in 1 of 9 changes") and `hiddenNote` says what stays
  * out: filtering to check in only some files is meant, so it's said, never asked.
  */
-export function checkinButtonLabel({ mode, listedCount, includedCount, workingOn, uploadBytes, merging, behindCount, allReviewed, keepShelved, hiddenIncludedCount }: CheckinButtonState): CheckinButtonLabel {
+export function checkinButtonLabel({ mode, listedCount, includedCount, workingOn, uploadBytes, merging, behind, allReviewed, keepShelved, hiddenIncludedCount }: CheckinButtonState): CheckinButtonLabel {
   const branchName = branchWorkedOn(workingOn) ?? '';
   const size = includedCount > 0 && uploadBytes > 0 ? formatSize(uploadBytes) : null;
   const leavesHidden = listedCount !== undefined && includedCount > 0 && hiddenIncludedCount > 0;
@@ -67,7 +67,7 @@ export function checkinButtonLabel({ mode, listedCount, includedCount, workingOn
   if (includedCount === 0) return { forms: [{ action: 'Nothing to check in', size: null, target: null }], tip: 'Check in', hiddenNote };
   const tip = branchName ? `Check in to ${branchName}` : 'Check in';
   if (merging) return { forms: shorterForms('Check in merge', null, branchName, size), tip, hiddenNote };
-  if (behindCount > 0) {
+  if (behind) {
     const behindTip = branchName ? `Update, then check in to ${branchName}` : 'Update, then check in';
     return { forms: shorterForms(`Update & check in ${changes}`, `Update & check in ${count}`, branchName, size), tip: behindTip, hiddenNote };
   }
