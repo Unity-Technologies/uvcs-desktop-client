@@ -6,7 +6,7 @@ import { FoldedOutput } from '../../ui/FoldedOutput';
 import { ScreenMessage } from '../../ui/ScreenMessage';
 import { cmCommandLine } from './cmCommandLine';
 import { CopyableCommand } from './CopyableCommand';
-import { DOWNLOAD_URL } from './installGuidance';
+import { appDownloadUrl } from './installGuidance';
 
 interface SetupProblemScreenProps {
   problem: SetupProblem;
@@ -34,7 +34,7 @@ export function SetupProblemScreen({ problem, checking, onRetry }: SetupProblemS
           >
             {checking ? 'Checking…' : 'Retry'}
           </Button>
-          <Button icon={<Download size={14} />} onClick={() => void api.system.openExternal(DOWNLOAD_URL)}>
+          <Button icon={<Download size={14} />} onClick={() => void api.system.openExternal(appDownloadUrl())}>
             Get the Unity Version Control app
           </Button>
         </>

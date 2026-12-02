@@ -6,7 +6,7 @@ import { FoldedOutput } from '../../ui/FoldedOutput';
 import { ScreenMessage } from '../../ui/ScreenMessage';
 import { CopyableCommand } from './CopyableCommand';
 import { cmUnavailableView } from './cmUnavailableView';
-import { DOWNLOAD_URL, installGuidance } from './installGuidance';
+import { installGuidance } from './installGuidance';
 import styles from './CmUnavailableScreen.module.css';
 
 interface CmUnavailableScreenProps {
@@ -32,7 +32,7 @@ export function CmUnavailableScreen({ reason, cm, checking, onRecheck }: CmUnava
       actions={
         <>
           {view.offersInstall && (
-            <Button variant="primary" icon={<Download size={14} />} onClick={() => void api.system.openExternal(DOWNLOAD_URL)}>
+            <Button variant="primary" icon={<Download size={14} />} onClick={() => void api.system.openExternal(guidance.downloadUrl)}>
               {guidance.downloadLabel}
             </Button>
           )}

@@ -1,7 +1,13 @@
-export const DOWNLOAD_URL = 'https://unity.com/products/version-control/download';
+/** Unity's page with the Windows and macOS installers, opened at their download links. */
+const DESKTOP_DOWNLOAD_URL =
+  'https://docs.unity.com/en-us/unity-version-control/version-control-desktop-client#download-the-installer-for-windows-or-macos';
+/** Unity's Linux setup: its package repositories, for each distribution. */
+const LINUX_DOWNLOAD_URL = 'https://docs.unity.com/en-us/unity-version-control/install-uvcs-on-linux';
 
 export interface InstallGuidance {
-  /** Where to get the installer. */
+  /** The page where this platform's installer is found. */
+  downloadUrl: string;
+  /** Names the download, on the button that opens `downloadUrl`. */
   downloadLabel: string;
   /** Introduces the terminal alternative. */
   commandNote: string;
@@ -25,6 +31,7 @@ export function installGuidance(platform: string): InstallGuidance {
   switch (platform) {
     case 'darwin':
       return {
+        downloadUrl: DESKTOP_DOWNLOAD_URL,
         downloadLabel: 'Download for macOS',
         commandNote: 'Prefer the terminal? With Homebrew:',
         // Homebrew renamed the cask from plasticscm-cloud-edition.
@@ -32,15 +39,22 @@ export function installGuidance(platform: string): InstallGuidance {
       };
     case 'win32':
       return {
+        downloadUrl: DESKTOP_DOWNLOAD_URL,
         downloadLabel: 'Download for Windows',
         commandNote: 'Prefer the terminal? With winget:',
         command: 'winget install Codice.PlasticSCM.CloudEdition',
       };
     default:
       return {
+        downloadUrl: LINUX_DOWNLOAD_URL,
         downloadLabel: 'Download for Linux',
         commandNote: 'On Debian or Ubuntu, only the command line client:',
         command: LINUX_COMMAND,
       };
   }
+}
+
+/** The page with the Unity Version Control installer for the platform the app runs on. */
+export function appDownloadUrl(): string {
+  return installGuidance(window.uvcs.platform).downloadUrl;
 }
