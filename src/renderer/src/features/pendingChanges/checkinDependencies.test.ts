@@ -43,6 +43,12 @@ describe('neededWith', () => {
     expect(paths(neededWith([lib], index))).toEqual(['lib', 'lib/b.cs', 'lib/c.cs']);
   });
 
+  it('checks a file of the moved folder deleted but kept on disk: cm takes the delete with the move', () => {
+    const kept = file('lib/old.cs', ['deleted', 'private']);
+
+    expect(paths(neededWith([lib], indexPending([lib, b, kept])))).toEqual(['lib', 'lib/b.cs', 'lib/old.cs']);
+  });
+
   it('checks the move away from where an added file now is', () => {
     const movedAway = file('docs/old.md', ['moved'], 'readme.md');
     const addedThere = file('readme.md', ['added']);

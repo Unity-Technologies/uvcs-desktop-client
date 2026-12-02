@@ -87,6 +87,16 @@ describe('checkinPathsOf', () => {
     expect(checkinPathsOf([moved, notes], [moved, b, p, notes])).toEqual({ paths: ['lib', 'notes.txt'], addsPrivate: true, pulledIn: [b, p], pullingFolders: ['lib'] });
   });
 
+  // Deleted while kept on disk, the item is private too: cm lists it twice. `--private` would add it back.
+  it('checks in a deleted item still on disk as a delete, never with --private', () => {
+    const kept = file('README.md', ['deleted', 'private']);
+    const moved = folder('lib', ['moved']);
+    const keptInMoved = file('lib/old.cs', ['deleted', 'private']);
+
+    expect(checkinPathsOf([kept], [kept])).toEqual({ paths: ['README.md'], addsPrivate: false, ...none });
+    expect(checkinPathsOf([moved], [moved, keptInMoved])).toEqual({ paths: ['lib'], addsPrivate: false, pulledIn: [keptInMoved], pullingFolders: ['lib'] });
+  });
+
   it('gives a deleted, locally moved, or checked-out and moved folder: cm takes none of them along', () => {
     const gone = folder('old', ['deleted']);
     const movedHere = folder('tools', ['locallyMoved']);
