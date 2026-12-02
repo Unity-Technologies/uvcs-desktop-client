@@ -187,11 +187,15 @@ export function newWorkspaceStep(form: NewWorkspaceForm, picked?: readonly strin
   const { repository } = form;
   if (!form.canCreate || !repository) return null;
   const name = form.workspaceName.trim();
-  if (form.kind !== 'partial') return picked ? null : { kind: 'create', workspace: { name, path: form.path, repository, kind: form.kind } };
-  if (repository.kind !== 'existing') return null;
-  if (!picked) return { kind: 'pickFolders' };
-  if (picked.length === 0) return null;
-  return { kind: 'create', workspace: { name, path: form.path, repository, kind: 'partial', downloads: [...picked] } };
+  // `picksFolders` holds only for an existing repository; checking its kind again narrows its type.
+  if (form.picksFolders && repository.kind === 'existing') {
+    if (!picked) return { kind: 'pickFolders' };
+    if (picked.length === 0) return null;
+    return { kind: 'create', workspace: { name, path: form.path, repository, kind: 'partial', downloads: [...picked] } };
+  }
+  // A partial kind always picks its folders; ruling it out narrows the kind to the whole branch's.
+  if (picked || form.kind === 'partial') return null;
+  return { kind: 'create', workspace: { name, path: form.path, repository, kind: form.kind } };
 }
 
 /** The first page's primary button: on to the folders to pick, or create what the dialog names. */

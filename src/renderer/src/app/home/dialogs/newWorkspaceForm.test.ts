@@ -296,6 +296,20 @@ describe('newWorkspaceStep', () => {
   });
 });
 
+describe('firstPageButton and newWorkspaceStep', () => {
+  it('agree: the button says it goes on to the folders exactly when that is what it does', () => {
+    const forms: NewWorkspaceFormInput[] = [
+      ...(['standard', 'dynamic', 'partial'] as const).map((kindChosen) => ({ ...input, repositoryName: 'game', dynamicAvailable: true, kindChosen })),
+      { ...input, repositoryName: 'jump', kindChosen: 'partial' },
+      { ...input, repositoryName: 'jump', kindChosen: 'standard' },
+    ];
+    for (const formInput of forms) {
+      const form = newWorkspaceFormOf(formInput);
+      expect(firstPageButton(form) === 'Next: pick folders').toBe(newWorkspaceStep(form)?.kind === 'pickFolders');
+    }
+  });
+});
+
 describe('canClose', () => {
   it('closes until creating starts, as closing would not stop it', () => {
     expect(newWorkspaceFormOf(input).canClose).toBe(true);
