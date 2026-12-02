@@ -1,6 +1,6 @@
 import { windowChrome } from '@shared/windowChrome';
 import { programPlaceholder } from './programPlaceholder';
-import { openInFileManagerLabel, revealLabel } from '@shared/revealLabel';
+import { fileManagerName, openInFileManagerLabel, revealLabel } from '@shared/revealLabel';
 import { trashName } from './trashName';
 
 /** The OS the app runs on, for the pure helpers that take it. */
@@ -14,6 +14,8 @@ export const WINDOW_CHROME = windowChrome(PLATFORM);
 export const REVEAL_LABEL = revealLabel(PLATFORM);
 
 export const OPEN_IN_FILE_MANAGER_LABEL = openInFileManagerLabel(PLATFORM);
+
+export const FILE_MANAGER_NAME = fileManagerName(PLATFORM);
 
 export const TRASH_NAME = trashName(PLATFORM);
 

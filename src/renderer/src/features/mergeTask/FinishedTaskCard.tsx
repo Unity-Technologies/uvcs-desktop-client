@@ -2,13 +2,16 @@ import { EyeOff, GitBranch, GitBranchPlus, GitMerge } from 'lucide-react';
 import { workspacePlace } from '@shared/domain/place';
 import { branchLabel } from '../../lib/branchLabels';
 import { Button } from '../../ui/Button';
-import { SuggestionCard } from '../../ui/SuggestionCard';
+import { SuggestionRow } from '../../ui/SuggestionList';
 import { switchToBranch } from '../branches/branchOperations';
 import { openCreateBranchDialog } from '../branches/CreateBranchDialog';
 import { finishedTaskText, useFinishedTasksStore, type FinishedTask } from './finishedTask';
 import { hideTaskBranch } from './mergeTaskOperations';
 
-/** Closes the loop once a task is merged: where it landed, and the next steps (back to the parent, a new task, tidy up). */
+/**
+ * Closes the loop once a task is merged: where it landed, and the next steps (back to the parent, a new task, tidy up).
+ * A row of a `SuggestionList`.
+ */
 export function FinishedTaskCard({ workspacePath, task }: { workspacePath: string; task: FinishedTask }) {
   const { remember, dismiss } = useFinishedTasksStore();
   // The destination's last name keeps the buttons short; their tooltips say it whole.
@@ -29,13 +32,14 @@ export function FinishedTaskCard({ workspacePath, task }: { workspacePath: strin
     });
 
   return (
-    <SuggestionCard
+    <SuggestionRow
       icon={<GitMerge size={17} />}
       tone="merged"
       title={title}
       titleTip={titleTip}
       detail={detail}
       stacked
+      highlighted
       onDismiss={() => dismiss(task)}
       actions={
         <>

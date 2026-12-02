@@ -1,42 +1,57 @@
-/* What the card measures itself against: narrow, its buttons go under its words. */
-.frame {
+/* One frame around the rows, each row parted from the next by a line. */
+.list {
+  display: flex;
+  flex-direction: column;
   width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface-raised);
+}
+
+/* What a row measures itself against: narrow, its buttons go under its words. */
+.frame {
   container-type: inline-size;
 }
 
-.card {
+.frame + .frame {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.row {
   --tone: var(--accent-text);
-  position: relative;
   display: grid;
   grid-template-areas: 'tile text actions dismiss';
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   column-gap: var(--space-3);
   row-gap: 10px;
-  padding: var(--space-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface-raised);
+  padding: var(--space-3) var(--space-4);
   text-align: left;
 }
 
-.card[data-tone='neutral'] {
+/* The suggestion most likely wanted: a wash of its tone, as the app's banners are washed. */
+.row[data-highlighted='true'] {
+  background: color-mix(in srgb, var(--tone) 6%, transparent);
+}
+
+.row[data-tone='neutral'] {
   --tone: var(--text-secondary);
 }
 
-.card[data-tone='caution'] {
+.row[data-tone='caution'] {
   --tone: var(--caution-text);
 }
 
-.card[data-tone='open'] {
+.row[data-tone='open'] {
   --tone: var(--merge-request-open);
 }
 
-.card[data-tone='merged'] {
+.row[data-tone='merged'] {
   --tone: var(--merge-request-merged);
 }
 
-.card[data-stacked='true'] {
+.row[data-stacked='true'] {
   grid-template-areas:
     'tile text dismiss'
     '. actions actions';
@@ -48,8 +63,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--tone) 12%, transparent);
   color: var(--tone);
@@ -96,27 +111,25 @@
   gap: var(--space-2);
 }
 
-.card[data-stacked='true'] .actions {
+.row[data-stacked='true'] .actions {
   justify-content: flex-start;
 }
 
 /* Beside the words, a quiet way out; stacked, it keeps the top corner. */
 .dismiss {
   grid-area: dismiss;
-  align-self: center;
   margin-right: -4px;
   color: var(--text-tertiary);
 }
 
-.card[data-stacked='true'] .dismiss {
+.row[data-stacked='true'] .dismiss {
   align-self: start;
-  margin-top: -2px;
 }
 
 /* Narrow: the words take the width, the buttons line up under them. */
 @container (max-width: 400px) {
-  .card,
-  .card[data-stacked='true'] {
+  .row,
+  .row[data-stacked='true'] {
     grid-template-areas:
       'tile text dismiss'
       '. actions actions';

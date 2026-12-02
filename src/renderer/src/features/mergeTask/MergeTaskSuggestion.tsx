@@ -1,3 +1,4 @@
+import { SuggestionList } from '../../ui/SuggestionList';
 import { FinishedTaskCard } from './FinishedTaskCard';
 import { taskNextStepView } from './taskNextStep';
 import { TaskNextStepButtons } from './TaskNextStepButtons';
@@ -13,7 +14,13 @@ export function MergeTaskSuggestion({ workspacePath, branchName }: { workspacePa
   const { task, step, open } = useTaskNextStep(workspacePath, branchName);
   const view = taskNextStepView(step, { quiet: true, open });
 
-  if (step.kind === 'finished') return <FinishedTaskCard workspacePath={workspacePath} task={step.task} />;
+  if (step.kind === 'finished') {
+    return (
+      <SuggestionList>
+        <FinishedTaskCard workspacePath={workspacePath} task={step.task} />
+      </SuggestionList>
+    );
+  }
   if (!task || (view.actions.length === 0 && !view.taskMerge)) return null;
 
   return (

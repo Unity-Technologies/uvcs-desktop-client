@@ -1,18 +1,70 @@
-/* The next step's card over the shortcuts, as wide as a card reads well. */
-.next {
+/* Fills the pane beside the empty list; the column sits a little above its middle, where the eye rests. */
+.page {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  align-items: center;
-  gap: var(--space-4);
-  width: 100%;
-  margin-top: var(--space-3);
+  justify-content: center;
+  min-height: 0;
+  padding: var(--space-8) var(--space-6) 12vh;
+  overflow-y: auto;
+  animation: var(--keyframes-fade-in) var(--duration-normal) var(--ease-out);
 }
 
-/* Quiet, side by side: there whenever wanted, never competing with the card. */
-.shortcuts {
+.column {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.heading {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.icon {
+  display: flex;
+  flex: none;
+  align-items: center;
   justify-content: center;
-  gap: var(--space-1);
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-hover);
+  color: var(--text-tertiary);
+}
+
+.icon[data-tone='success'] {
+  background: color-mix(in srgb, var(--status-added) 12%, transparent);
+  color: var(--status-added);
+}
+
+.words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  line-height: 1.25;
+}
+
+.description {
+  margin: 0;
+  overflow: hidden;
   color: var(--text-secondary);
+  text-overflow: ellipsis;
+}
+
+.headingAction {
+  flex: none;
+  align-self: center;
 }

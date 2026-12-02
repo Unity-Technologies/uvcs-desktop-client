@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openInFileManagerLabel, revealLabel } from './revealLabel';
+import { fileManagerName, openInFileManagerLabel, revealLabel } from './revealLabel';
 
 describe('revealLabel', () => {
   it("names each OS's file manager", () => {
@@ -12,5 +12,11 @@ describe('revealLabel', () => {
     expect(openInFileManagerLabel('darwin')).toBe('Open in Finder');
     expect(openInFileManagerLabel('win32')).toBe('Open in Explorer');
     expect(openInFileManagerLabel('linux')).toBe('Open in file manager');
+  });
+});
+
+describe('fileManagerName', () => {
+  it("names the OS's file manager in a sentence", () => {
+    expect(['darwin', 'win32', 'linux'].map(fileManagerName)).toEqual(['Finder', 'Explorer', 'your file manager']);
   });
 });

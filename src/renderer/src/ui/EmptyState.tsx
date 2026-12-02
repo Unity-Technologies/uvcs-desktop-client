@@ -8,17 +8,15 @@ interface EmptyStateProps {
   title: ReactNode;
   description?: ReactNode;
   action?: ReactNode;
-  /** The action is a card, wider than the description. */
-  wideAction?: boolean;
 }
 
-export function EmptyState({ icon, tone, title, description, action, wideAction = false }: EmptyStateProps) {
+export function EmptyState({ icon, tone, title, description, action }: EmptyStateProps) {
   return (
     <div className={styles.empty}>
       {icon && <div className={styles.icon} data-tone={tone}>{icon}</div>}
       <div className={styles.title}>{title}</div>
       {description && <div className={styles.description}>{description}</div>}
-      {action && <div className={styles.action} data-wide={wideAction}>{action}</div>}
+      {action && <div className={styles.action}>{action}</div>}
     </div>
   );
 }

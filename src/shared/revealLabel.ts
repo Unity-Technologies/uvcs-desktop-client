@@ -11,3 +11,10 @@ export function openInFileManagerLabel(platform: string): string {
   if (platform === 'win32') return 'Open in Explorer';
   return 'Open in file manager';
 }
+
+/** What the OS's file manager is called in a sentence: Finder, Explorer, or "your file manager" on Linux, which has many. */
+export function fileManagerName(platform: string): string {
+  if (platform === 'darwin') return 'Finder';
+  if (platform === 'win32') return 'Explorer';
+  return 'your file manager';
+}

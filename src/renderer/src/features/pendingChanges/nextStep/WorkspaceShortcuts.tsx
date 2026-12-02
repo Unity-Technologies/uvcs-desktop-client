@@ -3,25 +3,44 @@ import { openWorkspaceInFileManager } from '../../../app/workspace/workspaceShel
 import { appIcon } from '../../../components/externalApps/appIcon';
 import { openInEditor } from '../../../components/externalApps/externalAppOperations';
 import { defaultEditor, useExternalApps } from '../../../components/externalApps/externalApps';
-import { OPEN_IN_FILE_MANAGER_LABEL } from '../../../lib/platform';
+import { FILE_MANAGER_NAME, OPEN_IN_FILE_MANAGER_LABEL } from '../../../lib/platform';
 import { hotkey } from '../../../lib/shortcutRegistry';
 import { Button } from '../../../ui/Button';
-import styles from './NothingPending.module.css';
+import { SuggestionRow } from '../../../ui/SuggestionList';
 
-/** Two quiet ways into the workspace's files, always under Changes' empty state: the user's editor, and the OS's file manager. */
+/**
+ * The rows that open the workspace's folder, always under the next step: in the user's editor (when it opens folders),
+ * and in the OS's file manager. Each shows its shortcut.
+ */
 export function WorkspaceShortcuts({ workspacePath }: { workspacePath: string }) {
   const editor = defaultEditor(useExternalApps());
   const EditorIcon = (editor && appIcon(editor)) ?? CodeXml;
   return (
-    <div className={styles.shortcuts}>
+    <>
       {editor?.opensFolders && (
-        <Button variant="ghost" size="small" icon={<EditorIcon size={14} />} onClick={() => void openInEditor(workspacePath)} data-tip="Open the workspace's folder in your editor" data-tip-shortcut={hotkey('openInEditor')}>
-          Open in {editor.name}
-        </Button>
+        <SuggestionRow
+          icon={<EditorIcon size={16} />}
+          tone="neutral"
+          title={`Open the workspace in ${editor.name}`}
+          shortcut={hotkey('openInEditor')}
+          actions={
+            <Button size="small" onClick={() => void openInEditor(workspacePath)} data-tip={`Open in ${editor.name}`} data-tip-shortcut={hotkey('openInEditor')}>
+              Open
+            </Button>
+          }
+        />
       )}
-      <Button variant="ghost" size="small" icon={<FolderOpen size={14} />} onClick={() => openWorkspaceInFileManager(workspacePath)} data-tip="Open the workspace's folder" data-tip-shortcut={hotkey('openInFileManager')}>
-        {OPEN_IN_FILE_MANAGER_LABEL}
-      </Button>
-    </div>
+      <SuggestionRow
+        icon={<FolderOpen size={16} />}
+        tone="neutral"
+        title={`See the workspace's files in ${FILE_MANAGER_NAME}`}
+        shortcut={hotkey('openInFileManager')}
+        actions={
+          <Button size="small" onClick={() => openWorkspaceInFileManager(workspacePath)} data-tip={OPEN_IN_FILE_MANAGER_LABEL} data-tip-shortcut={hotkey('openInFileManager')}>
+            Open
+          </Button>
+        }
+      />
+    </>
   );
 }

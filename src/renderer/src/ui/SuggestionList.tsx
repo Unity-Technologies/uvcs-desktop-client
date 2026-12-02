@@ -1,0 +1,65 @@
+import { X } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { IconButton } from './IconButton';
+import { Kbd } from './Kbd';
+import styles from './SuggestionList.module.css';
+
+/** The color a suggestion's icon takes: what it's about at a glance. */
+export type SuggestionTone = 'accent' | 'neutral' | 'caution' | 'open' | 'merged';
+
+/** Suggestions of what to do next, one framed list of rows (`SuggestionRow`). */
+export function SuggestionList({ children }: { children: ReactNode }) {
+  return <div className={styles.list}>{children}</div>;
+}
+
+interface SuggestionRowProps {
+  icon: ReactNode;
+  tone: SuggestionTone;
+  title: ReactNode;
+  /** The title whole, or more about it, where the row cuts it short. */
+  titleTip?: string;
+  detail?: ReactNode;
+  /** Faces before the detail (an `AvatarStack`): who's behind it. */
+  people?: ReactNode;
+  /** The shortcut that does the same, as key caps after the detail: the keyboard learned along the way. */
+  shortcut?: string;
+  /** Its buttons, the next move first. */
+  actions?: ReactNode;
+  /** The buttons go under the words, where several fit: beside them, one keeps the row a single line. */
+  stacked?: boolean;
+  /** The row the user most likely wants: tinted with its tone. */
+  highlighted?: boolean;
+  /** A close button, for a suggestion the user may simply not want. */
+  onDismiss?: () => void;
+  /** What closing it does: "Don't suggest this again". */
+  dismissLabel?: string;
+}
+
+/**
+ * One suggestion: its icon on a tile in the tone's color, a title saying what it does, a line of detail with its
+ * shortcut, and its buttons beside them (under them when there are several, or the list is narrow).
+ */
+export function SuggestionRow({ icon, tone, title, titleTip, detail, people, shortcut, actions, stacked = false, highlighted = false, onDismiss, dismissLabel = 'Dismiss' }: SuggestionRowProps) {
+  const hasDetail = Boolean(detail || people || shortcut);
+  return (
+    <div className={styles.frame}>
+      <div className={styles.row} data-tone={tone} data-stacked={stacked} data-highlighted={highlighted}>
+        <div className={styles.tile}>{icon}</div>
+        <div className={styles.text}>
+          <div className={styles.title} data-tip={titleTip}>
+            {title}
+          </div>
+          {hasDetail && (
+            <div className={styles.detail}>
+              {people}
+              {detail && <span className={styles.detailText}>{detail}</span>}
+              {shortcut && <Kbd keys={shortcut} />}
+            </div>
+          )}
+        </div>
+        {actions && <div className={styles.actions}>{actions}</div>}
+        {onDismiss && <IconButton className={styles.dismiss} size="small" icon={<X size={13} />} label={dismissLabel} onClick={onDismiss} />}
+      </div>
+    </div>
+  );
+}

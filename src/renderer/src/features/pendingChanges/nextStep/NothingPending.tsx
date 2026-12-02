@@ -1,10 +1,11 @@
 import { CheckCircle2 } from 'lucide-react';
 import type { WorkspaceInfo } from '@shared/domain/workspace';
-import { EmptyState } from '../../../ui/EmptyState';
-import { SuccessEmptyState } from '../SuccessEmptyState';
+import { SuggestionList } from '../../../ui/SuggestionList';
+import { SuccessHeading } from '../SuccessHeading';
 import type { SuccessMoment } from '../successMoment';
 import { shownNextStep } from './changesNextStep';
-import { NextStepCard } from './NextStepCard';
+import { NextStepRow } from './NextStepRow';
+import { RestingHeading } from './RestingHeading';
 import { useChangesNextStep } from './useChangesNextStep';
 import { WorkspaceShortcuts } from './WorkspaceShortcuts';
 import styles from './NothingPending.module.css';
@@ -17,20 +18,27 @@ interface NothingPendingProps {
 }
 
 /**
- * Changes with nothing pending, beside the empty list: "No pending changes" (or what just went well), the one next step
- * worth taking (`useChangesNextStep`), and quiet ways into the workspace's files
- * (docs/features/pending-changes.md "Nothing pending: the next step").
+ * Changes with nothing pending, beside the empty list: a heading saying so (or what just went well), then one list of
+ * what to do next: the one next step worth taking (`useChangesNextStep`), first and tinted, and the workspace's folder
+ * in the editor or the file manager, each with its shortcut (docs/features/changes.md "Nothing pending").
  */
 export function NothingPending({ workspacePath, workspace, successMoment }: NothingPendingProps) {
   const { step, task, open, dismiss } = useChangesNextStep(workspacePath, workspace);
   const shown = shownNextStep(step);
-  const next = (
-    <div className={styles.next}>
-      {shown && workspace && <NextStepCard workspacePath={workspacePath} workspace={workspace} step={shown} task={task} open={open} dismiss={dismiss} />}
-      <WorkspaceShortcuts workspacePath={workspacePath} />
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.column}>
+        {successMoment && workspace ? (
+          <SuccessHeading moment={successMoment} repositoryName={workspace.repositoryName} server={workspace.server} />
+        ) : (
+          <RestingHeading icon={<CheckCircle2 size={20} />} title="No pending changes" description="Changes you make show up here." />
+        )}
+        <SuggestionList>
+          {shown && workspace && <NextStepRow workspacePath={workspacePath} workspace={workspace} step={shown} task={task} open={open} dismiss={dismiss} />}
+          <WorkspaceShortcuts workspacePath={workspacePath} />
+        </SuggestionList>
+      </div>
     </div>
   );
-
-  if (successMoment && workspace) return <SuccessEmptyState moment={successMoment} repositoryName={workspace.repositoryName} server={workspace.server} next={next} />;
-  return <EmptyState icon={<CheckCircle2 size={24} />} title="No pending changes" description="Changes you make show up here." action={next} wideAction />;
 }

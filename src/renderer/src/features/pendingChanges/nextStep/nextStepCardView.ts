@@ -6,7 +6,7 @@ import { displayName } from '../../../lib/userName';
 import type { OpenItems } from '../../codeReviews/mergeCard';
 import type { FinishedTask } from '../../mergeTask/finishedTask';
 import { taskNextStepView, type TaskNextStep } from '../../mergeTask/taskNextStep';
-import type { SuggestionTone } from '../../../ui/SuggestionCard';
+import type { SuggestionTone } from '../../../ui/SuggestionList';
 import type { ChangesNextStep } from './changesNextStep';
 
 /** A step to show: not `reading`, not `none`. */

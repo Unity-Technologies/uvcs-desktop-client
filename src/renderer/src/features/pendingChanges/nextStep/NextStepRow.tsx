@@ -7,7 +7,7 @@ import { GitPullRequestPlus } from '../../../components/GitPullRequestPlus';
 import { displayName } from '../../../lib/userName';
 import { AvatarStack } from '../../../ui/AvatarStack';
 import { Button } from '../../../ui/Button';
-import { SuggestionCard } from '../../../ui/SuggestionCard';
+import { SuggestionRow } from '../../../ui/SuggestionList';
 import { useBranchSwitcher } from '../../branches/branchSwitcherStore';
 import { newBranchFromWorkspace } from '../../branches/newBranchFromWorkspace';
 import type { OpenItems } from '../../codeReviews/mergeCard';
@@ -19,7 +19,7 @@ import { applyShelve, showShelveChanges } from '../../shelves/shelveOperations';
 import { hotkey } from '../../../lib/shortcutRegistry';
 import { cardOf, NEXT_STEP_SHORTCUTS, nextStepCardOf, stacksActions, type NextStepAction, type NextStepIcon, type ShownNextStep } from './nextStepCardView';
 
-interface NextStepCardProps {
+interface NextStepRowProps {
   workspacePath: string;
   workspace: WorkspaceInfo;
   step: ShownNextStep;
@@ -30,8 +30,8 @@ interface NextStepCardProps {
   dismiss: { shelve: (shelveId: number) => void; startTask: () => void };
 }
 
-/** The one next step Changes offers on a clean workspace, as a card (`nextStepCardOf` says what it says). */
-export function NextStepCard({ workspacePath, workspace, step, task, open, dismiss }: NextStepCardProps) {
+/** The one next step Changes offers on a clean workspace, the first row of its suggestions (`nextStepCardOf` says what it says). */
+export function NextStepRow({ workspacePath, workspace, step, task, open, dismiss }: NextStepRowProps) {
   const card = cardOf(step);
   if (card.kind === 'finishedTask') return <FinishedTaskCard workspacePath={workspacePath} task={card.task} />;
   const shown = card.step;
@@ -66,7 +66,7 @@ export function NextStepCard({ workspacePath, workspace, step, task, open, dismi
   const actionCount = taskView ? taskView.actions.length + (taskView.taskMerge ? 1 : 0) : view.actions.length;
 
   return (
-    <SuggestionCard
+    <SuggestionRow
       icon={shown.kind === 'task' && 'request' in shown.step ? <MergeRequestStateIcon mergeRequest={shown.step.request.mergeRequest} size={17} tip={false} /> : ICONS[view.icon]}
       tone={view.tone}
       title={view.title}
@@ -74,6 +74,8 @@ export function NextStepCard({ workspacePath, workspace, step, task, open, dismi
       detail={view.detail}
       people={view.people.length > 0 && <AvatarStack size={18} avatars={view.people.map((user) => ({ user, tip: displayName(user) }))} still />}
       stacked={stacksActions(actionCount)}
+      highlighted
+      shortcut={view.actions[0] && shortcutOf(view.actions[0])}
       onDismiss={view.dismissible ? close : undefined}
       dismissLabel="Don't suggest this again"
       actions={
