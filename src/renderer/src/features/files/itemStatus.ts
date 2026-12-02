@@ -1,7 +1,7 @@
 import type { TreeItem } from '@shared/domain/explorer';
 import type { PendingChange } from '@shared/domain/pendingChanges';
 import type { StatusMark } from '../../components/ItemStatusMark';
-import { categoryOf, existsOnDisk } from '../pendingChanges/changeCategories';
+import { existsOnDisk, isControlled } from '../pendingChanges/changeCategories';
 import { changeStatus } from '../pendingChanges/changeTone';
 
 export interface ItemStatus extends StatusMark {
@@ -14,14 +14,15 @@ export class PendingChangesIndex {
   private readonly byPath: Map<string, PendingChange>;
   /** How many changes each directory holds, at any depth. */
   private readonly changesInside = new Map<string, number>();
-  /** Changes to versioned items: private and ignored items are outside version control. */
-  private readonly versioned: PendingChange[];
+  /** Changes to items under version control (`isControlled`): the only ones that mark the folders above them. */
+  private readonly controlledCount: number;
 
   /** Every pending change, as listed: what a check-in from Files picks from. */
   constructor(readonly changes: PendingChange[]) {
     this.byPath = new Map(changes.map((change) => [change.path, change]));
-    this.versioned = changes.filter(isVersioned);
-    for (const change of this.versioned) {
+    const controlled = changes.filter(isControlled);
+    this.controlledCount = controlled.length;
+    for (const change of controlled) {
       const segments = change.path.split('/');
       for (let length = 1; length < segments.length; length++) {
         const directory = segments.slice(0, length).join('/');
@@ -40,13 +41,8 @@ export class PendingChangesIndex {
 
   /** The changes anywhere below a directory; the workspace root (`''`) holds them all. */
   countInside(directory: string): number {
-    return directory === '' ? this.versioned.length : (this.changesInside.get(directory) ?? 0);
+    return directory === '' ? this.controlledCount : (this.changesInside.get(directory) ?? 0);
   }
-}
-
-function isVersioned(change: PendingChange): boolean {
-  const category = categoryOf(change);
-  return category !== 'private' && category !== 'ignored';
 }
 
 /** The status shown for a tree item: its own pending change, else private / checked out. */
