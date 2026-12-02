@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { countCalls } from '@shared/testing/countCalls';
-import type { PendingChange } from '@shared/domain/pendingChanges';
+import { changeIdOf, type PendingChange } from '@shared/domain/pendingChanges';
 import { bulkPrivateFiles } from './bulkPrivate';
 import { isShelvable } from './changeCategories';
 import { consistentlyIncluded, indexPending, neededWith } from './checkinDependencies';
-import { checkinFactsOf, everyBoxChecked, shownCheckState, shownChecksOf, checkinSelectionOf, includedBy, type CheckinChoice, type ListedChanges } from './checkinSelection';
+import { idsOf, withEverythingIncluded, checkinFactsOf, everyBoxChecked, shownCheckState, shownChecksOf, checkinSelectionOf, includedBy, type CheckinChoice, type ListedChanges } from './checkinSelection';
 import { uploadSummary } from './uploadSummary';
 
 /** Changes listed, of which the filter shows `matchingFilter`: all of them when nothing filters. */
 const listing = (all: PendingChange[], matchingFilter = all): ListedChanges => ({ all, matchingFilter, index: indexPending(all), facts: checkinFactsOf(all) });
 
 /** The choice of a user who unchecked `paths`. */
-const unchecking = (paths: string[]): CheckinChoice => ({ excludedPaths: new Set(paths), prepared: null });
+const unchecking = (ids: string[]): CheckinChoice => ({ excludedIds: new Set(ids), prepared: null });
 
 const change = (path: string, kinds: PendingChange['kinds'], size = 10, itemType: PendingChange['itemType'] = 'file'): PendingChange => ({ path, kinds, itemType, size, lastModified: '' });
 
@@ -30,6 +30,14 @@ describe('includedBy', () => {
 
   it('leaves out the changes whose box was unchecked', () => {
     expect(all.filter(includedBy(unchecking(['src/a.ts', 'notes.txt'])))).toEqual([added, link]);
+  });
+
+  it('tells a deleted item from the item now at its path', () => {
+    const deleted: PendingChange = { ...change('README.md', ['deleted']), pathTaken: true };
+    const nowPrivate = change('README.md', ['private']);
+
+    expect([deleted, nowPrivate].filter(includedBy(unchecking(['README.md'])))).toEqual([deleted]);
+    expect([deleted, nowPrivate].filter(includedBy(unchecking([changeIdOf(deleted)])))).toEqual([nowPrivate]);
   });
 });
 
@@ -139,7 +147,7 @@ describe('checkinSelectionOf, over many changes', () => {
     ['a moved folder unchecked', unchecking(['moved'])],
     ['the move a deleted folder waits for unchecked', unchecking(['kept/b.ts'])],
     ['a merge change unchecked', unchecking(['m/merged.ts'])],
-    ['a changelist prepared', { excludedPaths: new Set<string>(), prepared: { name: 'ui', paths: new Set(['src/f5/edit5.ts', 'gen/sub2/p2.g', 'gen']), readied: new Set<string>() } }],
+    ['a changelist prepared', { excludedIds: new Set<string>(), prepared: { name: 'ui', ids: new Set(['src/f5/edit5.ts', 'gen/sub2/p2.g', 'gen']), readiedIds: new Set<string>() } }],
   ];
 
   it.each(choices.flatMap(([name, choice]) => [[`${name}, nothing filtered`, many, choice] as const, [`${name}, filtered by Changed`, edits, choice] as const]))(
@@ -154,13 +162,13 @@ describe('checkinSelectionOf, over many changes', () => {
   it("asks only the merge's boxes while every box is checked and nothing filtered, and each box about once when one is unchecked", () => {
     const listed = listing(many);
     const everyBox = unchecking([]);
-    const everything = countCalls(everyBox.excludedPaths as Set<string>, 'has', () => checkinSelectionOf(listed, everyBox));
+    const everything = countCalls(everyBox.excludedIds as Set<string>, 'has', () => checkinSelectionOf(listed, everyBox));
     // Only whether the pending merge's two changes are checked (`consistentlyIncluded` asks it once a click).
     expect(everything.calls).toBe(2);
     expect(everything.result.everyCandidateIncluded).toBe(true);
 
     const oneBox = unchecking(['src/f0/edit0.ts']);
-    const oneUnchecked = countCalls(oneBox.excludedPaths as Set<string>, 'has', () => checkinSelectionOf(listed, oneBox));
+    const oneUnchecked = countCalls(oneBox.excludedIds as Set<string>, 'has', () => checkinSelectionOf(listed, oneBox));
     expect(oneUnchecked.result.everyCandidateIncluded).toBe(false);
     // One pass: each change that can go in once, and the merge's and each folder's above them once more.
     const candidates = many.filter((item) => !item.kinds.includes('ignored')).length;
@@ -191,6 +199,16 @@ describe('shownChecksOf', () => {
   });
 });
 
+describe('withEverythingIncluded', () => {
+  it('checks again a deleted item whose box was unchecked beside the item now at its path', () => {
+    const deleted: PendingChange = { ...change('README.md', ['deleted']), pathTaken: true };
+    const nowPrivate = change('README.md', ['private']);
+    const unchecked = unchecking([changeIdOf(deleted), nowPrivate.path]);
+
+    expect(withEverythingIncluded(unchecked, idsOf([deleted, nowPrivate])).excludedIds.size).toBe(0);
+  });
+});
+
 describe('everyBoxChecked', () => {
   it('reads every box checked once what the user unchecked is no longer pending (undone, checked in), or never goes in', () => {
     const index = indexPending(all);
@@ -198,6 +216,13 @@ describe('everyBoxChecked', () => {
     expect(everyBoxChecked(unchecking([]), index)).toBe(true);
     expect(everyBoxChecked(unchecking(['src/a.ts']), index)).toBe(false);
     expect(everyBoxChecked(unchecking(['src/gone.ts', 'build/out.bin']), index)).toBe(true);
-    expect(everyBoxChecked({ excludedPaths: new Set(), prepared: { name: 'ui', paths: new Set(), readied: new Set() } }, index)).toBe(false);
+    expect(everyBoxChecked({ excludedIds: new Set(), prepared: { name: 'ui', ids: new Set(), readiedIds: new Set() } }, index)).toBe(false);
+  });
+
+  it('reads the box of a deleted item unchecked apart from the item now at its path', () => {
+    const deleted: PendingChange = { ...change('README.md', ['deleted']), pathTaken: true };
+    const nowIgnored = change('README.md', ['ignored']);
+
+    expect(everyBoxChecked(unchecking([changeIdOf(deleted)]), indexPending([deleted, nowIgnored]))).toBe(false);
   });
 });

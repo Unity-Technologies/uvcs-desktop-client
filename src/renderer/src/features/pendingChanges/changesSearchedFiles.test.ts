@@ -14,6 +14,14 @@ describe('changesSearchedFiles', () => {
     expect(files.whose).toBe('your changes');
   });
 
+  it('heads a path found as the item now at it, not as the deleted item whose path it has', () => {
+    const deleted = change('a.cs', ['deleted'], { pathTaken: true });
+    const nowPrivate = change('a.cs', ['private']);
+
+    expect(changesSearchedFiles([deleted, nowPrivate]).byPath.get('a.cs')).toBe(nowPrivate);
+    expect(changesSearchedFiles([nowPrivate, deleted]).byPath.get('a.cs')).toBe(nowPrivate);
+  });
+
   it('heads a file found as its row in Changes shows it: a moved and changed file with both its marks', () => {
     const moved = change('New.cs', ['moved', 'changed'], { oldPath: 'Old.cs' });
     const files = changesSearchedFiles([moved]);

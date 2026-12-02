@@ -64,8 +64,9 @@ parsing a command's output or building its arguments.
   `listedCodes` reads it as `--xml` listed it (a deleted item is only deleted, an added one only added; an item in no
   category, a cloaked folder, isn't listed). Its paths are absolute, from the root `cm` keeps, which may differ from the
   app's in case, composition or a link resolved (`PrintedWorkspacePaths`); an item printed twice is one change with
-  both kinds, as `--xml` merged it (a deleted file whose path a new file took prints `PR` then `DE`, and stays a
-  deletion; one in several changelists is in the first); a change with other fields than these fails the read rather
+  both kinds, as `--xml` merged it (one in several changelists is in the first), but a deleted item and the item now
+  at its path are different items and two changes: a file kept on disk prints `PR` and `DE`, a new item added there
+  `AD` and `DE`, and the deleted one is marked `pathTaken` (`changeIdOf` tells them apart in rows and checks); a path names the item now there (`changesByPath`), and undoing both gives that path once. `cm undo` of a delete kept on disk restores the item and moves a private file whose content differs aside to `<name>.private.0`; a change with other fields than these fails the read rather
   than show a clean workspace; merges are joined by `+` (`Merge from 3+Cherrypick from 7`), shown joined by `, ` as `--xml` did; the
   similarity comes in `cm`'s culture (`85,5%`). Records hold no size, date or file type: Changes reads the size, the
   date and whether a file is a link from the disk as the records arrive (`DiskDetails`, a local read; what `--xml`
@@ -147,7 +148,11 @@ parsing a command's output or building its arguments.
   too"), and so must all of a pending merge ("All merge changes must be checked in together"). So Changes gives cm as
   little as it takes (`checkinPathsOf`): never a checked-out folder holding something checked, `--private` only when a
   private item is checked (`CheckinRequest.addsPrivate`), and a private, added or moved folder alone when everything
-  in it is checked: one path for a new project, however many files it holds. A checkout inside a writable xlink
+  in it is checked: one path for a new project, however many files it holds. An item deleted but still on disk (Keep
+  on disk) is a delete, and the file a private item at its path: checking the file checks the delete (cm adds it only
+  with it), and the delete goes in alone without `--private`, which would add the file too. Checked in with other
+  private items, those are added first (`CheckinRequest.addsFirst`,
+  one `cm add -R`, which a retry repeats harmlessly) and the checkin runs without `--private`. A checkout inside a writable xlink
   checks the xlink out: cm status lists it as a checked-out folder, and given, it took every private item inside the
   xlink. Shelving away gives cm those paths but undoes every change the shelve takes (`ShelveAwayRequest`).
 - **What a check-in needs is checked with it**, in the list as the user clicks, never asked at the end: checking a change

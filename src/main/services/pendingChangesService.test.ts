@@ -118,6 +118,18 @@ describe('checkin', () => {
     expect(existsSync(seen.file)).toBe(false);
   });
 
+  it('adds the items to add first with one quick cm add, then checks in without --private', async () => {
+    const { seen, answer } = readingFileOption('-commentsfile=', 'CI_START\nCHANGESET cs:46@br:/main@game@local\n');
+    const { service, commands } = pendingChanges({ ...STANDARD, add: '', checkin: answer });
+
+    await service.checkin(WORKSPACE, { paths: ['README.md', 'docs'], comment: 'c', addsPrivate: false, addsFirst: ['docs'] }, 'op-1');
+
+    expect(commands.slice(1)).toMatchObject([
+      { via: 'query', args: ['add', '-R', '--coparent', at('docs')] },
+      { via: 'execute', args: ['checkin', at('README.md'), at('docs'), '--all', '--dependencies', `-commentsfile=${seen.file}`, '--machinereadable', '--symlink'] },
+    ]);
+  });
+
   it('checks a partial workspace in with cm partial checkin, read as a regular checkin', async () => {
     const { seen, answer } = readingFileOption('-commentsfile=', 'CI_START\nCHANGESET cs:44@br:/main/task1@game@local\n');
     const { service, commands } = pendingChanges({ ...PARTIAL, partial: answer });
@@ -254,6 +266,14 @@ describe('undo, add and remove', () => {
       ['add', '--coparent', at('new', 'a.cs'), at('new', 'b.cs')],
       ['remove', at('old.cs')],
     ]);
+  });
+
+  it('removes items from version control and keeps them on disk when asked', async () => {
+    const { service, commands } = pendingChanges({ remove: '' });
+
+    await service.remove(WORKSPACE, ['old.cs', 'old'], { keepOnDisk: true });
+
+    expect(commands).toMatchObject([{ via: 'query', args: ['remove', '--nodisk', at('old.cs'), at('old')] }]);
   });
 });
 

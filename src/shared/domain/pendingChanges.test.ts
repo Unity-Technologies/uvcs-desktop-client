@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isUnchangedCheckout, loadedPathOf, type PendingChange } from './pendingChanges';
+import { changesByPath, isUnchangedCheckout, loadedPathOf, type PendingChange } from './pendingChanges';
 
 function change(kinds: PendingChange['kinds']): PendingChange {
   return { path: 'a.txt', kinds, itemType: 'file', size: 1, lastModified: '' };
@@ -29,5 +29,21 @@ describe('loadedPathOf', () => {
     expect(loadedPathOf(change(['moved', 'changed'], 'src/old.cs'))).toBe('src/new.cs');
     expect(loadedPathOf(change(['changed']))).toBe('src/new.cs');
     expect(loadedPathOf(change(['locallyMoved']))).toBe('src/new.cs');
+  });
+});
+
+describe('changesByPath', () => {
+  it('names the item now at a path rather than the deleted item whose path it has, in either order', () => {
+    const deleted: PendingChange = { ...change(['deleted']), pathTaken: true };
+    const nowPrivate = change(['private']);
+
+    expect(changesByPath([deleted, nowPrivate]).get('a.txt')).toBe(nowPrivate);
+    expect(changesByPath([nowPrivate, deleted]).get('a.txt')).toBe(nowPrivate);
+  });
+
+  it('names a deleted item whose path nothing shown has', () => {
+    const deleted: PendingChange = { ...change(['deleted']), pathTaken: true };
+
+    expect(changesByPath([deleted]).get('a.txt')).toBe(deleted);
   });
 });

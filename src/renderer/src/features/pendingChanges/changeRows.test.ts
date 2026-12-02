@@ -40,6 +40,13 @@ const base = {
 };
 
 describe('buildChangeRows', () => {
+  it('lists a deleted item and the item now at its path in rows of their own, under their statuses', () => {
+    const deleted: PendingChange = { ...change('README.md', ['deleted']), pathTaken: true };
+    const rows = buildChangeRows({ ...base, changes: [deleted, change('README.md', ['private'])], groupByStatus: true });
+
+    expect(rows.map((row) => row.key)).toEqual(['status:all:deleted', 'change://deleted/README.md', 'status:all:private', 'change:README.md']);
+  });
+
   it('lists every change without a header, by path', () => {
     const rows = buildChangeRows(base);
     expect(rows.map((row) => row.key)).toEqual(['change:new.txt', 'change:src/a.ts', 'change:src/b.ts', 'change:src/lib/c.ts']);

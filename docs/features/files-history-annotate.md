@@ -122,10 +122,12 @@ records at the new path.
 ## Deleting items
 
 Delete… (the menu, the Delete key) runs `deleteItems`: private items go to the trash after one question
-(`deletePrivateFiles`), controlled ones are removed with `cm remove` after another (`deleteQuestion`). An item renamed
-outside the app is removed at its `loadedPath`, which `cm` records as a delete and leaves the item on disk, then sent
-to the trash. Trashing runs after `cm remove`, so a failed remove leaves the item on disk; a failed trash leaves the
-delete recorded and the item private, ready to delete again.
+(`deletePrivateFiles`), controlled ones are removed with `cm remove` after another (`deleteQuestion`). That question
+offers Delete from disk, the default, and Keep on disk (`cm remove --nodisk`), which records the delete and leaves the
+items on disk as private items. An item renamed outside the app is removed at its `loadedPath`, which `cm` records as
+a delete and leaves the item on disk, then sent to the trash unless kept on disk. Trashing runs after `cm remove`, so a
+failed remove leaves the item on disk; a failed trash leaves the delete recorded and the item private, ready to delete
+again.
 
 ## Checking in
 

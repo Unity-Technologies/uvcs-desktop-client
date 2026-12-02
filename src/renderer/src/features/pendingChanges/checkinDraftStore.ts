@@ -7,14 +7,14 @@ interface CheckinDraft extends CheckinChoice {
   description: string;
 }
 
-const EMPTY_DRAFT: CheckinDraft = { summary: '', description: '', excludedPaths: new Set(), prepared: null };
+const EMPTY_DRAFT: CheckinDraft = { summary: '', description: '', excludedIds: new Set(), prepared: null };
 
 interface CheckinDraftStore {
   drafts: Record<string, CheckinDraft>;
   setMessage: (workspacePath: string, message: { summary?: string; description?: string }) => void;
-  setIncluded: (workspacePath: string, paths: string[], included: boolean) => void;
-  /** Checks every file, `paths` being all of them: ends a prepared changelist rather than growing it. */
-  includeEverything: (workspacePath: string, paths: string[]) => void;
+  setIncluded: (workspacePath: string, ids: string[], included: boolean) => void;
+  /** Checks every file, `ids` being all of them: ends a prepared changelist rather than growing it. */
+  includeEverything: (workspacePath: string, ids: string[]) => void;
   /** Checks a changelist's files alone ("Check in this changelist"), the files the user left out kept for later. */
   prepareChangelist: (workspacePath: string, prepared: PreparedChangelist) => void;
   /** Once the prepared changelist is checked in or shelved: back to every file but those the user left out. */
@@ -31,9 +31,9 @@ export const useCheckinDraftStore = create<CheckinDraftStore>((set) => {
   return {
     drafts: {},
     setMessage: (workspacePath, message) => updateDraft(workspacePath, (draft) => ({ ...draft, ...message })),
-    setIncluded: (workspacePath, paths, included) =>
-      updateDraft(workspacePath, (draft) => ({ ...draft, ...withIncluded(draft, paths, included) })),
-    includeEverything: (workspacePath, paths) => updateDraft(workspacePath, (draft) => ({ ...draft, ...withEverythingIncluded(draft, paths) })),
+    setIncluded: (workspacePath, ids, included) =>
+      updateDraft(workspacePath, (draft) => ({ ...draft, ...withIncluded(draft, ids, included) })),
+    includeEverything: (workspacePath, ids) => updateDraft(workspacePath, (draft) => ({ ...draft, ...withEverythingIncluded(draft, ids) })),
     prepareChangelist: (workspacePath, prepared) => updateDraft(workspacePath, (draft) => ({ ...draft, prepared })),
     endPrepared: (workspacePath) => updateDraft(workspacePath, (draft) => ({ ...draft, prepared: null })),
     clearMessage: (workspacePath) => updateDraft(workspacePath, (draft) => ({ ...draft, summary: '', description: '' })),
@@ -54,7 +54,7 @@ export function useCheckinMessage(workspacePath: string): { summary: string; des
 
 /** What the user checked: what the list's checks and the check-in follow. */
 export function useCheckinChoice(workspacePath: string): CheckinChoice {
-  const excludedPaths = useCheckinDraftStore((state) => (state.drafts[workspacePath] ?? EMPTY_DRAFT).excludedPaths);
+  const excludedIds = useCheckinDraftStore((state) => (state.drafts[workspacePath] ?? EMPTY_DRAFT).excludedIds);
   const prepared = useCheckinDraftStore((state) => (state.drafts[workspacePath] ?? EMPTY_DRAFT).prepared);
-  return useMemo(() => ({ excludedPaths, prepared }), [excludedPaths, prepared]);
+  return useMemo(() => ({ excludedIds, prepared }), [excludedIds, prepared]);
 }

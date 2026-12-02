@@ -27,6 +27,8 @@ interface CheckinOptions {
   /** What to give cm for them (`checkinPathsOf`). */
   paths: string[];
   addsPrivate: boolean;
+  /** Private items added before checking in (`checkinPathsOf`). */
+  addsFirst?: string[];
   comment: string;
   /** The incoming check saw the branch move on: update (or review what came in) before checking in, not after a rejection. */
   updateFirst?: boolean;
@@ -47,7 +49,7 @@ interface CheckinOptions {
  * it does so up front.
  */
 export async function checkinChanges(options: CheckinOptions): Promise<boolean> {
-  const { workspacePath, changes, paths, addsPrivate, comment } = options;
+  const { workspacePath, changes, paths, addsPrivate, addsFirst, comment } = options;
   if (options.updateFirst) return catchUpAndCheckin({ ...options, updateFirst: false }, null);
 
   const rejected: { rejection?: CheckinRejection } = {};
@@ -55,7 +57,7 @@ export async function checkinChanges(options: CheckinOptions): Promise<boolean> 
     title: checkinTitle(changes.length),
     workspacePath,
     run: async (operationId) =>
-      expectedCheckinResult(await api.pendingChanges.checkin(workspacePath, { paths, comment, addsPrivate }, operationId), changes),
+      expectedCheckinResult(await api.pendingChanges.checkin(workspacePath, { paths, comment, addsPrivate, addsFirst }, operationId), changes),
     affects: withChangeRequestsApplied(isAffectedByCheckinOrUpdate, comment),
     success: (done) => {
       if (done.kind === 'noChanges') return releasedCheckoutsNote(changes.length);

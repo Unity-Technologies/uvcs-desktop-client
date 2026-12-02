@@ -19,7 +19,8 @@ export class PendingChangesIndex {
 
   /** Every pending change, as listed: what a check-in from Files picks from. */
   constructor(readonly changes: PendingChange[]) {
-    this.byPath = new Map(changes.map((change) => [change.path, change]));
+    // The item on disk at each path, not a deleted one whose path it has.
+    this.byPath = new Map(changes.filter((change) => !change.pathTaken).map((change) => [change.path, change]));
     const controlled = changes.filter(isControlled);
     this.controlledCount = controlled.length;
     for (const change of controlled) {

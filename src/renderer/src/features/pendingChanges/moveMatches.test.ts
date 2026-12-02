@@ -48,6 +48,19 @@ describe('which changes can be matched', () => {
   });
 });
 
+describe('a delete kept on disk', () => {
+  const keptDelete: PendingChange = { ...change('src/Kept.cs', ['deleted']), pathTaken: true };
+  const keptFile = added('src/Kept.cs');
+
+  it("takes the file it keeps as no new item: a move onto it would meet the delete", () => {
+    const changes = [keptDelete, keptFile, deleted('src/Gone.cs'), added('src/Hero.cs')];
+
+    expect(matchSideOf(keptFile, changes)).toBeNull();
+    expect(matchSideOf(changes[3]!, changes)).toBe('new');
+    expect(paths(matchCandidates(changes[2]!, changes))).toEqual(['src/Hero.cs']);
+  });
+});
+
 describe('the candidates', () => {
   it('offers the other side only, of the same type: files with files, folders with folders', () => {
     const player = deleted('src/Player.cs');

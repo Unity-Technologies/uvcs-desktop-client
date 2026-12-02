@@ -1,4 +1,4 @@
-import type { Changelist, PendingChange } from '@shared/domain/pendingChanges';
+import { changeIdOf, type Changelist, type PendingChange } from '@shared/domain/pendingChanges';
 import type { FileListLayout } from '../../components/fileListViewStore';
 import { fileRowKeys } from '../../components/fileRowKeys';
 import type { StatusTone } from '../../components/StatusBadge';
@@ -81,7 +81,7 @@ const changeKeys = new WeakMap<PendingChange, string>();
 export function changeKey(change: PendingChange): string {
   let key = changeKeys.get(change);
   if (key === undefined) {
-    key = changeRowKey(change.path);
+    key = changeRowKey(changeIdOf(change));
     changeKeys.set(change, key);
   }
   return key;

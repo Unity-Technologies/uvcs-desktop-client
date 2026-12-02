@@ -58,8 +58,8 @@ const CHANGE_FIELDS = 4;
  * local read of the workspace, which the server never sees.
  *
  * A change lists every code of the item at once (`CH+MV`), and reads as `cm status --xml` read it before
- * (`listedCodes`). An item printed twice is one change with both kinds, as `--xml` merged it: a deleted file whose
- * path a new file took prints `PR` then `DE`, and stays a deletion; one in several changelists is in the first. Its path comes absolute,
+ * (`listedCodes`). An item printed twice is one change with both kinds, as `--xml` merged it; one in several
+ * changelists is in the first. A deleted item and the item now at its path are two changes (`pathTaken`). Its path comes absolute,
  * made relative to the workspace (`PrintedWorkspacePaths`). Records hold neither the size nor the date nor whether a
  * file is a link: `onChange` gets each change with its absolute path, to read them from the disk (`DiskDetails`).
  */
@@ -68,6 +68,8 @@ export class PendingChangesReader {
   private readonly changelists: Changelist[] = [];
   private readonly mergeInfos = new Set<string>();
   private readonly listed = new Map<string, PendingChange>();
+  /** The deleted items, apart: another item can be at the path of one. */
+  private readonly listedDeleted = new Map<string, PendingChange>();
   /** One array of kinds for each combination of codes, shared by the changes that have it: most share a handful. */
   private readonly kindsByCodes = new Map<string, ChangeKind[] | null>();
   private changelist: string | undefined;
@@ -121,9 +123,13 @@ export class PendingChangesReader {
       this.mergeInfos.add(change.mergeInfo);
     }
     if (this.changelist !== undefined) change.changelist = this.changelist;
-    const listed = this.listed.get(path);
+    const deleted = isDeletion(kinds);
+    const [same, other] = deleted ? [this.listedDeleted, this.listed] : [this.listed, this.listedDeleted];
+    const listed = same.get(path);
     if (listed) return void withTheOther(listed, change);
-    this.listed.set(path, change);
+    same.set(path, change);
+    const atPath = other.get(path);
+    if (atPath) (deleted ? change : atPath).pathTaken = true;
     this.onChange?.(change, printedPath);
     return change;
   }
@@ -146,6 +152,10 @@ export class PendingChangesReader {
  */
 const XML_CATEGORY: Partial<Record<ChangeKind, number>> = { deleted: 1, locallyDeleted: 1, moved: 2, locallyMoved: 2, added: 3, private: 3, ignored: 3 };
 const categoryRank = (kind: ChangeKind): number => XML_CATEGORY[kind] ?? 0;
+
+function isDeletion(kinds: ChangeKind[]): boolean {
+  return kinds.includes('deleted') || kinds.includes('locallyDeleted');
+}
 
 /** `listed` with what `other`, the same item printed again, adds: its kinds, and whatever `listed` doesn't say. */
 function withTheOther(listed: PendingChange, other: PendingChange): void {

@@ -34,9 +34,13 @@ const SAME_CONTENT_KINDS: ReadonlySet<ChangeKind> = new Set(['moved', 'checkedOu
  * (`onlyVersion`). A file whose two versions are one (a checkout with no edits, a move alone) is read once, from the
  * disk, its lines in both (`bothSides`). Any other is read in both versions: before, the revision loaded where the
  * workspace's tree holds it (a file moved on disk, at its old path; moved with `cm mv`, at its new one).
+ * A deleted file whose path another change has (`pathTaken`) is not read: results are named by path, and a path is the
+ * item now there.
  */
 export function pendingChangesSearchPlan(changes: readonly PendingChange[], fileTypes: readonly string[]): PendingSearchedVersion[] {
-  return changes.filter((change) => change.itemType === 'file' && hasFileType(change.path, fileTypes)).flatMap(versionsOf);
+  const pathsOfItems = new Set(changes.filter((change) => !change.pathTaken).map((change) => change.path));
+  const searched = (change: PendingChange): boolean => !(change.pathTaken && pathsOfItems.has(change.path));
+  return changes.filter((change) => change.itemType === 'file' && searched(change) && hasFileType(change.path, fileTypes)).flatMap(versionsOf);
 }
 
 function versionsOf(change: PendingChange): PendingSearchedVersion[] {

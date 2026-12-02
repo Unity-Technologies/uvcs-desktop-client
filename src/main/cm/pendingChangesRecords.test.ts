@@ -101,18 +101,46 @@ describe('PendingChangesReader', () => {
     ]);
   });
 
-  it('reads an item printed twice as one change, its kinds in the order --xml listed them: a deleted file a new file took stays a deletion', () => {
+  it('reads an item printed twice as one change, its kinds in the order --xml listed them', () => {
     const output = pendingStatusInChangelists(WORKSPACE, [
-      { name: 'Default', changes: [change('PR', 'a.txt'), change('CH', 'b.txt')] },
-      { name: 'Merge from cs:5', changes: [change('DE', 'a.txt', { merge: 'Merge from 5' })] },
+      { name: 'Default', changes: [change('CH', 'a.txt'), change('CH', 'b.txt')] },
+      { name: 'Merge from cs:5', changes: [change('MV', 'a.txt', { oldPath: 'old/a.txt', merge: 'Merge from 5' })] },
     ]);
     const { changes } = read(output);
 
     expect(changes).toEqual([
-      { path: 'a.txt', kinds: ['deleted', 'private'], itemType: 'file', size: 0, lastModified: '', mergeInfo: 'Merge from 5', changelist: 'Merge from cs:5' },
+      { path: 'a.txt', kinds: ['changed', 'moved'], itemType: 'file', size: 0, lastModified: '', oldPath: 'old/a.txt', similarityPercent: 100, mergeInfo: 'Merge from 5', changelist: 'Merge from cs:5' },
       { path: 'b.txt', kinds: ['changed'], itemType: 'file', size: 0, lastModified: '' },
     ]);
     expect(Object.values(changes[0]!)).not.toContain(undefined);
+  });
+
+  // Another item: a delete kept on disk (`cm remove --nodisk`), a file deleted and a new one put where it was.
+  it('reads a deleted item apart from the item now at its path, whichever cm prints first', () => {
+    const output = pendingStatusInChangelists(WORKSPACE, [
+      { name: 'Default', changes: [change('PR', 'a.txt'), change('AD', 'b.txt')] },
+      { name: 'Merge from cs:5', changes: [change('DE', 'a.txt', { merge: 'Merge from 5' }), change('LD', 'b.txt')] },
+    ]);
+    const { changes } = read(output);
+
+    expect(changes).toEqual([
+      { path: 'a.txt', kinds: ['private'], itemType: 'file', size: 0, lastModified: '' },
+      { path: 'b.txt', kinds: ['added'], itemType: 'file', size: 0, lastModified: '' },
+      { path: 'a.txt', kinds: ['deleted'], itemType: 'file', size: 0, lastModified: '', mergeInfo: 'Merge from 5', changelist: 'Merge from cs:5', pathTaken: true },
+      { path: 'b.txt', kinds: ['locallyDeleted'], itemType: 'file', size: 0, lastModified: '', changelist: 'Merge from cs:5', pathTaken: true },
+    ]);
+    expect(read(pendingStatus(WORKSPACE, change('DE', 'a.txt'), change('PR', 'a.txt'))).changes).toEqual([
+      { path: 'a.txt', kinds: ['deleted'], itemType: 'file', size: 0, lastModified: '', pathTaken: true },
+      { path: 'a.txt', kinds: ['private'], itemType: 'file', size: 0, lastModified: '' },
+    ]);
+  });
+
+  it('reads a deleted item and an item added at its path as two changes, whichever cm prints first', () => {
+    const addedThere = { path: 'a.txt', kinds: ['added'], itemType: 'file', size: 0, lastModified: '' };
+    const deletedHere = { path: 'a.txt', kinds: ['deleted'], itemType: 'file', size: 0, lastModified: '', pathTaken: true };
+
+    expect(read(pendingStatus(WORKSPACE, change('AD', 'a.txt'), change('DE', 'a.txt'))).changes).toEqual([addedThere, deletedHere]);
+    expect(read(pendingStatus(WORKSPACE, change('DE', 'a.txt'), change('AD', 'a.txt'))).changes).toEqual([deletedHere, addedThere]);
   });
 
   it('reads a moved file that changed, which cm prints as a change then a move, as one change with where it was', () => {
