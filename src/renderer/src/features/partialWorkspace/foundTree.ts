@@ -4,7 +4,7 @@ import { ancestorsOf } from '../files/fileTreeRows';
 import type { CheckState } from '../../ui/Checkbox';
 import { downloadSearchRow } from './downloadSearch';
 import { isFolderRead, type DownloadTree, type DownloadedChoices } from './downloadSelection';
-import type { DownloadRow } from './downloadTree';
+import { rowMarker, type DownloadChange, type DownloadRow } from './downloadTree';
 
 const ROOT = '';
 
@@ -70,13 +70,14 @@ export function foundTreeOf({ found, tree, choices, failures, collapsed }: Found
     [...(children.get(parent) ?? [])].sort((a, b) => Number(folders.has(b)) - Number(folders.has(a)) || byName(nameOf(a), nameOf(b)));
 
   const rows: FoundRow[] = [];
-  const visit = (path: string, level: number): void => {
+  const visit = (path: string, level: number, parentChange: DownloadChange | undefined): void => {
     const isDirectory = folders.has(path);
     const below = ordered(path);
     const expandable = below.length > 0;
     const expanded = expandable && !collapsed.has(path);
     const row = downloadSearchRow(path, tree, choices, failures);
     const check = row.kind === 'check' ? checkWithChoicesBelow(path, isDirectory, row.check, tree, choices) : false;
+    const change = row.kind === 'check' ? row.change : 'none';
     rows.push({
       path,
       name: nameOf(path),
@@ -86,14 +87,15 @@ export function foundTreeOf({ found, tree, choices, failures, collapsed }: Found
       expanded,
       expandable,
       check,
-      change: row.kind === 'check' ? row.change : 'none',
+      change,
+      marker: rowMarker(change, parentChange),
       note: row.kind === 'loading' ? 'loading' : row.kind === 'failed' ? 'failed' : undefined,
       failure: row.kind === 'failed' ? row.failure : undefined,
       matched: matched.has(path),
     });
-    if (expanded) for (const child of below) visit(child, level + 1);
+    if (expanded) for (const child of below) visit(child, level + 1, change);
   };
-  for (const path of ordered(ROOT)) visit(path, 0);
+  for (const path of ordered(ROOT)) visit(path, 0, undefined);
   return { rows, capped: found.length > WORD_MATCHES_SHOWN };
 }
 

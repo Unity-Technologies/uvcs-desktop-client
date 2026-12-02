@@ -7,7 +7,7 @@ import { Highlight } from '../../ui/Highlight';
 import { Spinner } from '../../ui/Spinner';
 import { classNames } from '../../lib/classNames';
 import { foundKeyAction, treeKeyAction, type FoundKeyAction } from './downloadPickerKeys';
-import { downloadChangeMarker, type DownloadRow } from './downloadTree';
+import type { DownloadRow } from './downloadTree';
 import styles from './DownloadTreeView.module.css';
 
 interface DownloadTreeViewProps {
@@ -91,7 +91,7 @@ export const DownloadTreeView = forwardRef<{ focus: () => void }, DownloadTreeVi
       onKeyDown={onKeyDown}
     >
       {rows.map((row, index) => {
-        const marker = showsChanges ? downloadChangeMarker(row.change) : undefined;
+        const marker = showsChanges ? row.marker : undefined;
         return (
           <div
             key={row.path}

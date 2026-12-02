@@ -64,6 +64,11 @@ export function downloadChangeMarker(change: DownloadChange): 'Download' | 'Remo
   return undefined;
 }
 
+/** A row's pill: none when the folder above it changes the same way, as its pill already says it for all it holds. */
+export function rowMarker(change: DownloadChange, parentChange: DownloadChange | undefined): 'Download' | 'Remove' | undefined {
+  return change === parentChange ? undefined : downloadChangeMarker(change);
+}
+
 /** A row of the Choose what to download tree. Paths have forward slashes and no leading slash. */
 export interface DownloadRow {
   path: string;
@@ -79,6 +84,11 @@ export interface DownloadRow {
   check: CheckState;
   /** What Apply does to it, shown on its check and name. */
   change: DownloadChange;
+  /**
+   * The pill at its end (`downloadChangeMarker`): only where a change starts, so a folder downloaded or removed whole
+   * has one, on its own row, and what it holds has none (`rowMarker`).
+   */
+  marker: 'Download' | 'Remove' | undefined;
   /** Shown beside an open folder still being read, or one that couldn't be. */
   note: 'loading' | 'failed' | undefined;
   /** Why it couldn't be read, once it failed. */
@@ -96,13 +106,14 @@ export function downloadRows(
   failures: ReadonlyMap<string, string>,
 ): DownloadRow[] {
   const rows: DownloadRow[] = [];
-  const visit = (item: DownloadItem, level: number): void => {
+  const visit = (item: DownloadItem, level: number, parentChange: DownloadChange | undefined): void => {
     const read = item.isDirectory && isFolderRead(item.path, tree);
     const children = read ? (tree.items.get(item.path) ?? []) : [];
     const expandable = item.isDirectory && !(read && children.length === 0);
     const isExpanded = expandable && expanded.has(item.path);
     const failure = isExpanded ? failures.get(item.path) : undefined;
     const check = checkStateOf(item.path, tree, choices);
+    const change = downloadChangeOf(check, isLoaded(item.path, tree));
     rows.push({
       path: item.path,
       name: item.path.slice(item.path.lastIndexOf('/') + 1),
@@ -112,13 +123,14 @@ export function downloadRows(
       expanded: isExpanded,
       expandable,
       check,
-      change: downloadChangeOf(check, isLoaded(item.path, tree)),
+      change,
+      marker: rowMarker(change, parentChange),
       note: failure !== undefined ? 'failed' : isExpanded && !read ? 'loading' : undefined,
       failure,
     });
-    if (isExpanded) for (const child of children) visit(child, level + 1);
+    if (isExpanded) for (const child of children) visit(child, level + 1, change);
   };
-  for (const item of tree.items.get(ROOT) ?? []) visit(item, 0);
+  for (const item of tree.items.get(ROOT) ?? []) visit(item, 0, undefined);
   return rows;
 }
 

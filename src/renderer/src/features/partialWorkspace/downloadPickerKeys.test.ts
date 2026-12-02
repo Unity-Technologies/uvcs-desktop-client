@@ -5,7 +5,7 @@ import { fieldKeyAction, foundKeyAction, keyboardStartsIn, treeKeyAction } from 
 const press = (key: string, modified = false) => ({ key, modified });
 
 function row(path: string, level = 0): DownloadRow {
-  return { path, name: path, level, isDirectory: true, iconType: 'directory', expanded: false, expandable: true, check: false, change: 'none', note: undefined, failure: undefined };
+  return { path, name: path, level, isDirectory: true, iconType: 'directory', expanded: false, expandable: true, check: false, change: 'none', marker: undefined, note: undefined, failure: undefined };
 }
 const rows = [row('Art'), row('Code'), row('Docs')];
 
