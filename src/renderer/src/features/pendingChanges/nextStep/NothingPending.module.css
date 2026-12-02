@@ -1,9 +1,11 @@
-/* Fills the pane beside the empty list; the column sits a little above its middle, where the eye rests. */
+/*
+ * Fills the pane beside the empty list; the column sits a little above its middle, where the eye rests. Centered by its
+ * own margins, not the flex box's: taller than a short pane, it scrolls from its top instead of overflowing above it.
+ */
 .page {
   display: flex;
   flex: 1;
   flex-direction: column;
-  justify-content: center;
   min-height: 0;
   padding: var(--space-8) var(--space-6) 12vh;
   overflow-y: auto;
@@ -16,7 +18,7 @@
   gap: var(--space-5);
   width: 100%;
   max-width: 560px;
-  margin: 0 auto;
+  margin: auto;
 }
 
 .heading {

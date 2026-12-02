@@ -34,10 +34,13 @@ export function NothingPending({ workspacePath, workspace, successMoment }: Noth
         ) : (
           <RestingHeading icon={<CheckCircle2 size={20} />} title="No pending changes" description="Changes you make show up here." />
         )}
-        <SuggestionList>
-          {shown && workspace && <NextStepRow workspacePath={workspacePath} step={shown} task={task} open={open} dismissShelve={dismissShelve} />}
-          {workspace && <WorkspaceShortcuts workspace={workspace} />}
-        </SuggestionList>
+        {/* Once the step is known, the list shows whole: no row slides in above another the user may be about to click. */}
+        {workspace && step.kind !== 'reading' && (
+          <SuggestionList>
+            {shown && <NextStepRow workspacePath={workspacePath} step={shown} task={task} open={open} dismissShelve={dismissShelve} />}
+            <WorkspaceShortcuts workspace={workspace} />
+          </SuggestionList>
+        )}
       </div>
     </div>
   );
