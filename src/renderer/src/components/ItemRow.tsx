@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import styles from './ItemRow.module.css';
+import { ROW_NAME } from '../lib/rowMenu';
+import { RowActionsSlot } from '../ui/menu/RowActionsSlot';
 
 /** Whether an item is under version control: private items' names step back, ignored items step back whole. */
 export type ItemPresence = 'controlled' | 'private' | 'ignored';
@@ -29,11 +31,12 @@ export function ItemRow({ icon, label, extras, status, presence = 'controlled', 
   return (
     <span className={styles.row} data-presence={presence} data-faded={faded || undefined}>
       <span className={styles.icon}>{icon}</span>
-      <span className={styles.label} data-deleted={deleted || undefined}>
+      <span className={styles.label} data-deleted={deleted || undefined} {...ROW_NAME}>
         {label}
       </span>
       {(extras || status) && (
         <span className={styles.trailing}>
+          <RowActionsSlot />
           {extras}
           {status && <span className={styles.status}>{status}</span>}
         </span>

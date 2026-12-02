@@ -43,6 +43,7 @@
 
 /* The extras, then the status: the status is the row's last column, at the same place on every row. */
 .trailing {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;

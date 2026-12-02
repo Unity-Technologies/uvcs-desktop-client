@@ -2,6 +2,8 @@ import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { formatCount } from '../lib/text';
 import styles from './FileTree.module.css';
+import { ROW_NAME } from '../lib/rowMenu';
+import { RowActionsSlot } from '../ui/menu/RowActionsSlot';
 
 interface TreeGroupLabelProps {
   label: string;
@@ -32,10 +34,11 @@ export function TreeGroupLabel({ label, icon, collapsed, before, count, progress
       <ChevronRight size={13} className={styles.chevron} data-collapsed={collapsed} aria-hidden />
       {before}
       {icon}
-      <span className={styles.groupLabel} data-tip={tip}>
+      <span className={styles.groupLabel} data-tip={tip} {...ROW_NAME}>
         {label}
       </span>
       <span className={styles.groupCount} data-tip={progress?.tip}>
+        <RowActionsSlot />
         {progress ? progress.count : formatCount(count)}
       </span>
     </>
