@@ -1,6 +1,5 @@
-import { fileNameOf } from '../../lib/text';
 import { ancestorsOf } from '../files/fileTreeRows';
-import { downloadChangeMarker, downloadChangeOf, type DownloadChange } from './downloadTree';
+import { downloadChangeOf, type DownloadChange } from './downloadTree';
 import { checkStateOf, isFolderRead, isLoaded, type DownloadTree, type DownloadedChoices } from './downloadSelection';
 import type { CheckState } from '../../ui/Checkbox';
 
@@ -37,13 +36,13 @@ export function foldersOfResultsSoFar(known: ReadonlySet<string>, paths: readonl
   return added.length === 0 ? known : new Set([...known, ...added]);
 }
 
-/** What a search result shows before its name and at its end. */
+/** A found item's checkbox, as the tree a search shows draws it (`foundTreeOf`). */
 export type DownloadSearchRow =
   /** Whether it's loaded is still being read: a spinner stands for its checkbox. */
   | { kind: 'loading' }
   /** A folder above it couldn't be read: it can't be chosen, and says why. */
   | { kind: 'failed'; failure: string }
-  | { kind: 'check'; check: CheckState; label: string; change: DownloadChange; marker: 'Download' | 'Remove' | undefined };
+  | { kind: 'check'; check: CheckState; change: DownloadChange };
 
 /** A search result's checkbox and what Apply does to it, as the tree shows them for the same item. */
 export function downloadSearchRow(
@@ -56,8 +55,7 @@ export function downloadSearchRow(
   if (failure !== undefined) return { kind: 'failed', failure };
   if (!isLoadKnown(path, tree)) return { kind: 'loading' };
   const check = checkStateOf(path, tree, choices);
-  const change = downloadChangeOf(check, isLoaded(path, tree));
-  return { kind: 'check', check, label: fileNameOf(path), change, marker: downloadChangeMarker(change) };
+  return { kind: 'check', check, change: downloadChangeOf(check, isLoaded(path, tree)) };
 }
 
 /**

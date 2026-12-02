@@ -66,25 +66,19 @@ describe('downloadSearchRow', () => {
     expect(downloadSearchRow('Code/main.cs', tree({ '': ['Code'] }, ['']), none, noFailures)).toEqual({ kind: 'loading' });
   });
 
-  it('ticks a loaded result and unticks one that is not, named by its last name, with no change to apply', () => {
-    expect(downloadSearchRow('Code/main.cs', loaded, none, noFailures)).toEqual({
-      kind: 'check',
-      check: true,
-      label: 'main.cs',
-      change: 'kept',
-      marker: undefined,
-    });
-    expect(downloadSearchRow('Assets/hero.fbx', loaded, none, noFailures)).toMatchObject({ check: false, change: 'none', marker: undefined });
+  it('ticks a loaded result and unticks one that is not, with no change to apply', () => {
+    expect(downloadSearchRow('Code/main.cs', loaded, none, noFailures)).toEqual({ kind: 'check', check: true, change: 'kept' });
+    expect(downloadSearchRow('Assets/hero.fbx', loaded, none, noFailures)).toEqual({ kind: 'check', check: false, change: 'none' });
   });
 
   it('shows what Apply does once the user ticks or unticks a result', () => {
     expect(downloadSearchRow('Code/main.cs', loaded, toggled('Code/main.cs', loaded, none), noFailures)).toMatchObject({
       check: false,
-      marker: 'Remove',
+      change: 'unload',
     });
     expect(downloadSearchRow('Assets/hero.fbx', loaded, toggled('Assets/hero.fbx', loaded, none), noFailures)).toMatchObject({
       check: true,
-      marker: 'Download',
+      change: 'load',
     });
   });
 
