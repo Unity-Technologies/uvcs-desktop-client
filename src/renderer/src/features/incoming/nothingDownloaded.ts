@@ -1,4 +1,4 @@
-import { hasDownloadedNothing, type LoadedBranch } from '@shared/domain/incoming';
+import { hasDownloadedNothing, type IncomingSummary, type LoadedBranch } from '@shared/domain/incoming';
 import { branchLabel } from '../../lib/branchLabels';
 
 /**
@@ -19,4 +19,13 @@ export const NOTHING_DOWNLOADED_DETAIL = 'Update to download its latest files.';
  */
 export function incomingCheckWaits(loaded: LoadedBranch | undefined, { rewritingFiles, readingInfo }: { rewritingFiles: boolean; readingInfo: boolean }): boolean {
   return (rewritingFiles || readingInfo) && Boolean(loaded && 'loadedChangeset' in loaded && hasDownloadedNothing(loaded));
+}
+
+/**
+ * The check's summary as every screen takes it: while the check waits (`incomingCheckWaits`), what an earlier check
+ * saw of a workspace with nothing downloaded is dropped, since a first update may just have brought the whole branch.
+ * Screens then show the check as unanswered, never "Update" for a moment after the update ended.
+ */
+export function summaryWhileChecking(summary: IncomingSummary | undefined, checkWaits: boolean): IncomingSummary | undefined {
+  return checkWaits && summary && 'nothingDownloaded' in summary ? undefined : summary;
 }

@@ -20,7 +20,7 @@ export function useChangesNextStep(workspacePath: string, workspace: WorkspaceIn
   const task = useTaskNextStep(workspacePath, branchName);
   const incomingCheck = useIncomingSummary();
   const incoming = useKnownIncomingSummary();
-  const { downloading } = useIncomingCheckWaits();
+  const { waits, downloading } = useIncomingCheckWaits();
   const shelves = useMyShelves();
   const { switchShelves } = useSettings();
   const loadedChangeset = workspace?.loadedChangeset ?? null;
@@ -33,7 +33,7 @@ export function useChangesNextStep(workspacePath: string, workspace: WorkspaceIn
   const step = changesNextStepOf({
     selector: workspace?.selector,
     task: task.settled ? task.step : undefined,
-    incoming: incomingInputOf(incoming, incomingCheck.isPending, downloading),
+    incoming: incomingInputOf(incoming, incomingCheck.isPending || waits, downloading),
     shelve: shelveInputOf({
       shelvesPending: shelves.isPending,
       madeHere,

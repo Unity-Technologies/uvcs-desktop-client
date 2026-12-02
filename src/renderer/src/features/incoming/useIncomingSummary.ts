@@ -12,7 +12,7 @@ import { isAffectedByNewChangesets } from '../../app/refresh/refreshScopes';
 import { useWorkspaceInfo, useWorkspacePath } from '../../app/workspace/useWorkspace';
 import { branchWorkedOn } from '../../components/workingObject';
 import { notifyIncoming } from './incomingNotifications';
-import { incomingCheckWaits } from './nothingDownloaded';
+import { incomingCheckWaits, summaryWhileChecking } from './nothingDownloaded';
 import { incomingPollInterval } from './incomingPollInterval';
 import { incomingChangesKey } from './incomingChangesRead';
 
@@ -45,6 +45,8 @@ export function useIncomingSummary() {
     // Enabled once the workspace info is known: only then is `loaded` more than undefined.
     queryFn: ({ queryKey }) => checkIncoming(workspacePath, loaded as LoadedBranch, queryKey),
     enabled: loaded !== undefined && !waits,
+    // Cached from before a first update, it would say "Update" for a moment once that update ends.
+    select: (summary) => summaryWhileChecking(summary, waits),
     staleTime: RECHECK_ON_FOCUS_AFTER_MS,
     refetchOnWindowFocus: true,
     // Many components show it; the poll and the focus check keep it fresh, not their mounting.
