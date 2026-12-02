@@ -107,7 +107,7 @@ item rows, lists of changed files and file icons. The summary every change respe
   - **Counts and empty lists**: the header counts what shows, "12 of 340" while filters hide some of what was read
     (`shownCount`). A list its filters empty says "No matching <things>" with Clear filters (`NoMatches`), which
     empties the text, shows everyone and turns the kinds off (`clear`, `isFiltering`); the time range stays, and the
-    hint says when a longer one could find more (`longerRangeHint`). A list with nothing to filter shows its own first-use empty state, in the details pane (renderer.md "One layout from the first frame").
+    hint says when a longer one could find more (`longerRangeHint`). A list with nothing to filter shows its own first-use empty state there too, beside blank details (renderer.md "One layout from the first frame").
     Revealing a row the filters hide clears them (Show in Locks, the Branch Explorer's reveal).
   - **What shows is what goes in**: Changes checks in and shelves only the checked changes its text and status filters
     show (`checkinSelectionOf` over `ListedChanges`, given `useChangeFilter`'s `visible`); a file under a collapsed
@@ -124,7 +124,7 @@ item rows, lists of changed files and file icons. The summary every change respe
     filter on Changed left the private files it hid checked, and they went into the changeset unseen.
   - The shelves list in Changes stays a quick list with "Mine | Everyone" (⇧⌘S), not a filter bar: it's a popover
     over Changes, and its "All shelves" hands its scope and text to the Shelves view.
-- **List and details**: `ListWithDetails` (each view remembers its own details width, `detailsKey`; a file tree keeps its own width instead, `sized="list"`) around a `DetailsPanel`. A view listing objects lays its body out with `ObjectListView` (the table with a row always selected and its details, a skeleton of them while loading, its empty state in the details pane, `NoMatches` under the column titles, or the error) and refreshes with `ViewRefreshButton` (`listViewsRefresh.test.ts`). Every
+- **List and details**: `ListWithDetails` (each view remembers its own details width, `detailsKey`; a file tree keeps its own width instead, `sized="list"`) around a `DetailsPanel`. A view listing objects lays its body out with `ObjectListView` (the table with a row always selected and its details, a skeleton of them while loading, its empty state or `NoMatches` under the column titles beside blank details, or the error) and refreshes with `ViewRefreshButton` (`listViewsRefresh.test.ts`). Every
   kind reads the same way: the kind and status badges with the default action (what Enter does on the row) and the row's
   context menu behind "More actions"; a `DetailsHeading` (the comment's first line as the title and the rest as its
   description, or the object's name with the comment below; folded to a few lines with "Show more" and "Show less" by
@@ -160,8 +160,7 @@ item rows, lists of changed files and file icons. The summary every change respe
   one to it), ⌘I or Ctrl+I, View ▸ Toggle Details and the palette's "Hide or show details" (`view.details`), which reach
   the view or page in front, not one hidden under a page (`toggleDetailsInFront`); the Branch Explorer's Space too.
   Hidden details aren't mounted, so they read nothing, and the list takes the whole view without being mounted again
-  (`SplitPane`'s `hidden`, `paneRole`). What only the details showed moves or comes back: an empty list's first-use
-  state shows under its column titles (`objectListLayout`), a page window keeps following the selection (the view, not
+  (`SplitPane`'s `hidden`, `paneRole`). What only the details showed moves or comes back: a page window keeps following the selection (the view, not
   its details, calls `useShowInFollowingWindow`), and a link to a file's lines shows Browse repository's details again
   (`showDetails`). Panes that show a diff beside its files (Changes, Incoming, merge, History, a diff) are not details:
   they have no toggle. Their diff expands to the whole window instead, the merge page's aside (features/diff.md "Expanding the diff").

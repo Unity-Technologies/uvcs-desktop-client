@@ -18,17 +18,15 @@ describe('objectListState', () => {
 });
 
 describe('objectListLayout', () => {
-  it("shows the view's first-use state in the empty list beside blank details, the details hidden or not", () => {
-    expect(objectListLayout('nothing', false)).toEqual({ inList: 'emptyState', inDetails: 'blank' });
-    expect(objectListLayout('nothing', true)).toEqual({ inList: 'emptyState', inDetails: 'blank' });
+  it("shows the view's first-use state in the empty list, beside blank details", () => {
+    expect(objectListLayout('nothing')).toEqual({ inList: 'emptyState', inDetails: 'blank' });
   });
 
-  it("shows the filters' notice under the column titles, the details hidden or not", () => {
-    expect(objectListLayout('noMatches', false)).toEqual({ inList: 'noMatches', inDetails: 'blank' });
-    expect(objectListLayout('noMatches', true)).toEqual({ inList: 'noMatches', inDetails: 'blank' });
+  it("shows the filters' notice under the column titles, beside blank details", () => {
+    expect(objectListLayout('noMatches')).toEqual({ inList: 'noMatches', inDetails: 'blank' });
   });
 
   it('shows the rows beside the focused one', () => {
-    expect(objectListLayout('listed', true)).toEqual({ inList: null, inDetails: 'selected' });
+    expect(objectListLayout('listed')).toEqual({ inList: null, inDetails: 'selected' });
   });
 });
