@@ -139,8 +139,9 @@ export async function shelveBlockedAndUpdate(workspacePath: string, incoming: Br
 }
 
 /**
- * A first update stopped by files of the workspace's own that the branch holds too (added at the same paths): Incoming
- * has nothing to merge them with, since nothing was downloaded, so this says what to do with them and leads to Changes.
+ * A first update stopped by files the workspace added (`cm update --dontmerge` stops at an added file or folder where
+ * the branch has one, and at an added file in a folder the branch holds too): Incoming has nothing to merge them with,
+ * since nothing was downloaded, so this says what to do with them and leads to Changes.
  */
 function explainFirstUpdateConflicts(error: unknown, branch: string): boolean {
   if (!(error instanceof ApiError) || !updateStoppedByConflicts(error.command)) return false;
@@ -148,7 +149,7 @@ function explainFirstUpdateConflicts(error: unknown, branch: string): boolean {
   useToastStore.getState().show({
     kind: 'error',
     title: `Couldn't download ${name}`,
-    detail: `Some files you added are also on ${name}. Shelve them or undo them, then update.`,
+    detail: 'Files you added stop the download. Shelve them or undo them, then update.',
     action: { label: 'Open Changes', run: () => navigation.goToView('changes') },
   });
   return true;
