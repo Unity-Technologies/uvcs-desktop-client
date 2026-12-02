@@ -68,3 +68,10 @@
   flex: none;
   align-self: center;
 }
+
+/* "File menu or ⇧⌘A": the key caps on the words' line. */
+.howElse {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
