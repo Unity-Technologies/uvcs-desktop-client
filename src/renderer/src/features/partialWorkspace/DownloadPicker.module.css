@@ -1,0 +1,25 @@
+/* The search, above the tree it finds items in. */
+.search {
+  margin-bottom: var(--space-2);
+}
+
+/* What the search finds stands where the tree was, in the same frame (the caller's height), its keys told at its foot. */
+.found {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-2);
+  outline: none;
+}
+
+.found:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+/* The results fill the frame above the keys (`--go-to-file-height`). */
+.foundList {
+  --go-to-file-height: 100%;
+  flex: 1;
+  min-height: 0;
+}

@@ -1,0 +1,46 @@
+import { toggled, type DownloadTree, type DownloadedChoices } from './downloadSelection';
+import { revealedDownload } from './downloadTree';
+
+/**
+ * What the user did in a folder chooser (`DownloadPicker`): the folders open, the row selected and what's ticked. One
+ * value, so a dialog keeps all of it together, the New workspace dialog across its pages, and the search changes none
+ * of it but what the user ticks or shows.
+ */
+export interface DownloadPicks {
+  expanded: ReadonlySet<string>;
+  selected: string;
+  choices: DownloadedChoices;
+}
+
+/** The picks with nothing done yet, or opened on an item (Files' menu): the folders above it open and it selected. */
+export function initialPicks(path = ''): DownloadPicks {
+  const revealed = revealedDownload(path, new Set());
+  return { expanded: revealed.expanded, selected: revealed.selected, choices: new Map() };
+}
+
+/** A folder opened, or closed. */
+export function withExpandToggled<T extends DownloadPicks>(picks: T, path: string): T {
+  const expanded = new Set(picks.expanded);
+  if (!expanded.delete(path)) expanded.add(path);
+  return { ...picks, expanded };
+}
+
+/** An item ticked or unticked in the tree (`toggled`). */
+export function withCheckToggled<T extends DownloadPicks>(picks: T, path: string, tree: DownloadTree): T {
+  return { ...picks, choices: toggled(path, tree, picks.choices) };
+}
+
+/**
+ * A search's result ticked or unticked: the folders above it open too, so they're read and the rules can reach it
+ * (`choicesAwaitReads`), and the tree shows it once the search is cleared. The row selected stays.
+ */
+export function withFoundToggled<T extends DownloadPicks>(picks: T, path: string, tree: DownloadTree): T {
+  const ticked = withCheckToggled(picks, path, tree);
+  return { ...ticked, expanded: revealedDownload(path, picks.expanded).expanded };
+}
+
+/** A search's result shown in the tree: the folders above it open, it selected, what's ticked kept. */
+export function withRevealed<T extends DownloadPicks>(picks: T, path: string): T {
+  const revealed = revealedDownload(path, picks.expanded);
+  return { ...picks, expanded: revealed.expanded, selected: revealed.selected };
+}
