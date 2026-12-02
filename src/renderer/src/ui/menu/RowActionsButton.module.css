@@ -70,6 +70,12 @@
   align-items: center;
 }
 
+/* The name reaches the box the slot sits in, so its fade lands under the "…", never on a short name's own end. It
+   looks the same either way: what follows the name is pushed to the row's end already. */
+[data-row-name]:has(~ * .slot) {
+  flex-grow: 1;
+}
+
 /* The name a hovered row's "…" lies over fades under it (`ROW_NAME`), only while it shows. */
 [data-row-actions='onHover']:is(:hover, :focus-within, :has(.actions[data-state='open'])) [data-row-name]:has(~ * .slot) {
   mask-image: linear-gradient(to left, transparent 26px, #000 42px);
