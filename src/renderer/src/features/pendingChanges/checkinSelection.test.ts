@@ -4,7 +4,7 @@ import { changeIdOf, type PendingChange } from '@shared/domain/pendingChanges';
 import { bulkPrivateFiles } from './bulkPrivate';
 import { isShelvable } from './changeCategories';
 import { consistentlyIncluded, indexPending, neededWith } from './checkinDependencies';
-import { checkinFactsOf, everyBoxChecked, shownCheckState, shownChecksOf, checkinSelectionOf, includedBy, type CheckinChoice, type ListedChanges } from './checkinSelection';
+import { idsOf, withEverythingIncluded, checkinFactsOf, everyBoxChecked, shownCheckState, shownChecksOf, checkinSelectionOf, includedBy, type CheckinChoice, type ListedChanges } from './checkinSelection';
 import { uploadSummary } from './uploadSummary';
 
 /** Changes listed, of which the filter shows `matchingFilter`: all of them when nothing filters. */
@@ -196,6 +196,16 @@ describe('shownChecksOf', () => {
     expect(shownChecksOf([edited], all, all, checkinSelectionOf(listed, unchecking([]))).isChosen).toBeNull();
     expect(shownChecksOf([edited], all, all, checkinSelectionOf(listed, unchecking(['src/a.ts']))).isChosen).not.toBeNull();
     expect(shownCheckState({ candidates: [edited], checked: 1, isChosen: null })).toBe(true);
+  });
+});
+
+describe('withEverythingIncluded', () => {
+  it('checks again a deleted item whose box was unchecked beside the item now at its path', () => {
+    const deleted: PendingChange = { ...change('README.md', ['deleted']), pathTaken: true };
+    const nowPrivate = change('README.md', ['private']);
+    const unchecked = unchecking([changeIdOf(deleted), nowPrivate.path]);
+
+    expect(withEverythingIncluded(unchecked, idsOf([deleted, nowPrivate])).excludedPaths.size).toBe(0);
   });
 });
 

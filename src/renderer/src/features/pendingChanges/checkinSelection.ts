@@ -55,6 +55,11 @@ export function includedBy({ excludedPaths, prepared }: CheckinChoice): (change:
   return (change) => isCheckinCandidate(change) && !excludedPaths.has(changeIdOf(change));
 }
 
+/** The ids (`changeIdOf`) of `changes`: what a check holds, where a path would leave a kept-on-disk delete unchecked. */
+export function idsOf(changes: PendingChange[]): string[] {
+  return changes.map(changeIdOf);
+}
+
 /** The choice once the user checks every file, none hidden: no changelist prepared, and none of `paths` left out. */
 export function withEverythingIncluded(choice: CheckinChoice, paths: string[]): CheckinChoice {
   return { prepared: null, excludedPaths: withIncluded({ ...choice, prepared: null }, paths, true).excludedPaths };

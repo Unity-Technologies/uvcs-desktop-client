@@ -65,7 +65,7 @@ import { useChangeRows } from './useChangeRows';
 import { useChangesFindInFiles } from './useChangesFindInFiles';
 import { useCheckinPanelSubmit } from './useCheckinPanelSubmit';
 import type { CheckinMode } from './checkinButton';
-import { checkinFactsOf, shownChecksOf, currentChoice, type PreparedChangelist, preparedStillPending } from './checkinSelection';
+import { idsOf, checkinFactsOf, shownChecksOf, currentChoice, type PreparedChangelist, preparedStillPending } from './checkinSelection';
 import { useCheckinSelection } from './useCheckinSelection';
 import { useSortedChanges } from './useSortedChanges';
 import styles from './PendingChangesView.module.css';
@@ -235,7 +235,7 @@ export function PendingChangesPanes({ workspacePath, workspace, snapshot, nothin
   // The header's box with nothing hidden means every file: it ends a prepared changelist instead of growing it.
   const setEveryShownIncluded = (shown: PendingChange[], include: boolean): void => {
     const shownWithMetas = withMetas(shown, pairs.metaOf);
-    if (include && changes.length === allChanges.length) includeEverything(workspacePath, shownWithMetas.map((change) => change.path));
+    if (include && changes.length === allChanges.length) includeEverything(workspacePath, idsOf(shownWithMetas));
     else setIncludedChanges(shownWithMetas, include);
   };
   const toggleIncluded = (toggled: ChangeRow[], include: boolean): void =>
