@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SWEEP } from './progressBar';
-import { blockingOperation, runningOperationOfKind, type RunningOperation } from './runningOperationsStore';
+import { blockingOperation, runningOperationOfKind, useRunningOperationsStore, type RunningOperation } from './runningOperationsStore';
 
 const running = (id: string, workspacePath: string, kind?: RunningOperation['kind']): RunningOperation => ({
   id,
@@ -40,5 +40,19 @@ describe('runningOperationOfKind', () => {
     const after = [{ ...before[0]!, progress: { stage: 'uploading' as const, stageLabel: 'Uploading', fraction: 0.5 } }, switching];
     expect(runningOperationOfKind(after, '/work/a', 'switch')).toBe(runningOperationOfKind(before, '/work/a', 'switch'));
     expect(runningOperationOfKind(after, '/work/a', 'update')).toBeUndefined();
+  });
+});
+
+describe('rewritesEndedAt', () => {
+  it('remembers when the last update or switch on each workspace ended, and nothing for other operations', () => {
+    useRunningOperationsStore.setState({ operations: [], rewritesEndedAt: {} });
+    const store = useRunningOperationsStore.getState();
+    store.start({ id: 'update', workspacePath: '/work/a', kind: 'update', title: 'Updating workspace' });
+    store.start({ id: 'checkin', workspacePath: '/work/b', title: 'Checking in' });
+
+    store.finish('update', 5_000);
+    store.finish('checkin', 6_000);
+
+    expect(useRunningOperationsStore.getState().rewritesEndedAt).toEqual({ '/work/a': 5_000 });
   });
 });
