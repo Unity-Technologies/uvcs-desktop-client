@@ -57,6 +57,12 @@ describe('repositoryRow', () => {
     expect(repositoryRow({ kind: 'existing', repository: repository('tools') }, 'Tools').picked).toBe(false);
   });
 
+  it("names a Unity organization's repository by its own name, its project under it", () => {
+    const row = repositoryRow({ kind: 'existing', repository: repository('Racing/Game', { project: 'Racing' }) }, 'Racing/Game');
+
+    expect(row).toMatchObject({ tile: { kind: 'repository', name: 'Game' }, label: 'Game', detail: 'Project Racing · created by Ana', picked: true });
+  });
+
   it('leaves the detail empty when the owner is unknown', () => {
     expect(repositoryRow({ kind: 'existing', repository: repository('tools', { owner: '' }) }, '').detail).toBe('');
   });

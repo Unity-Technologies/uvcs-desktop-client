@@ -1,4 +1,5 @@
 import type { RepositorySummary } from '@shared/domain/repository';
+import { repositoryLabels } from '../app/home/repositoryProjects';
 import { repositoryNamed } from '../app/home/workspaceNaming';
 import { matchesWordFilter } from '../lib/matchesAllWords';
 import { displayName } from '../lib/userName';
@@ -27,17 +28,23 @@ export function repositoryChoices(repositories: readonly RepositorySummary[], se
   return offersNew && name && !repositoryNamed(name, offered) ? [...existing, { kind: 'new', name }] : existing;
 }
 
-/** A repository's row: its initial on its color, its name over who created it; the new one's plus over what it does. */
+/**
+ * A repository's row: its initial on its color, its own name over its project and who created it, as the home screen
+ * lists it (`repositoryLabels`), so a Unity organization's long `Project/Repository` names don't cut the part that
+ * tells them apart; the new one's plus over what it does.
+ */
 export function repositoryRow(choice: RepositoryChoice, pickedName: string): PickRow {
   if (choice.kind === 'new') {
     return { key: `new:${choice.name}`, tile: { kind: 'newRepository' }, label: choice.name, detail: 'New repository', picked: false, level: 0, heads: false };
   }
   const { repository } = choice;
+  const { name, project } = repositoryLabels(repository, null);
+  const details = [project && `Project ${project}`, repository.owner && `created by ${displayName(repository.owner)}`].filter(Boolean).join(' · ');
   return {
     key: repository.spec,
-    tile: { kind: 'repository', spec: repository.spec, name: repository.name },
-    label: repository.name,
-    detail: repository.owner ? `Created by ${displayName(repository.owner)}` : '',
+    tile: { kind: 'repository', spec: repository.spec, name },
+    label: name,
+    detail: details.charAt(0).toUpperCase() + details.slice(1),
     picked: repository.name === pickedName,
     level: 0,
     heads: false,
