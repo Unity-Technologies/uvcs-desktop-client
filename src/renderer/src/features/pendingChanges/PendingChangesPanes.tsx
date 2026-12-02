@@ -50,7 +50,7 @@ import { checkinAfterUpdateMessage, useCheckinAfterUpdateStore } from './checkin
 import { undoUnchangedCheckouts } from './checkinOperations';
 import { isCheckinCandidate, matchesBranch } from './changeCategories';
 import { changeKey, changesUnderRow, firstChangeKeyOf, type ChangeRow } from './changeRows';
-import { indexPending, pathsCheckedTogether } from './checkinDependencies';
+import { idsCheckedTogether, indexPending } from './checkinDependencies';
 import { changesDiffs, changesPanesState } from './changesPanesState';
 import { changesByChangelist, prepareChangelistCheckin, preparedChangelistNote } from './changelistCheckin';
 import { changelistHasMenu, changelistMenu } from './changelistMenu';
@@ -229,9 +229,9 @@ export function PendingChangesPanes({ workspacePath, workspace, snapshot, nothin
     if (!focused && !focusedFolder && firstChangeKey) setSelection(singleSelection(firstChangeKey));
   }, [focused, focusedFolder, firstChangeKey]);
 
-  // What the clicked changes need goes with them, and what needs them comes out with them (`pathsCheckedTogether`).
+  // What the clicked changes need goes with them, and what needs them comes out with them (`idsCheckedTogether`).
   const setIncludedChanges = (selected: PendingChange[], include: boolean): void =>
-    setIncluded(workspacePath, pathsCheckedTogether(selected, include, index), include);
+    setIncluded(workspacePath, idsCheckedTogether(selected, include, index), include);
   // The header's box with nothing hidden means every file: it ends a prepared changelist instead of growing it.
   const setEveryShownIncluded = (shown: PendingChange[], include: boolean): void => {
     const shownWithMetas = withMetas(shown, pairs.metaOf);

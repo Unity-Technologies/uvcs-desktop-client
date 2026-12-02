@@ -1,5 +1,5 @@
-import type { ChangeKind, PendingChange } from '@shared/domain/pendingChanges';
-import { isCheckinCandidate, isDeletedOnDiskStill, isPrivateItem } from './changeCategories';
+import { changeIdOf, type ChangeKind, type PendingChange } from '@shared/domain/pendingChanges';
+import { isCheckinCandidate, isPrivateItem } from './changeCategories';
 import { parentOf } from '../../lib/paths';
 
 /**
@@ -15,8 +15,8 @@ export interface CheckinPaths {
   /** Whether private items go in (`--private`), which only a checked private item asks for. */
   addsPrivate: boolean;
   /**
-   * The private items to add before checking in, in place of `--private`: a delete still on disk is private too, and
-   * `--private` takes every path given, so it would add the deleted item back.
+   * The private items to add before checking in, in place of `--private`: `--private` takes every path given, so it
+   * would add the item now private at the path of a delete that goes in without it.
    */
   addsFirst: string[];
   /** Pending changes the user didn't check that go in anyway, inside a folder whose path is given. */
@@ -40,8 +40,11 @@ export interface CheckinPaths {
  */
 export function checkinPathsOf(included: PendingChange[], pending: PendingChange[]): CheckinPaths {
   const plan = pathsFor(included, pending);
+  if (!plan.addsPrivate) return plan;
   const goingIn = [...included, ...plan.pulledIn];
-  if (!plan.addsPrivate || !goingIn.some(isDeletedOnDiskStill)) return plan;
+  const privateGoing = new Set(goingIn.filter(isPrivateItem).map((change) => change.path));
+  const privateLeft = new Set(pending.filter((change) => isPrivateItem(change) && !privateGoing.has(change.path)).map((change) => change.path));
+  if (!goingIn.some((change) => change.pathTaken && privateLeft.has(change.path))) return plan;
   const given = new Set(plan.paths);
   const addsFirst = [...included.filter((change) => given.has(change.path)), ...plan.pulledIn].filter(isPrivateItem).map((change) => change.path);
   return { ...plan, addsPrivate: false, addsFirst };
@@ -49,8 +52,8 @@ export function checkinPathsOf(included: PendingChange[], pending: PendingChange
 
 function pathsFor(included: PendingChange[], pending: PendingChange[]): CheckinPaths {
   const addsPrivate = included.some(isPrivateItem);
-  const includedPaths = new Set(included.map((change) => change.path));
-  const left = pending.filter((change) => !includedPaths.has(change.path) && isCheckinCandidate(change) && (addsPrivate || !isPrivateItem(change)));
+  const includedIds = new Set(included.map(changeIdOf));
+  const left = pending.filter((change) => !includedIds.has(changeIdOf(change)) && isCheckinCandidate(change) && (addsPrivate || !isPrivateItem(change)));
   const holdingLeft = foldersHolding(left);
   const holdingIncluded = foldersHolding(included);
   const whole = new Set(included.filter((change) => isFolder(change) && hasOwnChange(change) && !holdingLeft.has(change.path)).map((change) => change.path));
@@ -59,7 +62,9 @@ function pathsFor(included: PendingChange[], pending: PendingChange[]): CheckinP
     (change) => insideWhole(parentOf(change.path)) === undefined && (!isFolder(change) || whole.has(change.path) || !isTakenAlong(change) || !holdingIncluded.has(change.path)),
   );
   const givenFolders = new Set(given.filter(isFolder).map((change) => change.path));
-  if (givenFolders.size === 0) return { paths: given.map((change) => change.path), addsPrivate, addsFirst: [], pulledIn: [], pullingFolders: [] };
+  // A deleted item and the item now at its path are given once.
+  const paths = [...new Set(given.map((change) => change.path))];
+  if (givenFolders.size === 0) return { paths, addsPrivate, addsFirst: [], pulledIn: [], pullingFolders: [] };
 
   const outermostGiven = outermostAbove(givenFolders);
   const pulledIn: PendingChange[] = [];
@@ -70,7 +75,7 @@ function pathsFor(included: PendingChange[], pending: PendingChange[]): CheckinP
     pulledIn.push(change);
     pullingFolders.add(outermost);
   }
-  return { paths: given.map((change) => change.path), addsPrivate, addsFirst: [], pulledIn, pullingFolders: [...pullingFolders] };
+  return { paths, addsPrivate, addsFirst: [], pulledIn, pullingFolders: [...pullingFolders] };
 }
 
 /**

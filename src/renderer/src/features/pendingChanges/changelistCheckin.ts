@@ -1,4 +1,4 @@
-import type { Changelist, PendingChange } from '@shared/domain/pendingChanges';
+import { changeIdOf, type Changelist, type PendingChange } from '@shared/domain/pendingChanges';
 import { joinComment, splitComment } from '../../lib/comment';
 import { changelistNameOf, isCheckinCandidate } from './changeCategories';
 import { neededWith, type PendingIndex } from './checkinDependencies';
@@ -42,7 +42,7 @@ interface ChangelistCheckin {
 export function prepareChangelistCheckin({ workspacePath, changelist, changes, index, changelists, clearFilter }: ChangelistCheckin): void {
   clearFilter();
   const store = useCheckinDraftStore.getState();
-  const readied = new Set(readiedChanges(workspacePath, changelist, changes, index).map((change) => change.path));
+  const readied = new Set(readiedChanges(workspacePath, changelist, changes, index).map(changeIdOf));
   store.prepareChangelist(workspacePath, { name: changelist?.name ?? null, paths: readied, readied });
   if (!userWroteComment(workspacePath, changelists)) store.setMessage(workspacePath, splitComment(changelist?.description ?? ''));
 }
@@ -55,7 +55,7 @@ export function prepareChangelistCheckin({ workspacePath, changelist, changes, i
  */
 function readiedChanges(workspacePath: string, changelist: Changelist | null, changes: PendingChange[], index: PendingIndex): PendingChange[] {
   const { excludedPaths } = checkinDraftOf(workspacePath);
-  const asked = changelist ? changes : changes.filter((change) => !excludedPaths.has(change.path));
+  const asked = changelist ? changes : changes.filter((change) => !excludedPaths.has(changeIdOf(change)));
   return neededWith(asked, index).filter(isCheckinCandidate);
 }
 

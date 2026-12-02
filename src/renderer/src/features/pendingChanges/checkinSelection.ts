@@ -1,4 +1,4 @@
-import type { PendingChange } from '@shared/domain/pendingChanges';
+import { changeIdOf, type PendingChange } from '@shared/domain/pendingChanges';
 import type { CheckState } from '../../ui/Checkbox';
 import { BulkPrivateTally, bulkPrivateFiles, isPrivateFolderAt, privateFoldersOf, type BulkPrivate, type PrivateFolders } from './bulkPrivate';
 import { changelistNameOf, isCheckinCandidate, isShelvable } from './changeCategories';
@@ -43,7 +43,7 @@ export interface PreparedChangelist {
 
 /** What the user checked for the next check-in. */
 export interface CheckinChoice {
-  /** Paths the user unchecked. New changes are included by default, so we remember exclusions. */
+  /** Paths the user unchecked (`changeIdOf`). New changes are included by default, so we remember exclusions. */
   excludedPaths: ReadonlySet<string>;
   /** While set, it alone says what goes in; `excludedPaths` waits, as it was, for it to end. */
   prepared: PreparedChangelist | null;
@@ -51,8 +51,8 @@ export interface CheckinChoice {
 
 /** Whether a change goes into the check-in: any that can be checked in, unless its box was unchecked. */
 export function includedBy({ excludedPaths, prepared }: CheckinChoice): (change: PendingChange) => boolean {
-  if (prepared) return (change) => isCheckinCandidate(change) && prepared.paths.has(change.path);
-  return (change) => isCheckinCandidate(change) && !excludedPaths.has(change.path);
+  if (prepared) return (change) => isCheckinCandidate(change) && prepared.paths.has(changeIdOf(change));
+  return (change) => isCheckinCandidate(change) && !excludedPaths.has(changeIdOf(change));
 }
 
 /** The choice once the user checks every file, none hidden: no changelist prepared, and none of `paths` left out. */
@@ -67,7 +67,7 @@ export function withEverythingIncluded(choice: CheckinChoice, paths: string[]): 
  * unchecked them or not: every new edit lands there, so it would never end otherwise.
  */
 export function preparedStillPending(prepared: PreparedChangelist, allChanges: PendingChange[]): boolean {
-  if (prepared.name === null) return allChanges.some((change) => changelistNameOf(change) === null && prepared.readied.has(change.path));
+  if (prepared.name === null) return allChanges.some((change) => changelistNameOf(change) === null && prepared.readied.has(changeIdOf(change)));
   return allChanges.some((change) => changelistNameOf(change) === prepared.name);
 }
 
@@ -149,8 +149,8 @@ export function checkinSelectionOf(listed: ListedChanges, choice: CheckinChoice)
  */
 export function everyBoxChecked({ prepared, excludedPaths }: CheckinChoice, index: PendingIndex): boolean {
   if (prepared) return false;
-  for (const path of excludedPaths) {
-    const change = index.byPath.get(path);
+  for (const id of excludedPaths) {
+    const change = index.byId.get(id);
     if (change && isCheckinCandidate(change)) return false;
   }
   return true;

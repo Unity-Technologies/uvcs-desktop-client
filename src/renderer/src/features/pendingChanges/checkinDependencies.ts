@@ -1,4 +1,4 @@
-import type { ChangeKind, PendingChange } from '@shared/domain/pendingChanges';
+import { changeIdOf, type ChangeKind, type PendingChange } from '@shared/domain/pendingChanges';
 import { parentOf } from '../../lib/paths';
 import { isCheckinCandidate, isPrivateItem } from './changeCategories';
 
@@ -12,7 +12,11 @@ const DELETED: ReadonlySet<ChangeKind> = new Set(['deleted', 'locallyDeleted']);
 
 /** The pending changes, looked up by path, by the path they were moved from, and by the folder holding them. */
 export interface PendingIndex {
+  /** The item at each path: not a deleted one whose path another item has (`deletedAt`). */
   byPath: ReadonlyMap<string, PendingChange>;
+  byId: ReadonlyMap<string, PendingChange>;
+  /** The deleted items whose path another item has (`pathTaken`). */
+  deletedAt: ReadonlyMap<string, PendingChange>;
   /** Moves by the path they left. */
   movedFrom: ReadonlyMap<string, PendingChange[]>;
   /** What each folder with a change of its own (moved, added, private, deleted) holds, at any depth. */
@@ -24,7 +28,8 @@ export interface PendingIndex {
 }
 
 export function indexPending(pending: PendingChange[]): PendingIndex {
-  const byPath = new Map(pending.map((change) => [change.path, change]));
+  const byPath = new Map(pending.filter((change) => !change.pathTaken).map((change) => [change.path, change]));
+  const deletedAt = new Map(pending.filter((change) => change.pathTaken).map((change) => [change.path, change]));
   const movedFrom = new Map<string, PendingChange[]>();
   const inside = new Map<string, PendingChange[]>();
   // The folders with a change of their own at or above each folder, worked out once per folder: a change costs one
@@ -45,18 +50,20 @@ export function indexPending(pending: PendingChange[]): PendingIndex {
     if (!change.oldPath || !hasAny(change, MOVED)) continue;
     appendTo(movedFrom, change.oldPath, change);
     for (const folder of holdersOf(parentOf(change.oldPath))) {
-      const holder = byPath.get(folder);
+      const holder = deletedAt.get(folder) ?? byPath.get(folder);
       if (holder && isDeletedFolder(holder) && !isUnder(change.path, folder)) appendTo(movedOutOf, folder, change);
     }
   }
-  return { byPath, movedFrom, inside, merged: pending.filter((change) => change.mergeInfo), movedOutOf };
+  const byId = new Map(pending.map((change) => [changeIdOf(change), change]));
+  return { byPath, byId, deletedAt, movedFrom, inside, merged: pending.filter((change) => change.mergeInfo), movedOutOf };
 }
 
 /**
  * What checking `changes` checks with them, so the check-in is one cm takes: the private, added or moved folders
  * holding them; for a moved folder, everything inside it but private items (cm takes it all, and they go in only when
- * one is checked); the move away from where an added item now is; for a deleted folder, the moves out of it; and for
- * a merge's change, all of the merge's ("All merge changes must be checked in together").
+ * one is checked); the move away from where an added item now is; for a deleted folder, the moves out of it; for
+ * an item at the path of a deleted one, the delete, and for that delete, an added item (cm checks both in by their
+ * path); and for a merge's change, all of the merge's ("All merge changes must be checked in together").
  */
 export function neededWith(changes: PendingChange[], index: PendingIndex): PendingChange[] {
   return closure(changes, (change, reach, once) => {
@@ -68,13 +75,16 @@ export function neededWith(changes: PendingChange[], index: PendingIndex): Pendi
     if (isMovedFolder(change)) for (const held of index.inside.get(change.path) ?? []) if (goesInWithMovedFolder(held)) reach(held);
     if (hasAny(change, NEEDED_BY_WHAT_IT_HOLDS) && !hasAny(change, MOVED)) index.movedFrom.get(change.path)?.forEach(reach);
     if (isDeletedFolder(change)) index.movedOutOf.get(change.path)?.forEach(reach);
+    const other = otherItemAt(change, index);
+    if (other && (other.pathTaken || isAddedItem(other))) reach(other);
   });
 }
 
 /**
  * What unchecking `changes` unchecks with them, the other way round: what a private, added, moved or deleted folder
  * holds; for a change inside a moved folder, the folder and all it holds (it goes in whole or not at all); the item
- * added where a move left; the deleted folder a move leaves; and for a merge's change, all of the merge's.
+ * added where a move left; the deleted folder a move leaves; for a delete, the item now at its path, and for an
+ * added one there, the delete; and for a merge's change, all of the merge's.
  */
 export function needingThem(changes: PendingChange[], index: PendingIndex): PendingChange[] {
   return closure(changes, (change, reach, once) => {
@@ -94,14 +104,17 @@ export function needingThem(changes: PendingChange[], index: PendingIndex): Pend
         if (holder && isDeletedFolder(holder)) reach(holder);
       });
     }
+    const other = otherItemAt(change, index);
+    if (other && (change.pathTaken || isAddedItem(change))) reach(other);
   });
 }
 
 /**
  * Whether a change goes in, from whether its box is checked, made consistent: one whose needed folder is unchecked
  * doesn't (a new file appearing in a folder the user left out), and one inside a checked moved folder does (a new
- * file appearing in it: cm takes it with the folder). A merge goes in whole or not at all, and an item added where a
- * move left, or a deleted folder, only with the moves they need.
+ * file appearing in it: cm takes it with the folder). A merge goes in whole or not at all, an item added where a
+ * move left, or a deleted folder, only with the moves they need, and an item at the path of a deleted one only with
+ * the delete.
  */
 export function consistentlyIncluded(isChecked: (change: PendingChange) => boolean, index: PendingIndex): (change: PendingChange) => boolean {
   const wholeMerge = index.merged.every(isChecked);
@@ -136,14 +149,21 @@ export function consistentlyIncluded(isChecked: (change: PendingChange) => boole
     const parent = parentOf(change.path);
     if (leftOut(parent)) return false;
     if (waitsForMove(change)) return false;
+    const other = otherItemAt(change, index);
+    if (other && (other.pathTaken || isAddedItem(other)) && !isChecked(other)) return false;
     return isChecked(change) || (goesInWithMovedFolder(change) && takenWhole(parent));
   };
   return includedNow;
 }
 
-/** The paths a click checks or unchecks: the changes clicked and what they need, or what needs them (`neededWith`, `needingThem`). */
-export function pathsCheckedTogether(changes: PendingChange[], include: boolean, index: PendingIndex): string[] {
-  return (include ? neededWith(changes, index) : needingThem(changes, index)).map((change) => change.path);
+/** The changes a click checks or unchecks (`changeIdOf`): those clicked and what they need, or what needs them (`neededWith`, `needingThem`). */
+export function idsCheckedTogether(changes: PendingChange[], include: boolean, index: PendingIndex): string[] {
+  return (include ? neededWith(changes, index) : needingThem(changes, index)).map(changeIdOf);
+}
+
+/** The deleted item at the path of the item, or the item at the path of the deleted one. */
+function otherItemAt(change: PendingChange, index: PendingIndex): PendingChange | undefined {
+  return change.pathTaken ? index.byPath.get(change.path) : index.deletedAt.get(change.path);
 }
 
 function appendTo(lists: Map<string, PendingChange[]>, key: string, change: PendingChange): void {
@@ -160,12 +180,13 @@ function closure(
   start: PendingChange[],
   next: (change: PendingChange, reach: (found: PendingChange) => void, once: (step: string, run: () => void) => void) => void,
 ): PendingChange[] {
-  const reached = new Map(start.map((change) => [change.path, change]));
+  const reached = new Map(start.map((change) => [changeIdOf(change), change]));
   const queue = [...start];
   const done = new Set<string>();
   const reach = (found: PendingChange): void => {
-    if (reached.has(found.path)) return;
-    reached.set(found.path, found);
+    const id = changeIdOf(found);
+    if (reached.has(id)) return;
+    reached.set(id, found);
     queue.push(found);
   };
   const once = (step: string, run: () => void): void => {
@@ -180,6 +201,10 @@ function closure(
 /** A change cm takes with the moved folder holding it: any it checks in, but private items (only with `--private`). */
 function goesInWithMovedFolder(change: PendingChange): boolean {
   return isCheckinCandidate(change) && !isPrivateItem(change);
+}
+
+function isAddedItem(change: PendingChange): boolean {
+  return change.kinds.includes('added');
 }
 
 function needsIt(folder: PendingChange): boolean {

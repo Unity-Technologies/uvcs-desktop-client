@@ -54,17 +54,9 @@ export function existsOnDisk(change: PendingChange): boolean {
   return !change.kinds.includes('deleted') && !change.kinds.includes('locallyDeleted');
 }
 
-/**
- * A private item, which goes in only with `--private`. Not a delete whose path a file on disk holds: cm lists it as
- * private too, and `--private` would add it back.
- */
+/** A private item, which goes in only with `--private`. */
 export function isPrivateItem(change: PendingChange): boolean {
   return categoryOf(change) === 'private';
-}
-
-/** A delete whose item is still on disk (Keep on disk): cm lists it both deleted and private. */
-export function isDeletedOnDiskStill(change: PendingChange): boolean {
-  return change.kinds.includes('private') && !isPrivateItem(change);
 }
 
 /** Private, ignored and cloaked items are not under version control (yet). */
