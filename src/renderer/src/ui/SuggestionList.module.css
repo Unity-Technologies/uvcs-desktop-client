@@ -96,10 +96,10 @@
   font-size: var(--text-sm);
 }
 
+/* The detail wraps rather than cut a word or its link short; the title keeps to its line. */
 .detailText {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .actions {
@@ -140,7 +140,4 @@
     justify-content: flex-start;
   }
 
-  .detailText {
-    white-space: normal;
-  }
 }
