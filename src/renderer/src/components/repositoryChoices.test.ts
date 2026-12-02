@@ -44,6 +44,16 @@ describe('repositoryChoices', () => {
     expect(names(repositoryChoices(repositories, 'brand-new', { offersNew: false }))).toEqual([]);
   });
 
+  it('lists the repository named exactly first, so Enter picks it', () => {
+    const listed = [repository('game-art'), repository('game'), repository('Racing/Game', { project: 'Racing' })];
+
+    expect(names(repositoryChoices(listed, 'game', { offersNew: false }))).toEqual(['game', 'Racing/Game', 'game-art']);
+  });
+
+  it('offers nothing, not even a new repository, until the repositories are read', () => {
+    expect(repositoryChoices(undefined, 'tools', { offersNew: true })).toEqual([]);
+  });
+
   it('leaves out the repository excluded', () => {
     expect(names(repositoryChoices(repositories, 'racing', { offersNew: false, exclude: 'Racing/Game@acme@unity' }))).toEqual(['Racing/Art']);
   });

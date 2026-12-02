@@ -16,16 +16,26 @@ interface RepositoryChoiceOptions {
 }
 
 /**
- * The repositories whose name or project holds every word of `search` (deleted ones aren't offered), then, when the
- * picker creates and no repository has the name typed, a row to create it. Creating one is a row of its own the user
- * picks, never a name left in a field, so a slip can't create a repository on a shared server.
+ * The repositories whose name or project holds every word of `search` (deleted ones aren't offered), the one named
+ * exactly so first, as Enter picks the first row; then, when the picker creates and no repository has the name typed,
+ * a row to create it. Creating one is a row of its own the user picks, never a name left in a field, so a slip can't
+ * create a repository on a shared server. Nothing until the server's repositories are read (`undefined`): a name
+ * can't be told new before then.
  */
-export function repositoryChoices(repositories: readonly RepositorySummary[], search: string, { offersNew, exclude }: RepositoryChoiceOptions): RepositoryChoice[] {
+export function repositoryChoices(repositories: readonly RepositorySummary[] | undefined, search: string, { offersNew, exclude }: RepositoryChoiceOptions): RepositoryChoice[] {
+  if (!repositories) return [];
   const offered = repositories.filter((repository) => !repository.deleted && repository.spec !== exclude);
-  const matching = offered.filter((repository) => matchesWordFilter([repository.name, repository.project ?? ''], search));
-  const existing = matching.map((repository): RepositoryChoice => ({ kind: 'existing', repository }));
   const name = search.trim();
+  const matching = offered.filter((repository) => matchesWordFilter([repository.name, repository.project ?? ''], search));
+  const named = matching.filter((repository) => isNamed(repository, name));
+  const existing = [...named, ...matching.filter((repository) => !named.includes(repository))].map((repository): RepositoryChoice => ({ kind: 'existing', repository }));
   return offersNew && name && !repositoryNamed(name, offered) ? [...existing, { kind: 'new', name }] : existing;
+}
+
+/** Whether `name` is the repository's whole name, or its own within its project, whatever the case. */
+function isNamed(repository: RepositorySummary, name: string): boolean {
+  const wanted = name.toLowerCase();
+  return wanted !== '' && (repository.name.toLowerCase() === wanted || repositoryLabels(repository, null).name.toLowerCase() === wanted);
 }
 
 /**

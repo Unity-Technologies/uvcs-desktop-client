@@ -7,8 +7,6 @@ import { repositoryChoices, repositoryRow, repositoryTrigger, type RepositoryCho
 import styles from './RepositoryPicker.module.css';
 import { ServerPicker } from './ServerPicker';
 
-const NO_REPOSITORIES: RepositorySummary[] = [];
-
 interface RepositoryPickerProps {
   /** Selected repository spec (`name@server`). */
   value: string | null;
@@ -24,8 +22,7 @@ interface RepositoryPickerProps {
 export function RepositoryPicker({ value, onChange, exclude, label = 'Repository', disabled = false }: RepositoryPickerProps) {
   const [server, setServer] = useState(() => (value ? splitRepositorySpec(value).server : 'local'));
   const { data: listed, isLoading, error } = useRepositories(server);
-  const repositories = listed ?? NO_REPOSITORIES;
-  const rowsFor = useCallback((search: string) => repositoryChoices(repositories, search, { offersNew: false, exclude }), [repositories, exclude]);
+  const rowsFor = useCallback((search: string) => repositoryChoices(listed, search, { offersNew: false, exclude }), [listed, exclude]);
   const pickedName = value && splitRepositorySpec(value).server === server ? splitRepositorySpec(value).name : '';
 
   return (

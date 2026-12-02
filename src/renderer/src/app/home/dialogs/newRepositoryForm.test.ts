@@ -55,11 +55,11 @@ describe('newRepositoryWorkspace', () => {
   const input = { repositoryName: '', typedName: undefined, workspaceNames: [], chosenPath: undefined, root };
 
   it('names nothing, and goes nowhere, until the repository is named', () => {
-    expect(newRepositoryWorkspace(input)).toEqual({ name: '', nameTaken: false, path: '' });
+    expect(newRepositoryWorkspace(input)).toEqual({ name: '', nameTaken: false, path: '', ready: false });
   });
 
   it("is named after the repository, in a folder of that name", () => {
-    expect(newRepositoryWorkspace({ ...input, repositoryName: ' game ' })).toEqual({ name: 'game', nameTaken: false, path: join(root, 'game') });
+    expect(newRepositoryWorkspace({ ...input, repositoryName: ' game ' })).toEqual({ name: 'game', nameTaken: false, path: join(root, 'game'), ready: true });
   });
 
   it('takes a free name when a workspace already goes by the repository\'s', () => {
@@ -73,7 +73,16 @@ describe('newRepositoryWorkspace', () => {
       name: 'game-art',
       nameTaken: true,
       path: join(root, 'game-art'),
+      ready: false,
     });
+  });
+
+  it('is not ready with a blank name typed, even with a folder chosen', () => {
+    expect(newRepositoryWorkspace({ ...input, repositoryName: 'game', typedName: '  ', chosenPath: join('D:', 'work') }).ready).toBe(false);
+  });
+
+  it('is not ready without a folder', () => {
+    expect(newRepositoryWorkspace({ ...input, repositoryName: 'game', chosenPath: '' }).ready).toBe(false);
   });
 
   it('keeps the folder chosen whatever the name', () => {

@@ -58,5 +58,8 @@ export function newRepositoryWorkspace({ repositoryName, typedName, workspaceNam
   const repository = repositoryName.trim();
   const name = typedName ?? (repository ? suggestWorkspaceName(repository, workspaceNames) : '');
   const path = chosenPath ?? (name.trim() ? defaultWorkspacePath(root, name.trim()) : '');
-  return { name, nameTaken: isWorkspaceNameTaken(name, workspaceNames), path };
+  const nameTaken = isWorkspaceNameTaken(name, workspaceNames);
+  /** It can be created: named, free, and with a folder. */
+  const ready = Boolean(name.trim() && path && !nameTaken);
+  return { name, nameTaken, path, ready };
 }

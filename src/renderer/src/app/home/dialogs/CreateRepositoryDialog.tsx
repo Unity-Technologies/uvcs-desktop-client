@@ -55,8 +55,7 @@ function CreateRepositoryDialog({ server: initialServer, project: shownProject, 
 
   const workspace = newRepositoryWorkspace({ repositoryName: name, typedName: typedWorkspaceName, workspaceNames: (workspaces ?? []).map((listed) => listed.name), chosenPath, root });
   const nameTaken = !created && repository.nameTaken;
-  const workspaceReady = !withWorkspace || Boolean(workspace.name.trim() && workspace.path && !workspace.nameTaken);
-  const canCreate = Boolean(name.trim() && !nameTaken && !repository.needsProject && workspaceReady && !creating);
+  const canCreate = Boolean(name.trim() && !nameTaken && !repository.needsProject && (!withWorkspace || workspace.ready) && !creating);
   const changeServer = (next: string): void => {
     setServer(next);
     setPickedProject(undefined);
