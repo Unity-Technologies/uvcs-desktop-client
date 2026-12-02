@@ -42,7 +42,7 @@ The page reads the tree with no workspace, as a repository explored without one 
 `cm ls /<folder> --tree=br:/main@<repository>` per folder as it opens (`useNewWorkspaceFolders`, `useFolderListings`,
 `repositoryListingQuery`), run outside every workspace. Opening the page costs one command, the root's. Its search
 reads the branch's head (`cm find branch`) only once something is typed, then lists the tree as every repository search
-does.
+does, and shows what it found as Choose what to download does ("Choosing what to download").
 
 The choice can change later both ways: a standard workspace becomes partial by choosing what it downloads ("Making a
 standard workspace partial"), and a partial one standard again by downloading the whole branch ("Making a partial
@@ -123,41 +123,51 @@ shares; what the user did there (open folders, the row selected, what's ticked) 
 by the pure steps in `downloadPicks.ts`.
 
 Items draw as Files draws them (`ItemIcon`, `iconTypeOf`). A search above the tree finds a file or folder anywhere in
-it, as Files' and Browse repository's search does (`useRepositoryFileSearch`, `repositoryFileSearchView`): it lists the
-whole tree only once the user types (`listsTreeNow`), since most choose by opening folders and that listing is the server's heaviest
-read. It searches what the tree shows, and its notes name it so (`downloadSearchOf`): the tree's changeset or, on a
-branch, the branch's head, named by the branch. A pick opens the folders above it and selects it in the tree (`revealedDownload`).
+it (`useRepositoryFileSearch` with `matching: 'words'`, `explorer.findRepositoryPaths`): it lists the whole tree only
+once the user types (`listsTreeNow`), since most choose by opening folders and that listing is the server's heaviest
+read. It searches what the tree shows (`downloadSearchOf`): the tree's changeset or, on a branch, the branch's head.
 
-Each result has its checkbox and pill too, so a file found can be chosen without leaving the search
-(`downloadSearch.ts`). Its checkbox shows once whether it's loaded is known (`isLoadKnown`, `downloadSearchRow`): the
-folders above the results have their loaded items read (`foldersAboveResults`, local), kept for as long as the dialog
-is open so typing on doesn't read them again. Ticking a result opens the folders above it in the tree, as a pick does,
-so they're read: the rules walk the tree from its root and would leave out a choice in a folder not read yet, so Apply
-waits for them (`choicesAwaitReads`, `canApply`). The repository's listings are read only on a tick, never for what a
-search merely shows. A result below a folder that couldn't be read says so in place of its checkbox, and Apply doesn't
-wait for that folder.
+It matches as every list filter does (docs/architecture/lists.md "Filters"): every word typed is a whole substring, in
+any order and case, of the item's name or the names of the folders above it, and at least one word is in its own name
+(`pathMatchesWords`, in `shared/` as the main process matches: `WordMatchedPaths`). So "network unix" finds
+`network/UNIX tools.pdf`, "network" finds the folder and not everything in it, and letters scattered along a path
+("Nutsh" in `DevelopingCloudApplications…`) never match. Go to file keeps its own ranking of the best few
+(`BestPaths`): there one file is wanted, here every match is. The matches come in the tree's order, the first
+`WORD_MATCHES_SHOWN` (200) of them and one more to say there are more (`CAPPED_NOTE`, under the tree).
 
-What the search found stands where the tree was, a flat list of paths; the tree stays as it was behind it, its
-folders open and its row selected, and Esc, the field's ×, Enter on a result or a click on one go back to it (Enter and
-a click show that result there, selected, with the folders above it open). What's ticked is one set for both, so the
-count under the tree is the same in either. Where the keyboard starts is decided once, as the chooser opens
-(`keyboardStartsIn`): in the search field when it shows, else in the tree, so the dialog's Cancel never holds it and
-Space can't close the dialog; opened on an item from Files' menu, in the tree on that item. The search waits for the
-branch's head on a branch, and a field that shows later never takes the keyboard. From there it moves between the field
-and the list (`downloadPickerKeys.ts`):
+While searching, the tree shows only what it found and the folders above each match, open, the words marked in the
+names (`foundTreeOf`, `HighlightQuery`), built from the paths alone, so it reads nothing more from the server. Each
+row ticks as in the whole tree: a folder ticked means all it holds, and a folder not read yet shows mixed when
+something below it is ticked the other way (`checkWithChoicesBelow`). Ticking opens the folders above the item in the
+whole tree, so they're read: the rules walk the tree from its root and would leave out a choice in a folder not read
+yet, so Apply waits for them (`choicesAwaitReads`, `canApply`). A row's checkbox shows once whether it's loaded is
+known (`isLoadKnown`, `downloadSearchRow`): the folders above the matches have their loaded items read
+(`foldersAboveResults`, local), kept while the dialog is open so typing on doesn't read them again. A match below a
+folder that couldn't be read says so, and Apply doesn't wait for that folder. The tree a search shows keeps its own
+selection and closed folders for as long as the query stays the same (`foundTreeViewFor`).
 
-- in the search field, every key types, Space too, as names hold spaces ("Continuous Delivery"); ↓ or Tab goes into
-  the list below, the results or the tree, and Enter shows the first result in the tree;
-- in the list, ↑ and ↓ move, Space ticks or unticks the active row, → and ← open and close folders in the tree, ↑ on
-  the first row goes back to the field, and typing a letter goes back to the field with that letter added. A tree
-  reached with no row selected (Tab) selects its first row with the first key, ticking or skipping nothing unseen.
+The whole tree stays as it was behind it, its folders open and its row selected: Esc, the field's ×, or Enter on a row
+go back to it (Enter shows that row there, selected, with the folders above it open). What's ticked is one set for
+both, so the count under the tree is the same in either. Where the keyboard starts is decided once, as the chooser
+opens (`keyboardStartsIn`): in the search field when it shows, else in the tree, so the dialog's Cancel never holds it
+and Space can't close the dialog; opened on an item from Files' menu, in the tree on that item. The search waits for
+the branch's head on a branch, and a field that shows later never takes the keyboard. From there it moves between the
+field and the tree below it, the whole one or the one a search shows (`downloadPickerKeys.ts`):
 
-The results' keys are told under them (`RESULTS_KEY_HINTS`), as Space and Enter don't do there what they do in other
-searches.
+- in the search field, every key types, Space too, as names hold spaces ("Continuous Delivery"), and no row is active,
+  so only the field looks focused; Enter does nothing; ↓ (or Tab) goes into the tree, onto its first row unless one
+  is active, which shows the tree's focus;
+- in either tree, ↑ and ↓ move, Space ticks or unticks the active row, → and ← open and close folders, ↑ on the first
+  row goes back to the field with no row active, and typing a letter goes back to the field with that letter added. A
+  tree reached with no row selected selects its first row with the first key, ticking or skipping nothing unseen;
+- in the tree a search shows, Enter shows the active row in the whole tree, and Esc goes back to the whole tree.
 
-Filtering the tree in place (matches shown in it, their folders open, the rest hidden) was weighed and dropped: the
-search is fuzzy over every path of the repository, and showing the matches in the tree needs each folder above them
-read from the server, one `cm ls` each, for the checkboxes to be right, where the flat list reads none.
+The keys of the tree a search shows are told under it (`FOUND_KEY_HINTS`), as Enter and Esc don't do there what they
+do in the whole tree. Its frame shows the keyboard's ring as a whole, never the tree's own, which the frame would cut.
+
+Showing what a search found as a flat list of paths, as Go to file does, was tried first and dropped: it lost where
+the user was, its fuzzy ranking matched letters scattered along a path, and the tree shows the matches with no more
+reads, as each path names the folders above it.
 
 The tree, the results and the message standing in for them share one height (the dialog's `frame`), so
 the dialog keeps its size whatever it shows. A workspace on a shelve has no search, as it has no tree.
