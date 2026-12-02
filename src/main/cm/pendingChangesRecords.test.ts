@@ -135,6 +135,14 @@ describe('PendingChangesReader', () => {
     ]);
   });
 
+  it('reads a deleted item and an item added at its path as two changes, whichever cm prints first', () => {
+    const addedThere = { path: 'a.txt', kinds: ['added'], itemType: 'file', size: 0, lastModified: '' };
+    const deletedHere = { path: 'a.txt', kinds: ['deleted'], itemType: 'file', size: 0, lastModified: '', pathTaken: true };
+
+    expect(read(pendingStatus(WORKSPACE, change('AD', 'a.txt'), change('DE', 'a.txt'))).changes).toEqual([addedThere, deletedHere]);
+    expect(read(pendingStatus(WORKSPACE, change('DE', 'a.txt'), change('AD', 'a.txt'))).changes).toEqual([deletedHere, addedThere]);
+  });
+
   it('reads a moved file that changed, which cm prints as a change then a move, as one change with where it was', () => {
     const { changes } = read(pendingStatus(WORKSPACE, change('CH', 'docs/b.ts'), change('MV', 'docs/b.ts', { oldPath: 'src/b.ts', similarity: '93%' })));
 

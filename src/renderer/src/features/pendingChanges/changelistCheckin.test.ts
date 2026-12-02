@@ -15,7 +15,7 @@ vi.mock('./checkinOperations', () => ({
   },
 }));
 
-import type { Changelist, PendingChange } from '@shared/domain/pendingChanges';
+import { changeIdOf, type Changelist, type PendingChange } from '@shared/domain/pendingChanges';
 import { askedDialogs } from '../../testing/fakeDialogs';
 import { changesByChangelist, prepareChangelistCheckin, preparedChangelistNote } from './changelistCheckin';
 import { indexPending } from './checkinDependencies';
@@ -98,6 +98,28 @@ describe('prepareChangelistCheckin', () => {
     prepare(ui);
 
     expect(selection().included).toEqual(uiChanges);
+  });
+
+  it('readies the delete kept on disk the user unchecked with the file now at its path, which only goes in with it', () => {
+    const kept: PendingChange = { ...change('README.md', ['deleted']), pathTaken: true };
+    const keptFile = change('README.md', ['private']);
+    const everything = [kept, keptFile];
+    useCheckinDraftStore.getState().setIncluded(ws, [changeIdOf(kept)], false);
+
+    prepareChangelistCheckin({ workspacePath: ws, changelist: null, changes: everything, index: indexPending(everything), changelists, clearFilter: filterCleared });
+
+    expect([...checkinDraftOf(ws).prepared!.ids].sort()).toEqual([changeIdOf(kept), 'README.md']);
+  });
+
+  it('readies neither the delete kept on disk nor the file at its path when the user unchecked both', () => {
+    const kept: PendingChange = { ...change('README.md', ['deleted']), pathTaken: true };
+    const keptFile = change('README.md', ['private']);
+    const everything = [kept, keptFile];
+    useCheckinDraftStore.getState().setIncluded(ws, [changeIdOf(kept), keptFile.path], false);
+
+    prepareChangelistCheckin({ workspacePath: ws, changelist: null, changes: everything, index: indexPending(everything), changelists, clearFilter: filterCleared });
+
+    expect([...checkinDraftOf(ws).prepared!.ids]).toEqual([]);
   });
 
   // A check-in takes only the changes the filter shows: cleared, every file of the changelist shows and goes in.
