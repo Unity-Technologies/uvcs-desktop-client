@@ -82,7 +82,7 @@ export function PickFilter<Choice>({ trigger, name, rowsLabel, all, choices, mat
 /** A choice's row: its tile, its name over what it holds, a check at the end when it is the one picked. */
 function PickRowView({ row, highlighted = false }: { row: PickRow; highlighted?: boolean }) {
   return (
-    <span className={styles.choice} data-level={row.level}>
+    <span className={styles.choice} data-level={row.level} data-heads={row.heads || undefined}>
       <PickTileIcon tile={row.tile} size={ROW_TILE} />
       <span className={styles.text}>
         <span className={styles.label}>{highlighted ? <Highlight text={row.label} /> : row.label}</span>

@@ -20,6 +20,8 @@ export interface PlaceChoice {
   /** A project's GUID, which colors its icon, once its organization's list was read. */
   guid?: string;
   workspaceCount: number;
+  /** A server's: how many of its projects the workspaces are in, listed under it. */
+  projectCount?: number;
 }
 
 /**
@@ -55,7 +57,7 @@ export function placeChoices(entries: readonly Pick<WorkspaceEntry, 'repository'
     const organization = describeServer(server).label;
     const guids = new Map((readProjects.get(server) ?? []).map((project) => [project.name, project.guid]));
     return [
-      { place: { server }, label: organization, workspaceCount: count },
+      { place: { server }, label: organization, workspaceCount: count, projectCount: projects.size },
       ...[...projects.entries()]
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([project, workspaceCount]) => withGuid({ place: { server, project }, label: project, detail: organization, workspaceCount }, guids.get(project))),

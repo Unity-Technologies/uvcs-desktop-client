@@ -21,6 +21,8 @@ export interface PickRow {
   picked: boolean;
   /** 0 for a place of its own, 1 for one inside the row above it: a project under its organization. */
   level: 0 | 1;
+  /** Heads the rows one level in under it, its name set a little heavier: an organization with its projects. */
+  heads: boolean;
 }
 
 /** What a picker's button shows: the choice picked, or the one that filters nothing. */
@@ -34,7 +36,7 @@ const repositoriesIn = (count: number): string => holdsCount(count, 'repository'
 
 /** All workspaces' place picker's row that filters nothing: every workspace, everywhere. */
 export function everywhereRow(workspaceCount: number, picked: WorkspacePlace | null): PickRow {
-  return { key: '', tile: { kind: 'everywhere' }, label: 'Everywhere', detail: workspacesIn(workspaceCount), picked: picked === null, level: 0 };
+  return { key: '', tile: { kind: 'everywhere' }, label: 'Everywhere', detail: workspacesIn(workspaceCount), picked: picked === null, level: 0, heads: false };
 }
 
 /** A place's row: an organization or server at the edge, each of its projects one step in, under it. */
@@ -47,6 +49,7 @@ export function placeRow(choice: PlaceChoice, picked: WorkspacePlace | null): Pi
     detail: workspacesIn(choice.workspaceCount),
     picked: samePlace(place, picked),
     level: place.project === undefined ? 0 : 1,
+    heads: (choice.projectCount ?? 0) > 0,
   };
 }
 
@@ -67,6 +70,7 @@ export function allProjectsRow(repositoryCount: number, picked: UnityProject | n
     detail: repositoriesIn(repositoryCount),
     picked: picked === null,
     level: 0,
+    heads: false,
   };
 }
 
@@ -78,6 +82,7 @@ export function projectRow(choice: ProjectChoice, picked: UnityProject | null): 
     detail: repositoriesIn(choice.repositoryCount),
     picked: choice.name === picked?.name,
     level: 0,
+    heads: false,
   };
 }
 

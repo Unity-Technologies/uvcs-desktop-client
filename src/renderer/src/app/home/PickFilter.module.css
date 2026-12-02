@@ -107,6 +107,11 @@
   line-height: 16px;
 }
 
+/* An organization over its projects: the group's name, a little heavier than theirs. */
+.choice[data-heads] .label {
+  font-weight: var(--weight-medium);
+}
+
 .detail {
   color: var(--text-tertiary);
   font-size: var(--text-sm);

@@ -24,6 +24,16 @@ describe('the place picker', () => {
     ]);
   });
 
+  it('sets each organization over its projects as their group, and a server with none as a place of its own', () => {
+    expect(choices.filter((choice) => placeRow(choice, null).heads).map((choice) => choice.label)).toEqual(['arcade', 'studio']);
+  });
+
+  it('heads nothing for a Unity organization whose workspaces are in none of its projects', () => {
+    const [legacy] = placeChoices([{ repository: 'legacy@studio@unity' }]);
+
+    expect(placeRow(legacy!, null).heads).toBe(false);
+  });
+
   it("draws a project's cube, in its color once read, and a server's own icon", () => {
     expect(choices.map((choice) => placeRow(choice, null).tile)).toEqual([
       { kind: 'server', server: 'arcade@unity' },
@@ -48,7 +58,7 @@ describe('the place picker', () => {
 
     expect(choices.filter((choice) => placeRow(choice, picked).picked).map((choice) => choice.label)).toEqual(['Racing']);
     expect(everywhereRow(5, picked).picked).toBe(false);
-    expect(everywhereRow(5, null)).toEqual({ key: '', tile: { kind: 'everywhere' }, label: 'Everywhere', detail: '5 workspaces', picked: true, level: 0 });
+    expect(everywhereRow(5, null)).toEqual({ key: '', tile: { kind: 'everywhere' }, label: 'Everywhere', detail: '5 workspaces', picked: true, level: 0, heads: false });
   });
 
   it('shows the place picked on its button as its row draws it', () => {
@@ -77,6 +87,7 @@ describe('the project picker', () => {
       detail: '3 repositories',
       picked: false,
       level: 0,
+      heads: false,
     });
     expect(projectRow(empty, null).detail).toBe('No repositories');
   });
@@ -91,6 +102,7 @@ describe('the project picker', () => {
       detail: '1 repository',
       picked: true,
       level: 0,
+      heads: false,
     });
     expect(allProjectsRow(1, racing).picked).toBe(false);
   });
