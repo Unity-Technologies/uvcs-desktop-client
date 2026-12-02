@@ -1,4 +1,5 @@
 import { CheckCircle2 } from 'lucide-react';
+import { useRef } from 'react';
 import type { WorkspaceInfo } from '@shared/domain/workspace';
 import { SuggestionList } from '../../../ui/SuggestionList';
 import { SuccessHeading } from '../SuccessHeading';
@@ -25,6 +26,10 @@ interface NothingPendingProps {
 export function NothingPending({ workspacePath, workspace, successMoment }: NothingPendingProps) {
   const { step, task, open, dismissShelve } = useChangesNextStep(workspacePath, workspace);
   const shown = shownNextStep(step);
+  // Once shown, the list stays while the next step is read again (an update moves what's loaded): only its first row
+  // waits, so nothing slides in above a row the user may click, nor does the whole list blink out.
+  const listShown = useRef(false);
+  if (step.kind !== 'reading') listShown.current = true;
 
   return (
     <div className={styles.page}>
@@ -35,7 +40,7 @@ export function NothingPending({ workspacePath, workspace, successMoment }: Noth
           <RestingHeading icon={<CheckCircle2 size={20} />} title="No pending changes" description="Changes you make show up here." />
         )}
         {/* Once the step is known, the list shows whole: no row slides in above another the user may be about to click. */}
-        {workspace && step.kind !== 'reading' && (
+        {workspace && listShown.current && (
           <SuggestionList>
             {shown && <NextStepRow workspacePath={workspacePath} step={shown} task={task} open={open} dismissShelve={dismissShelve} />}
             <WorkspaceShortcuts workspace={workspace} />
