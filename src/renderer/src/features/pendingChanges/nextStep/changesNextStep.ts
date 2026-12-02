@@ -29,20 +29,20 @@ export interface ChangesNextStepInput {
 }
 
 /**
- * The most useful next step, by what the user can do now before what they can only watch: their task's own step
- * (create its merge request, get it ready, apply its change requests, merge it, what to do once merged); what came in,
- * to update to; a shelve made right here, to apply; the request still waiting for reviewers; off a branch, a switch to
+ * The most useful next step, by what the user can do now before what they can only watch: what came in first, since
+ * nothing more checks in until the workspace is updated; their task's own step (create its merge request, get it
+ * ready, apply its change requests, merge it, what to do once merged); a shelve made right here, to apply; the request still waiting for reviewers; off a branch, a switch to
  * one. Only one shows; starting a new task on a branch is always offered under it (`NothingPending`).
  */
 export function changesNextStepOf({ selector, task: step, incoming, shelve }: ChangesNextStepInput): ChangesNextStep {
   if (!selector) return READING;
   if (selector.kind !== 'branch') return { kind: 'fixedPoint', selector };
 
-  if (!step) return READING;
-  if (step.kind !== 'none' && step.kind !== 'waiting') return { kind: 'task', step };
-
   if (incoming === undefined) return READING;
   if (incoming && hasSomethingIncoming(incoming)) return { kind: 'incoming', incoming };
+
+  if (!step) return READING;
+  if (step.kind !== 'none' && step.kind !== 'waiting') return { kind: 'task', step };
 
   if (shelve === undefined) return READING;
   if (shelve) return { kind: 'shelve', shelve };

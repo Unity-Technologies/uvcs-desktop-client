@@ -32,15 +32,19 @@ function input(more: Partial<ChangesNextStepInput> = {}): ChangesNextStepInput {
 const kindOf = (more: Partial<ChangesNextStepInput>) => changesNextStepOf(input(more)).kind;
 
 describe('changesNextStepOf, the one next step Changes offers on a clean workspace', () => {
-  it("offers the task's own step first, over what came in and a shelve", () => {
-    expect(changesNextStepOf(input({ task: CREATE, incoming: incoming(3), shelve }))).toEqual({ kind: 'task', step: CREATE });
+  it('offers what came in first: nothing more checks in until the workspace is updated', () => {
+    expect(changesNextStepOf(input({ task: CREATE, incoming: incoming(3), shelve }))).toEqual({ kind: 'incoming', incoming: incoming(3) });
+  });
+
+  it("offers the task's own step next, over a shelve", () => {
+    expect(changesNextStepOf(input({ task: CREATE, shelve }))).toEqual({ kind: 'task', step: CREATE });
     for (const step of [
       { kind: 'draft', request },
       { kind: 'rework', request },
       { kind: 'mergeTask', branch: taskBranch },
       { kind: 'finished', task: {} as FinishedTask },
     ] as TaskNextStep[]) {
-      expect(kindOf({ task: step, incoming: incoming(3) })).toBe('task');
+      expect(kindOf({ task: step, shelve })).toBe('task');
     }
   });
 
@@ -77,13 +81,14 @@ describe('changesNextStepOf, the one next step Changes offers on a clean workspa
   it('waits while something ranked higher is still read, so no card shows only to be replaced', () => {
     expect(kindOf({ selector: undefined })).toBe('reading');
     expect(kindOf({ task: undefined, shelve })).toBe('reading');
+    expect(kindOf({ incoming: undefined, task: CREATE })).toBe('reading');
     expect(kindOf({ incoming: undefined, shelve })).toBe('reading');
     expect(kindOf({ shelve: undefined, task: WAITING })).toBe('reading');
   });
 
   it('shows what ranks higher without waiting for what ranks lower', () => {
-    expect(kindOf({ task: CREATE, incoming: undefined, shelve: undefined })).toBe('task');
-    expect(kindOf({ incoming: incoming(2), shelve: undefined })).toBe('incoming');
+    expect(kindOf({ incoming: incoming(2), task: undefined, shelve: undefined })).toBe('incoming');
+    expect(kindOf({ task: CREATE, shelve: undefined })).toBe('task');
   });
 
   it('goes on without what could not be read', () => {
