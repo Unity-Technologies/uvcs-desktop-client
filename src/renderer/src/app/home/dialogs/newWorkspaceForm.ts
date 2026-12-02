@@ -179,9 +179,9 @@ export type NewWorkspaceStep = { kind: 'pickFolders' } | { kind: 'create'; works
 
 /**
  * What the primary button does, on the first page (`picked` undefined) or on the folder page with the paths picked
- * there (`pickedPaths`). On the first page, a partial workspace goes on to its folders, which only an existing
- * repository has (`partialAllowed`); any other is created as it is. On the folder page, the partial workspace is
- * created with what was picked. Null when the button can't run: the form isn't ready, or nothing is picked.
+ * there (`picked`, from `pickedPaths`). On the first page, a partial workspace goes on to its folders, which only an
+ * existing repository has (`partialAllowed`); any other is created as it is. On the folder page, the partial workspace
+ * is created with what was picked. Null when the button can't run: the form isn't ready, or nothing is picked.
  */
 export function newWorkspaceStep(form: NewWorkspaceForm, picked?: readonly string[]): NewWorkspaceStep | null {
   const { repository } = form;
