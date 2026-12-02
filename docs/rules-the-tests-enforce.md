@@ -34,7 +34,7 @@ A new static test joins this list.
 | `renderer/src/windowStorageHoldsLayoutOnly.test.ts`      | the window's storage holds only layout (`LAYOUT_STORES`), and only maps keyed by something of the window (`KEYED_MAPS`): places are settings |
 | `renderer/src/listViewsRefresh.test.ts`                   | every list view (`ObjectListView`) has the Refresh button in its header (`ViewRefreshButton`) |
 | `renderer/src/placesCoveredBySignIn.test.ts`              | every window showing a place's views or pages covers them with the sign-in screen (`SignInCover`) |
-| `renderer/src/rowActionsEverywhere.test.ts`               | every list driven from its filter whose results have actions (`isRowMenuKey`) shows the "…" (`RowActionsButton`) and opens it on a right click |
+| `renderer/src/rowActionsEverywhere.test.ts`               | every list driven from its filter whose results have actions (`isRowMenuKey`) shows the "…" (`RowActionsButton`) and opens it on a right click; the "…" icon is drawn only by `RowActionsButton` and `MoreActionsButton`; a row with a `RowActionsButton` says when it shows (`rowActionsShown`) and, over its end, what fades (`ROW_CONTENT`) |
 | `renderer/src/newButtonsShowTheirObject.test.ts`          | every "New …" button shows what it creates with a plus (an icon named `…Plus`, like `TagPlus`), never the bare `Plus` |
 | `renderer/src/viewHeaderButtonsShareOneHeight.test.ts`    | every button in a view's header stands at one height: design-system controls built on `Button` default to its `medium`, and header actions set no `size` |
 | `window/workspaceMenuCommands.test.ts`                    | app menu commands match the workspace commands                    |
