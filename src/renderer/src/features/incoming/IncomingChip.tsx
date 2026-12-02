@@ -71,6 +71,8 @@ export function IncomingChip() {
     setVerifying(true);
     try {
       const fresh = await api.merge.incomingChanges(workspacePath);
+      // A workspace that has downloaded nothing shows no chip: Incoming offers its first update.
+      if ('nothingDownloaded' in fresh) return;
       queryClient.setQueryData(incomingChangesKey(workspacePath, incomingChangesReadFor(fresh)), fresh);
       if (!fresh.branch || 'partial' in fresh) return;
       if (fresh.conflicts.length + fresh.blockedPaths.length > 0) navigation.goToView('incoming');

@@ -78,6 +78,8 @@ export function showUpdatedMoment(workspacePath: string, summary: IncomingSummar
     if (summary.itemCount > 0) useSuccessMomentStore.getState().show(workspacePath, { verb: 'Updated to', changesetId: summary.headChangeset, detail: pluralize(summary.itemCount, 'item') });
     return;
   }
+  // A first update brought the whole branch: its head, without counting the history it took to get there.
+  if ('nothingDownloaded' in summary) return useSuccessMomentStore.getState().show(workspacePath, { verb: 'Updated to', changesetId: summary.headChangeset });
   if (summary.changesetCount === 0) return;
   const { loadedChangeset, headChangeset, changesetCount, countCapped, authors } = summary;
   useSuccessMomentStore.getState().show(workspacePath, {

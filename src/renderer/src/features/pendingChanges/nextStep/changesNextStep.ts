@@ -3,7 +3,7 @@ import type { WorkspaceSelector } from '@shared/domain/workspace';
 import type { TaskNextStep } from '../../mergeTask/taskNextStep';
 import type { MyShelve } from '../../shelves/myShelves';
 
-/** Something coming in to update to: changesets on the branch, or a partial workspace's items. */
+/** Something coming in to update to: changesets on the branch, a partial workspace's items, or the whole branch. */
 export type IncomingToUpdate = Exclude<IncomingSummary, { branch: null }>;
 
 /**
@@ -52,6 +52,8 @@ export function changesNextStepOf({ selector, task: step, incoming, shelve }: Ch
 
 function hasSomethingIncoming(incoming: IncomingSummary): incoming is IncomingToUpdate {
   if (incoming.branch === null) return false;
+  // A workspace that has downloaded nothing has the whole branch to bring.
+  if ('nothingDownloaded' in incoming) return true;
   return 'partial' in incoming ? incoming.itemCount > 0 : incoming.changesetCount > 0;
 }
 

@@ -22,8 +22,9 @@ export type IncomingChipState =
   | { kind: 'items'; branch: string; count: number; conflictCount: number };
 
 /**
- * What the incoming chip shows next to the branch: nothing when the workspace is up to date or not on a branch,
- * the new changesets (and whether they collide with local changes) otherwise, and the stage of a running update.
+ * What the incoming chip shows next to the branch: nothing when the workspace is up to date, not on a branch or has
+ * downloaded nothing yet (Incoming and the status bar say so: no count of the whole history), the new changesets (and
+ * whether they collide with local changes) otherwise, and the stage of a running update.
  */
 export function incomingChipState(
   summary: IncomingSummary | undefined,
@@ -37,7 +38,7 @@ export function incomingChipState(
     const items = sameHeadItems(summary, changes);
     return { kind: 'items', branch: summary.branch, count: summary.itemCount, conflictCount: items?.filter((item) => item.conflict).length ?? 0 };
   }
-  if (summary.changesetCount === 0) return null;
+  if ('nothingDownloaded' in summary || summary.changesetCount === 0) return null;
 
   const { branch, changesetCount: count, countCapped } = summary;
   const read = sameHeadChanges(summary, changes);
@@ -71,15 +72,19 @@ export function chipLabel(state: CountedChipState): string {
   return conflicts > 0 ? `${incoming}, ${pluralize(conflicts, 'conflict')}` : incoming;
 }
 
-/** The check's summary of a workspace on a branch that loads one changeset; undefined for a partial one or none. */
+/**
+ * The check's summary of a workspace on a branch that loads one changeset; undefined for a partial one, one that has
+ * downloaded nothing, or none.
+ */
 function branchSummary(summary: IncomingSummary | undefined): BranchIncoming | undefined {
-  return summary?.branch && !('partial' in summary) ? summary : undefined;
+  return summary?.branch && !('partial' in summary) && !('nothingDownloaded' in summary) ? summary : undefined;
 }
 
 /** The incoming changes read for the head the check last saw; undefined while none are, or they are for an older head. */
 function sameHeadChanges(summary: IncomingSummary | undefined, changes: IncomingChanges | undefined): BranchIncomingChanges | undefined {
   const checked = branchSummary(summary);
-  return checked && changes?.branch && !('partial' in changes) && changes.headChangeset === checked.headChangeset ? changes : undefined;
+  const read = changes?.branch && !('partial' in changes) && !('nothingDownloaded' in changes) ? changes : undefined;
+  return checked && read && read.headChangeset === checked.headChangeset ? read : undefined;
 }
 
 /** The items a partial workspace's comparison found for the head the check last saw; undefined while none are read. */

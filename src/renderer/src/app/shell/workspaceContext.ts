@@ -2,9 +2,14 @@ import type { IncomingSummary, PartialIncoming } from '@shared/domain/incoming';
 import type { WorkspaceInfo } from '@shared/domain/workspace';
 import { SELECTOR_KIND_LABELS, workingObjectName } from '../../components/workingObject';
 import { formatCountAtLeast, pluralizeAtLeast } from '../../lib/text';
+import { NOTHING_DOWNLOADED_TITLE, nothingDownloadedDetail } from '../../features/incoming/nothingDownloaded';
 
 /** How the workspace compares to its branch head, as the status bar words it. */
-export type SyncState = { kind: 'upToDate'; label: string; tip: string } | { kind: 'behind'; count: number; label: string; tip: string };
+export type SyncState =
+  | { kind: 'upToDate'; label: string; tip: string }
+  | { kind: 'behind'; count: number; label: string; tip: string }
+  /** The workspace has downloaded nothing yet (`NothingDownloaded`): Incoming offers the update that brings its files. */
+  | { kind: 'notDownloaded'; label: string; tip: string };
 
 /** The loaded changeset, as the status bar shows it. */
 export interface LoadedChangeset {
@@ -42,8 +47,13 @@ export function workspaceContext(info: WorkspaceInfo, summary: IncomingSummary |
   const branch = selector.name;
   const changeset = { id: loadedChangeset, spec, description: `${spec} on ${branch}` };
   if (!summary || summary.branch !== branch || 'partial' in summary) return { changeset, repository, sync: null };
+  if ('nothingDownloaded' in summary) return { changeset, repository, sync: notDownloadedSync(branch) };
   const { changesetCount: count, countCapped } = summary;
   return { changeset, repository, sync: syncState(branch, count, countCapped, 'new changeset') };
+}
+
+function notDownloadedSync(branch: string): SyncState {
+  return { kind: 'notDownloaded', label: 'No files yet', tip: `${NOTHING_DOWNLOADED_TITLE}. ${nothingDownloadedDetail(branch)}` };
 }
 
 /** A partial workspace loads no one changeset: what its branch head brings is the items it would change. */

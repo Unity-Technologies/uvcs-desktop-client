@@ -104,6 +104,11 @@ async function catchUpAndCheckin(options: CheckinOptions, rejection: CheckinReje
   const incoming = await runRead("Couldn't check what came in", () => api.merge.incomingChanges(workspacePath), { place: workspacePlace(workspacePath), again });
   // A partial workspace checks in without catching up (`behindBranch`), and `cm` never asks it to merge first.
   if (!incoming?.branch || 'partial' in incoming) return false;
+  // One that has downloaded nothing has the whole branch to bring first: Incoming offers that update.
+  if ('nothingDownloaded' in incoming) {
+    navigation.goToView('incoming');
+    return false;
+  }
   // Someone updated the workspace since the incoming check: nothing to catch up with.
   if (!rejection && incoming.changesets.length === 0) return checkinChanges(options);
 

@@ -9,6 +9,7 @@ import type { FinishedTask } from '../../mergeTask/finishedTask';
 import { taskNextStepView, type TaskNextStep, type TaskNextStepView } from '../../mergeTask/taskNextStep';
 import type { SuggestionTone } from '../../../ui/SuggestionList';
 import type { ChangesNextStep } from './changesNextStep';
+import { NOTHING_DOWNLOADED_TITLE, nothingDownloadedDetail } from '../../incoming/nothingDownloaded';
 
 /** A step to show: not `reading`, not `none`. */
 export type ShownNextStep = Exclude<ChangesNextStep, { kind: 'reading' | 'none' }>;
@@ -98,6 +99,10 @@ function incomingCard(incoming: Extract<CardNextStep, { kind: 'incoming' }>['inc
   const on = branchLabel(incoming.branch);
   if ('partial' in incoming) {
     return { icon: 'incoming', tone: 'accent', title: `${pluralize(incoming.itemCount, 'change')} on ${on}`, detail: 'Update to bring them into your workspace.', people: [], actions: [update], dismissible: false };
+  }
+  if ('nothingDownloaded' in incoming) {
+    const download: NextStepAction = { ...update, tip: `Download the latest from ${on}` };
+    return { icon: 'incoming', tone: 'accent', title: NOTHING_DOWNLOADED_TITLE, detail: nothingDownloadedDetail(incoming.branch), people: [], actions: [download], dismissible: false };
   }
   const authors = incoming.authors.map(displayName);
   return {

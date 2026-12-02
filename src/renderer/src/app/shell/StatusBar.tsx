@@ -127,7 +127,7 @@ function ChangesetItem({ changeset, repository }: { changeset: LoadedChangeset; 
   );
 }
 
-/** "Up to date", quietly; changesets to come in lead to Incoming. */
+/** "Up to date", quietly; changesets to come in, or files not downloaded yet, lead to Incoming. */
 function SyncItem({ sync }: { sync: SyncState }) {
   if (sync.kind === 'upToDate') {
     return (

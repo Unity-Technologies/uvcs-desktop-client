@@ -6,11 +6,13 @@ import { api } from '../../api/client';
 import { queryKeys, workspaceKey } from '../../api/queryKeys';
 import { keyedByWorkspaceInfo, queryClient } from '../../app/queryClient';
 import { branchHeadMovedOnServer } from '../../app/refresh/headChanges';
+import { blockingOperation, useRunningOperationsStore, type RunningOperation } from '../../app/operations/runningOperationsStore';
 import { refreshQueries } from '../../app/refresh/refreshQueries';
 import { isAffectedByNewChangesets } from '../../app/refresh/refreshScopes';
 import { useWorkspaceInfo, useWorkspacePath } from '../../app/workspace/useWorkspace';
 import { branchWorkedOn } from '../../components/workingObject';
 import { notifyIncoming } from './incomingNotifications';
+import { incomingCheckWaits } from './nothingDownloaded';
 import { incomingPollInterval } from './incomingPollInterval';
 import { incomingChangesKey } from './incomingChangesRead';
 
@@ -25,6 +27,9 @@ const RECHECK_ON_FOCUS_AFTER_MS = 20_000;
  * else checks in to the branch, the repository views refresh too, and an OS notification can tell the user (off by
  * default).
  *
+ * A workspace that has downloaded nothing (`NothingDownloaded`, still on changeset 0) reads only its branch head, and
+ * nothing at all while its first update runs (`incomingCheckWaits`): that update brings the whole branch.
+ *
  * A partial workspace loads no one changeset, so it can't count changesets: each check reads only where the branch head
  * is, and only when the head moved does it compare the loaded items with the head (`incomingChanges`, two listings), which
  * Incoming then shows without asking again.
@@ -33,12 +38,13 @@ export function useIncomingSummary() {
   const workspacePath = useWorkspacePath();
   const { data: workspace } = useWorkspaceInfo();
   const loaded = workspace && loadedBranchOf(workspace);
+  const waits = useIncomingCheckWaits();
   const pollInterval = useSyncExternalStore(onPresenceChange, currentPollInterval);
   return useQuery({
     queryKey: incomingSummaryKey(workspacePath, loaded),
     // Enabled once the workspace info is known: only then is `loaded` more than undefined.
     queryFn: ({ queryKey }) => checkIncoming(workspacePath, loaded as LoadedBranch, queryKey),
-    enabled: loaded !== undefined,
+    enabled: loaded !== undefined && !waits,
     staleTime: RECHECK_ON_FOCUS_AFTER_MS,
     refetchOnWindowFocus: true,
     // Many components show it; the poll and the focus check keep it fresh, not their mounting.
@@ -48,6 +54,19 @@ export function useIncomingSummary() {
     refetchIntervalInBackground: true,
     meta: keyedByWorkspaceInfo('loadedChangeset'),
   });
+}
+
+/** Whether the incoming check waits for the first update of a workspace that has downloaded nothing (`incomingCheckWaits`). */
+export function useIncomingCheckWaits(): boolean {
+  const workspacePath = useWorkspacePath();
+  const { data: workspace } = useWorkspaceInfo();
+  const rewritingFiles = useRunningOperationsStore((state) => rewritesFiles(state.operations, workspacePath));
+  return incomingCheckWaits(workspace && loadedBranchOf(workspace), rewritingFiles);
+}
+
+/** An update or a switch runs on the workspace: what blocks any other operation there (`blockingOperation`). */
+function rewritesFiles(operations: RunningOperation[], workspacePath: string): boolean {
+  return blockingOperation(operations, workspacePath, false) !== undefined;
 }
 
 const currentPollInterval = () => incomingPollInterval(document.visibilityState === 'visible', document.hasFocus());
@@ -63,11 +82,15 @@ function onPresenceChange(changed: () => void): () => void {
   };
 }
 
-/** Checks the server now, e.g. before updating. Undefined while the workspace info is unknown. */
+/**
+ * Checks the server now, e.g. before updating. Undefined while the workspace info is unknown, or while the check waits
+ * for a first update (`incomingCheckWaits`).
+ */
 export async function recheckIncoming(workspacePath: string): Promise<IncomingSummary | undefined> {
   const workspace = queryClient.getQueryData<WorkspaceInfo>(queryKeys.inWorkspace(workspacePath, 'info'));
   if (!workspace) return undefined;
   const loaded = loadedBranchOf(workspace);
+  if (incomingCheckWaits(loaded, rewritesFiles(useRunningOperationsStore.getState().operations, workspacePath))) return undefined;
   const queryKey = incomingSummaryKey(workspacePath, loaded);
   return queryClient.fetchQuery({ queryKey, queryFn: () => checkIncoming(workspacePath, loaded, queryKey), staleTime: 0 });
 }

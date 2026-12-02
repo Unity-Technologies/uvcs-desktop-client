@@ -1,7 +1,9 @@
-import { AlertCircle, CheckCircle2, GitBranch, RefreshCw } from 'lucide-react';
+import { AlertCircle, ArrowDownToLine, CheckCircle2, GitBranch, RefreshCw } from 'lucide-react';
 import { invalidateWorkspace } from '../../app/queryClient';
+import { updateUnlessUpToDate } from '../../app/shell/workspaceOperations';
 import { useWorkspacePath } from '../../app/workspace/useWorkspace';
 import { branchLabel } from '../../lib/branchLabels';
+import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { IconButton } from '../../ui/IconButton';
 import { ViewHeader } from '../../ui/ViewHeader';
@@ -12,11 +14,15 @@ import { PartialIncomingSession } from './PartialIncomingSession';
 import { incomingDiffs, incomingHeaderSubtitle, incomingViewState } from './incomingViewState';
 import { useCollapseWithHost } from '../../components/diffExpansionStore';
 import { useIncomingChanges } from './useIncomingChanges';
+import { useIncomingCheckWaits, useIncomingSummary } from './useIncomingSummary';
+import { NOTHING_DOWNLOADED_TITLE, nothingDownloadedDetail } from './nothingDownloaded';
 import styles from './IncomingChangesView.module.css';
 
 export function IncomingChangesView() {
   const workspacePath = useWorkspacePath();
   const { data: incoming, isPending, isFetching, error } = useIncomingChanges();
+  const { data: checked } = useIncomingSummary();
+  const checkWaits = useIncomingCheckWaits();
 
   // The session says how many came in, as its list knows them (`incomingSubtitle`); before, only the branch.
   // A check that failed after one that answered says so first, beside what that one read, which the view keeps: a long
@@ -46,7 +52,7 @@ export function IncomingChangesView() {
 
   // The panes keep their layout while reading. Up to date, with no update to list, not being on a branch, or failing
   // with nothing read, takes the body.
-  const state = incomingViewState(incoming, isPending, error !== null);
+  const state = incomingViewState(incoming, isPending, error !== null, { summary: checked, waits: checkWaits });
   useCollapseWithHost(incomingDiffs(state.kind));
   if (state.kind === 'reading') {
     return (
@@ -66,6 +72,29 @@ export function IncomingChangesView() {
       <>
         {header}
         <EmptyState icon={<GitBranch size={22} />} title="Not on a branch" description="The workspace is loaded from a fixed point in history, so nothing new comes in." />
+      </>
+    );
+  }
+
+  if (state.kind === 'downloading') {
+    return (
+      <>
+        {header}
+        <EmptyState icon={<ArrowDownToLine size={22} />} title="Downloading your files" />
+      </>
+    );
+  }
+
+  if (state.kind === 'nothingDownloaded') {
+    return (
+      <>
+        {header}
+        <EmptyState
+          icon={<ArrowDownToLine size={22} />}
+          title={NOTHING_DOWNLOADED_TITLE}
+          description={nothingDownloadedDetail(state.branch)}
+          action={<Button onClick={() => void updateUnlessUpToDate(workspacePath)}>Update</Button>}
+        />
       </>
     );
   }
