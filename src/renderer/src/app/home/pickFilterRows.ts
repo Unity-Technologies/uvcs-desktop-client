@@ -74,6 +74,7 @@ export function allProjectsRow(repositoryCount: number, picked: UnityProject | n
   };
 }
 
+/** A project's row in an organization's project picker: its cube in its color, its repositories counted. */
 export function projectRow(choice: ProjectChoice, picked: UnityProject | null): PickRow {
   return {
     key: choice.name,
@@ -86,6 +87,7 @@ export function projectRow(choice: ProjectChoice, picked: UnityProject | null): 
   };
 }
 
+/** The project picker's button: the project picked, or All projects in indigo. */
 export function projectTrigger(picked: UnityProject | null): PickTrigger {
   if (picked === null) return { tile: { kind: 'projectColor', color: ALL_PROJECTS_COLOR }, label: 'All projects' };
   return { tile: { kind: 'project', guid: picked.guid }, label: picked.name };
