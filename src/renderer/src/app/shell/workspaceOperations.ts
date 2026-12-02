@@ -9,7 +9,7 @@ import { knownIncomingSummary } from '../../features/incoming/incomingChipState'
 import { incomingCount } from '../../features/incoming/incomingCount';
 import { explainUpdateConflicts, offerFilesNotUpdated, showUpdatedMoment, updateToBranchHead } from '../../features/incoming/updateOperations';
 import { incomingChangesFor, incomingChangesKey } from '../../features/incoming/incomingChangesRead';
-import { lastIncomingSummary, recheckIncoming } from '../../features/incoming/useIncomingSummary';
+import { recheckIncoming } from '../../features/incoming/useIncomingSummary';
 import { askWholeBranchDownload } from '../../features/partialWorkspace/WholeBranchDialog';
 import { wholeBranchCancellable } from '../../features/partialWorkspace/wholeBranchDownload';
 import { branchLabel } from '../../lib/branchLabels';
@@ -37,8 +37,7 @@ export async function updateWorkspace(workspacePath: string): Promise<boolean> {
 
 /** Updates the workspace, after asking the server whether there is anything new; says so when there isn't. */
 export async function updateUnlessUpToDate(workspacePath: string): Promise<void> {
-  // While the check waits for the workspace info, what it last saw still tells a workspace with nothing downloaded.
-  const checked = (await recheckIncoming(workspacePath).catch(() => undefined)) ?? lastIncomingSummary(workspacePath);
+  const checked = await recheckIncoming(workspacePath).catch(() => undefined);
   // Nothing downloaded yet: the update brings the whole branch, never "already up to date".
   if (checked && 'nothingDownloaded' in checked) return void (await updateToBranchHead(workspacePath, checked));
   // The success moment counts as the chip did: further than the check once the incoming changes were read.

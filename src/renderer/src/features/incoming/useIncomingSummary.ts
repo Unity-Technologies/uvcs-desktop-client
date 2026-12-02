@@ -95,8 +95,8 @@ function onPresenceChange(changed: () => void): () => void {
 }
 
 /**
- * Checks the server now, e.g. before updating. Undefined while the workspace info is unknown, or while the check waits
- * for a first update (`incomingCheckWaits`).
+ * Checks the server now, e.g. before updating. Undefined while the workspace info is unknown. While the check waits for
+ * a first update (`incomingCheckWaits`), it answers what the check last saw, asking nothing.
  */
 export async function recheckIncoming(workspacePath: string): Promise<IncomingSummary | undefined> {
   const workspace = queryClient.getQueryData<WorkspaceInfo>(queryKeys.inWorkspace(workspacePath, 'info'));
@@ -105,15 +105,13 @@ export async function recheckIncoming(workspacePath: string): Promise<IncomingSu
   const { operations, rewritesEndedAt } = useRunningOperationsStore.getState();
   const infoUpdatedAt = queryClient.getQueryState(queryKeys.inWorkspace(workspacePath, 'info'))?.dataUpdatedAt;
   const predates = infoPredatesRewrite(infoUpdatedAt, rewritesEndedAt[workspacePath]);
-  if (incomingCheckWaits(loaded, { rewritingFiles: rewritesFiles(operations, workspacePath), infoPredatesRewrite: predates })) return undefined;
   const queryKey = incomingSummaryKey(workspacePath, loaded);
+  // Waiting, it asks nothing: what it last saw of a workspace with nothing downloaded still tells Update what to do.
+  if (incomingCheckWaits(loaded, { rewritingFiles: rewritesFiles(operations, workspacePath), infoPredatesRewrite: predates })) {
+    const last = queryClient.getQueryData<IncomingSummary>(queryKey);
+    return last && 'nothingDownloaded' in last ? last : undefined;
+  }
   return queryClient.fetchQuery({ queryKey, queryFn: () => checkIncoming(workspacePath, loaded, queryKey), staleTime: 0 });
-}
-
-/** What the check last saw where the workspace info says the workspace stands, reading nothing; undefined when unknown. */
-export function lastIncomingSummary(workspacePath: string): IncomingSummary | undefined {
-  const workspace = queryClient.getQueryData<WorkspaceInfo>(queryKeys.inWorkspace(workspacePath, 'info'));
-  return workspace && queryClient.getQueryData<IncomingSummary>(incomingSummaryKey(workspacePath, loadedBranchOf(workspace)));
 }
 
 function incomingSummaryKey(workspacePath: string, loaded: LoadedBranch | undefined) {
