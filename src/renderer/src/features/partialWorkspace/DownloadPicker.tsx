@@ -63,6 +63,7 @@ export function DownloadPicker(props: DownloadPickerProps) {
   const searching = searchable && searchesFor(query);
   const foundView = foundTreeViewFor(keptFoundView, query);
   const found = foundTreeOf({
+    query,
     found: search.rows.map((row) => ({ path: row.path, isDirectory: row.itemType === 'directory' })),
     tree,
     choices,

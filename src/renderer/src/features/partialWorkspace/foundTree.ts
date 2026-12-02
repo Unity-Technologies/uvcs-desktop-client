@@ -1,4 +1,5 @@
 import { WORD_MATCHES_SHOWN, type FoundPath } from '@shared/domain/explorer';
+import { pathMatchesWords, pathQueryWords } from '@shared/pathWords';
 import { parentOf } from '../../lib/paths';
 import { ancestorsOf } from '../files/fileTreeRows';
 import type { CheckState } from '../../ui/Checkbox';
@@ -37,6 +38,8 @@ export const CAPPED_NOTE = `Showing the first ${WORD_MATCHES_SHOWN} matches. Typ
 const byName =new Intl.Collator(undefined, { sensitivity: 'base', numeric: true }).compare;
 
 interface FoundTreeInput {
+  /** The query typed now: what the search found is held to it (`pathMatchesWords`). */
+  query: string;
   /** What the search found, in the order the tree lists them; one more than it shows when there are more. */
   found: readonly FoundPath[];
   tree: DownloadTree;
@@ -46,14 +49,18 @@ interface FoundTreeInput {
 }
 
 /**
- * The tree a search shows, in place of the whole one: the items it found and the folders above them, open unless the
+ * The tree a search shows, in place of the whole one: the items it found that hold the words typed now, and the
+ * folders above them, nothing else, open unless the
  * user closed one, built from the paths alone (each path names its folders), so it reads nothing more. Each folder
  * lists folders first, then files, by name, as the tree does. Checkboxes and Download or Remove pills are the whole
  * tree's (`downloadSearchRow`): a folder ticked means all of it, and a folder not read yet shows mixed when what's
  * ticked below it differs from it (`checkWithChoicesBelow`).
  */
-export function foundTreeOf({ found, tree, choices, failures, collapsed }: FoundTreeInput): FoundTree {
-  const shown = found.slice(0, WORD_MATCHES_SHOWN);
+export function foundTreeOf({ query, found, tree, choices, failures, collapsed }: FoundTreeInput): FoundTree {
+  // A search keeps showing what the query before it found until its own results come: held to the words typed now, an
+  // item that no longer matches never shows.
+  const words = pathQueryWords(query);
+  const shown = found.slice(0, WORD_MATCHES_SHOWN).filter((item) => pathMatchesWords(item.path, words));
   const matched = new Set(shown.map((item) => item.path));
   const folders = new Set(shown.filter((item) => item.isDirectory).map((item) => item.path));
   const children = new Map<string, Set<string>>();
