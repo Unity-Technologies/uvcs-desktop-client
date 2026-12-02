@@ -159,7 +159,7 @@ export function DownloadPicker(props: DownloadPickerProps) {
                   onToggleExpanded={toggleCollapsed}
                   onToggleChecked={onToggleFound}
                   onFocusField={focusField}
-                  found={{ onReveal: reveal, onClearSearch: backToField }}
+                  found={{ onReveal: reveal, onClearSearch: (focus) => (focus === 'field' ? backToField() : backToTree()) }}
                 />
               </HighlightQuery>
               {body.capped && <div className={styles.capped}>{CAPPED_NOTE}</div>}

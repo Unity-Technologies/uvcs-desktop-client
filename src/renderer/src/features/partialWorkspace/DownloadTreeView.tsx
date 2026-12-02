@@ -34,7 +34,7 @@ interface DownloadTreeViewProps {
    * Given, the tree is the one a search shows (`foundKeyAction`): Enter shows the selected row in the whole tree, and
    * Esc goes back to it.
    */
-  found?: { onReveal: (path: string) => void; onClearSearch: () => void };
+  found?: { onReveal: (path: string) => void; onClearSearch: (focus: 'field' | 'tree') => void };
   /** Draws its own frame; a tree inside another frame (a search's, with its keys under it) doesn't. */
   framed?: boolean;
 }
@@ -74,10 +74,10 @@ export const DownloadTreeView = forwardRef<{ focus: () => void }, DownloadTreeVi
     event.preventDefault();
     if ('focusField' in outcome) return onFocusField?.({ typed: outcome.typed, deselect: outcome.deselect });
     if ('reveal' in outcome) return found?.onReveal(outcome.reveal);
-    if ('clearSearch' in outcome) return found?.onClearSearch();
+    if ('clearSearch' in outcome) return found?.onClearSearch(outcome.focus);
     if (outcome.select !== undefined) onSelect(outcome.select);
     if (outcome.expand !== undefined) onToggleExpanded(outcome.expand);
-    if (outcome.check !== undefined) onToggleChecked(outcome.check, rows.find((row) => row.path === outcome.check)?.check ?? false);
+    if (outcome.check !== undefined) onToggleChecked(outcome.check, outcome.shown ?? false);
   };
 
   return (

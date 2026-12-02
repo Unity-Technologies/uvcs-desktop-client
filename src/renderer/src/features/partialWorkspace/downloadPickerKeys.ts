@@ -1,3 +1,4 @@
+import type { CheckState } from '../../ui/Checkbox';
 import type { KeyHint } from '../../ui/KeyHints';
 import { downloadKey, type DownloadKeyOutcome, type DownloadRow } from './downloadTree';
 
@@ -60,7 +61,7 @@ export function treeKeyAction(
   rows: readonly DownloadRow[],
   selected: string,
   hasField: boolean,
-): DownloadKeyOutcome | FocusField | undefined {
+): TreeKeyOutcome | FocusField | undefined {
   const index = rows.findIndex((row) => row.path === selected);
   if (hasField) {
     const typed = typedText(pressed);
@@ -70,8 +71,13 @@ export function treeKeyAction(
   if (pressed.modified) return undefined;
   const outcome = downloadKey(rows, selected, pressed.key);
   if (outcome && index < 0) return { select: rows[0]!.path };
+  // A tick acts on what the row shows (`toggledFrom`), which a search's tree knows better than the whole one.
+  if (outcome?.check !== undefined) return { ...outcome, shown: rows[index]!.check };
   return outcome;
 }
+
+/** A tree key's outcome (`downloadKey`), with the checkbox the ticked row shows. */
+export type TreeKeyOutcome = DownloadKeyOutcome & { shown?: CheckState };
 
 /**
  * Where the keyboard starts as the chooser opens, decided once: in the search when it shows, else in the tree, so
@@ -83,7 +89,12 @@ export function keyboardStartsIn({ searchable, opensOnItem }: { searchable: bool
 }
 
 /** What a key does in the tree a search shows, besides the tree's own keys (`treeKeyAction`). */
-export type FoundKeyAction = DownloadKeyOutcome | FocusField | { reveal: string } | { clearSearch: true };
+/**
+ * What a key does in the tree a search shows: a tree key, back to the field, or one of its own, each naming where the
+ * keyboard goes: Enter shows the row in the whole tree, the keyboard on it (`tree`); Esc empties the search, the
+ * keyboard in the field (`field`).
+ */
+export type FoundKeyAction = TreeKeyOutcome | FocusField | { reveal: string; focus: 'tree' } | { clearSearch: true; focus: 'field' };
 
 /**
  * The row a tree activates as it takes the keyboard (Tab, ↓ from the field), so there is never a tree with the keyboard
@@ -101,8 +112,8 @@ export function rowActiveOnFocus(rows: readonly Pick<DownloadRow, 'path'>[], sel
  * field, empty (`clearSearch`), the whole tree showing as it was left.
  */
 export function foundKeyAction(pressed: PickerKey, rows: readonly DownloadRow[], selected: string): FoundKeyAction | undefined {
-  if (!pressed.modified && pressed.key === 'Escape') return { clearSearch: true };
-  if (!pressed.modified && pressed.key === 'Enter') return rows.some((row) => row.path === selected) ? { reveal: selected } : undefined;
+  if (!pressed.modified && pressed.key === 'Escape') return { clearSearch: true, focus: 'field' };
+  if (!pressed.modified && pressed.key === 'Enter') return rows.some((row) => row.path === selected) ? { reveal: selected, focus: 'tree' } : undefined;
   return treeKeyAction(pressed, rows, selected, true);
 }
 
