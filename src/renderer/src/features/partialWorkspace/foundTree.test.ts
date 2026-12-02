@@ -81,6 +81,22 @@ describe('foundTreeOf', () => {
     expect(rows.find((row) => row.path === 'Art')?.check).toBe(false);
   });
 
+  it('shows a loaded folder not read yet as mixed when an item found in it is not loaded, as the workspace holds only part of it', () => {
+    const partlyLoaded: DownloadTree = {
+      items: new Map([['', [{ path: 'Art', isDirectory: true, iconType: 'directory' }]]]),
+      loadedIn: new Map([
+        ['', ['Art']],
+        ['Art', ['Art/Roadmap.md']],
+      ]),
+    };
+    const rows = foundTreeOf({ query: 'md', found: [file('Art/README.md'), file('Art/Roadmap.md')], tree: partlyLoaded, choices: none, failures: new Map(), collapsed: new Set() }).rows;
+    expect(rows.map((row) => [row.path, row.check, row.marker])).toEqual([
+      ['Art', 'mixed', undefined],
+      ['Art/README.md', false, undefined],
+      ['Art/Roadmap.md', true, undefined],
+    ]);
+  });
+
   it('says a folder above that could not be read on its items', () => {
     const rows = foundTreeOf({ query: 'unix', found, tree, choices: none, failures: new Map([['Art', 'Couldn’t read this folder']]), collapsed: new Set() }).rows;
     expect(rows.find((row) => row.path === 'Art/Archive/unix.png')).toMatchObject({ note: 'failed', failure: 'Couldn’t read this folder' });
