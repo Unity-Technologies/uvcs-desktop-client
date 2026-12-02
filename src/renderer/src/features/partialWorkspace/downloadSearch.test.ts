@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { choicesAwaitReads, downloadSearchRow, foldersAboveResults, foldersOfResultsSoFar, isLoadKnown } from './downloadSearch';
+import { choicesAwaitReads, downloadSearchRow, foldersAboveResults, foldersChoicesNeed, foldersOfResultsSoFar, isLoadKnown } from './downloadSearch';
 import { downloadRules, toggled, type DownloadItem, type DownloadTree, type DownloadedChoices } from './downloadSelection';
 
 const file = (path: string): DownloadItem => ({ path, isDirectory: false, iconType: 'file' });
@@ -133,5 +133,34 @@ describe('choicesAwaitReads', () => {
     const failures = new Map([['Assets/Textures', "Couldn't read this folder."]]);
     expect(choicesAwaitReads(unread, choices, failures)).toBe(false);
     expect(downloadRules(unread, choices)).toEqual([]);
+  });
+});
+
+describe('foldersChoicesNeed', () => {
+  it('reads, folder by folder, a partly loaded folder ticked whole below a loaded folder not read yet, so Apply never waits for good', () => {
+    // Assets is loaded but closed, its listing not read; Assets/Textures is partly loaded; the search ticked it whole.
+    const choices = new Map([['Assets/Textures', true]]);
+    const assetsUnread = tree({ '': ['Assets'], Assets: ['Assets/Textures'], 'Assets/Textures': ['Assets/Textures/a.png'] }, ['']);
+    expect(foldersChoicesNeed(assetsUnread, choices)).toEqual(['Assets']);
+    expect(choicesAwaitReads(assetsUnread, choices, noFailures)).toBe(true);
+
+    const assetsRead = tree({ '': ['Assets'], Assets: ['Assets/Textures'], 'Assets/Textures': ['Assets/Textures/a.png'] }, ['', 'Assets']);
+    expect(foldersChoicesNeed(assetsRead, choices)).toEqual(['Assets', 'Assets/Textures']);
+    expect(choicesAwaitReads(assetsRead, choices, noFailures)).toBe(true);
+
+    const allRead = tree({ '': ['Assets'], Assets: ['Assets/Textures'], 'Assets/Textures': ['Assets/Textures/a.png'] }, ['', 'Assets', 'Assets/Textures']);
+    expect(choicesAwaitReads(allRead, choices, noFailures)).toBe(false);
+    expect(downloadRules(allRead, choices)).toEqual([{ path: 'Assets/Textures/b.png', load: true }]);
+  });
+
+  it('reads a closed loaded folder unticked then ticked again in the whole tree, so Apply never waits for good', () => {
+    const closed = tree({ '': ['Assets'] }, ['']);
+    const reticked = toggled('Assets', closed, toggled('Assets', closed, none));
+    expect(reticked).toEqual(new Map([['Assets', true]]));
+    expect(foldersChoicesNeed(closed, reticked)).toEqual(['Assets']);
+  });
+
+  it('reads nothing for a folder removed whole, which one rule removes, nor for a choice at the root', () => {
+    expect(foldersChoicesNeed(tree({ '': ['Assets'] }, ['']), new Map([['Assets', false], ['readme.md', true]]))).toEqual([]);
   });
 });
