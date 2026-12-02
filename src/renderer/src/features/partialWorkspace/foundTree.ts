@@ -67,7 +67,8 @@ export function foundTreeOf({ query, found, tree, choices, failures, collapsed }
   // A search keeps showing what the query before it found until its own results come: held to the words typed now, an
   // item that no longer matches never shows.
   const words = pathQueryWords(query);
-  const shown = found.slice(0, WORD_MATCHES_SHOWN).filter((item) => pathMatchesWords(item.path, words));
+  // An xlink stands for what matched inside it (`WordMatchedPaths`), so its own name may hold no word.
+  const shown = found.slice(0, WORD_MATCHES_SHOWN).filter((item) => item.xlink || pathMatchesWords(item.path, words));
   const matched = new Set(shown.map((item) => item.path));
   // An xlink is downloaded whole, like a file: its own repository's folders aren't chosen here.
   const xlinks = new Set(shown.filter((item) => item.xlink).map((item) => item.path));
