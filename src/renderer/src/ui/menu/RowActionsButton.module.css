@@ -60,7 +60,7 @@
 
 /* An item's slot (`RowActionsSlot`) sits just left of the box holding it (an item's tags and status, a group's count),
    which is its positioned box: on hover, the "…" lies over the end of the name and takes no room, so nothing moves as
-   the pointer passes. */
+   the pointer passes. Its right edge is the box's, where the selected row's "…" ends too: the two line up. */
 .slot {
   position: absolute;
   top: 0;
@@ -68,7 +68,6 @@
   bottom: 0;
   display: flex;
   align-items: center;
-  padding-right: 2px;
 }
 
 /* The name a hovered row's "…" lies over fades under it (`ROW_NAME`), only while it shows. */
@@ -80,5 +79,4 @@
    pointer passes, and the name, cut in its middle, keeps its end readable. */
 [data-row-actions='always'] .slot {
   position: static;
-  padding-right: 0;
 }
