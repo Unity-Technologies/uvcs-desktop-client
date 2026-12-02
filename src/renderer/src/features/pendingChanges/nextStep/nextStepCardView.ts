@@ -76,7 +76,7 @@ export function nextStepCardOf(step: CardNextStep, open?: OpenItems): NextStepCa
         icon: 'fixedPoint',
         tone: 'caution',
         title: `On ${SELECTOR_WORDS[step.selector.kind]} ${step.selector.name}`,
-        detail: 'Nothing new comes in here. Switch to a branch to get what others check in.',
+        detail: 'Switch to a branch to get what others check in.',
         people: [],
         actions: [{ id: 'switchBranch', label: 'Switch branch…', primary: true }],
         dismissible: false,
