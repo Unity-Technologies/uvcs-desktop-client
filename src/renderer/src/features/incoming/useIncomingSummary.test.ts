@@ -5,6 +5,7 @@ import type { IncomingChanges, IncomingSummary } from '@shared/domain/incoming';
 import { DEFAULT_SETTINGS } from '@shared/domain/settings';
 import type { WorkspaceInfo } from '@shared/domain/workspace';
 import { queryKeys } from '../../api/queryKeys';
+import { useRunningOperationsStore } from '../../app/operations/runningOperationsStore';
 import { queryClient } from '../../app/queryClient';
 import { watchRefreshes } from '../../testing/operationOutcome';
 import { notifyIncoming } from './incomingNotifications';
@@ -88,6 +89,40 @@ describe('recheckIncoming', () => {
     await recheckIncoming(ws);
 
     expect(refreshed()).toEqual([]);
+  });
+});
+
+describe('recheckIncoming in a workspace that has downloaded nothing', () => {
+  // `cm workspace create` leaves a new workspace on /main at changeset 0, where it stays until its first update ends.
+  const newWorkspace = () => workspaceOn({ kind: 'branch', name: '/main' }, 0);
+  const firstUpdate = { id: 'first-update', workspacePath: ws, kind: 'update', title: 'Updating workspace' } as const;
+
+  afterEach(() => useRunningOperationsStore.getState().finish(firstUpdate.id));
+
+  it('asks the server nothing while its first update runs: that update brings the whole branch', async () => {
+    newWorkspace();
+    useRunningOperationsStore.getState().start(firstUpdate);
+
+    expect(await recheckIncoming(ws)).toBeUndefined();
+
+    expect(fakeApi.methods()).toEqual([]);
+  });
+
+  it('asks where it stands once nothing rewrites it, as a failed or stopped first update leaves it', async () => {
+    newWorkspace();
+    serverAnswers({ branch: '/main', nothingDownloaded: true, headChangeset: 432654 });
+
+    expect(await recheckIncoming(ws)).toEqual({ branch: '/main', nothingDownloaded: true, headChangeset: 432654 });
+
+    expect(fakeApi.argsOf('merge.incomingSummary')).toEqual([[ws, { branch: '/main', loadedChangeset: 0 }]]);
+  });
+
+  it('checks a workspace that downloaded something while it updates, as ever', async () => {
+    workspaceOn({ kind: 'branch', name: '/main' }, 10);
+    useRunningOperationsStore.getState().start(firstUpdate);
+    serverAnswers(behind(12, 2));
+
+    expect(await recheckIncoming(ws)).toEqual(behind(12, 2));
   });
 });
 

@@ -241,3 +241,17 @@ describe("the chip's words", () => {
     expect(chipCount({ kind: 'items', branch: '/main', count: 4, conflictCount: 2 })).toBe('4');
   });
 });
+
+describe('the chip of a workspace that has downloaded nothing', () => {
+  const nothingDownloaded = { branch: '/main', nothingDownloaded: true, headChangeset: 432654 } as const;
+
+  it('shows nothing and reads nothing: no count of the whole history, no diff from changeset 0', () => {
+    expect(incomingChipState(nothingDownloaded, undefined, undefined)).toBeNull();
+    expect(chipReadsIncomingChanges(nothingDownloaded, true)).toBe(false);
+    expect(cardReadsNewest(nothingDownloaded, undefined, true)).toBe(false);
+  });
+
+  it('keeps the check as every screen counts it', () => {
+    expect(knownIncomingSummary(nothingDownloaded, undefined)).toBe(nothingDownloaded);
+  });
+});

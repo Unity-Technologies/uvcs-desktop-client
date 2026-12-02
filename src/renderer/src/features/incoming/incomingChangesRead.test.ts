@@ -192,3 +192,9 @@ describe('the incoming changes on screen at a head', () => {
     expect(fakeApi.argsOf('merge.incomingChanges')).toHaveLength(2);
   });
 });
+
+describe('the incoming changes of a workspace that has downloaded nothing', () => {
+  it('are never read: its first update brings the whole branch, which listing would read from changeset 0', () => {
+    expect(incomingChangesFor({ branch: '/main', nothingDownloaded: true, headChangeset: 432654 }, false)).toBeUndefined();
+  });
+});

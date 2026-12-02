@@ -58,6 +58,11 @@ describe('changesNextStepOf, the one next step Changes offers on a clean workspa
     expect(kindOf({ incoming: { ...partial, itemCount: 0 } })).toBe('none');
   });
 
+  it('offers the first update to a workspace that has downloaded nothing', () => {
+    const nothingDownloaded: IncomingSummary = { branch: '/main', nothingDownloaded: true, headChangeset: 432654 };
+    expect(changesNextStepOf(input({ incoming: nothingDownloaded, shelve }))).toEqual({ kind: 'incoming', incoming: nothingDownloaded });
+  });
+
   it('offers a shelve made right here when nothing came in', () => {
     expect(changesNextStepOf(input({ shelve }))).toEqual({ kind: 'shelve', shelve });
   });
