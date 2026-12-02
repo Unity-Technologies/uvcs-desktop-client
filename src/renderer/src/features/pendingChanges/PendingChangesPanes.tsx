@@ -344,7 +344,7 @@ export function PendingChangesPanes({ workspacePath, workspace, snapshot, nothin
               {/* Files never checked in don't make a task unfinished: finishing it is offered as on a clean workspace. */}
               {branchName && onlyNeverCheckedIn && (
                 <div className={styles.taskSuggestion}>
-                  <MergeTaskSuggestion workspacePath={workspacePath} branchName={branchName} quiet />
+                  <MergeTaskSuggestion workspacePath={workspacePath} branchName={branchName} />
                 </div>
               )}
               {bulkPrivate && (

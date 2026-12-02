@@ -91,7 +91,7 @@ export function conversationToRead(step: TaskNextStep): number | undefined {
 
 /**
  * Which merged check answered (`mergedInto`'s query): the branch, its head and where the head was looked for.
- * `MergeTaskSuggestion` keys the check by it.
+ * `useTaskNextStep` keys the check by it.
  */
 export interface MergedCheck {
   branch: string;
@@ -108,7 +108,7 @@ export function keepsPreviousMergedCheck(previous: MergedCheck | undefined, next
   return previous !== undefined && previous.branch === next.branch && previous.head === next.head;
 }
 
-/** A button of the next step; `MergeTaskSuggestion` runs it. */
+/** A button of the next step; `TaskNextStepButtons` runs it. */
 export type TaskNextStepAction = { label: string; primary: boolean } & (
   | { kind: 'create' | 'open' }
   | { kind: 'readyForReview'; move: MergeRequestMove }
@@ -145,11 +145,6 @@ export interface TaskNextStepView {
 interface TaskNextStepViewOptions {
   /** Under a list: the single most useful action, quiet and named whole, with no line. */
   quiet: boolean;
-  /**
-   * Beside another action (after a check-in, by its Copy link): the line, and the single most useful action, so the
-   * screen keeps two buttons at most.
-   */
-  besideAnotherAction?: boolean;
   /** What the request's conversation still has open, once read (the read a check-in makes for the change requests it applies). */
   open?: OpenItems;
 }
@@ -158,8 +153,7 @@ interface TaskNextStepViewOptions {
  * The line and buttons of a step: as calm as the empty state it sits in, one line and at most two buttons, the next
  * move first. Merging the task with no request stays offered beside Create, quiet, while there's room for it.
  */
-export function taskNextStepView(step: TaskNextStep, { quiet, besideAnotherAction = false, open }: TaskNextStepViewOptions): TaskNextStepView {
-  const single = quiet || besideAnotherAction;
+export function taskNextStepView(step: TaskNextStep, { quiet, open }: TaskNextStepViewOptions): TaskNextStepView {
   switch (step.kind) {
     case 'none':
     case 'finished':
@@ -168,12 +162,12 @@ export function taskNextStepView(step: TaskNextStep, { quiet, besideAnotherActio
       return { actions: [], taskMerge: taskMergeOffer(step.branch, 'Finish the task', false) };
     case 'create': {
       const create: TaskNextStepAction = { kind: 'create', label: 'Create merge request', primary: !quiet };
-      return single ? { actions: [create] } : { actions: [create], taskMerge: taskMergeOffer(step.branch, 'Finish the task without a merge request', true) };
+      return quiet ? { actions: [create] } : { actions: [create], taskMerge: taskMergeOffer(step.branch, 'Finish the task without a merge request', true) };
     }
   }
   const actions = actionsOf(step, quiet);
   if (quiet) return { actions: [{ ...actions[0]!, primary: false }] };
-  return { line: lineOf(step, open), actions: besideAnotherAction ? actions.slice(0, 1) : actions };
+  return { line: lineOf(step, open), actions };
 }
 
 function taskMergeOffer(branch: TaskBranch, what: string, subdued: boolean): TaskMergeOffer {
@@ -220,4 +214,28 @@ function statusWords(step: RequestStep, open: OpenItems | undefined): string {
       return waitingFor > 0 ? `waiting for ${pluralize(waitingFor, 'reviewer')}` : 'under review';
     }
   }
+}
+
+/** Where the reads a task's next step comes from stand (`useTaskNextStep`): which still wait for their first answer. */
+export interface TaskStepReads {
+  branchPending: boolean;
+  /** The branch, once read, is a task: it has a parent. */
+  isTask: boolean;
+  hasChangesetsPending: boolean;
+  hasChangesets: boolean | undefined;
+  reviewsPending: boolean;
+  mergedIntoPending: boolean;
+}
+
+/**
+ * Whether the step is final: every read it waits on answered (or failed, which settles it too). Until then `none` only
+ * means "not known yet", and what Changes would offer below it must wait, or it would show and be replaced a moment later.
+ */
+export function taskStepSettled(step: TaskNextStep, reads: TaskStepReads): boolean {
+  if (step.kind === 'finished') return true;
+  if (reads.branchPending) return false;
+  if (!reads.isTask) return true;
+  if (reads.hasChangesetsPending) return false;
+  if (reads.hasChangesets !== true) return true;
+  return !reads.reviewsPending && !reads.mergedIntoPending;
 }

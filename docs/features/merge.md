@@ -497,25 +497,25 @@ workspace, which takes no merge, isn't offered the workspace way (`offersResolvi
 
 ### The next step, in Changes
 
-On a clean workspace on a task branch with changesets of its own, Changes offers the task's next step
-(`MergeTaskSuggestion`; `taskNextStepOf` decides which, `taskNextStepView` its line and buttons), by the branch's merge
-request: the newest still to merge (Open or Draft); a closed or merged one doesn't count.
+On a clean workspace on a task branch with changesets of its own, Changes offers the task's next step as the first row of
+its list (docs/features/changes.md "Nothing pending: the next step"; `useTaskNextStep` reads it, `taskNextStepOf` decides
+which, `taskNextStepView` its buttons, `nextStepCardOf` its words), by the branch's merge request: the newest still to
+merge (Open or Draft); a closed or merged one doesn't count.
 
 | The branch has | Changes shows |
 | --- | --- |
-| no merge request (or only closed ones) | **Create merge request** (primary), then "Merge subtask into child_1" (a ghost; its tooltip: finishing without a merge request) |
-| a draft | "Title · draft", **Ready for review**, Open |
-| an open one, under review | "Title · waiting for 2 reviewers" ("no reviewers yet"), Open |
-| an open one, rework required | "Title · 3 change requests to apply" ("changes required" until its conversation is read), Open |
-| an open one, reviewed | "Title · reviewed", **Merge into main…** (`mergeOfRequest`), Open |
-| its head merged where it merges | the finished task (`FinishedTaskCard`) |
+| no merge request (or only closed ones) | "Get subtask reviewed", "Open a merge request, or merge into child_1" (the link merges the task with no request; its tooltip says so), **Create merge request** (primary) |
+| a draft | the title, "Draft: mark it ready when you want it reviewed.", **Ready for review**, Open |
+| an open one, under review | the title, "Waiting for 2 reviewers" ("No reviewers yet") with their faces, Open |
+| an open one, rework required | the title, "3 change requests to apply" ("Changes required" until its conversation is read), Open |
+| an open one, reviewed | the title, "Reviewed and ready to merge.", **Merge into main…** (`mergeOfRequest`), Open |
+| its head merged where it merges | the finished task (`FinishedTaskCard`): where it landed, **Switch to main**, Start next task…, Hide branch |
 
-The line is the request's state glyph, its title's first line (the part that gives way) and its review in
-words; its glyph names the state to a screen reader (`MergeRequestStateIcon`), its tooltip the destination and the title
-whole. After a check-in, beside "Checked in cs:4"'s Copy link, the line and the first button alone (`besideAnotherAction`:
-Create merge request, Ready for review, Open, Merge into main…), so that screen too keeps two buttons. Under a list holding
-only files never checked in, the most useful action alone, quiet and named whole ("Open merge request"; never its number: merge-requests.md "Its number"). Should the
-reviews fail to read, the merge into the parent alone, as before merge requests (its tooltip says nothing of requests).
+The row's title is the request's title's first line (cut short, whole in its tooltip with the destination), its icon
+the request's state glyph, which names the state to a screen reader (`MergeRequestStateIcon`). The same row follows a
+check-in's "Checked in cs:4". Under a list holding only files never checked in, the most useful action alone, quiet and
+named whole ("Open merge request"; never its number: merge-requests.md "Its number"). Should the reviews fail to read,
+the merge into the parent alone, as before merge requests (its tooltip says nothing of requests).
 
 - **Nothing new shows until the reviews are read**: the merged check waits for them (`mergedCheckDestinationOf`), so
   Create never shows to turn into a request's line a moment later.

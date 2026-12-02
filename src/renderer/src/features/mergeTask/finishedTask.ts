@@ -1,3 +1,4 @@
+import { branchLabel } from '../../lib/branchLabels';
 import { create } from 'zustand';
 
 /** A task branch merged into its destination: what the Changes view offers to do next. */
@@ -56,4 +57,13 @@ export function finishedTaskFor({ branch, destination, merged, mergedInto, dismi
         ? { branch, destination, changesetId: mergedInto, hidden: false }
         : null;
   return task && !dismissed.has(finishedTaskKey(task)) ? task : null;
+}
+
+/** What a finished task's card says: where it landed (the destination's last name, whole in the tooltip). */
+export function finishedTaskText(task: FinishedTask): { title: string; titleTip: string; detail: string } {
+  return {
+    title: `Merged into ${branchLabel(task.destination)} as cs:${task.changesetId}`,
+    titleTip: `Merged into ${task.destination} as changeset ${task.changesetId}`,
+    detail: 'Your task is done.',
+  };
 }

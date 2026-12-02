@@ -1,0 +1,143 @@
+/* One frame around the rows, each row parted from the next by a line. */
+.list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface-raised);
+}
+
+/* What a row measures itself against: narrow, its buttons go under its words. */
+.frame {
+  container-type: inline-size;
+}
+
+.frame + .frame {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.row {
+  --tone: var(--accent-text);
+  display: grid;
+  grid-template-areas: 'tile text actions dismiss';
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: 10px;
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+}
+
+/* What holds the user back (nothing more checks in until it's done), in the accent's lightest wash. */
+.row[data-highlighted='true'] {
+  background: var(--accent-wash);
+}
+
+.row[data-tone='neutral'] {
+  --tone: var(--text-secondary);
+}
+
+.row[data-tone='caution'] {
+  --tone: var(--caution-text);
+}
+
+.row[data-tone='open'] {
+  --tone: var(--merge-request-open);
+}
+
+.row[data-tone='merged'] {
+  --tone: var(--merge-request-merged);
+}
+
+.row[data-stacked='true'] {
+  grid-template-areas:
+    'tile text dismiss'
+    '. actions actions';
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.tile {
+  grid-area: tile;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  color: var(--tone);
+}
+
+.text {
+  grid-area: text;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.title {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* The detail wraps rather than cut a word or its link short; the title keeps to its line. */
+.detailText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.row[data-stacked='true'] .actions {
+  justify-content: flex-start;
+}
+
+/* Beside the words, a quiet way out; stacked, it keeps the top corner. */
+.dismiss {
+  grid-area: dismiss;
+  margin-right: -4px;
+  color: var(--text-tertiary);
+}
+
+.row[data-stacked='true'] .dismiss {
+  align-self: start;
+}
+
+/* Narrow: the words take the width, the buttons line up under them. */
+@container (max-width: 400px) {
+  .row,
+  .row[data-stacked='true'] {
+    grid-template-areas:
+      'tile text dismiss'
+      '. actions actions';
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .actions {
+    justify-content: flex-start;
+  }
+
+}
