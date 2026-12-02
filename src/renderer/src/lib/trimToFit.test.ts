@@ -60,8 +60,17 @@ describe('trimFolderToFit', () => {
 
   it('drops middle segments, keeping the first and as many of the last as fit', () => {
     expect(trimFolderToFit(branchParent, 30, measure)).toBe('/main/…/empty-branch2/child_1/');
-    expect(trimFolderToFit(branchParent, 20, measure)).toBe('/main/…/child_1/');
+    expect(trimFolderToFit(branchParent, 17, measure)).toBe('/main/…/child_1/');
     expect(trimFolderToFit(branchParent, 10, measure)).toBe('/main/…/');
+  });
+
+  it('fills the room left by a dropped folder with its end, next to the ellipsis, rather than leaving it empty', () => {
+    expect(trimFolderToFit('01plastic/nunit/nunitclient/helpers/', 30, measure)).toBe('01plastic/…unitclient/helpers/');
+    expect(trimFolderToFit(branchParent, 20, measure)).toBe('/main/…nch2/child_1/');
+  });
+
+  it('drops a folder whole when too little of its end would show', () => {
+    expect(trimFolderToFit(branchParent, 19, measure)).toBe('/main/…/child_1/');
   });
 
   it('works on relative paths', () => {
