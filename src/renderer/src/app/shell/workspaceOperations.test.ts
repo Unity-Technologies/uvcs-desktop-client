@@ -4,13 +4,13 @@ import type { BranchIncoming, BranchIncomingChanges, IncomingSummary } from '@sh
 import type { PendingChangesOnSwitch, SwitchPreflight } from '@shared/domain/switchWithChanges';
 
 vi.mock('../../features/branches/SwitchWithChangesDialog', () => ({ askSwitchWithChanges: vi.fn() }));
-vi.mock('../../features/incoming/useIncomingSummary', () => ({ recheckIncoming: vi.fn() }));
+vi.mock('../../features/incoming/useIncomingSummary', () => ({ recheckIncoming: vi.fn(), lastIncomingSummary: vi.fn() }));
 vi.mock('../../features/incoming/updateOperations', () => ({ explainUpdateConflicts: vi.fn(() => false), offerFilesNotUpdated: vi.fn(), showUpdatedMoment: vi.fn(), updateToBranchHead: vi.fn(async () => true) }));
 
 import { askSwitchWithChanges } from '../../features/branches/SwitchWithChangesDialog';
 import { incomingChangesFor, incomingChangesKey } from '../../features/incoming/incomingChangesRead';
 import { explainUpdateConflicts, offerFilesNotUpdated, showUpdatedMoment, updateToBranchHead } from '../../features/incoming/updateOperations';
-import { recheckIncoming } from '../../features/incoming/useIncomingSummary';
+import { lastIncomingSummary, recheckIncoming } from '../../features/incoming/useIncomingSummary';
 import { shownToasts } from '../../testing/operationOutcome';
 import { useToastStore } from '../../ui/toast/toastStore';
 import { useRunningOperationsStore } from '../operations/runningOperationsStore';
@@ -191,6 +191,17 @@ describe('updateUnlessUpToDate', () => {
 
     expect(updateToBranchHead).toHaveBeenCalledWith(ws, nothingDownloaded);
     expect(shownToasts()).toEqual([]);
+  });
+
+  it('still brings the whole branch when the check waits for the workspace info, from what it last saw', async () => {
+    const nothingDownloaded: IncomingSummary = { branch: '/main', nothingDownloaded: true, headChangeset: 432654 };
+    vi.mocked(recheckIncoming).mockResolvedValue(undefined);
+    vi.mocked(lastIncomingSummary).mockReturnValue(nothingDownloaded);
+
+    await updateUnlessUpToDate(ws);
+
+    expect(updateToBranchHead).toHaveBeenCalledWith(ws, nothingDownloaded);
+    expect(fakeApi.methods()).not.toContain('workspaces.update');
   });
 
   it('updates and shows what came when there is something new', async () => {
