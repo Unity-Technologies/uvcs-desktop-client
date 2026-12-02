@@ -504,7 +504,7 @@ merge (Open or Draft); a closed or merged one doesn't count.
 
 | The branch has | Changes shows |
 | --- | --- |
-| no merge request (or only closed ones) | "Get subtask reviewed", "Open a merge request into child_1, or merge without one" (the link merges the task with no request; its tooltip says so), **Create merge request** (primary) |
+| no merge request (or only closed ones) | "Get subtask reviewed", "Open a merge request, or merge into child_1" (the link merges the task with no request; its tooltip says so), **Create merge request** (primary) |
 | a draft | the title, "Draft: mark it ready when you want it reviewed.", **Ready for review**, Open |
 | an open one, under review | the title, "Waiting for 2 reviewers" ("No reviewers yet") with their faces, Open |
 | an open one, rework required | the title, "3 change requests to apply" ("Changes required" until its conversation is read), Open |

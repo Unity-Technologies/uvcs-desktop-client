@@ -61,8 +61,8 @@ describe('nextStepCardOf, what the next step card says', () => {
       icon: 'createRequest',
       title: 'Get scm1009594 reviewed',
       titleTip: '/main/scm1009594',
-      detail: 'Open a merge request into main, or',
-      detailLink: { label: 'merge without one', tip: 'Finish the task without a merge request: merge /main/scm1009594 into /main' },
+      detail: 'Open a merge request, or',
+      detailLink: { label: 'merge into main', tip: 'Finish the task without a merge request: merge /main/scm1009594 into /main' },
       actions: [],
     });
     expect(nextStepCardOf({ kind: 'task', step: { kind: 'mergeTask', branch: taskBranch } })).toMatchObject({ title: 'Finish scm1009594', detail: 'Merge it into main.' });
@@ -116,7 +116,7 @@ describe('taskButtonsOnRow', () => {
   const view = { actions: [{ kind: 'create', label: 'Create merge request', primary: true }], taskMerge: { source: 'a', destination: 'b', tip: 't', subdued: true } } as const;
 
   it('leaves the merge without a request to the detail\'s link, when the card says it there', () => {
-    expect(taskButtonsOnRow({ ...view, actions: [...view.actions] }, { detailLink: { label: 'merge without one', tip: 't' } })).toEqual({ actions: [...view.actions], taskMerge: undefined });
+    expect(taskButtonsOnRow({ ...view, actions: [...view.actions] }, { detailLink: { label: 'merge into main', tip: 't' } })).toEqual({ actions: [...view.actions], taskMerge: undefined });
   });
 
   it('keeps it as a button otherwise: the merge alone, when the reviews could not be read', () => {

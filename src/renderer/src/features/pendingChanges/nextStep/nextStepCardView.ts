@@ -121,8 +121,8 @@ function taskCard(step: Extract<CardNextStep, { kind: 'task' }>['step'], open: O
         tone: 'open',
         title: `Get ${branchLabel(step.branch.name)} reviewed`,
         titleTip: step.branch.name,
-        detail: `Open a merge request into ${branchLabel(step.branch.parent)}, or`,
-        detailLink: { label: 'merge without one', tip: `Finish the task without a merge request: merge ${step.branch.name} into ${step.branch.parent}` },
+        detail: 'Open a merge request, or',
+        detailLink: { label: `merge into ${branchLabel(step.branch.parent)}`, tip: `Finish the task without a merge request: merge ${step.branch.name} into ${step.branch.parent}` },
       };
     case 'mergeTask':
       return { ...card, icon: 'finishTask', tone: 'open', title: `Finish ${branchLabel(step.branch.name)}`, titleTip: step.branch.name, detail: `Merge it into ${branchLabel(step.branch.parent)}.` };
