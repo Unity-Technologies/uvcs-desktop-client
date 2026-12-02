@@ -7,8 +7,20 @@ describe('trimTipText', () => {
   it('keeps a text that fits as it is', () => {
     expect(trimTipText('Refresh')).toBe('Refresh');
     expect(trimTipText('')).toBe('');
-    const tenLines = Array.from({ length: TIP_MAX_ROWS }, (_, index) => `Line ${index}`).join('\n');
-    expect(trimTipText(tenLines)).toBe(tenLines);
+    const maxLines = Array.from({ length: TIP_MAX_ROWS }, (_, index) => `Line ${index}`).join('\n');
+    expect(trimTipText(maxLines)).toBe(maxLines);
+  });
+
+  it('keeps a text that fits but for line ends at its end as it is, with no "…"', () => {
+    const maxLines = Array.from({ length: TIP_MAX_ROWS }, (_, index) => `Line ${index}`).join('\n');
+    expect(trimTipText(`${maxLines}\n`)).toBe(`${maxLines}\n`);
+    expect(trimTipText(`${maxLines}\r\n\r\n\n`)).toBe(`${maxLines}\r\n\r\n\n`);
+  });
+
+  it('never splits an emoji when it cuts a word longer than the room left', () => {
+    const room = TIP_MAX_ROWS * TIP_CHARS_PER_ROW;
+    const trimmed = trimTipText(`${'x'.repeat(room - 1)}${'😀'.repeat(10)}`);
+    expect(trimmed).toBe(`${'x'.repeat(room - 1)}…`);
   });
 
   it('keeps the first lines of a comment with too many and ends the last one in "…"', () => {
