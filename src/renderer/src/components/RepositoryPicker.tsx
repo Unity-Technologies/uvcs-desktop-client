@@ -4,7 +4,7 @@ import { useRepositories } from '../app/workspace/workspaceQueries';
 import { splitRepositorySpec } from '../lib/servers';
 import { SelectField } from '../ui/TextField';
 import styles from './RepositoryPicker.module.css';
-import { ServerSelect } from './ServerSelect';
+import { ServerPicker } from './ServerPicker';
 
 interface RepositoryPickerProps {
   /** Selected repository spec (`name@server`). */
@@ -25,7 +25,7 @@ export function RepositoryPicker({ value, onChange, exclude, label = 'Repository
 
   return (
     <div className={styles.picker}>
-      <ServerSelect value={server} onChange={setServer} />
+      <ServerPicker value={server} onChange={setServer} />
       <SelectField
         label={label}
         value={value && splitRepositorySpec(value).server === server ? value : ''}

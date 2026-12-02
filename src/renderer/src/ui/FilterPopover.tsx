@@ -5,8 +5,8 @@ interface FilterPopoverProps {
   /** The filter's chip; it opens the popover. */
   trigger: ReactNode;
   children: ReactNode;
-  /** Pixels. */
-  width?: number;
+  /** Pixels, or `trigger`: as wide as the field that opens it (`Popover`). */
+  width?: number | 'trigger';
   /** Which edge of the trigger it lines up with. */
   align?: 'start' | 'end';
   /** Controlled, for a popover that closes on a pick (the Changesets' branch); left out, it opens and closes itself. */

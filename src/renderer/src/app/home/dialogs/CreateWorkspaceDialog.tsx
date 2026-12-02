@@ -15,6 +15,7 @@ import { createNewWorkspace } from './createNewWorkspace';
 import styles from './HomeDialogs.module.css';
 import { LocationField } from './LocationField';
 import { RepositoryNameCombobox } from './RepositoryNameCombobox';
+import { useStartingServer } from './useStartingServer';
 import {
   DYNAMIC_WORKSPACES_URL,
   downloadCards,
@@ -42,7 +43,10 @@ function CreateWorkspaceDialog({ repository: initialRepository, path: initialPat
   const { data: workspaces } = useWorkspaceList();
   const root = useDefaultWorkspaceRoot();
 
-  const [server, setServer] = useState(() => (initialRepository ? splitRepositorySpec(initialRepository.spec).server : 'local'));
+  const startingServer = useStartingServer();
+  // Undefined until picked: the dialog starts on the server at hand, once the servers are read.
+  const [pickedServer, setServer] = useState<string>();
+  const server = initialRepository ? splitRepositorySpec(initialRepository.spec).server : (pickedServer ?? startingServer);
   const [repositoryName, setRepositoryName] = useState(() => initialRepositoryName(initialRepository, initialPath));
   const [created, setCreated] = useState<string>();
   const [typedName, setTypedName] = useState<string>();

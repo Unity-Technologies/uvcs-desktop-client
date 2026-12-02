@@ -45,7 +45,7 @@ export function PickFilter<Choice>({ trigger, name, rowsLabel, all, choices, mat
       open={open}
       onOpenChange={setOpen}
       width={320}
-      trigger={<PickButton tile={trigger.tile} label={trigger.label} aria-label={`${name}: ${trigger.label}`} />}
+      trigger={<PickButton picked={trigger} aria-label={`${name}: ${trigger.label}`} />}
     >
       <PickList
         inPopover

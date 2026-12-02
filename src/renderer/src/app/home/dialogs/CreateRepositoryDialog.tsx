@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { UnityProject } from '@shared/domain/repository';
-import { ServerSelect } from '../../../components/ServerSelect';
+import { ServerPicker } from '../../../components/ServerPicker';
 import { Button } from '../../../ui/Button';
 import { Checkbox } from '../../../ui/Checkbox';
 import { Dialog } from '../../../ui/dialog/Dialog';
@@ -91,7 +91,7 @@ function CreateRepositoryDialog({ server: initialServer, project: shownProject, 
         </>
       }
     >
-      <ServerSelect value={server} onChange={changeServer} disabled={Boolean(created)} />
+      <ServerPicker value={server} onChange={changeServer} readOnly={Boolean(created)} />
       {repository.asksProject && (
         <SelectField label="Project" value={project ?? ''} disabled={Boolean(created)} onChange={(event) => setPickedProject(event.target.value || null)}>
           <option value="" disabled>

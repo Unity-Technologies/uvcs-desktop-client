@@ -38,6 +38,35 @@
   color: var(--text-tertiary);
 }
 
+/* A dialog's field (`PickField`): as wide as the field it stands for, the chevron at its end as a select's. */
+.trigger[data-fill] {
+  width: 100%;
+  max-width: none;
+}
+
+.trigger[data-fill] .triggerLabel {
+  flex: 1;
+  text-align: left;
+}
+
+/* Nothing picked yet: the placeholder, as a field's. */
+.triggerLabel[data-placeholder] {
+  color: var(--text-tertiary);
+}
+
+/* Fixed by what opened the dialog: it reads as a read-only field, not a faded one. */
+.trigger[data-read-only] {
+  cursor: default;
+}
+
+.trigger[data-read-only]:hover {
+  border-color: var(--border-default);
+}
+
+.trigger:disabled:not([data-read-only]) {
+  opacity: 0.6;
+}
+
 /* Its tile, its name over what it holds, and the check at the end: names start in one column, picked or not. */
 .choice {
   display: flex;

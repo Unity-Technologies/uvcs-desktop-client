@@ -1,0 +1,95 @@
+import { useId, useMemo, useState, type ReactNode } from 'react';
+import { FilterPopover } from '../../ui/FilterPopover';
+import { PickList } from '../../ui/PickList';
+import { FieldFrame, type FieldChrome } from '../../ui/TextField';
+import { PickButton } from './PickButton';
+import { searchTypedOn } from './pickFieldKeys';
+import type { PickRow, PickTrigger } from './pickRow';
+import { PICK_ROW_HEIGHT, PickRowView } from './PickRowView';
+
+interface PickFieldProps<Choice> extends FieldChrome {
+  /** What the button shows: the choice picked, or none for `placeholder`. */
+  picked: PickTrigger | undefined;
+  placeholder: string;
+  /** The rows `search` leaves, in the order the list shows them (`matchesWordFilter`). */
+  rowsFor: (search: string) => readonly Choice[];
+  rowOf: (choice: Choice) => PickRow;
+  onPick: (choice: Choice) => void;
+  /** What the rows are, for screen readers: "Servers", "Repositories". */
+  rowsLabel: string;
+  searchPlaceholder: string;
+  /** Shown instead of the rows when the search leaves none. */
+  empty: ReactNode;
+  /** The choices are still being read: a spinner in the list. */
+  loading?: boolean;
+  /** Nothing to pick from (the list couldn't be read): the button is greyed. */
+  disabled?: boolean;
+  /** Fixed by what opened the dialog: a read-only field that never opens. */
+  readOnly?: boolean;
+  autoFocus?: boolean;
+}
+
+/**
+ * A dialog's field to pick one of many by name (a server, a repository): a button shaped as the field, showing the
+ * choice, that opens a list as wide as it with a search across its top, only the rows in view rendered. Typing on the
+ * closed button opens it searching for what was typed (`searchTypedOn`).
+ */
+export function PickField<Choice>(props: PickFieldProps<Choice>) {
+  const { label, hint, error, picked, placeholder, rowsFor, rowOf, onPick, rowsLabel, searchPlaceholder, empty, loading, disabled, readOnly, autoFocus } = props;
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const rows = useMemo(() => (open ? rowsFor(search) : []), [open, rowsFor, search]);
+  const openChanged = (next: boolean): void => {
+    setOpen(next);
+    if (!next) setSearch('');
+  };
+  const pick = (choice: Choice): void => {
+    openChanged(false);
+    onPick(choice);
+  };
+  const button = (
+    <PickButton
+      id={id}
+      fill
+      picked={picked}
+      placeholder={placeholder}
+      readOnly={readOnly}
+      disabled={disabled}
+      autoFocus={autoFocus}
+      aria-haspopup="listbox"
+      onKeyDown={(event) => {
+        const typed = searchTypedOn(event);
+        if (typed === undefined || open) return;
+        event.preventDefault();
+        setSearch(typed);
+        setOpen(true);
+      }}
+    />
+  );
+
+  return (
+    <FieldFrame id={id} label={label} hint={hint} error={error}>
+      {readOnly ? (
+        button
+      ) : (
+        <FilterPopover open={open} onOpenChange={openChanged} width="trigger" trigger={button}>
+          <PickList
+            inPopover
+            items={rows}
+            itemKey={(choice) => rowOf(choice).key}
+            search={search}
+            onSearchChange={setSearch}
+            placeholder={searchPlaceholder}
+            label={rowsLabel}
+            onPick={pick}
+            rowHeight={PICK_ROW_HEIGHT}
+            empty={empty}
+            loading={loading}
+            renderItem={(choice) => <PickRowView row={rowOf(choice)} highlighted />}
+          />
+        </FilterPopover>
+      )}
+    </FieldFrame>
+  );
+}

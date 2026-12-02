@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ServerSelect } from '../../../components/ServerSelect';
+import { ServerPicker } from '../../../components/ServerPicker';
 import { Combobox } from '../../../ui/Combobox';
 import styles from './HomeDialogs.module.css';
 import type { NamedRepository, NewWorkspaceForm } from './newWorkspaceForm';
@@ -33,7 +33,7 @@ export function RepositoryNameCombobox({ server, onServerChange, name, onNameCha
 
   return (
     <div className={styles.repositoryRow}>
-      <ServerSelect value={server} onChange={onServerChange} disabled={form.repositoryLocked} />
+      <ServerPicker value={server} onChange={onServerChange} readOnly={form.repositoryLocked} />
       <Combobox
         label="Repository"
         value={name}
