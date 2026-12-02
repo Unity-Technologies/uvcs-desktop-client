@@ -224,17 +224,19 @@ export function BranchExplorerView() {
     filtersActive: focus !== null || onlyRelatedToCurrent || hideMergedBranches || visibleBranches !== null || !isEveryone(people),
     clearFilters,
     reveal: (hit) => {
-      if (hit.kind === 'branch') return frameBranch(hit.name);
-      setSelection(selectionOfHit(hit));
-      canvasRef.current?.frameChangeset(hit.kind === 'label' ? hit.changeset : hit.id);
+      const selection = selectionOfHit(hit);
+      if (selection.kind === 'branch') return frameBranch(selection.name);
+      setSelection(selection);
+      if (selection.kind === 'changeset') canvasRef.current?.frameChangeset(selection.id);
     },
   });
   const revealCreatedBranch = useCreatedBranchReveal(layout, frameBranch);
 
   const goToHit = (hit: SearchHit): void => {
-    setSelection(selectionOfHit(hit));
-    if (hit.kind === 'branch') canvasRef.current?.revealBranch(hit.name);
-    else canvasRef.current?.revealChangeset(hit.kind === 'label' ? hit.changeset : hit.id);
+    const selection = selectionOfHit(hit);
+    setSelection(selection);
+    if (selection.kind === 'branch') canvasRef.current?.revealBranch(selection.name);
+    else if (selection.kind === 'changeset') canvasRef.current?.revealChangeset(selection.id);
   };
 
   const stepSearch = (direction: 1 | -1): void => {
