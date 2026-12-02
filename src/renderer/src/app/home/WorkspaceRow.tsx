@@ -6,7 +6,7 @@ import { ServerChip } from '../../components/ServerChip';
 import { WorkspaceKindChip } from '../../components/WorkspaceKindChip';
 import { shownWorkspaceKind } from '../../components/workspaceKindWords';
 import { splitRepositorySpec } from '../../lib/servers';
-import { ROW_CONTENT, rowActionsShown } from '../../lib/rowMenu';
+import { rowActionsShown } from '../../lib/rowMenu';
 import { Highlight } from '../../ui/Highlight';
 import { ActionContextMenu } from '../../ui/menu/ActionContextMenu';
 import { RowActionsButton } from '../../ui/menu/RowActionsButton';
@@ -39,7 +39,7 @@ export function WorkspaceRow({ workspace, repository, repositoryName: knownName,
   return (
     <ActionContextMenu entries={menu}>
       <div className={styles.row} data-compact={compact} data-missing={missing} {...rowActionsShown('onHover')}>
-        <button className={styles.rowMain} data-workspace-row {...ROW_CONTENT} onClick={(event) => openIn(workspace.path, windowAskedBy(event, { missing }))}>
+        <button className={styles.rowMain} data-workspace-row onClick={(event) => openIn(workspace.path, windowAskedBy(event, { missing }))}>
           <RepositoryAvatar repository={repository ?? knownName} label={workspace.name} size={compact ? 24 : 32} workspaceKind={shownWorkspaceKind(kind, missing)} className={styles.rowAvatar} />
           <span className={styles.rowText}>
             <span className={styles.rowTitle}>
@@ -61,7 +61,7 @@ export function WorkspaceRow({ workspace, repository, repositoryName: knownName,
           {!compact && !missing && selector && <SelectorChip selector={selector} className={styles.rowChip} />}
           {!compact && !missing && repository && <ServerChip repository={repository} className={styles.rowChip} />}
         </button>
-        <RowActionsButton entries={menu} label={`Actions for ${workspace.name}`} focusable />
+        <RowActionsButton entries={menu} label={`Actions for ${workspace.name}`} place="inline" focusable />
       </div>
     </ActionContextMenu>
   );
