@@ -40,11 +40,12 @@ export function showsRowActions(row: { highlighted: boolean; menuOpen: boolean }
 }
 
 /**
- * When a row shows its "…" (`RowActionsButton`), set on the row: `always` while the list says so (a picker's
- * highlighted result, a table's selected row), `onHover` for a short list's rows, which show it on hover, focus or
- * while its menu is open. None for a row without one.
+ * When a row shows its "…" (`RowActionsButton`), set on the row: `always` on a table's or a file list's selected row,
+ * where a slot's "…" takes its room (the row changes on a click only); `highlighted` on a picker's highlighted result,
+ * where it always lies over the row (the highlight follows the pointer, so nothing may move); `onHover` on the other
+ * rows, shown on hover, focus or while its menu is open. None for a row without one.
  */
-export type RowActionsShown = 'always' | 'onHover';
+export type RowActionsShown = 'always' | 'highlighted' | 'onHover';
 
 export function rowActionsShown(shown: RowActionsShown | null): { 'data-row-actions'?: RowActionsShown } {
   return shown === null ? {} : { 'data-row-actions': shown };

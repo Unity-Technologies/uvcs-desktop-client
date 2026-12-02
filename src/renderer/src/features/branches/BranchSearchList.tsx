@@ -148,7 +148,7 @@ export function BranchSearchList({ groups, onPick, currentBranch, placeholder = 
                   data-highlighted={row.index === highlighted}
                   data-branch-index={row.index}
                   style={position}
-                  {...rowActionsShown(showsActions ? 'always' : null)}
+                  {...rowActionsShown(showsActions ? 'highlighted' : null)}
                   onMouseEnter={() => setHighlighted(row.index)}
                   onContextMenu={
                     menu &&

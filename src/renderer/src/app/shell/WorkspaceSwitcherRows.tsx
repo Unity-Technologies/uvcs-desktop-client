@@ -78,7 +78,7 @@ export function WorkspaceSwitcherRows({ currentPath, onChoose }: { currentPath: 
         className={styles.row}
         data-highlighted={index === highlighted}
         onMouseEnter={() => setHighlightedPath(workspace.path)}
-        {...rowActionsShown(showsActions ? 'always' : null)}
+        {...rowActionsShown(showsActions ? 'highlighted' : null)}
         onContextMenu={(event) => {
           event.preventDefault();
           setHighlightedPath(workspace.path);

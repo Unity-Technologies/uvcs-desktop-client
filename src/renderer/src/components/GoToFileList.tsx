@@ -40,7 +40,7 @@ export function GoToFileList({ paths, highlighted, onHighlight, onPick, row, act
           className={styles.resultRow}
           data-highlighted={index === highlighted}
           onMouseEnter={() => onHighlight(index)}
-          {...rowActionsShown(showsActions ? 'always' : null)}
+          {...rowActionsShown(showsActions ? 'highlighted' : null)}
           onContextMenu={
             onOpenActions &&
             ((event) => {
