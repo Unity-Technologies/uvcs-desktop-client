@@ -67,16 +67,3 @@
   color: var(--text-secondary);
   font-size: var(--text-sm);
 }
-
-.link {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--accent-text);
-  font: inherit;
-  font-weight: var(--weight-medium);
-}
-
-.link:hover {
-  text-decoration: underline;
-}

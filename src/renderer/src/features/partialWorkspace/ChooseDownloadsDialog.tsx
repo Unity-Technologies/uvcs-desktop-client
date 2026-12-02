@@ -18,7 +18,7 @@ import { initialPicks, withCheckToggled, withExpandToggled, withFoundToggled, wi
 import { choicesAwaitReads, downloadSearchRow, foldersOfResultsSoFar } from './downloadSearch';
 import { downloadRules } from './downloadSelection';
 import { downloadRows, downloadSearchOf, downloadTreeOf, downloadTreePoint, foldersToReadLoaded, rootStatus, rulesSummary } from './downloadTree';
-import { canApply, dataByFolder, downloadTreeReads } from './downloadTreeReads';
+import { canApply, dataByFolder, downloadTreeReads, rootFailure } from './downloadTreeReads';
 import { folderRead, useFolderListings } from './useFolderListings';
 import { chooseDownloadsNote } from './workspaceDownloads';
 import styles from './ChooseDownloadsDialog.module.css';
@@ -129,7 +129,7 @@ function ChooseDownloadsDialog({ workspacePath, initialPath, close }: { workspac
           <Spinner size={14} />
         </div>
       )}
-      {status === 'failed' && <div className={styles.message}>{failures.get(ROOT)}</div>}
+      {status === 'failed' && <div className={styles.message}>{rootFailure(failures)}</div>}
       {status === 'empty' && <div className={styles.message}>This repository holds no files yet.</div>}
       {status === 'ready' && (
         <DownloadPicker

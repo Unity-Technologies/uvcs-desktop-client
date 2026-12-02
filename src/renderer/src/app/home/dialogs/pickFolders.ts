@@ -15,6 +15,8 @@ export const NEW_WORKSPACE_TREE: Extract<RepositoryTreePoint, { kind: 'branch' }
 export interface FolderPicks extends DownloadPicks {
   /** The repository the picks are of: a repository named again on the first page starts afresh. */
   repository: string;
+  /** What the search holds: another repository's starts empty too. */
+  query: string;
 }
 
 /**
@@ -23,7 +25,7 @@ export interface FolderPicks extends DownloadPicks {
  */
 export function picksFor(kept: FolderPicks | undefined, repository: string): FolderPicks {
   if (kept?.repository === repository) return kept;
-  return { repository, ...initialPicks() };
+  return { repository, query: '', ...initialPicks() };
 }
 
 /** A new workspace holds nothing: its root is read, with nothing loaded below it, so every item starts unticked. */

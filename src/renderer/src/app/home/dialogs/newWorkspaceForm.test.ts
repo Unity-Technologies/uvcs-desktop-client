@@ -9,6 +9,7 @@ import {
   initialRepositoryName,
   kindForDownloads,
   newWorkspaceFormOf,
+  newWorkspaceStep,
   repositoriesToName,
   serverToList,
   toggledKind,
@@ -57,9 +58,11 @@ describe('newWorkspaceFormOf', () => {
         partialAllowed: true,
         partial: false,
         picksFolders: false,
+        folderRepository: 'game@acme@cloud',
         downloads: 'branch',
         kind: 'standard',
         canCreate: true,
+        canClose: true,
       });
     });
 
@@ -246,6 +249,57 @@ describe('newWorkspaceFormOf: what to download', () => {
   it('greys the dynamic choice while folders are picked: a dynamic workspace has the whole branch', () => {
     expect(newWorkspaceFormOf({ ...inGame, dynamicAvailable: true, kindChosen: 'partial' })).toMatchObject({ dynamicDisabled: true });
     expect(newWorkspaceFormOf({ ...inGame, dynamicAvailable: true, kindChosen: 'dynamic' })).toMatchObject({ dynamicDisabled: false, downloads: 'branch' });
+  });
+});
+
+describe('newWorkspaceStep', () => {
+  const inGame: NewWorkspaceFormInput = { ...input, repositoryName: 'game' };
+  const game = { kind: 'existing', spec: 'game@acme@cloud' };
+  const path = join(root, 'game');
+
+  it('creates a standard or dynamic workspace from the first page', () => {
+    expect(newWorkspaceStep(newWorkspaceFormOf(inGame))).toEqual({ kind: 'create', workspace: { name: 'game', path, repository: game, kind: 'standard' } });
+    expect(newWorkspaceStep(newWorkspaceFormOf({ ...inGame, dynamicAvailable: true, kindChosen: 'dynamic' }))).toEqual({
+      kind: 'create',
+      workspace: { name: 'game', path, repository: game, kind: 'dynamic' },
+    });
+  });
+
+  it('creates a new repository with its workspace from the first page', () => {
+    expect(newWorkspaceStep(newWorkspaceFormOf({ ...input, repositoryName: 'jump', kindChosen: 'partial' }))).toEqual({
+      kind: 'create',
+      workspace: { name: 'jump', path: join(root, 'jump'), repository: { kind: 'new', server: 'acme@cloud', name: 'jump' }, kind: 'standard' },
+    });
+  });
+
+  it('goes on to the folders of a partial workspace, creating nothing', () => {
+    expect(newWorkspaceStep(newWorkspaceFormOf({ ...inGame, kindChosen: 'partial' }))).toEqual({ kind: 'pickFolders' });
+  });
+
+  it('creates the partial workspace with the paths picked on the folder page', () => {
+    expect(newWorkspaceStep(newWorkspaceFormOf({ ...inGame, kindChosen: 'partial' }), ['Code', 'Art/ship.fbx'])).toEqual({
+      kind: 'create',
+      workspace: { name: 'game', path, repository: game, kind: 'partial', downloads: ['Code', 'Art/ship.fbx'] },
+    });
+  });
+
+  it('does nothing with nothing picked, while creating, or before the form is ready', () => {
+    const partial = { ...inGame, kindChosen: 'partial' as const };
+    expect(newWorkspaceStep(newWorkspaceFormOf(partial), [])).toBeNull();
+    expect(newWorkspaceStep(newWorkspaceFormOf({ ...partial, creating: true }), ['Code'])).toBeNull();
+    expect(newWorkspaceStep(newWorkspaceFormOf({ ...partial, repositoryName: '' }))).toBeNull();
+  });
+
+  it('trims the workspace name typed', () => {
+    const step = newWorkspaceStep(newWorkspaceFormOf({ ...inGame, typedName: ' mine ' }));
+    expect(step?.kind === 'create' && step.workspace.name).toBe('mine');
+  });
+});
+
+describe('canClose', () => {
+  it('closes until creating starts, as closing would not stop it', () => {
+    expect(newWorkspaceFormOf(input).canClose).toBe(true);
+    expect(newWorkspaceFormOf({ ...input, creating: true }).canClose).toBe(false);
   });
 });
 

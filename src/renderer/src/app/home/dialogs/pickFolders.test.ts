@@ -105,14 +105,14 @@ describe('bulkPick', () => {
 });
 
 describe('picksFor', () => {
-  const kept: FolderPicks = { repository: 'game@local', expanded: new Set(['Art']), selected: 'Art/ship.fbx', choices: new Map([['Art', true]]) };
+  const kept: FolderPicks = { repository: 'game@local', query: 'ship', expanded: new Set(['Art']), selected: 'Art/ship.fbx', choices: new Map([['Art', true]]) };
 
   it('keeps what was picked when the user comes back to the same repository', () => {
     expect(picksFor(kept, 'game@local')).toBe(kept);
   });
 
-  it('starts afresh, every folder closed and nothing ticked, for another repository or the first time', () => {
-    const fresh = { repository: 'tools@local', expanded: new Set(), selected: '', choices: new Map() };
+  it('starts afresh, every folder closed, nothing ticked and no search, for another repository or the first time', () => {
+    const fresh = { repository: 'tools@local', query: '', expanded: new Set(), selected: '', choices: new Map() };
     expect(picksFor(kept, 'tools@local')).toEqual(fresh);
     expect(picksFor(undefined, 'tools@local')).toEqual(fresh);
   });

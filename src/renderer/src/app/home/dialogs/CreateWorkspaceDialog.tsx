@@ -25,6 +25,7 @@ import {
   downloadCards,
   downloadSummary,
   firstPageButton,
+  newWorkspaceStep,
   initialRepositoryName,
   kindForDownloads,
   newWorkspaceFormOf,
@@ -32,6 +33,7 @@ import {
   serverToList,
   toggledKind,
   type NamedRepository,
+  type NewWorkspaceStep,
 } from './newWorkspaceForm';
 
 interface CreateWorkspaceOptions {
@@ -75,7 +77,6 @@ function CreateWorkspaceDialog({ repository: initialRepository, path: initialPat
   // The folder page: what's picked there is kept while the user goes back and forth.
   const [page, setPage] = useState<'details' | 'folders'>('details');
   const [kept, setPicks] = useState<FolderPicks>();
-  const [query, setQuery] = useState('');
   const firstPage = useRef<HTMLDivElement>(null);
   const [firstPageHeight, setFirstPageHeight] = useState<number>();
 
@@ -94,9 +95,10 @@ function CreateWorkspaceDialog({ repository: initialRepository, path: initialPat
     kindChosen,
     creating,
   });
-  const spec = form.repository?.kind === 'existing' ? form.repository.spec : '';
+  const spec = form.folderRepository ?? '';
   const picks = picksFor(kept, spec);
-  const folders = useNewWorkspaceFolders(spec, picks, query, page === 'folders');
+  const changePicks = (update: (current: FolderPicks) => FolderPicks): void => setPicks((current) => update(picksFor(current, spec)));
+  const folders = useNewWorkspaceFolders(spec, picks, picks.query, page === 'folders');
 
   const create = async (workspace: NewWorkspace): Promise<void> => {
     setCreating(true);
@@ -112,21 +114,16 @@ function CreateWorkspaceDialog({ repository: initialRepository, path: initialPat
     setCreating(false);
   };
 
-  const submitFirstPage = (): void => {
-    if (!form.canCreate || !form.repository) return;
-    if (form.picksFolders) {
-      setFirstPageHeight(firstPage.current?.offsetHeight);
-      setPicks(picks);
-      setPage('folders');
-      return;
-    }
-    // Picking folders is offered only for an existing repository, so what's created here downloads the whole branch.
-    void create({ name: form.workspaceName.trim(), path: form.path, repository: form.repository, kind: form.dynamic ? 'dynamic' : 'standard' });
+  const run = (step: NewWorkspaceStep | null): void => {
+    if (step?.kind === 'create') return void create(step.workspace);
+    if (step?.kind !== 'pickFolders') return;
+    setFirstPageHeight(firstPage.current?.offsetHeight);
+    setPicks(picks);
+    setPage('folders');
   };
-
-  const createPicked = (): void => {
-    if (form.repository?.kind !== 'existing') return;
-    void create({ name: form.workspaceName.trim(), path: form.path, repository: form.repository, kind: 'partial', downloads: folders.paths });
+  // Closing while creating wouldn't stop it (`canClose`): the dialog stays until the workspace opens or fails.
+  const close = (): void => {
+    if (form.canClose) onClose();
   };
 
   // One dialog for both pages, so moving between them changes what it shows, never the dialog itself.
@@ -136,22 +133,31 @@ function CreateWorkspaceDialog({ repository: initialRepository, path: initialPat
       title="New workspace"
       description={onFolders ? pickPageDescription(repositoryName) : DESCRIPTION}
       width={540}
-      onClose={onClose}
-      onSubmit={onFolders ? undefined : submitFirstPage}
+      onClose={close}
+      onSubmit={onFolders ? undefined : () => run(newWorkspaceStep(form))}
       footer={
         onFolders ? (
           <>
             <Button className={styles.backButton} onClick={() => setPage('details')} disabled={creating}>
               Back
             </Button>
-            <Button onClick={onClose}>Cancel</Button>
-            <Button variant="primary" disabled={!canCreatePicked(folders.paths, creating, folders.awaitingReads)} loading={creating} onClick={createPicked}>
+            <Button onClick={close} disabled={!form.canClose}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!canCreatePicked(folders.paths, creating, folders.awaitingReads)}
+              loading={creating}
+              onClick={() => run(newWorkspaceStep(form, folders.paths))}
+            >
               Create workspace
             </Button>
           </>
         ) : (
           <>
-            <Button onClick={onClose}>Cancel</Button>
+            <Button onClick={close} disabled={!form.canClose}>
+              Cancel
+            </Button>
             <Button type="submit" variant="primary" disabled={!form.canCreate} loading={creating}>
               {firstPageButton(form)}
             </Button>
@@ -163,9 +169,7 @@ function CreateWorkspaceDialog({ repository: initialRepository, path: initialPat
         <PickFoldersPage
           folders={folders}
           picks={picks}
-          onPicksChange={(update) => setPicks((current) => update(picksFor(current, spec)))}
-          query={query}
-          onQueryChange={setQuery}
+          onPicksChange={changePicks}
           height={pickPageHeight(firstPageHeight)}
         />
       ) : (
