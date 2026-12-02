@@ -4,10 +4,13 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type M
 import type { MenuEntry } from '../../lib/actions';
 import { focusAs, ringsOnClickFocus } from '../../lib/focusRing';
 import { MAIN_FOCUS } from '../../lib/mainFocus';
-import { holdBackMenuKeyRelease, isListMenuKey, openContextMenuOf } from '../../lib/rowMenu';
+import { useRowMenuClosedOffScreen } from '../../lib/useRowMenuClosedOffScreen';
+import { holdBackMenuKeyRelease, isListMenuKey, openContextMenuOf, listRowActionsShown, rowShowingSelectionActions, selectionForRowActions, type RowActionsShown } from '../../lib/rowMenu';
+import { hotkey } from '../../lib/shortcutRegistry';
 import { isModPressed } from '../../lib/shortcuts';
 import { focusedKeyOf, selectionWithout, selectOnArrow, selectOnClick, type SelectionState } from '../../lib/selection';
 import { ActionContextMenu } from '../menu/ActionContextMenu';
+import { RowActionsButton, type RowActionsPlace } from '../menu/RowActionsButton';
 import { NoMatches } from '../NoMatches';
 import { anchorRevealStep, selectionSetWhileHidden } from './anchorReveal';
 import type { ActionsColumn, Column, ColumnFilter, HeaderlessColumn } from './column';
@@ -30,6 +33,7 @@ import { useKeepRowSelected } from './useKeepRowSelected';
 import { useSortedRows, type TableSort } from './useSortedRows';
 import { useTableWidth } from './useTableWidth';
 import { visibleColumns } from './visibleColumns';
+import { rowActionsPlacementOf } from './rowActionsPlacement';
 import styles from './DataTable.module.css';
 
 /**
@@ -95,7 +99,8 @@ const HEADERLESS_INSET = 4;
 /**
  * The app's list of rows: sortable columns, the selection of a desktop list (click, ⌘/Ctrl, Shift, the arrows,
  * PageUp/PageDown, Home/End, ⌘A), Enter or a double click to open, the rows' context menu, and a filter in each column's
- * title (`ColumnFilterButton`), kept while the table is mounted. Only the rows in view are rendered, so it takes any
+ * title (`ColumnFilterButton`), kept while the table is mounted. With a context menu, the selected row shows a "…" that
+ * opens it too (`rowShowingSelectionActions`). Only the rows in view are rendered, so it takes any
  * number of them. It is a `grid` whose focused row is its `aria-activedescendant`.
  */
 export function DataTable<Row>({
@@ -139,6 +144,8 @@ export function DataTable<Row>({
   const rowsByKey = useMemo(() => new Map(sortedRows.map((row) => [rowKey(row), row])), [sortedRows, rowKey]);
   const isShown = (key: string): boolean => rowsByKey.has(key);
   const focused = focusedKeyOf(focusedKey, selection, isShown);
+  const [actionsMenuFor, setActionsMenuFor] = useState<string | null>(null);
+  const actionsRowKey = contextMenu ? rowShowingSelectionActions(selection, focused, actionsMenuFor) : null;
   const focusedIndex = focused === null ? -1 : orderedKeys.indexOf(focused);
   const separatorIndex = separatorIndexOf(orderedKeys, separator?.beforeKey);
 
@@ -243,6 +250,36 @@ export function DataTable<Row>({
     if (kept !== selection) onSelectionChange(kept);
   };
 
+  // The selection's menu, the one a right click and Shift+F10 open, from the "…" on the selected row; closing it gives
+  // the keys back to the table.
+  const rowActions = (key: string, menu: (selectedRows: Row[]) => MenuEntry[], place: RowActionsPlace): ReactNode => (
+    <RowActionsButton
+      entries={() => menu(selectedRows())}
+      open={actionsMenuFor === key}
+      onOpenChange={(open) => {
+        const selected = open ? selectionForRowActions(selection, key) : null;
+        if (selected) {
+          setFocusedKey(key);
+          onSelectionChange(selected);
+        }
+        setActionsMenuFor(open ? key : null);
+      }}
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        if (tableRef.current) focusAs(tableRef.current, 'pointer');
+      }}
+      shortcut={hotkey('listContextMenu')}
+      place={place}
+    />
+  );
+
+  const actionsPlacement = rowActionsPlacementOf(shownColumns);
+  const keepsActionsColumn = !!contextMenu && actionsPlacement?.place === 'ownColumn';
+  const renderedKeys = virtualizer.getVirtualItems().flatMap(({ index: place }) => {
+    const index = rowAtPlace(place, separatorIndex);
+    return index === null ? [] : [orderedKeys[index]!];
+  });
+  useRowMenuClosedOffScreen(actionsMenuFor, renderedKeys, () => setActionsMenuFor(null));
   const isSelectedAt = (index: number): boolean => selection.selected.has(orderedKeys[index] ?? '');
   const body = (
     <div ref={viewportRef} className={styles.viewport}>
@@ -259,6 +296,7 @@ export function DataTable<Row>({
           const key = orderedKeys[index]!;
           const row = sortedRows[index]!;
           const selected = isSelectedAt(index);
+          const actionsShown: RowActionsShown | null = contextMenu ? listRowActionsShown(key === actionsRowKey) : null;
           return (
             <DataTableRow
               key={key}
@@ -276,6 +314,9 @@ export function DataTable<Row>({
               divided={divided}
               onMouseDown={(event) => onRowMouseDown(key, event)}
               onDoubleClick={() => onActivate?.(row)}
+              actions={actionsShown && contextMenu && actionsPlacement ? rowActions(key, contextMenu, actionsPlacement.place) : undefined}
+              actionsShown={actionsShown}
+              actionsPlacement={actionsPlacement}
             />
           );
         })}
@@ -304,7 +345,7 @@ export function DataTable<Row>({
 
   if (notice) {
     return (
-      <div ref={tableRef} className={styles.table} role="table" aria-label={label}>
+      <div ref={tableRef} className={styles.table} role="table" aria-label={label} data-actions-column={keepsActionsColumn || undefined}>
         {header}
         {notice}
       </div>
@@ -316,6 +357,7 @@ export function DataTable<Row>({
       ref={tableRef}
       className={styles.table}
       data-divided={divided || undefined}
+      data-actions-column={keepsActionsColumn || undefined}
       tabIndex={0}
       role="grid"
       aria-label={label}

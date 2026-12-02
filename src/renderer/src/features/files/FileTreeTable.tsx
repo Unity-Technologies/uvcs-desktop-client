@@ -106,6 +106,7 @@ export function FileTreeTable({
   const allColumns: Column<FileTreeRow>[] = [
     {
       ...NAME_COLUMN,
+      holdsRowActions: true,
       filter: nameFilter((row) => row.item.name),
       render: (row) => (
         <NameCell

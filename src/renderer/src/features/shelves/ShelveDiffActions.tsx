@@ -1,14 +1,14 @@
-import { ArchiveRestore, MoreHorizontal } from 'lucide-react';
+import { ArchiveRestore } from 'lucide-react';
 import { usePlaceUser } from '../../app/account/accounts';
 import { navigation } from '../../app/navigation/navigationStore';
 import { useSettings } from '../../app/settings/useSettings';
 import { usePlace } from '../../app/workspace/useWorkspace';
 import { Button } from '../../ui/Button';
-import { IconButton } from '../../ui/IconButton';
 import { ActionDropdownMenu } from '../../ui/menu/ActionDropdownMenu';
 import { useCachedShelve } from './cachedShelve';
 import { shelveDiffMenu } from './shelveDiffMenu';
 import { applyShelve } from './shelveOperations';
+import { MoreActionsButton } from '../../ui/menu/MoreActionsButton';
 
 /**
  * A shelve's diff previews what applying it brings: Apply (Restore for changes a switch left) is right there, and
@@ -46,7 +46,7 @@ export function ShelveDiffActions({ shelveId, pageApplies = false }: { shelveId:
         </Button>
       )}
       <ActionDropdownMenu entries={menu}>
-        <IconButton icon={<MoreHorizontal size={14} />} label="More actions" />
+        <MoreActionsButton />
       </ActionDropdownMenu>
     </>
   );

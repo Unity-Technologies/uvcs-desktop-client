@@ -1,4 +1,4 @@
-import { FileDiff, GitGraph, MoreHorizontal } from 'lucide-react';
+import { FileDiff, GitGraph } from 'lucide-react';
 import { useState } from 'react';
 import { spec } from '@shared/domain/specs';
 import { LabelChips } from '../../components/LabelChips';
@@ -21,6 +21,7 @@ import { openChangesetDiff } from '../changesets/changesetOperations';
 import { useLabelsByChangeset } from '../labels/useLabelsByChangeset';
 import { changesetOf, dateOf, ownerOf, type HistoryRow } from './historyRows';
 import styles from './RevisionHeader.module.css';
+import { MoreActionsButton } from '../../ui/menu/MoreActionsButton';
 
 interface RevisionHeaderProps {
   row: HistoryRow;
@@ -106,7 +107,7 @@ export function RevisionHeader({ row, path, menu, otherRepository, isWorkspaceRe
         )}
         {moreActions.length > 0 && (
           <ActionDropdownMenu entries={moreActions}>
-            <IconButton size="small" icon={<MoreHorizontal size={15} />} label="More actions" />
+            <MoreActionsButton size="small" />
           </ActionDropdownMenu>
         )}
       </div>

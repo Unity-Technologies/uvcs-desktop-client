@@ -87,7 +87,7 @@ to a changelist and the filter rules take the meta along; "Open .meta" and "Open
 ## Changelist menus
 
 Grouped by changelists, every changelist's header offers one menu (`changelistMenu`), by right-click, the menu key or
-its "…" button, the default changelist's included (`menuTargetOf` gives it `changelist: null`): "Check in this
+its "…" on hover (lists.md "Row actions"), the default changelist's included (`menuTargetOf` gives it `changelist: null`): "Check in this
 changelist" and "Shelve this changelist" (shelves-and-switching.md, "A changelist at a time"), "Move to changelist ▸"
 and "Undo N changes…", which act on all its changes, those the filters hide too (`changesByChangelist`, the default
 changelist's under `null`). A user changelist adds "Rename…", "Edit description…" and "Delete changelist…"; the default

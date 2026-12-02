@@ -1,21 +1,26 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useNewValuesEffect } from '../../lib/useNewValuesEffect';
-import { useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
+import { useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import type { Changelist, PendingChange } from '@shared/domain/pendingChanges';
 import type { MenuEntry } from '../../lib/actions';
 import { Arrivals } from '../../lib/arrivals';
+import { focusAs } from '../../lib/focusRing';
 import { MAIN_FOCUS } from '../../lib/mainFocus';
-import { holdBackMenuKeyRelease, isListMenuKey, openContextMenuOf } from '../../lib/rowMenu';
+import { holdBackMenuKeyRelease, isListMenuKey, openContextMenuOf, listRowActionsShown, rowActionsShown, rowShowingSelectionActions, selectionForRowActions, type RowActionsShown } from '../../lib/rowMenu';
+import { hotkey } from '../../lib/shortcutRegistry';
 import { isModPressed } from '../../lib/shortcuts';
 import { focusedKeyOf, selectOnArrow, selectOnClick, singleSelection, type SelectionState } from '../../lib/selection';
 import { treeArrowMove } from '../../lib/treeArrowMove';
+import { useRowMenuClosedOffScreen } from '../../lib/useRowMenuClosedOffScreen';
 import { ActionContextMenu } from '../../ui/menu/ActionContextMenu';
+import { RowActionsButton } from '../../ui/menu/RowActionsButton';
+import { RowActionsSlotContext } from '../../ui/menu/RowActionsSlot';
 import { GroupRowContent, ItemRowContent, type RowActions, type ToggleIncluded } from './ChangeRowContent';
 import { indexChangeRows, perRow } from './changeRowIndex';
 import { candidatesUnderRow, checkStateOver, spaceToggle } from './changeRowChecks';
 import type { ShownChecks } from './checkinSelection';
 import { changeTreeArrowRows, LEVEL_INDENT, rowIndent, rowLevel, treeLevel, type RowLevels } from './changeRowLevels';
-import { menuTargetOf, type ChangeRow } from './changeRows';
+import { menuTargetOf, rowHasMenu, type ChangeRow } from './changeRows';
 import type { PendingLocks } from './locks/pendingLocks';
 import { isReviewKey, toggleReviewedFromKey } from '../review/reviewKey';
 import { groupReviewStatus, partialReviewCount, type ReviewStatus, type ReviewStatusOf } from '../review/reviewStatus';
@@ -141,6 +146,34 @@ export function ChangesList({
         return changelistMenu(target.changelist);
     }
   };
+  // A row's "…" opens the menu its right click opens: the selection's for a file, what a folder or a header stands for.
+  const [actionsMenuFor, setActionsMenuFor] = useState<string | null>(null);
+  const actionsRowKey = rowShowingSelectionActions(selection, focused, actionsMenuFor);
+  // In the row's line, before its tags and status letter, or a group's count (`RowActionsSlot`): on the selected row, and on hover.
+  const actionsShownOn = (row: ChangeRow): RowActionsShown | null => (rowHasMenu(row, hasChangelistMenu) ? listRowActionsShown(row.key === actionsRowKey) : null);
+  const actionsButton = (row: ChangeRow): ReactNode => (
+    <RowActionsButton
+      entries={menuEntries}
+      open={actionsMenuFor === row.key}
+      onOpenChange={(open) => {
+        if (open) menuRow.current = row.type === 'file' ? null : row;
+        // A file's menu acts on the selection; a folder's or a header's on what it holds (`menuTargetOf`).
+        const selected = open && row.type === 'file' ? selectionForRowActions(selection, row.key) : null;
+        if (selected) {
+          setFocusedKey(row.key);
+          onSelectionChange(selected);
+        }
+        setActionsMenuFor(open ? row.key : null);
+      }}
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        if (viewportRef.current) focusAs(viewportRef.current, 'pointer');
+      }}
+      shortcut={hotkey('listContextMenu')}
+      place="beforeMarks"
+    />
+  );
+  useRowMenuClosedOffScreen(actionsMenuFor, virtualizer.getVirtualItems().map((item) => rows[item.index]!.key), () => setActionsMenuFor(null));
   const { dragProps, dropProps, listDropProps, isInDropTarget } = useChangelistDrop({ rows, selection, onSelectionChange, selectedChanges, onMoveToChangelist });
 
   const moveSteps = (key: string): number | undefined => {
@@ -236,6 +269,7 @@ export function ChangesList({
         <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
           {virtualizer.getVirtualItems().map((item) => {
             const row = rows[item.index]!;
+            const actionsShown = actionsShownOn(row);
             return (
               <div
                 key={row.key}
@@ -259,20 +293,23 @@ export function ChangesList({
                 onContextMenu={() => (menuRow.current = row.type === 'file' ? null : row)}
                 {...dragProps(row)}
                 {...dropProps(row)}
+                {...rowActionsShown(actionsShown)}
               >
-                {row.type === 'group' ? (
-                  <GroupRowContent row={row} checkState={checkStateOf(row)} onToggleIncluded={onToggleIncluded} changelistMenu={changelistMenu} hasChangelistMenu={hasChangelistMenu} />
-                ) : (
-                  <ItemRowContent
-                    row={row}
-                    checkState={checkStateOf(row)}
-                    reviewStatus={reviewStatusOf(row)}
-                    reviewPartial={reviewPartialOf(row)}
-                    lock={row.type === 'file' ? locks.get(row.item.path) : undefined}
-                    hasMeta={row.item !== undefined && metaOf(row.item) !== undefined}
-                    actions={rowActions}
-                  />
-                )}
+                <RowActionsSlotContext.Provider value={actionsShown && actionsButton(row)}>
+                  {row.type === 'group' ? (
+                    <GroupRowContent row={row} checkState={checkStateOf(row)} onToggleIncluded={onToggleIncluded} />
+                  ) : (
+                    <ItemRowContent
+                      row={row}
+                      checkState={checkStateOf(row)}
+                      reviewStatus={reviewStatusOf(row)}
+                      reviewPartial={reviewPartialOf(row)}
+                      lock={row.type === 'file' ? locks.get(row.item.path) : undefined}
+                      hasMeta={row.item !== undefined && metaOf(row.item) !== undefined}
+                      actions={rowActions}
+                    />
+                  )}
+                </RowActionsSlotContext.Provider>
               </div>
             );
           })}

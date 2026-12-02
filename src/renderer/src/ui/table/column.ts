@@ -14,6 +14,11 @@ export interface HeaderlessColumn<Row> {
   hideBelow?: number;
   render: (row: Row) => ReactNode;
   sortValue?: (row: Row) => string | number;
+  /**
+   * Its cells are items (`ItemRow`), which place the selected row's "…" before their tags and status letter (`RowActionsSlot`)
+   * while this column shows alone (`rowActionsPlacementOf`). Otherwise the table keeps a column for the "…" at its end.
+   */
+  holdsRowActions?: boolean;
 }
 
 /** A column of a table with column titles: every one can be filtered from its title (`ColumnFilter`). */

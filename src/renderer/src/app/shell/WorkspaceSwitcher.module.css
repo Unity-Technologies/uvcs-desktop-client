@@ -50,6 +50,7 @@
 
 /* A workspace: the button that opens it, then its actions' "…" on the highlighted one (`RowActionsButton`). */
 .row {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;

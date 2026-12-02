@@ -268,3 +268,10 @@
   background: var(--bg-match);
   color: inherit;
 }
+
+/* The line's end, where its "…" (`RowActionsSlot`) lies over the text, which fades under it. */
+.lineEnd {
+  position: relative;
+  flex: none;
+  margin-left: auto;
+}

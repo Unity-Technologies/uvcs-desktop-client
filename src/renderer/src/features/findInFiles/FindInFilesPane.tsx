@@ -20,6 +20,8 @@ import { findInFilesStatus, searchedShare } from './findInFilesSearch';
 import { type ShownVersions, firstResultKey, lineNumberDigits, lineParts, MARKER_TIPS, type FindResultRow } from './findResultRows';
 import type { FindInFilesPanel } from './useFindInFilesPanel';
 import styles from './FindInFilesPane.module.css';
+import { ROW_NAME } from '../../lib/rowMenu';
+import { RowActionsSlot } from '../../ui/menu/RowActionsSlot';
 
 /**
  * A row's height: a little more than the diff's 20px lines, which read too dense as a list scanned by eye, and less
@@ -80,6 +82,7 @@ export function FindInFilesPane({ panel }: { panel: FindInFilesPanel }) {
     {
       id: 'result',
       header: 'Result',
+      holdsRowActions: true,
       render: (row) => (
         <FileTreeCell depth={row.kind === 'file' ? 0 : 1} tree={false} folder={row.kind === 'file'}>
           {row.kind === 'file' ? <FileResult row={row} /> : <LineResult row={row} />}
@@ -200,7 +203,7 @@ function LineResult({ row }: { row: Extract<FindResultRow, { kind: 'line' }> }) 
           {numbers.line}
         </span>
       )}
-      <span className={styles.text}>
+      <span className={styles.text} {...ROW_NAME}>
         {lineParts(row.match).map((part, i) =>
           part.matched ? (
             <mark key={i} className={styles.match}>
@@ -210,6 +213,9 @@ function LineResult({ row }: { row: Extract<FindResultRow, { kind: 'line' }> }) 
             part.text
           ),
         )}
+      </span>
+      <span className={styles.lineEnd}>
+        <RowActionsSlot />
       </span>
     </div>
   );

@@ -1,4 +1,4 @@
-import { FileDiff, MessageSquare, MoreHorizontal } from 'lucide-react';
+import { FileDiff, MessageSquare } from 'lucide-react';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import type { CodeReview } from '@shared/domain/codeReview';
@@ -14,7 +14,6 @@ import { PathLabel } from '../../components/PathLabel';
 import { ViewRefreshButton } from '../../components/ViewRefreshButton';
 import { UserLabel } from '../../ui/Avatar';
 import { Button } from '../../ui/Button';
-import { IconButton } from '../../ui/IconButton';
 import { ActionDropdownMenu } from '../../ui/menu/ActionDropdownMenu';
 import { EmptyState } from '../../ui/EmptyState';
 import { RelativeTime } from '../../ui/RelativeTime';
@@ -41,6 +40,7 @@ import { reviewNoun } from './mergeRequestState';
 import { reviewChipPage } from './reviewChipPage';
 import { useReviewChangesets } from './rounds/useReviewChangesets';
 import styles from './CodeReviewPage.module.css';
+import { MoreActionsButton } from '../../ui/menu/MoreActionsButton';
 
 
 /**
@@ -187,7 +187,7 @@ function ReviewHeader({ review }: { review: CodeReview }) {
           <OwnReviewButton review={review} />
           <ViewRefreshButton fetching={fetching} />
           <ActionDropdownMenu entries={reviewPageMenu(place, review)}>
-            <IconButton icon={<MoreHorizontal size={15} />} label="More actions" />
+            <MoreActionsButton />
           </ActionDropdownMenu>
         </div>
       </div>
