@@ -59,6 +59,11 @@ describe('foundTreeOf', () => {
     ]);
   });
 
+  it('keeps an xlink that stands for what the search found inside it, though its own name holds no word', () => {
+    const rows = foundTreeOf({ query: 'shader', found: [{ path: 'Packages/Engine', isDirectory: true, xlink: true }], tree, choices: none, failures: new Map(), collapsed: new Set() }).rows;
+    expect(rows.map((row) => row.path)).toEqual(['Packages', 'Packages/Engine']);
+  });
+
   it('hides what is below a folder the user closed', () => {
     expect(shape(foundTreeOf({ query: 'unix', found, tree, choices: none, failures: new Map(), collapsed: new Set(['network']) }).rows)).toEqual([
       'Art v',
