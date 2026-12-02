@@ -109,32 +109,7 @@
   box-shadow: none;
 }
 
-.search[data-bare] /* Room for the × at the end of a field that has one (`clearable`). */
-.search[data-clearable] .input {
-  padding-right: 26px;
-}
-
-.clear {
-  position: absolute;
-  right: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-full);
-  background: none;
-  color: var(--text-tertiary);
-}
-
-.clear:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-.searchIcon {
+.search[data-bare] .searchIcon {
   left: 12px;
 }
 
