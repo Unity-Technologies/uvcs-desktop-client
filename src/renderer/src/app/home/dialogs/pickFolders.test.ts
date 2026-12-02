@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TreeItem } from '@shared/domain/explorer';
 import type { ItemType } from '@shared/domain/pendingChanges';
+import { newWorkspaceFormOf, newWorkspaceStep, type NewWorkspaceFormInput } from './newWorkspaceForm';
 import { toggled } from '../../../features/partialWorkspace/downloadSelection';
 import { downloadRows } from '../../../features/partialWorkspace/downloadTree';
 import {
@@ -119,14 +120,36 @@ describe('picksFor', () => {
 });
 
 describe('canCreatePicked', () => {
+  const formInput: NewWorkspaceFormInput = {
+    server: 'local',
+    repositoryName: 'game',
+    repositories: [{ name: 'game', spec: 'game@local' }],
+    repositoriesFailed: false,
+    created: undefined,
+    typedName: undefined,
+    initialPath: undefined,
+    workspaceNames: [],
+    chosenPath: 'game',
+    root: undefined,
+    dynamicAvailable: false,
+    kindChosen: 'partial',
+    creating: false,
+  };
+  const form = (paths: string[], creating = false) =>
+    newWorkspaceStep(newWorkspaceFormOf({ ...formInput, creating }), paths);
+
   it('needs something picked, and runs once', () => {
-    expect(canCreatePicked([], false, false)).toBe(false);
-    expect(canCreatePicked(['Code'], false, false)).toBe(true);
-    expect(canCreatePicked(['Code'], true, false)).toBe(false);
+    expect(canCreatePicked(form([]), false)).toBe(false);
+    expect(canCreatePicked(form(['Code']), false)).toBe(true);
+    expect(canCreatePicked(form(['Code'], true), false)).toBe(false);
   });
 
   it('waits while a result ticked in the search waits for its folders to be read', () => {
-    expect(canCreatePicked(['Code'], false, true)).toBe(false);
+    expect(canCreatePicked(form(['Code']), true)).toBe(false);
+  });
+
+  it('never runs a step that goes on to the folders', () => {
+    expect(canCreatePicked({ kind: 'pickFolders' }, false)).toBe(false);
   });
 });
 

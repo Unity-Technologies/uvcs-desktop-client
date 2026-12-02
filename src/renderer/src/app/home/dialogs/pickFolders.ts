@@ -2,6 +2,7 @@ import type { RepositoryTreePoint, TreeItem } from '@shared/domain/explorer';
 import { checkStateOf, downloadRules, type DownloadTree, type DownloadedChoices } from '../../../features/partialWorkspace/downloadSelection';
 import { downloadTreeOf } from '../../../features/partialWorkspace/downloadTree';
 import { initialPicks, type DownloadPicks } from '../../../features/partialWorkspace/downloadPicks';
+import type { NewWorkspaceStep } from './newWorkspaceForm';
 
 const ROOT = '';
 
@@ -61,12 +62,12 @@ export function pickSummary(paths: readonly string[]): string {
 }
 
 /**
- * Create workspace needs something picked, as a partial workspace of nothing downloads nothing, and runs once. It waits
- * while a search's result ticked waits for the folders above it to be read (`choicesAwaitReads`): until then the paths
- * leave it out.
+ * Whether the folder page's Create workspace can run, from the step it runs (`newWorkspaceStep` with the paths picked):
+ * one that creates, which needs something picked and isn't already creating. It also waits while a search's result
+ * ticked waits for the folders above it to be read (`choicesAwaitReads`): until then the paths leave it out.
  */
-export function canCreatePicked(paths: readonly string[], creating: boolean, awaitingReads: boolean): boolean {
-  return paths.length > 0 && !creating && !awaitingReads;
+export function canCreatePicked(step: NewWorkspaceStep | null, awaitingReads: boolean): boolean {
+  return step?.kind === 'create' && !awaitingReads;
 }
 
 /** What the page says under its title. */

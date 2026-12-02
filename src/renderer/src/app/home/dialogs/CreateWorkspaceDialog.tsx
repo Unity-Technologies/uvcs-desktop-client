@@ -126,6 +126,8 @@ function CreateWorkspaceDialog({ repository: initialRepository, path: initialPat
     if (form.canClose) onClose();
   };
 
+  const pickedStep = newWorkspaceStep(form, folders.paths);
+
   // One dialog for both pages, so moving between them changes what it shows, never the dialog itself.
   const onFolders = page === 'folders';
   return (
@@ -146,9 +148,9 @@ function CreateWorkspaceDialog({ repository: initialRepository, path: initialPat
             </Button>
             <Button
               variant="primary"
-              disabled={!canCreatePicked(folders.paths, creating, folders.awaitingReads)}
+              disabled={!canCreatePicked(pickedStep, folders.awaitingReads)}
               loading={creating}
-              onClick={() => run(newWorkspaceStep(form, folders.paths))}
+              onClick={() => run(pickedStep)}
             >
               Create workspace
             </Button>
