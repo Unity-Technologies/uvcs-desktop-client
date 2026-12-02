@@ -58,11 +58,12 @@ describe('the "…" of rows, cards and headers', () => {
   it('is drawn only by RowActionsButton and MoreActionsButton', () => {
     const drawnElsewhere = appSources
       .filter(({ name }) => !['RowActionsButton.tsx', 'MoreActionsButton.tsx', ...ICON_NOT_A_MENU].includes(name))
-      .filter(({ source }) => /import \{[^}]*\b(MoreHorizontal|Ellipsis|MoreVertical|EllipsisVertical)\b[^}]*\} from 'lucide-react'/.test(source))
+      .filter(({ source }) => /\b(Lucide)?(MoreHorizontal|MoreVertical|Ellipsis|EllipsisVertical)(Icon)?\b/.test(source.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '')))
       .map(({ name }) => name);
     expect(drawnElsewhere).toEqual([]);
   });
 
+  // A guard against a row forgetting its marks, not a proof they're on that row: it reads the file and what it imports.
   it('on a row, comes with the row saying when it shows and what fades under it', () => {
     const unmarked = appSources
       .filter(({ name, source }) => name !== 'RowActionsButton.tsx' && /<RowActionsButton\b/.test(source))

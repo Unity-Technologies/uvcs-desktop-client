@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import styles from './ItemRow.module.css';
 import { ROW_NAME } from '../lib/rowMenu';
-import { RowActionsSlot } from '../ui/menu/RowActionsSlot';
+import { RowActionsSlot, RowActionsSlotContext } from '../ui/menu/RowActionsSlot';
 
 /** Whether an item is under version control: private items' names step back, ignored items step back whole. */
 export type ItemPresence = 'controlled' | 'private' | 'ignored';
@@ -28,13 +28,15 @@ interface ItemRowProps {
  * icon, so a private item never looks disabled; ignored items grey out, icon and name.
  */
 export function ItemRow({ icon, label, extras, status, presence = 'controlled', deleted = false, faded = false }: ItemRowProps) {
+  // A row's "…" (`RowActionsSlot`) has its place even on an item with no marks.
+  const slotted = useContext(RowActionsSlotContext) !== null;
   return (
     <span className={styles.row} data-presence={presence} data-faded={faded || undefined}>
       <span className={styles.icon}>{icon}</span>
       <span className={styles.label} data-deleted={deleted || undefined} {...ROW_NAME}>
         {label}
       </span>
-      {(extras || status) && (
+      {(extras || status || slotted) && (
         <span className={styles.trailing}>
           <RowActionsSlot />
           {extras}
