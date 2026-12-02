@@ -1,17 +1,19 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { UnityProject } from '@shared/domain/repository';
-import { ServerSelect } from '../../../components/ServerSelect';
+import { ChoiceField } from '../../../components/pick/ChoiceField';
+import { ServerPicker } from '../../../components/ServerPicker';
 import { Button } from '../../../ui/Button';
 import { Checkbox } from '../../../ui/Checkbox';
 import { Dialog } from '../../../ui/dialog/Dialog';
 import { openDialog } from '../../../ui/dialog/dialogStore';
-import { SelectField, TextField } from '../../../ui/TextField';
+import { TextField } from '../../../ui/TextField';
 import { toast } from '../../../ui/toast/toastStore';
 import { useProjects, useRepositories, useWorkspaceList } from '../../workspace/workspaceQueries';
 import { useDefaultWorkspaceRoot } from '../useDefaultWorkspaceRoot';
-import { defaultWorkspacePath, suggestWorkspaceName } from '../workspaceNaming';
 import { createNewRepository } from './createNewRepository';
-import { formProject, newRepositoryOf } from './newRepositoryForm';
+import { formProject, newRepositoryOf, newRepositoryWorkspace } from './newRepositoryForm';
+import { projectRow, projectTrigger } from '../pickFilterRows';
+import { matchingProjects, projectChoices, type ProjectChoice } from '../repositoryProjects';
 import { LocationField } from './LocationField';
 
 interface CreateRepositoryOptions {
@@ -35,6 +37,7 @@ function CreateRepositoryDialog({ server: initialServer, project: shownProject, 
   const [server, setServer] = useState(initialServer);
   const [name, setName] = useState('');
   const [withWorkspace, setWithWorkspace] = useState(true);
+  const [typedWorkspaceName, setTypedWorkspaceName] = useState<string>();
   const [chosenPath, setChosenPath] = useState<string>();
   const [creating, setCreating] = useState(false);
   /** Created by a try whose workspace failed: trying again creates only the workspace. */
@@ -45,12 +48,14 @@ function CreateRepositoryDialog({ server: initialServer, project: shownProject, 
   // Undefined until picked: the dialog starts on the project the list shows, once the server's projects are read.
   const [pickedProject, setPickedProject] = useState<string | null>();
   const project = formProject(pickedProject, shownProject, projectNames);
+  const choices = useMemo(() => projectChoices(projects, repositories ?? []), [projects, repositories]);
+  const projectRowsFor = useCallback((search: string) => matchingProjects(choices, search), [choices]);
+  const pickedProjectRow = projects.find((listed) => listed.name === project) ?? null;
   const repository = newRepositoryOf({ name, project, projects: projectNames, takenNames: (repositories ?? []).map((listed) => listed.name) });
 
-  const workspaceName = suggestWorkspaceName(name.trim(), (workspaces ?? []).map((workspace) => workspace.name));
-  const workspacePath = chosenPath ?? (name.trim() ? defaultWorkspacePath(root, workspaceName) : '');
+  const workspace = newRepositoryWorkspace({ repositoryName: name, typedName: typedWorkspaceName, workspaceNames: (workspaces ?? []).map((listed) => listed.name), chosenPath, root });
   const nameTaken = !created && repository.nameTaken;
-  const canCreate = Boolean(name.trim() && !nameTaken && !repository.needsProject && (!withWorkspace || workspacePath) && !creating);
+  const canCreate = Boolean(name.trim() && !nameTaken && !repository.needsProject && (!withWorkspace || workspace.ready) && !creating);
   const changeServer = (next: string): void => {
     setServer(next);
     setPickedProject(undefined);
@@ -63,7 +68,7 @@ function CreateRepositoryDialog({ server: initialServer, project: shownProject, 
       server,
       name: repository.fullName,
       created,
-      workspace: withWorkspace ? { name: workspaceName, path: workspacePath } : undefined,
+      workspace: withWorkspace ? { name: workspace.name.trim(), path: workspace.path } : undefined,
     });
     if (outcome.kind === 'failed') {
       if (outcome.createdRepository) setCreated(outcome.createdRepository);
@@ -91,18 +96,20 @@ function CreateRepositoryDialog({ server: initialServer, project: shownProject, 
         </>
       }
     >
-      <ServerSelect value={server} onChange={changeServer} disabled={Boolean(created)} />
+      <ServerPicker value={server} onChange={changeServer} readOnly={Boolean(created)} />
       {repository.asksProject && (
-        <SelectField label="Project" value={project ?? ''} disabled={Boolean(created)} onChange={(event) => setPickedProject(event.target.value || null)}>
-          <option value="" disabled>
-            Choose a project
-          </option>
-          {projectNames.map((projectName) => (
-            <option key={projectName} value={projectName}>
-              {projectName}
-            </option>
-          ))}
-        </SelectField>
+        <ChoiceField<ProjectChoice>
+          label="Project"
+          picked={pickedProjectRow ? projectTrigger(pickedProjectRow) : undefined}
+          placeholder="Choose a project"
+          rowsFor={projectRowsFor}
+          rowOf={(choice) => projectRow(choice, pickedProjectRow)}
+          onPick={(choice) => setPickedProject(choice.name)}
+          rowsLabel="Projects"
+          searchPlaceholder="Find a project"
+          empty="No projects match"
+          readOnly={Boolean(created)}
+        />
       )}
       <TextField
         label="Repository name"
@@ -115,7 +122,17 @@ function CreateRepositoryDialog({ server: initialServer, project: shownProject, 
       {!created && (
         <Checkbox label="Also create a workspace to start working right away" checked={withWorkspace} onChange={setWithWorkspace} />
       )}
-      {withWorkspace && <LocationField path={workspacePath} onChange={setChosenPath} pickerTitle="Choose the workspace folder" pickerFolder={root} />}
+      {withWorkspace && (
+        <>
+          <TextField
+            label="Workspace name"
+            value={workspace.name}
+            onChange={(event) => setTypedWorkspaceName(event.target.value)}
+            error={workspace.nameTaken ? 'There is already a workspace with this name.' : undefined}
+          />
+          <LocationField path={workspace.path} onChange={setChosenPath} pickerTitle="Choose the workspace folder" pickerFolder={root} />
+        </>
+      )}
     </Dialog>
   );
 }

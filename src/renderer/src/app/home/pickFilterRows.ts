@@ -1,35 +1,9 @@
-import { ALL_PROJECTS_COLOR, type ProjectColor } from '@shared/domain/organizations';
+import { ALL_PROJECTS_COLOR } from '@shared/domain/organizations';
 import type { UnityProject } from '@shared/domain/repository';
+import type { PickRow, PickTrigger } from '../../components/pick/pickRow';
 import { holdsCount } from '../../lib/text';
 import type { ProjectChoice } from './repositoryProjects';
 import { placeKey, placeLabel, samePlace, type PlaceChoice, type WorkspacePlace } from './workspacePlaces';
-
-/** What a picker's row, or its button, draws on its tile (`PickTileIcon`). */
-export type PickTile =
-  | { kind: 'everywhere' }
-  | { kind: 'server'; server: string }
-  | { kind: 'project'; guid: string | undefined }
-  | { kind: 'projectColor'; color: ProjectColor };
-
-/** One row of a `PickFilter`: its tile, its name over what it holds, whether it is the one picked. */
-export interface PickRow {
-  key: string;
-  tile: PickTile;
-  label: string;
-  /** The quiet line under the label: what it holds ("4 repositories"). */
-  detail: string;
-  picked: boolean;
-  /** 0 for a place of its own, 1 for one inside the row above it: a project under its organization. */
-  level: 0 | 1;
-  /** Heads the rows one level in under it, its name set a little heavier: an organization with its projects. */
-  heads: boolean;
-}
-
-/** What a picker's button shows: the choice picked, or the one that filters nothing. */
-export interface PickTrigger {
-  tile: PickTile;
-  label: string;
-}
 
 const workspacesIn = (count: number): string => holdsCount(count, 'workspace');
 const repositoriesIn = (count: number): string => holdsCount(count, 'repository', 'repositories');

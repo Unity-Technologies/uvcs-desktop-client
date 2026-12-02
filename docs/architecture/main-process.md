@@ -279,14 +279,21 @@ belong to it and aren't workspace windows: `features/page-windows.md`.
   never `cm`'s own files; `newWorkspaceFormOf`'s `offersDynamic`). A dynamic one is created with `cm workspace create
   --dynamic --tree=br:/main@<repository>` (`workspaceCreateArgs`) in a process of its own, as it waits for the mount,
   and opens without an Update: its files download as they're first opened.
-  The New workspace dialog can create its repository too: its Repository field is editable, suggesting the server's
-  repositories (`ui/Combobox`: lists.md "Big lists render only the rows in view"); a name the server has is that repository,
+  The dialog starts on the server the window is at (`serverAtHand`: the repository explored, the workspace shown, the
+  organization the home screen shows, else the workspace the window left), when the user is signed in to it; else on
+  the first favorite organization, the only organization or server, then this computer (`startingServer`). It reads no
+  repositories until the servers are read: a guess's list would be a command thrown away.
+  The New workspace dialog can create its repository too: its Repository field lists the server's repositories, and
+  the list's last row offers to create the name searched for when none has it (`repositoryChoices`: lists.md "Big lists
+  render only the rows in view"); a name the server has is that repository,
   any other (by case, as `cm` tells them apart) is created with the workspace (`newWorkspaceFormOf`,
   `createNewWorkspace`). As a slip would create a repository on a shared server, the button then says "Create
   repository and workspace", and a name that differs from a repository's only by case names it
   (`repositoryNamedButForCase`). It creates with the same steps as the New repository dialog's workspace
   (`createNewRepository`): `cm repository create`, then `cm workspace create`, and no update. A workspace that fails
   after its repository was made keeps it: trying again creates only the workspace (`createRepositoryWithWorkspace`).
+  The New repository dialog names that workspace after the repository until the user types another name, in a folder
+  of that name until they choose one (`newRepositoryWorkspace`).
 - "New workspace for a task" (`features/taskWorkspace`) creates a child of /main at its head (or takes an existing branch),
   a workspace next to the current one, and switches it (a plain `cm switch`: it's empty); a failure removes the new
   workspace and keeps the branch. The switcher shows the branch and pending changes of the other workspaces of the same

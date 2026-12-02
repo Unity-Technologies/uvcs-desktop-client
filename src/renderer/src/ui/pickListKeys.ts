@@ -13,3 +13,11 @@ export function pickListKeyAction(key: string, active: number, rowCount: number)
   const to = navigationTarget(key, active, rowCount);
   return to === null ? { kind: 'type' } : { kind: 'move', to };
 }
+
+/**
+ * The row a pick list's keys start on: the one already picked while nothing is searched, as a native select opens on
+ * its choice; the first match once something is typed. `picked` is -1 when no row is picked.
+ */
+export function startingRow(search: string, picked: number): number {
+  return search === '' && picked >= 0 ? picked : 0;
+}
