@@ -178,7 +178,7 @@ names, item rows, lists of changed files and file icons. The summary every chang
     columns) keep a narrow column at their rows' end, the header too, so the "…" covers nothing and nothing moves.
     These lists are wide; a kept column feels natural there.
   - **Over the row's end** (`overContent`, the default), only where there's no room to keep: the narrow pickers (the
-    branch and workspace switchers, Search everything, Go to file), where it shows on the highlighted result alone. The
+    branch and workspace switchers, Go to file), where it shows on the highlighted result alone. The
     row's content fades under it (`ROW_CONTENT` marks what fades, a CSS mask, so it works on any highlight and theme);
     a focused content's ring moves to the row.
   - **Over the name's end, left of an item's tags and status letter** (`beforeMarks`, through `RowActionsSlot`, which
@@ -189,9 +189,11 @@ names, item rows, lists of changed files and file icons. The summary every chang
     what such a row says, and the tags stay readable and in place.
   - **At the row's end, its room kept** (`inline`): Home's workspaces and repositories (after Explore and New
     workspace), Settings' rules and tools, whose last cell is the tool's name.
-  - **Just left of a row's own button** (`RowActionsSlot`, as in lists of files): the shelves popup, where Apply stays
-    at the row's end and the "…" lies over the end of the shelve's title on hover; room kept after Apply left a gap on
-    every row.
+  - **Just left of a row's chips or own button** (`RowActionsSlot`, as in lists of files): Search everything, where a
+    result's chips, status and shortcut (`current`, `hidden`) stay readable and the "…" lies over the end of its name
+    and detail; the shelves popup, where Apply stays at the row's end and the "…" lies over the end of the shelve's
+    title on hover (room kept after Apply left a gap on every row). A picker's highlighted result (`highlighted`)
+    always lays it over the row, never taking room: the highlight follows the pointer, so nothing may move.
 
   Tried and dropped: a "…" always shown (the shelves popup's; noise on every row); over the row's end in tables and
   Home (it hid a date, a size, Sync's Pull, and felt less natural than a kept column where there's room); a row that grew it in (the pickers'; the date slid left); over the
