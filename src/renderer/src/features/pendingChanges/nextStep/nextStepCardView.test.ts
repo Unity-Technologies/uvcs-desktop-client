@@ -76,13 +76,23 @@ describe('nextStepCardOf, what the next step card says', () => {
       people: ['ana'],
     });
     expect(nextStepCardOf({ kind: 'task', step: { kind: 'draft', request: request('Under review', 'Draft') } })).toMatchObject({ tone: 'neutral', detail: 'Draft: mark it ready when you want it reviewed.' });
+    expect(nextStepCardOf({ kind: 'task', step: { kind: 'reviewed', request: request('Reviewed'), merge: {} as never } })).toMatchObject({
+      detail: 'Reviewed and ready to merge.',
+      mergeRequest: { state: 'Open', destination: '/main' },
+    });
     expect(nextStepCardOf({ kind: 'task', step: { kind: 'rework', request: request('Rework required') } }, { changeRequests: 3, questions: 0 }).detail).toBe('3 change requests to apply');
   });
 });
 
 describe('stacksActions', () => {
-  it('lays one button beside the words and several under them', () => {
-    expect([1, 2, 3].map(stacksActions)).toEqual([false, true, true]);
+  const action = { id: 'update', label: 'Update', primary: true } as const;
+  const create = { kind: 'create', label: 'Create merge request', primary: true } as const;
+
+  it("lays one button beside the words and several under them, counting a task's merge without a request", () => {
+    expect(stacksActions({ actions: [action] }, undefined)).toBe(false);
+    expect(stacksActions({ actions: [action, { ...action, id: 'viewShelve' }] }, undefined)).toBe(true);
+    expect(stacksActions({ actions: [] }, { actions: [create] })).toBe(false);
+    expect(stacksActions({ actions: [] }, { actions: [create], taskMerge: { source: 'a', destination: 'b', tip: 't', subdued: true } })).toBe(true);
   });
 });
 

@@ -1,3 +1,4 @@
+import type { MergeRequestInfo } from '@shared/domain/codeReview';
 import type { SelectorKind } from '@shared/domain/workspace';
 import type { ShortcutId } from '@shared/shortcuts/shortcutRegistry';
 import { branchLabel } from '../../../lib/branchLabels';
@@ -34,6 +35,8 @@ export const NEXT_STEP_SHORTCUTS: Partial<Record<NextStepAction['id'], ShortcutI
 /** What the next step's card says (`NextStepCard` draws it). */
 export interface NextStepCardView {
   icon: NextStepIcon;
+  /** For `request`: the request whose state its glyph draws (`MergeRequestStateIcon`). */
+  mergeRequest?: MergeRequestInfo;
   tone: SuggestionTone;
   title: string;
   /** The title whole, or more about it, where the card may cut it short. */
@@ -129,6 +132,7 @@ function taskCard(step: Extract<CardNextStep, { kind: 'task' }>['step'], open: O
   return {
     ...card,
     icon: 'request',
+    mergeRequest: step.request.mergeRequest,
     tone: step.kind === 'draft' ? 'neutral' : 'open',
     title: line.title,
     titleTip: line.tip,
@@ -160,7 +164,8 @@ export function taskButtonsOnRow(view: TaskNextStepView, card: Pick<NextStepCard
   return card.detailLink ? { ...view, taskMerge: undefined } : view;
 }
 
-/** Several buttons go under the card's words; one sits beside them, keeping the card a single row. */
-export function stacksActions(count: number): boolean {
+/** Several buttons go under the row's words; one sits beside them, keeping the row to its two lines. */
+export function stacksActions(card: Pick<NextStepCardView, 'actions'>, taskView: TaskNextStepView | undefined): boolean {
+  const count = taskView ? taskView.actions.length + (taskView.taskMerge ? 1 : 0) : card.actions.length;
   return count > 1;
 }

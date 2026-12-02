@@ -58,20 +58,19 @@ export function NextStepRow({ workspacePath, step, task, open, dismissShelve }: 
   };
 
   const taskView = shown.kind === 'task' ? taskButtonsOnRow(taskNextStepView(shown.step, { quiet: false, open }), view) : undefined;
-  const actionCount = taskView ? taskView.actions.length + (taskView.taskMerge ? 1 : 0) : view.actions.length;
 
   return (
     <SuggestionRow
-      icon={shown.kind === 'task' && 'request' in shown.step ? <MergeRequestStateIcon mergeRequest={shown.step.request.mergeRequest} size={17} tip={false} /> : ICONS[view.icon]}
+      icon={view.mergeRequest ? <MergeRequestStateIcon mergeRequest={view.mergeRequest} size={17} tip={false} /> : ICONS[view.icon]}
       tone={view.tone}
       title={view.title}
       titleTip={view.titleTip}
       detail={
-        view.detailLink && task ? (
+        view.detailLink ? (
           <>
             {view.detail}{' '}
             <span data-tip={view.detailLink.tip}>
-              <DetailsLink onClick={() => openTaskMerge(task)}>{view.detailLink.label}</DetailsLink>
+              <DetailsLink onClick={() => task && openTaskMerge(task)}>{view.detailLink.label}</DetailsLink>
             </span>
           </>
         ) : (
@@ -79,7 +78,7 @@ export function NextStepRow({ workspacePath, step, task, open, dismissShelve }: 
         )
       }
       people={view.people.length > 0 && <AvatarStack size={18} avatars={view.people.map((user) => ({ user, tip: displayName(user) }))} still />}
-      stacked={stacksActions(actionCount)}
+      stacked={stacksActions(view, taskView)}
       highlighted={holdsBack(step)}
       shortcut={view.actions[0] && shortcutOf(view.actions[0])}
       onDismiss={view.dismissible ? close : undefined}

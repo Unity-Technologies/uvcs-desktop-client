@@ -1,4 +1,5 @@
 import { CodeXml, FolderOpen, GitBranchPlus } from 'lucide-react';
+import type { ReactNode } from 'react';
 import type { WorkspaceInfo } from '@shared/domain/workspace';
 import { openWorkspaceInFileManager } from '../../../app/workspace/workspaceShellActions';
 import { appIcon } from '../../../components/externalApps/appIcon';
@@ -10,63 +11,47 @@ import { Button } from '../../../ui/Button';
 import { Kbd } from '../../../ui/Kbd';
 import { SuggestionRow } from '../../../ui/SuggestionList';
 import { newBranchFromWorkspace } from '../../branches/newBranchFromWorkspace';
+import { howElseOf, workspaceShortcutRowsOf, type WorkspaceShortcutId } from './workspaceShortcutRows';
 import styles from './NothingPending.module.css';
 
-/**
- * The rows always under the next step: start a new task on a branch (the workflow Changes keeps offering), and open the
- * workspace's folder in the user's editor (when it opens folders) or the OS's file manager. Each shows its shortcut.
- */
+/** The rows always under the next step (`workspaceShortcutRowsOf`), each with where else it's done and its keys. */
+/** A button that creates something shows a plus (`newButtonsShowTheirObject.test.ts`); one that opens, none. */
+const BUTTON_ICONS: Partial<Record<WorkspaceShortcutId, ReactNode>> = { newBranch: <GitBranchPlus size={13} /> };
+
 export function WorkspaceShortcuts({ workspace }: { workspace: WorkspaceInfo }) {
-  const workspacePath = workspace.path;
   const editor = defaultEditor(useExternalApps());
   const EditorIcon = (editor && appIcon(editor)) ?? CodeXml;
-  return (
-    <>
-      <SuggestionRow
-        icon={<GitBranchPlus size={16} />}
-        tone="neutral"
-        title="Start a new task on its own branch"
-        detail={<HowElse menu="Branch" shortcut={hotkey('newBranch')} />}
-        actions={
-          <Button size="small" icon={<GitBranchPlus size={13} />} onClick={() => void newBranchFromWorkspace(workspace)} data-tip="New branch" data-tip-shortcut={hotkey('newBranch')}>
-            New branch…
-          </Button>
-        }
-      />
-      {editor?.opensFolders && (
-        <SuggestionRow
-          icon={<EditorIcon size={16} />}
-          tone="neutral"
-          title={`Open the workspace in ${editor.name}`}
-          detail={<HowElse menu="File" shortcut={hotkey('openInEditor')} />}
-          actions={
-            <Button size="small" onClick={() => void openInEditor(workspacePath)} data-tip={`Open in ${editor.name}`} data-tip-shortcut={hotkey('openInEditor')}>
-              Open
-            </Button>
-          }
-        />
-      )}
-      <SuggestionRow
-        icon={<FolderOpen size={16} />}
-        tone="neutral"
-        title={`See the workspace's files in ${FILE_MANAGER_NAME}`}
-        detail={<HowElse menu="File" shortcut={hotkey('openInFileManager')} />}
-        actions={
-          <Button size="small" onClick={() => openWorkspaceInFileManager(workspacePath)} data-tip={OPEN_IN_FILE_MANAGER_LABEL} data-tip-shortcut={hotkey('openInFileManager')}>
-            Open
-          </Button>
-        }
-      />
-    </>
-  );
-}
+  const icons: Record<WorkspaceShortcutId, ReactNode> = {
+    newBranch: <GitBranchPlus size={16} />,
+    openInEditor: <EditorIcon size={16} />,
+    openInFileManager: <FolderOpen size={16} />,
+  };
+  const run: Record<WorkspaceShortcutId, () => void> = {
+    newBranch: () => void newBranchFromWorkspace(workspace),
+    openInEditor: () => void openInEditor(workspace.path),
+    openInFileManager: () => openWorkspaceInFileManager(workspace.path),
+  };
 
-/** Where else it's done: its menu, and its shortcut while it has one. */
-function HowElse({ menu, shortcut }: { menu: string; shortcut: string | undefined }) {
-  if (!shortcut) return <>Also in the {menu} menu</>;
-  return (
-    <span className={styles.howElse}>
-      {menu} menu or <Kbd keys={shortcut} />
-    </span>
-  );
+  return workspaceShortcutRowsOf({ editor, fileManager: FILE_MANAGER_NAME, openInFileManager: OPEN_IN_FILE_MANAGER_LABEL }).map((row) => {
+    const keys = hotkey(row.shortcut);
+    const howElse = howElseOf(row.menu, keys);
+    return (
+      <SuggestionRow
+        key={row.id}
+        icon={icons[row.id]}
+        tone="neutral"
+        title={row.title}
+        detail={
+          <span className={styles.howElse}>
+            {howElse.words} {howElse.keys && <Kbd keys={howElse.keys} />}
+          </span>
+        }
+        actions={
+          <Button size="small" icon={BUTTON_ICONS[row.id]} onClick={run[row.id]} data-tip={row.buttonTip} data-tip-shortcut={keys}>
+            {row.button}
+          </Button>
+        }
+      />
+    );
+  });
 }
