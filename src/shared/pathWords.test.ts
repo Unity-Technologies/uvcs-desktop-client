@@ -34,6 +34,17 @@ describe('pathMatchesWords', () => {
     expect(matches('network/UNIX tools.pdf', 'network')).toBe(false);
   });
 
+  it('matches a word that holds a slash when it ends in the name', () => {
+    expect(matches('Assets/Scripts/Player.cs', 'scripts/player')).toBe(true);
+    expect(matches('Assets/Scripts/Player.cs', 'assets/scripts')).toBe(false);
+    expect(matches('Assets/Scripts', 'assets/scripts')).toBe(true);
+  });
+
+  it('reads a backslash typed as a slash, as Windows writes paths', () => {
+    expect(matches('Assets/Scripts/Player.cs', 'scripts\\player')).toBe(true);
+    expect(pathQueryWords('Assets\\Scripts')).toEqual(['assets/scripts']);
+  });
+
   it('matches names with accents and other scripts as typed', () => {
     expect(matches('Docs/Résumé.txt', 'résumé')).toBe(true);
     expect(matches('Docs/Résumé.txt', 'RÉSUMÉ')).toBe(true);
