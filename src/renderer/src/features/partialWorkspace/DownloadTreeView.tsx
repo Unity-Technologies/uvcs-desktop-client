@@ -6,7 +6,7 @@ import { Checkbox } from '../../ui/Checkbox';
 import { Highlight } from '../../ui/Highlight';
 import { Spinner } from '../../ui/Spinner';
 import { classNames } from '../../lib/classNames';
-import { foundKeyAction, treeKeyAction, type FoundKeyAction } from './downloadPickerKeys';
+import { foundKeyAction, rowActiveOnFocus, treeKeyAction, type FoundKeyAction } from './downloadPickerKeys';
 import type { DownloadRow } from './downloadTree';
 import styles from './DownloadTreeView.module.css';
 
@@ -87,6 +87,11 @@ export const DownloadTreeView = forwardRef<{ focus: () => void }, DownloadTreeVi
       aria-activedescendant={selectedIndex >= 0 ? rowId(selectedIndex) : undefined}
       tabIndex={0}
       onKeyDown={onKeyDown}
+      // Never the keyboard with no row showing it: the first row is activated as the tree takes it.
+      onFocus={(event) => {
+        const active = event.target === event.currentTarget ? rowActiveOnFocus(rows, selected) : undefined;
+        if (active !== undefined) onSelect(active);
+      }}
     >
       {rows.map((row, index) => {
         return (

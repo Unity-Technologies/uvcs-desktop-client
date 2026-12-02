@@ -147,7 +147,8 @@ folder that couldn't be read says so, and Apply doesn't wait for that folder. Th
 selection and closed folders for as long as the query stays the same (`foundTreeViewFor`).
 
 The whole tree stays as it was behind it, its folders open and its row selected: Esc, the field's ×, or Enter on a row
-go back to it (Enter shows that row there, selected, with the folders above it open). What's ticked is one set for
+go back to it. Esc and × empty the search and leave the keyboard in the field, so typing searches again and ↓ goes into
+the tree; Enter shows that row in the whole tree, selected, with the folders above it open, the keyboard on it. What's ticked is one set for
 both, so the count under the tree is the same in either. Where the keyboard starts is decided once, as the chooser
 opens (`keyboardStartsIn`): in the search field when it shows, else in the tree, so the dialog's Cancel never holds it
 and Space can't close the dialog; opened on an item from Files' menu, in the tree on that item. The search waits for
@@ -159,11 +160,15 @@ field and the tree below it, the whole one or the one a search shows (`downloadP
   is active, which shows the tree's focus;
 - in either tree, ↑ and ↓ move, Space ticks or unticks the active row, → and ← open and close folders, ↑ on the first
   row goes back to the field with no row active, and typing a letter goes back to the field with that letter added. A
-  tree reached with no row selected selects its first row with the first key, ticking or skipping nothing unseen;
-- in the tree a search shows, Enter shows the active row in the whole tree, and Esc goes back to the whole tree.
+  tree takes the keyboard (Tab, Enter on a found row) with a row active: its first, when none is
+  (`rowActiveOnFocus`), so no key ticks or skips a row unseen;
+- in the tree a search shows, Enter shows the active row in the whole tree, and Esc goes back to the search field,
+  empty, the whole tree showing as it was left.
 
 The keys of the tree a search shows are told under it (`FOUND_KEY_HINTS`), as Enter and Esc don't do there what they
-do in the whole tree. Its frame shows the keyboard's ring as a whole, never the tree's own, which the frame would cut.
+do in the whole tree.
+In either tree the active row's highlight shows where the keyboard is, as a table's row does, with no ring around the
+tree, which never has the keyboard with no row active.
 
 Showing what a search found as a flat list of paths, as Go to file does, was tried first and dropped: it lost where
 the user was, its fuzzy ranking matched letters scattered along a path, and the tree shows the matches with no more

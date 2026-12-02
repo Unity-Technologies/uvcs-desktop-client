@@ -13,14 +13,11 @@
   border-radius: 0;
 }
 
-/* Its frame shows the keyboard's ring instead (`.found:has(:focus-visible)`): its own, drawn outside it, would be cut
-   by the frame, leaving only a line above the keys. */
-.unframed:focus-visible {
-  box-shadow: none;
-}
-
+/* The active row's highlight (`aria-selected`) shows where the keyboard is, as a table's row does: the tree draws no
+   ring of its own. It is never focused with no active row: it activates its first as it takes the keyboard
+   (`rowActiveOnFocus`). */
 .tree:focus-visible {
-  box-shadow: var(--focus-ring);
+  box-shadow: none;
 }
 
 .row {

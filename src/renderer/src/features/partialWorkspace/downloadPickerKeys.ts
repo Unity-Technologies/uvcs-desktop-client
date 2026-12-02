@@ -8,7 +8,9 @@ import { downloadKey, type DownloadKeyOutcome, type DownloadRow } from './downlo
  * (or Tab) goes into the tree, onto its first row unless one is active already, which shows the tree's own focus. In
  * either tree, ↑↓ move, Space ticks the active row, → and ← open and close folders, ↑ on the first row goes back to
  * the field with no row active, and typing a letter goes back to the field with it. In the tree a search shows, Enter
- * shows the row in the whole tree and Esc goes back to the whole tree.
+ * shows the row in the whole tree, the keyboard on it there, and Esc goes back to the search field, empty, the whole
+ * tree showing as it was left. Esc in the field empties it too (`SearchField`'s own), the keyboard staying there. A tree
+ * never has the keyboard with no active row: it activates its first as it takes the keyboard (`rowActiveOnFocus`).
  */
 
 /** A key as the chooser reads it: its name (`KeyboardEvent.key`), and whether ⌘, Ctrl or Alt was held. */
@@ -84,8 +86,18 @@ export function keyboardStartsIn({ searchable, opensOnItem }: { searchable: bool
 export type FoundKeyAction = DownloadKeyOutcome | FocusField | { reveal: string } | { clearSearch: true };
 
 /**
+ * The row a tree activates as it takes the keyboard (Tab, a search's Enter), so there is never a tree with the keyboard
+ * and no row showing it: its active row, else its first. Undefined when it has one, or no rows.
+ */
+export function rowActiveOnFocus(rows: readonly Pick<DownloadRow, 'path'>[], selected: string): string | undefined {
+  if (rows.length === 0 || rows.some((row) => row.path === selected)) return undefined;
+  return rows[0]!.path;
+}
+
+/**
  * The tree a search shows takes the tree's keys (`treeKeyAction`), and two of its own: Enter shows the selected row in
- * the whole tree, its folders open (once a row is selected), and Esc goes back to the whole tree as it was.
+ * the whole tree, its folders open, the keyboard on it (once a row is selected), and Esc goes back to the search
+ * field, empty (`clearSearch`), the whole tree showing as it was left.
  */
 export function foundKeyAction(pressed: PickerKey, rows: readonly DownloadRow[], selected: string): FoundKeyAction | undefined {
   if (!pressed.modified && pressed.key === 'Escape') return { clearSearch: true };

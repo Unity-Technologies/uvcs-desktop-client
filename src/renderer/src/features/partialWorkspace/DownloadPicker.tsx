@@ -85,6 +85,12 @@ export function DownloadPicker(props: DownloadPickerProps) {
     onReveal(path);
     backToTree();
   };
+  // Esc from the tree a search shows: the search empties, the whole tree shows as it was left, and the keyboard goes to
+  // the field, so typing searches again and ↓ goes into the tree.
+  const backToField = (): void => {
+    onQueryChange('');
+    fieldRef.current?.focus();
+  };
   const focusField = ({ typed, deselect }: { typed?: string; deselect?: boolean }): void => {
     if (typed !== undefined) onQueryChange(query + typed);
     if (deselect && searching) changeFoundView({ selected: '' });
@@ -151,7 +157,7 @@ export function DownloadPicker(props: DownloadPickerProps) {
                   onToggleExpanded={toggleCollapsed}
                   onToggleChecked={onToggleFound}
                   onFocusField={focusField}
-                  found={{ onReveal: reveal, onClearSearch: backToTree }}
+                  found={{ onReveal: reveal, onClearSearch: backToField }}
                 />
               </HighlightQuery>
               {found.capped && <div className={styles.capped}>{CAPPED_NOTE}</div>}
