@@ -27,6 +27,18 @@ describe('WordMatchedPaths', () => {
     expect(matched.changed).toBe(false);
   });
 
+  it('stands an xlink for what it finds below it, once: an xlink is downloaded whole', () => {
+    const matched = new WordMatchedPaths('shader', 10);
+    for (const item of [
+      { path: 'Packages/Engine', isDirectory: true, xlink: true },
+      file('Packages/Engine/Shaders/Water.shader'),
+      file('Packages/Engine/Shaders/Lava.shader'),
+      file('Assets/Sky.shader'),
+    ]) matched.offer(item);
+
+    expect(matched.take()).toEqual([{ path: 'Packages/Engine', isDirectory: true, xlink: true }, file('Assets/Sky.shader')]);
+  });
+
   it('matches nothing for a blank query', () => {
     const matched = new WordMatchedPaths('  ', 5);
     expect(matched.offer(file('README.md'))).toBe(false);

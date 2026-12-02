@@ -51,6 +51,14 @@ describe('foundTreeOf', () => {
     expect(rows.map((row) => row.path)).toEqual(['algorithms', 'algorithms/Algorithms in a Nutshell.pdf']);
   });
 
+  it('shows a found xlink as an item downloaded whole, never a folder to open', () => {
+    const rows = foundTreeOf({ query: 'engine', found: [{ path: 'Packages/Engine', isDirectory: true, xlink: true }], tree, choices: none, failures: new Map(), collapsed: new Set() }).rows;
+    expect(rows.map((row) => [row.path, row.isDirectory, row.iconType, row.expandable])).toEqual([
+      ['Packages', true, 'directory', true],
+      ['Packages/Engine', false, 'xlink', false],
+    ]);
+  });
+
   it('hides what is below a folder the user closed', () => {
     expect(shape(foundTreeOf({ query: 'unix', found, tree, choices: none, failures: new Map(), collapsed: new Set(['network']) }).rows)).toEqual([
       'Art v',
