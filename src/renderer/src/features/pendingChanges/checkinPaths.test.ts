@@ -21,7 +21,7 @@ describe('checkinPathsOf', () => {
   it("leaves out a checked-out xlink holding checked files, so private items it holds don't go in", () => {
     const pending = [rootFile, xlink, inXlink, privateFolder, privateFile, notes];
 
-    expect(checkinPathsOf([rootFile, xlink, inXlink], pending)).toEqual({ paths: ['app/Root.cs', 'devops/src/build/Build.cs'], addsPrivate: false, ...none });
+    expect(checkinPathsOf([rootFile, xlink, inXlink], pending)).toEqual({ paths: ['app/Root.cs', 'devops/src/build/Build.cs'], addsPrivate: false, addsFirst: [], ...none });
   });
 
   // cm takes along the checkout of the folders above any path it is given, and with `--dependencies` their add.
@@ -41,7 +41,7 @@ describe('checkinPathsOf', () => {
       ...none,
     });
     const extra = file('devops/tools/pub/pub-tests/U.cs', ['private']);
-    expect(checkinPathsOf([privateFolder, privateFile], [privateFolder, privateFile, extra])).toEqual({ paths: ['devops/tools/pub/pub-tests/T.cs'], addsPrivate: true, ...none });
+    expect(checkinPathsOf([privateFolder, privateFile], [privateFolder, privateFile, extra])).toEqual({ paths: ['devops/tools/pub/pub-tests/T.cs'], addsPrivate: true, addsFirst: [], ...none });
   });
 
   // A new project added whole: one path, not one per file, however many files it holds.
@@ -51,7 +51,7 @@ describe('checkinPathsOf', () => {
     const moved = folder('lib', ['moved']);
     const movedFile = file('lib/b.cs', ['changed']);
 
-    expect(checkinPathsOf([project, ...inside, moved, movedFile], [project, ...inside, moved, movedFile, notes])).toEqual({ paths: ['NewGame', 'lib'], addsPrivate: true, ...none });
+    expect(checkinPathsOf([project, ...inside, moved, movedFile], [project, ...inside, moved, movedFile, notes])).toEqual({ paths: ['NewGame', 'lib'], addsPrivate: true, addsFirst: [], ...none });
   });
 
   // Given, a checked-out folder (an xlink) takes what it holds: its files are given instead, as in the xlink case above.
@@ -67,14 +67,14 @@ describe('checkinPathsOf', () => {
     const assets = folder('assets', ['added']);
     const icon = file('assets/icon.png', ['added']);
 
-    expect(checkinPathsOf([assets], [assets, icon])).toEqual({ paths: ['assets'], addsPrivate: false, pulledIn: [icon], pullingFolders: ['assets'] });
+    expect(checkinPathsOf([assets], [assets, icon])).toEqual({ paths: ['assets'], addsPrivate: false, addsFirst: [], pulledIn: [icon], pullingFolders: ['assets'] });
   });
 
   it('gives a checked-out folder checked alone, and says what inside it goes in too', () => {
     const checkedOut = folder('src', ['checkedOut']);
     const b = file('src/b.cs', ['changed']);
 
-    expect(checkinPathsOf([checkedOut], [checkedOut, b])).toEqual({ paths: ['src'], addsPrivate: false, pulledIn: [b], pullingFolders: ['src'] });
+    expect(checkinPathsOf([checkedOut], [checkedOut, b])).toEqual({ paths: ['src'], addsPrivate: false, addsFirst: [], pulledIn: [b], pullingFolders: ['src'] });
   });
 
   // cm refuses a moved folder's files without it, and takes everything under it with it.
@@ -83,8 +83,8 @@ describe('checkinPathsOf', () => {
     const b = file('lib/b.cs', ['changed']);
     const p = file('lib/p.txt', ['private']);
 
-    expect(checkinPathsOf([moved], [moved, b, p])).toEqual({ paths: ['lib'], addsPrivate: false, pulledIn: [b], pullingFolders: ['lib'] });
-    expect(checkinPathsOf([moved, notes], [moved, b, p, notes])).toEqual({ paths: ['lib', 'notes.txt'], addsPrivate: true, pulledIn: [b, p], pullingFolders: ['lib'] });
+    expect(checkinPathsOf([moved], [moved, b, p])).toEqual({ paths: ['lib'], addsPrivate: false, addsFirst: [], pulledIn: [b], pullingFolders: ['lib'] });
+    expect(checkinPathsOf([moved, notes], [moved, b, p, notes])).toEqual({ paths: ['lib', 'notes.txt'], addsPrivate: true, addsFirst: [], pulledIn: [b, p], pullingFolders: ['lib'] });
   });
 
   // Deleted while kept on disk, the item is private too: cm lists it twice. `--private` would add it back.
@@ -93,8 +93,20 @@ describe('checkinPathsOf', () => {
     const moved = folder('lib', ['moved']);
     const keptInMoved = file('lib/old.cs', ['deleted', 'private']);
 
-    expect(checkinPathsOf([kept], [kept])).toEqual({ paths: ['README.md'], addsPrivate: false, ...none });
-    expect(checkinPathsOf([moved], [moved, keptInMoved])).toEqual({ paths: ['lib'], addsPrivate: false, pulledIn: [keptInMoved], pullingFolders: ['lib'] });
+    expect(checkinPathsOf([kept], [kept])).toEqual({ paths: ['README.md'], addsPrivate: false, addsFirst: [], ...none });
+    expect(checkinPathsOf([moved], [moved, keptInMoved])).toEqual({ paths: ['lib'], addsPrivate: false, addsFirst: [], pulledIn: [keptInMoved], pullingFolders: ['lib'] });
+  });
+
+  // `--private` takes every path given, the delete's too: the private items are added first instead.
+  it('adds the private items first when a delete still on disk goes in with them', () => {
+    const kept = file('README.md', ['deleted', 'private']);
+    const docs = folder('docs', ['private']);
+    const guide = file('docs/guide.md', ['private']);
+    const moved = folder('lib', ['moved']);
+    const inMoved = file('lib/p.txt', ['private']);
+
+    expect(checkinPathsOf([kept, docs, guide, notes], [kept, docs, guide, notes])).toEqual({ paths: ['README.md', 'docs', 'notes.txt'], addsPrivate: false, addsFirst: ['docs', 'notes.txt'], ...none });
+    expect(checkinPathsOf([kept, moved, notes], [kept, moved, inMoved, notes])).toEqual({ paths: ['README.md', 'lib', 'notes.txt'], addsPrivate: false, addsFirst: ['notes.txt', 'lib/p.txt'], pulledIn: [inMoved], pullingFolders: ['lib'] });
   });
 
   it('gives a deleted, locally moved, or checked-out and moved folder: cm takes none of them along', () => {
@@ -103,7 +115,7 @@ describe('checkinPathsOf', () => {
     const both = folder('lib', ['checkedOut', 'moved']);
     const inBoth = file('lib/a.cs', ['changed']);
 
-    expect(checkinPathsOf([gone, movedHere, both, inBoth], [gone, movedHere, both, inBoth])).toEqual({ paths: ['old', 'tools', 'lib'], addsPrivate: false, ...none });
+    expect(checkinPathsOf([gone, movedHere, both, inBoth], [gone, movedHere, both, inBoth])).toEqual({ paths: ['old', 'tools', 'lib'], addsPrivate: false, addsFirst: [], ...none });
   });
 
   it('names the outermost folders that take changes along, once each', () => {
@@ -157,6 +169,6 @@ describe('checkinPathsOf', () => {
     const inner = folder('lib/core', ['checkedOut']);
     const deep = file('lib/core/c.cs', ['changed']);
 
-    expect(checkinPathsOf([moved, inner], [moved, inner, deep])).toEqual({ paths: ['lib', 'lib/core'], addsPrivate: false, pulledIn: [deep], pullingFolders: ['lib'] });
+    expect(checkinPathsOf([moved, inner], [moved, inner, deep])).toEqual({ paths: ['lib', 'lib/core'], addsPrivate: false, addsFirst: [], pulledIn: [deep], pullingFolders: ['lib'] });
   });
 });
