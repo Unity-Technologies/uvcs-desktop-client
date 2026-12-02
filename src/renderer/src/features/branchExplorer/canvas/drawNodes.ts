@@ -2,7 +2,7 @@ import type { NodeLayout } from '../model/layoutGraph';
 import { arrowLength, drawArrowHead, lineUnderHead } from './drawArrowHead';
 import { drawAvatar, drawDot } from './drawAvatar';
 import { drawCollapsedNode } from './drawCollapsedNode';
-import { DIMMED_ALPHA, isChangesetDimmed, STRUCTURE_DIMMED_ALPHA, type DrawContext } from './drawContext';
+import { DIMMED_ALPHA, isChangesetDimmed, labelsDrawn, STRUCTURE_DIMMED_ALPHA, type DrawContext } from './drawContext';
 import { drawHomeMarker } from './drawHomeMarker';
 import { changesetSelectionMark, drawSelectionHalo, drawSelectionRing } from './drawNodeSelection';
 import { drawPendingChangeset } from './drawPendingChangeset';
@@ -122,7 +122,7 @@ function drawNode(draw: DrawContext, node: NodeLayout): void {
   const id = node.changeset.id;
   const hovered = scene.hoveredChangeset === id;
   if (node.collapsed) return drawCollapsedNode(draw, node, hovered);
-  const mark = changesetSelectionMark(scene, id);
+  const mark = changesetSelectionMark(scene, id, labelsDrawn(detail));
   const radius = radiusFor(draw);
   const ringWidth = hovered ? HOVERED_RING_WIDTH : RING_WIDTH;
   const isHit = search?.changesets.has(id) ?? false;

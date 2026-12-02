@@ -140,6 +140,11 @@ export function detailLevel(zoom: number, options: GraphViewOptions): DetailLeve
   };
 }
 
+/** Whether label chips are drawn: with text (zoomed in far enough) and while the user shows labels. */
+export function labelsDrawn(detail: Pick<DetailLevel, 'text' | 'labels'>): boolean {
+  return detail.text && detail.labels;
+}
+
 /** Opacity of the comment layer at a zoom: a soft exit instead of a pop while zooming through the threshold. */
 export function captionAlpha(zoom: number): number {
   return Math.min(1, Math.max(0, (zoom - (CAPTIONS_FULL_ZOOM - CAPTIONS_FADE_SPAN)) / CAPTIONS_FADE_SPAN));

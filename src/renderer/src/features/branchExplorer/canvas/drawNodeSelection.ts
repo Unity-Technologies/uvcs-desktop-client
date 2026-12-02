@@ -9,13 +9,19 @@ const LABEL_BORDER_WIDTH = 1.5;
 
 /**
  * How a changeset shows the selection: `selected`, the halo and the ring; `labeled`, the halo alone, where a selected
- * label stands, so the label reads as what was picked and its changeset as where it is; or not at all.
+ * label stands, so the label reads as what was picked and its changeset as where it is; or not at all. While no label
+ * is drawn (zoomed out, or labels hidden), a selected label's changeset is `selected`: it is all that can show it.
  */
 export type ChangesetSelectionMark = 'selected' | 'labeled' | null;
 
-export function changesetSelectionMark({ selectedChangesets, labeledChangesets }: Pick<GraphScene, 'selectedChangesets' | 'labeledChangesets'>, id: number): ChangesetSelectionMark {
+export function changesetSelectionMark(
+  { selectedChangesets, labeledChangesets }: Pick<GraphScene, 'selectedChangesets' | 'labeledChangesets'>,
+  id: number,
+  labelsDrawn: boolean,
+): ChangesetSelectionMark {
   if (selectedChangesets.has(id)) return 'selected';
-  return labeledChangesets.has(id) ? 'labeled' : null;
+  if (!labeledChangesets.has(id)) return null;
+  return labelsDrawn ? 'labeled' : 'selected';
 }
 
 /** The halo, drawn behind the changeset. */

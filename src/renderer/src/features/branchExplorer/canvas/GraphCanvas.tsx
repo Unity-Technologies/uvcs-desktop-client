@@ -11,7 +11,8 @@ import type { GraphLayout } from '../model/layoutGraph';
 import type { SearchHit } from '../model/searchGraph';
 import { GraphTimeline, type GraphTimelineHandle } from '../timeline/GraphTimeline';
 import { captionMetrics, captionOnScreen } from './captionCard';
-import { detailLevel, type DrawnTargets, type GraphScene } from './drawContext';
+import { detailLevel, labelsDrawn, type DrawnTargets, type GraphScene } from './drawContext';
+import { changesetSelectionMark } from './drawNodeSelection';
 import { DrawnBoxes } from './drawnBoxes';
 import { drawGraph, visibleArea } from './drawGraph';
 import { branchesNearView } from './headersInView';
@@ -278,7 +279,7 @@ export const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(funct
     const { palette, highlights } = sceneRef.current;
     if (subject.kind !== 'caption' || !palette) return null;
     const { ascent } = captionMetrics(palette.fonts.caption, palette.captionFontSize);
-    const selected = highlights.selectedChangesets.has(subject.target.id);
+    const selected = changesetSelectionMark(highlights, subject.target.id, labelsDrawn(detailLevel(view.viewportRef.current.zoom, highlights.options))) !== null;
     return { kind: 'caption', ...captionOnScreen(subject.caption, view.viewportRef.current, ascent), color: selected ? palette.textPrimary : palette.textSecondary };
   };
 
