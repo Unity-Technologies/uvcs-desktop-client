@@ -12,7 +12,7 @@ import { pluralize } from '../../lib/text';
 import { prompt } from '../../ui/dialog/prompt';
 import { updateToBranchHead, updateToIncoming } from '../incoming/updateOperations';
 import { branchLabel } from '../../lib/branchLabels';
-import { useToastStore } from '../../ui/toast/toastStore';
+import { confirm } from '../../ui/dialog/confirm';
 import type { NothingDownloaded } from '@shared/domain/incoming';
 import { shelveAway } from '../shelves/shelveOperations';
 import { useCheckinAfterUpdateStore } from './checkinAfterUpdate';
@@ -131,18 +131,19 @@ async function catchUpAndCheckin(options: CheckinOptions, rejection: CheckinReje
 /**
  * A workspace that has downloaded nothing has the whole branch to bring before it checks in: no changesets or files to
  * review, since what came in is everything. Known beforehand ("Update & check in"), it updates and checks in; refused
- * by `cm` instead, a toast says why and offers the same, as the user didn't ask for an update.
+ * by `cm` instead, it asks first, as the user didn't ask for an update, and the answer reaches the caller.
  */
 async function downloadAndCheckin(options: CheckinOptions, nothing: NothingDownloaded, rejection: CheckinRejection | null): Promise<boolean> {
-  const updateAndCheckin = async (): Promise<boolean> => (await updateToBranchHead(options.workspacePath, nothing, options.again)) && checkinChanges(options);
-  if (!rejection) return updateAndCheckin();
-  useToastStore.getState().show({
-    kind: 'error',
+  if (rejection && !(await confirmDownloadFirst(nothing))) return false;
+  return (await updateToBranchHead(options.workspacePath, nothing, options.again)) && checkinChanges(options);
+}
+
+function confirmDownloadFirst({ branch }: NothingDownloaded): Promise<boolean> {
+  return confirm({
     title: 'Update before checking in',
-    detail: `Nothing has been downloaded from ${branchLabel(nothing.branch)} yet.`,
-    action: { label: 'Update & check in', run: () => void updateAndCheckin() },
+    message: `Nothing has been downloaded from ${branchLabel(branch)} yet. Update to download it, then check in your changes.`,
+    confirmLabel: 'Update & check in',
   });
-  return false;
 }
 
 function checkinTitle(count: number): string {
