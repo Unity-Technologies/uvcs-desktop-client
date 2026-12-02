@@ -143,10 +143,11 @@ row ticks as in the whole tree: a folder ticked means all it holds, and a folder
 when something below it is ticked the other way (`checkWithChoicesBelow`), or when an item found below it shows
 otherwise, as a loaded folder does where the workspace holds only part of it (`stateOf`). A click acts on what the row
 shows (`withFoundToggled`, `toggledFrom`): a folder shown mixed is ticked whole, never removed. Ticking opens the
-folders above the item in the whole tree, so they're read: the rules walk the tree from its root and would leave out a
-choice in a folder not read yet, so Apply waits for them (`choicesAwaitReads`, `canApply`). A folder ticked whole that
-the workspace holds part of opens too (`isLoadedFolder`), and Apply waits for its items, which the rules complete one by
-one, as `cm` won't download a folder it holds anything of. A row's checkbox shows once whether it's loaded is
+folders above the item in the whole tree, which shows it there once the search is cleared. The rules walk the tree from
+its root and would leave out a choice in a folder not read yet, and complete one by one a folder ticked whole that the
+workspace holds part of, as `cm` won't download a folder it holds anything of: so the folders every choice needs are
+read, open or not, however it was made (`foldersChoicesNeed`: the folders above each choice and such a folder, one
+`cm ls` each, found as the reads come), and Apply waits for them (`choicesAwaitReads`, `canApply`). A row's checkbox shows once whether it's loaded is
 known (`isLoadKnown`, `downloadSearchRow`): the folders above the matches have their loaded items read
 (`foldersAboveResults`, local), kept while the dialog is open so typing on doesn't read them again. A match below a
 folder that couldn't be read says so, and Apply doesn't wait for that folder. The tree a search shows keeps its own
@@ -165,16 +166,17 @@ field and the tree below it, the whole one or the one a search shows (`downloadP
   so only the field looks focused; Enter does nothing; ↓ (or Tab) goes into the tree, onto its first row unless one
   is active, which shows the tree's focus;
 - in either tree, ↑ and ↓ move, Space ticks or unticks the active row, → and ← open and close folders, ↑ on the first
-  row goes back to the field with no row active, and typing a letter goes back to the field with that letter added. A
-  tree takes the keyboard (Tab, Enter on a found row) with a row active: its first, when none is
-  (`rowActiveOnFocus`), so no key ticks or skips a row unseen;
+  row goes back to the field with no row active, and typing a letter goes back to the field with that letter added;
 - in the tree a search shows, Enter shows the active row in the whole tree, and Esc goes back to the search field,
   empty, the whole tree showing as it was left.
 
 The keys of the tree a search shows are told under it (`FOUND_KEY_HINTS`), as Enter and Esc don't do there what they
 do in the whole tree.
-In either tree the active row's highlight shows where the keyboard is, as a table's row does, with no ring around the
-tree, which never has the keyboard with no row active.
+
+In either tree the active row's highlight alone shows where the keyboard is, by the product owner's choice: no ring
+around the tree or the row (a table's focused row has one). The keyboard never reaches a tree with no row active: it
+activates its first as it takes the keyboard, unless a click gave it focus, which makes the row clicked active
+(`rowActiveOnFocus`).
 
 Showing what a search found as a flat list of paths, as Go to file does, was tried first and dropped: it lost where
 the user was, its fuzzy ranking matched letters scattered along a path, and the tree shows the matches with no more

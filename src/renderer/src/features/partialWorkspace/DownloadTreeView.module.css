@@ -13,9 +13,9 @@
   border-radius: 0;
 }
 
-/* The active row's highlight (`aria-selected`) shows where the keyboard is, as a table's row does: the tree draws no
-   ring of its own. It is never focused with no active row: it activates its first as it takes the keyboard
-   (`rowActiveOnFocus`). */
+/* The active row's highlight (`aria-selected`) alone shows where the keyboard is, as the product owner chose: the tree
+   draws no ring, nor does the row (a table's focused row has an inset ring). The tree is never focused from the
+   keyboard with no active row: it activates its first as it takes the keyboard (`rowActiveOnFocus`). */
 .tree:focus-visible {
   box-shadow: none;
 }
