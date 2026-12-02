@@ -7,7 +7,8 @@
 
   --tone: var(--accent-text);
 
-  background: var(--accent-wash);
+  /* The wash is see-through: over the raised surface the list has, so it's the very blue of the row, not the bar's gray under it. */
+  background: linear-gradient(var(--accent-wash), var(--accent-wash)), var(--bg-surface-raised);
 }
 
 .conflicts {
@@ -27,6 +28,19 @@
 
 .icon {
   flex: none;
+  color: var(--tone);
+}
+
+/* The arrow on a tile of its tone, as Changes' Update row draws its own (`SuggestionRow`). */
+.tile {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
   color: var(--tone);
 }
 
