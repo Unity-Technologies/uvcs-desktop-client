@@ -200,7 +200,10 @@ names, item rows, lists of changed files and file icons. The summary every chang
   row's end in lists of files (it hid the status letter of the selected row); a column kept for it in lists of files
   (every file name lost 20px, often beside a diff); taking room before the tags on hover in lists of files (long names jumped as the pointer
   passed); over the name on the selected row too (its end, the file's extension, was lost); right click only in tables (nothing on screen said the actions were there). The
-  sidebar's items open their menu by right click only: navigation, not a list of objects.
+  sidebar's items open their menu by right click only: navigation, not a list of objects. The Branch Explorer shows no
+  "…" either: its branches, changesets and labels are points and cards on a diagram, opened by right click and by the
+  details panel's "…". A "…" on branches alone felt inconsistent, and one beside a changeset's dot covers the next dot
+  or a merge line in a busy graph.
 - **Hiding the details**: every view and page laid out with `ListWithDetails` hides its details and shows them again
   the same way, remembered per view by its `detailsKey` (`detailsHidden`, `useDetailsPaneStore`): the
   `DetailsToggleButton` rightmost in its header (`ViewHeader`'s `detailsToggle`; `detailsPanelsHide.test.ts` holds every
