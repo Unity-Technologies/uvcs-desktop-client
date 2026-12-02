@@ -42,6 +42,8 @@ const byName = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true
 interface FoundTreeInput {
   /** The query typed now: what the search found is held to it (`pathMatchesWords`). */
   query: string;
+  /** Whether what was found answers `query`, not one typed before it (`RepositoryFileSearchView.current`). */
+  current: boolean;
   /** What the search found, in the order the tree lists them; one more than it shows when there are more. */
   found: readonly FoundPath[];
   tree: DownloadTree;
@@ -58,12 +60,13 @@ interface FoundTreeInput {
  * and a folder not read yet shows mixed when what's ticked below it, or an item found below it, differs from it
  * (`checkWithChoicesBelow`, `stateOf`).
  */
-export function foundTreeOf({ query, found, tree, choices, failures, collapsed }: FoundTreeInput): FoundTree {
+export function foundTreeOf({ query, current, found, tree, choices, failures, collapsed }: FoundTreeInput): FoundTree {
   // A search keeps showing what the query before it found until its own results come: held to the words typed now, an
   // item that no longer matches never shows.
   const words = pathQueryWords(query);
-  // An xlink stands for what matched inside it (`WordMatchedPaths`), so its own name may hold no word.
-  const shown = found.slice(0, WORD_MATCHES_SHOWN).filter((item) => item.xlink || pathMatchesWords(item.path, words));
+  // An xlink stands for what matched inside it (`WordMatchedPaths`), so its own name may hold no word: kept only while
+  // the results answer the query typed now, as an older query's may stand for nothing the words typed now find.
+  const shown = found.slice(0, WORD_MATCHES_SHOWN).filter((item) => (item.xlink && current) || pathMatchesWords(item.path, words));
   // An xlink is downloaded whole, like a file: its own repository's folders aren't chosen here.
   const xlinks = new Set(shown.filter((item) => item.xlink).map((item) => item.path));
   const folders = new Set(shown.filter((item) => item.isDirectory && !item.xlink).map((item) => item.path));
