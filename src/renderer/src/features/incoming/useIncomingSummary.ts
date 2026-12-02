@@ -104,6 +104,12 @@ export async function recheckIncoming(workspacePath: string): Promise<IncomingSu
   return queryClient.fetchQuery({ queryKey, queryFn: () => checkIncoming(workspacePath, loaded, queryKey), staleTime: 0 });
 }
 
+/** What the check last saw where the workspace info says the workspace stands, reading nothing; undefined when unknown. */
+export function lastIncomingSummary(workspacePath: string): IncomingSummary | undefined {
+  const workspace = queryClient.getQueryData<WorkspaceInfo>(queryKeys.inWorkspace(workspacePath, 'info'));
+  return workspace && queryClient.getQueryData<IncomingSummary>(incomingSummaryKey(workspacePath, loadedBranchOf(workspace)));
+}
+
 function incomingSummaryKey(workspacePath: string, loaded: LoadedBranch | undefined) {
   return queryKeys.inWorkspace(workspacePath, 'incoming', 'summary', loaded);
 }

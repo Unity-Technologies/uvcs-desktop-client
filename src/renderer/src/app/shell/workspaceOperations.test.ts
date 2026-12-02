@@ -196,7 +196,7 @@ describe('updateUnlessUpToDate', () => {
   it('still brings the whole branch when the check waits for the workspace info, from what it last saw', async () => {
     const nothingDownloaded: IncomingSummary = { branch: '/main', nothingDownloaded: true, headChangeset: 432654 };
     vi.mocked(recheckIncoming).mockResolvedValue(undefined);
-    vi.mocked(lastIncomingSummary).mockReturnValue(nothingDownloaded);
+    vi.mocked(lastIncomingSummary).mockReturnValueOnce(nothingDownloaded);
 
     await updateUnlessUpToDate(ws);
 
