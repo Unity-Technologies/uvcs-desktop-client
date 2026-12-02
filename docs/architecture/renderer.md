@@ -33,8 +33,10 @@ module beside it, and the `.tsx` only maps the result to JSX (CLAUDE.md "Tests a
     changesets at the graph's own measurements, `GraphSkeleton`), the details as
     `DetailsPanelSkeleton`, a viewer's pane blank. A list whose query hasn't started yet (it waits on the
     repository's name) is loading, never empty: TanStack's `isPending`, not `isLoading`.
-  - Nothing there: the list keeps its pane (its count reads 0) and the empty state takes the details pane
-    (`changesPanesState`, `objectListState`).
+  - Nothing there: the list keeps its pane (its count reads 0) and says so under its column titles, beside a blank
+    details pane: details describe a row, and there is none (`objectListLayout`). With rows and none selected, the
+    details say what selecting one shows (`NoSelection`). Changes is the exception: its right pane is the diff, where
+    the work happens, not details, so its empty state takes that pane (`changesPanesState`).
   - Filters hide everything: "No matching …" (`NoMatches`) in the list, under its column titles (`DataTable`'s
     `empty`, `FileTreeList`'s `noMatches`), beside a blank details pane: there is nothing to select.
   - A page whose subject isn't read yet shows its frame, the header a skeleton (`CodeReviewPage`).

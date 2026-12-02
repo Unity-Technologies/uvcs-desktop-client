@@ -1,7 +1,7 @@
 /**
  * What a view listing objects shows under its header, which keeps one layout from the first frame on (`ObjectListView`):
- * `loading`, a skeleton of it; `nothing`, empty column titles beside the view's first-use state; `noMatches`, the
- * filters' notice under the column titles beside a blank details pane; `listed`, the rows beside the focused one's details.
+ * `loading`, a skeleton of it; `nothing`, the view's first-use state under the column titles beside a blank details
+ * pane; `noMatches`, the filters' notice there instead; `listed`, the rows beside the focused one's details.
  */
 export type ObjectListState = 'loading' | 'nothing' | 'noMatches' | 'listed';
 
@@ -23,13 +23,15 @@ export function objectListState({ loading, rowCount, filtering }: ObjectListRead
 export interface ObjectListLayout {
   /** Under the column titles while there is no row: the filters' notice, the view's first-use state, or nothing. */
   inList: 'noMatches' | 'emptyState' | null;
-  /** In the details pane: the view's first-use state, nothing, or the focused row's details. */
-  inDetails: 'emptyState' | 'blank' | 'selected';
+  /** In the details pane: nothing, or the focused row's details. */
+  inDetails: 'blank' | 'selected';
 }
 
-/** Where a listed view's states show: its first-use state beside the list, or in it while the details are hidden. */
-export function objectListLayout(state: Exclude<ObjectListState, 'loading'>, detailsHidden: boolean): ObjectListLayout {
+/**
+ * Where a listed view's states show. An empty view says so in the list, where the eye goes, and leaves the details
+ * blank: they describe a row, and there is none. With rows, the details show the focused one.
+ */
+export function objectListLayout(state: Exclude<ObjectListState, 'loading'>): ObjectListLayout {
   if (state === 'listed') return { inList: null, inDetails: 'selected' };
-  if (state === 'noMatches') return { inList: 'noMatches', inDetails: 'blank' };
-  return detailsHidden ? { inList: 'emptyState', inDetails: 'blank' } : { inList: null, inDetails: 'emptyState' };
+  return { inList: state === 'noMatches' ? 'noMatches' : 'emptyState', inDetails: 'blank' };
 }
