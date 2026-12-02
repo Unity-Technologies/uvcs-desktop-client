@@ -5,6 +5,7 @@ import type { OptionCard } from '../../../ui/OptionCards';
 /** What the dialog reads of a repository: its name and spec (a server's listed one, or one explored without a workspace). */
 export type NamedRepository = Pick<RepositorySummary, 'name' | 'spec'>;
 import { lastSegment } from '../../../lib/paths';
+import { splitRepositorySpec } from '../../../lib/servers';
 import { defaultWorkspacePath, isWorkspaceNameTaken, repositoryNamed, repositoryNamedButForCase, suggestWorkspaceName } from '../workspaceNaming';
 
 /** What "Learn more" next to the dynamic choice opens: Unity's page on dynamic workspaces. */
@@ -165,9 +166,20 @@ export function initialRepositoryName(fixed: NamedRepository | undefined, initia
   return fixed?.name ?? (initialPath ? lastSegment(initialPath) : '');
 }
 
-/** The server whose repositories the dialog reads (to suggest them, and to tell a new name); none when the caller fixed the repository. */
-export function serverToList(server: string, fixed: NamedRepository | undefined): string | null {
-  return fixed ? null : server;
+/**
+ * The server whose repositories the dialog reads (to list them, and to tell a new name); none when the caller fixed
+ * the repository, or while the dialog doesn't know its server yet.
+ */
+export function serverToList(server: string | undefined, fixed: NamedRepository | undefined): string | null {
+  return fixed || server === undefined ? null : server;
+}
+
+/**
+ * The server the dialog shows: the fixed repository's, else the one the user picked, else the one it starts on
+ * (`startingServer`); none until the servers are read.
+ */
+export function dialogServer(fixed: NamedRepository | undefined, picked: string | undefined, starting: string | undefined): string | undefined {
+  return fixed ? splitRepositorySpec(fixed.spec).server : (picked ?? starting);
 }
 
 /** The repositories the Repository field can name: the one the caller fixed, else the server's as read. */

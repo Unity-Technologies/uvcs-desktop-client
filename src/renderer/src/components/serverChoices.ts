@@ -16,12 +16,10 @@ export interface ServerChoice {
   favorite: boolean;
 }
 
-const KIND_DETAILS = {
-  unityOrganization: 'Unity organization',
-  cloudOrganization: 'Cloud organization',
-  local: 'Server on this computer',
-  server: 'Server',
-} as const;
+/** What a row says a server is: an organization's kind as `describeServer` names it, else a local server or a server. */
+function kindOf(server: string): string {
+  return describeServer(server).detail ?? (serverKind(server) === 'local' ? 'Local server' : 'Server');
+}
 
 /**
  * The servers a picker offers, as the home sidebar orders them (`serverGroups`): the favorite organizations, the Unity
@@ -32,7 +30,7 @@ export function serverChoices(servers: readonly ServerProfile[], favorites: read
   return serverGroups(servers, { favorites })
     .flatMap((group) => group.servers)
     .map(({ server }) => {
-      const kind = KIND_DETAILS[serverKind(server)];
+      const kind = kindOf(server);
       const favorite = isFavoriteOrganization(favorites, server);
       return { server, label: describeServer(server).label, detail: favorite ? `Favorite · ${kind}` : kind, favorite };
     });
@@ -55,14 +53,15 @@ export function serverTrigger(server: string): PickTrigger {
  * The server a new workspace or repository starts on: the one the window is at (the workspace it shows or left, the
  * repository explored, the organization the home screen shows) when the user is signed in to it, else their first
  * favorite organization, else their only organization or server, else this computer, else the first listed. A
- * developer's first workspace is on their organization, so this computer comes late.
+ * developer's first workspace is on their organization, so this computer comes late. None until the servers are read:
+ * listing a guess's repositories would be a command thrown away a moment later.
  */
-export function startingServer(choices: readonly ServerChoice[], atHand: string | undefined): string {
+export function startingServer(choices: readonly ServerChoice[], atHand: string | undefined): string | undefined {
   const atHandOffered = atHand === undefined ? undefined : choices.find((choice) => sameServer(choice.server, atHand));
   const remote = choices.filter((choice) => choice.server !== 'local');
   const onlyRemote = remote.length === 1 ? remote[0] : undefined;
   const local = choices.find((choice) => choice.server === 'local');
-  return (atHandOffered ?? choices.find((choice) => choice.favorite) ?? onlyRemote ?? local ?? choices[0])?.server ?? 'local';
+  return (atHandOffered ?? choices.find((choice) => choice.favorite) ?? onlyRemote ?? local ?? choices[0])?.server;
 }
 
 /** `cm` and links may write `Acme@unity` or `acme@unity`: the same organization. */

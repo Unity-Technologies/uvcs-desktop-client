@@ -1,11 +1,11 @@
-import { useCallback, useMemo } from 'react';
-import { useServers } from '../app/workspace/workspaceQueries';
-import { useSettings } from '../app/settings/useSettings';
+import { useCallback } from 'react';
 import { ChoiceField } from './pick/ChoiceField';
-import { matchingServers, serverChoices, serverRow, serverTrigger, type ServerChoice } from './serverChoices';
+import { matchingServers, serverRow, serverTrigger, type ServerChoice } from './serverChoices';
+import { useServerChoices } from './useServerChoices';
 
 interface ServerPickerProps {
-  value: string;
+  /** None while the servers are being read, before the dialog knows where it starts. */
+  value: string | undefined;
   onChange: (server: string) => void;
   /** Fixed by what opened the dialog: shown, never changed. */
   readOnly?: boolean;
@@ -19,10 +19,10 @@ export function ServerPicker({ value, onChange, readOnly }: ServerPickerProps) {
   return (
     <ChoiceField<ServerChoice>
       label="Server"
-      picked={serverTrigger(value)}
+      picked={value === undefined ? undefined : serverTrigger(value)}
       placeholder="Choose a server"
       rowsFor={rowsFor}
-      rowOf={(choice) => serverRow(choice, value)}
+      rowOf={(choice) => serverRow(choice, value ?? '')}
       onPick={(choice) => onChange(choice.server)}
       rowsLabel="Servers"
       searchPlaceholder="Find a server"
@@ -30,11 +30,4 @@ export function ServerPicker({ value, onChange, readOnly }: ServerPickerProps) {
       readOnly={readOnly}
     />
   );
-}
-
-/** The servers to pick from, in the picker's order (`serverChoices`); none until they are read. */
-export function useServerChoices(): ServerChoice[] {
-  const { data: servers } = useServers();
-  const { favoriteOrganizations } = useSettings();
-  return useMemo(() => serverChoices(servers ?? [], favoriteOrganizations), [servers, favoriteOrganizations]);
 }

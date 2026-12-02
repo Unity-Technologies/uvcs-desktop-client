@@ -12,7 +12,7 @@ describe('serverChoices', () => {
       ['alpha', 'Unity organization'],
       ['beta', 'Unity organization'],
       ['zeta', 'Cloud organization'],
-      ['This computer', 'Server on this computer'],
+      ['This computer', 'Local server'],
       ['build.acme.com:8087', 'Server'],
     ]);
   });
@@ -23,7 +23,7 @@ describe('serverChoices', () => {
     expect(choices.map(({ server, detail, favorite }) => [server, detail, favorite])).toEqual([
       ['zeta@cloud', 'Favorite · Cloud organization', true],
       ['alpha@unity', 'Unity organization', false],
-      ['local', 'Server on this computer', false],
+      ['local', 'Local server', false],
     ]);
   });
 });
@@ -42,6 +42,7 @@ describe('matchingServers', () => {
   it('finds a server by its kind too', () => {
     expect(matchingServers(choices, 'unity').map((choice) => choice.server)).toEqual(['plastictechnologies@unity']);
     expect(matchingServers(choices, 'this computer').map((choice) => choice.server)).toEqual(['local']);
+    expect(matchingServers(choices, 'local').map((choice) => choice.server)).toEqual(['local']);
   });
 });
 
@@ -85,7 +86,7 @@ describe('startingServer', () => {
     expect(startingServer(serverChoices(profiles('acme@unity', 'beta@cloud'), []), undefined)).toBe('acme@unity');
   });
 
-  it('starts on this computer while the servers are still being read', () => {
-    expect(startingServer([], 'acme@unity')).toBe('local');
+  it('starts nowhere while the servers are still being read, so no repositories are listed for a guess', () => {
+    expect(startingServer([], 'acme@unity')).toBeUndefined();
   });
 });

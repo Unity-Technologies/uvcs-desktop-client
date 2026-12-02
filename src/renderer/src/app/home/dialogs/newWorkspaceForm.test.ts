@@ -2,6 +2,7 @@ import { join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { RepositorySummary } from '@shared/domain/repository';
 import {
+  dialogServer,
   downloadCards,
   downloadSummary,
   initialRepositoryName,
@@ -143,6 +144,25 @@ describe('serverToList', () => {
   it("reads the server's repositories, unless the caller fixed the repository", () => {
     expect(serverToList('acme@cloud', undefined)).toBe('acme@cloud');
     expect(serverToList('acme@cloud', onServer[0])).toBeNull();
+  });
+
+  it('reads nothing while the dialog doesn\'t know its server yet', () => {
+    expect(serverToList(undefined, undefined)).toBeNull();
+  });
+});
+
+describe('dialogServer', () => {
+  it("is the fixed repository's server, whatever was picked", () => {
+    expect(dialogServer(onServer[0], 'local', 'beta@unity')).toBe('acme@cloud');
+  });
+
+  it('is the server picked, else the one the dialog starts on', () => {
+    expect(dialogServer(undefined, 'local', 'beta@unity')).toBe('local');
+    expect(dialogServer(undefined, undefined, 'beta@unity')).toBe('beta@unity');
+  });
+
+  it('is none until the servers are read', () => {
+    expect(dialogServer(undefined, undefined, undefined)).toBeUndefined();
   });
 });
 

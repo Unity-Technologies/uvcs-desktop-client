@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { useServerChoices } from '../../../components/ServerPicker';
+import { useServerChoices } from '../../../components/useServerChoices';
 import { startingServer } from '../../../components/serverChoices';
 import { useSession } from '../../workspace/sessionStore';
 import { workspaceInfoQuery } from '../../workspace/useWorkspace';
 import { useHomeSection } from '../homeSectionStore';
 import { serverAtHand } from './serverAtHand';
 
-/** The server a new workspace starts on (`startingServer`), from where the window is (`serverAtHand`). */
-export function useStartingServer(): string {
+/** The server a new workspace starts on (`startingServer`), from where the window is (`serverAtHand`); none until the servers are read. */
+export function useStartingServer(): string | undefined {
   const choices = useServerChoices();
   const place = useSession((state) => state.place);
   const homeSection = useHomeSection((state) => state.section);

@@ -1,7 +1,6 @@
 import type { WorkspaceKind } from '@shared/domain/workspace';
 import { useState } from 'react';
 import { api } from '../../../api/client';
-import { splitRepositorySpec } from '../../../lib/servers';
 import { Button } from '../../../ui/Button';
 import { Checkbox } from '../../../ui/Checkbox';
 import { DetailsDisclosure } from '../../../ui/DetailsDisclosure';
@@ -19,6 +18,7 @@ import { RepositoryNamePicker } from './RepositoryNamePicker';
 import { useStartingServer } from './useStartingServer';
 import {
   DYNAMIC_WORKSPACES_URL,
+  dialogServer,
   downloadCards,
   downloadSummary,
   initialRepositoryName,
@@ -48,7 +48,7 @@ function CreateWorkspaceDialog({ repository: initialRepository, path: initialPat
   const startingServer = useStartingServer();
   // Undefined until picked: the dialog starts on the server at hand, once the servers are read.
   const [pickedServer, setServer] = useState<string>();
-  const server = initialRepository ? splitRepositorySpec(initialRepository.spec).server : (pickedServer ?? startingServer);
+  const server = dialogServer(initialRepository, pickedServer, startingServer);
   const [repositoryName, setRepositoryName] = useState(() => initialRepositoryName(initialRepository, initialPath));
   const [created, setCreated] = useState<string>();
   const [typedName, setTypedName] = useState<string>();
@@ -62,7 +62,7 @@ function CreateWorkspaceDialog({ repository: initialRepository, path: initialPat
   const repositories = repositoriesToName(initialRepository, listed);
 
   const form = newWorkspaceFormOf({
-    server,
+    server: server ?? '',
     repositoryName,
     repositories,
     repositoriesFailed: Boolean(error),

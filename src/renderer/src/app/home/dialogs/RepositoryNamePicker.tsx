@@ -6,10 +6,9 @@ import { ServerPicker } from '../../../components/ServerPicker';
 import styles from './HomeDialogs.module.css';
 import type { NamedRepository, NewWorkspaceForm } from './newWorkspaceForm';
 
-const NO_REPOSITORIES: RepositorySummary[] = [];
-
 interface RepositoryNamePickerProps {
-  server: string;
+  /** None while the servers are being read. */
+  server: string | undefined;
   onServerChange: (server: string) => void;
   name: string;
   onNameChange: (name: string) => void;
@@ -32,8 +31,7 @@ function noteText(note: NewWorkspaceForm['repositoryNote']): string | undefined 
  * for a name no repository has (`repositoryChoices`).
  */
 export function RepositoryNamePicker({ server, onServerChange, name, onNameChange, listed, fixed, error, form }: RepositoryNamePickerProps) {
-  const repositories = listed ?? NO_REPOSITORIES;
-  const rowsFor = useCallback((search: string) => repositoryChoices(repositories, search, { offersNew: true }), [repositories]);
+  const rowsFor = useCallback((search: string) => repositoryChoices(listed, search, { offersNew: true }), [listed]);
   const readOnly = Boolean(fixed) || form.repositoryLocked;
 
   return (
@@ -50,6 +48,7 @@ export function RepositoryNamePicker({ server, onServerChange, name, onNameChang
         searchPlaceholder="Find a repository, or name a new one"
         empty="No repositories yet. Type a name to create one."
         loading={form.repositoryList === 'loading'}
+        disabled={form.repositoryList === 'failed'}
         readOnly={readOnly}
         error={error}
         hint={noteText(form.repositoryNote)}
