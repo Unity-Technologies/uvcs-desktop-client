@@ -60,7 +60,7 @@ describe('checkinFromPanel', () => {
     expect(await checkinFromPanel(panelCheckin({ behind: true }))).toBe('checkedIn');
 
     expect(steps.checkins).toEqual([
-      { workspacePath: ws, changes: included, paths: ['src/a.ts', 'src/b.ts'], addsPrivate: false, comment: 'Add login\n\nDetails', updateFirst: true, quiet: false },
+      { workspacePath: ws, changes: included, paths: ['src/a.ts', 'src/b.ts'], addsPrivate: false, addsFirst: [], comment: 'Add login\n\nDetails', updateFirst: true, quiet: false },
     ]);
     expect(checkinDraftOf(ws)).toMatchObject({ summary: '', description: '' });
     expect(askedDialogs()).toEqual([]);

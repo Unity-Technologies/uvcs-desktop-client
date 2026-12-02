@@ -38,6 +38,7 @@ describe('checkinPathsOf', () => {
     expect(checkinPathsOf([checkedOut, a, added, icon, inner, deep], [checkedOut, a, b, added, icon, inner, deep])).toEqual({
       paths: ['src/a.cs', 'assets', 'src/ui/menu.cs'],
       addsPrivate: false,
+      addsFirst: [],
       ...none,
     });
     const extra = file('devops/tools/pub/pub-tests/U.cs', ['private']);

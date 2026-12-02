@@ -246,6 +246,7 @@ describe('checking in or shelving a changelist from the panel', () => {
         changes: uiChanges,
         paths: uiChanges.map((candidate) => candidate.path),
         addsPrivate: false,
+        addsFirst: [],
         comment: 'Polish the menus\n\nSpacing and icons.',
         updateFirst: false,
         quiet: false,

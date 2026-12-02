@@ -62,6 +62,11 @@ export function isPrivateItem(change: PendingChange): boolean {
   return categoryOf(change) === 'private';
 }
 
+/** A delete whose item is still on disk (Keep on disk): cm lists it both deleted and private. */
+export function isDeletedOnDiskStill(change: PendingChange): boolean {
+  return change.kinds.includes('private') && !isPrivateItem(change);
+}
+
 /** Private, ignored and cloaked items are not under version control (yet). */
 export function isControlled(change: PendingChange): boolean {
   return !['private', 'ignored', 'cloaked'].includes(categoryOf(change));

@@ -43,6 +43,7 @@ export async function checkinConfirmed(request: ConfirmedCheckin, whileRunning: 
       changes,
       paths: plan.paths,
       addsPrivate: plan.addsPrivate,
+      addsFirst: plan.addsFirst,
       comment: request.comment,
       updateFirst: request.updateFirst,
       quiet: successCardTellsCheckin(changes, request.allChanges),

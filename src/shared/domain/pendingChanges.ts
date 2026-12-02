@@ -109,6 +109,8 @@ export interface CheckinRequest {
   comment: string;
   /** Private items go in (`--private`, every one under the paths): only when the user checked one. */
   addsPrivate: boolean;
+  /** Private items added (`cm add -R`) before the checkin, in place of `--private`. */
+  addsFirst?: string[];
 }
 
 /**

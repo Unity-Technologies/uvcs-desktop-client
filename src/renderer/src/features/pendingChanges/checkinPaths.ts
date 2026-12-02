@@ -1,5 +1,5 @@
 import type { ChangeKind, PendingChange } from '@shared/domain/pendingChanges';
-import { isCheckinCandidate, isPrivateItem } from './changeCategories';
+import { isCheckinCandidate, isDeletedOnDiskStill, isPrivateItem } from './changeCategories';
 import { parentOf } from '../../lib/paths';
 
 /**
@@ -14,6 +14,11 @@ export interface CheckinPaths {
   paths: string[];
   /** Whether private items go in (`--private`), which only a checked private item asks for. */
   addsPrivate: boolean;
+  /**
+   * The private items to add before checking in, in place of `--private`: a delete still on disk is private too, and
+   * `--private` takes every path given, so it would add the deleted item back.
+   */
+  addsFirst: string[];
   /** Pending changes the user didn't check that go in anyway, inside a folder whose path is given. */
   pulledIn: PendingChange[];
   /** The outermost folders given that take `pulledIn` along, for the question asked first. */
@@ -34,6 +39,15 @@ export interface CheckinPaths {
  * One pass over the changes, each folder's answer worked out once.
  */
 export function checkinPathsOf(included: PendingChange[], pending: PendingChange[]): CheckinPaths {
+  const plan = pathsFor(included, pending);
+  const goingIn = [...included, ...plan.pulledIn];
+  if (!plan.addsPrivate || !goingIn.some(isDeletedOnDiskStill)) return plan;
+  const given = new Set(plan.paths);
+  const addsFirst = [...included.filter((change) => given.has(change.path)), ...plan.pulledIn].filter(isPrivateItem).map((change) => change.path);
+  return { ...plan, addsPrivate: false, addsFirst };
+}
+
+function pathsFor(included: PendingChange[], pending: PendingChange[]): CheckinPaths {
   const addsPrivate = included.some(isPrivateItem);
   const includedPaths = new Set(included.map((change) => change.path));
   const left = pending.filter((change) => !includedPaths.has(change.path) && isCheckinCandidate(change) && (addsPrivate || !isPrivateItem(change)));
@@ -45,7 +59,7 @@ export function checkinPathsOf(included: PendingChange[], pending: PendingChange
     (change) => insideWhole(parentOf(change.path)) === undefined && (!isFolder(change) || whole.has(change.path) || !isTakenAlong(change) || !holdingIncluded.has(change.path)),
   );
   const givenFolders = new Set(given.filter(isFolder).map((change) => change.path));
-  if (givenFolders.size === 0) return { paths: given.map((change) => change.path), addsPrivate, pulledIn: [], pullingFolders: [] };
+  if (givenFolders.size === 0) return { paths: given.map((change) => change.path), addsPrivate, addsFirst: [], pulledIn: [], pullingFolders: [] };
 
   const outermostGiven = outermostAbove(givenFolders);
   const pulledIn: PendingChange[] = [];
@@ -56,7 +70,7 @@ export function checkinPathsOf(included: PendingChange[], pending: PendingChange
     pulledIn.push(change);
     pullingFolders.add(outermost);
   }
-  return { paths: given.map((change) => change.path), addsPrivate, pulledIn, pullingFolders: [...pullingFolders] };
+  return { paths: given.map((change) => change.path), addsPrivate, addsFirst: [], pulledIn, pullingFolders: [...pullingFolders] };
 }
 
 /**

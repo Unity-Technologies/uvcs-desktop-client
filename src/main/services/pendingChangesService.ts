@@ -60,6 +60,7 @@ export function createPendingChangesService({ cm, operations, revisionCat, heade
   function checkin(workspacePath: string, request: CheckinRequest, operationId: string): Promise<CheckinResult> {
     return operations.run(operationId, async ({ signal, progressOf }) => {
       const kind = await kindOf(workspacePath);
+      if (request.addsFirst?.length) await cm.query(['add', '-R', '--coparent', ...toAbsolutePaths(workspacePath, request.addsFirst)], { cwd: workspacePath });
       return withTempFile(request.comment, async (commentsFile) => {
         try {
           const output = await explainLockedItems('checked in', () =>
