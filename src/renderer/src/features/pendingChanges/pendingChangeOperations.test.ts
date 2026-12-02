@@ -47,7 +47,7 @@ describe('undoChanges', () => {
   });
 
   it('gives a path once when both a deleted item and the item added at its path are picked', async () => {
-    const deleted = { ...change('README.md', ['deleted']), pathTaken: true };
+    const deleted: PendingChange = { ...change('README.md', ['deleted']), pathTaken: true };
     const addedThere = change('README.md', ['added']);
     dialogs.undo = { backup: true };
     fakeApi.answer('pendingChanges.shelve', () => 32);
