@@ -31,7 +31,7 @@ function shape(rows: ReturnType<typeof foundTreeOf>['rows']) {
 
 describe('foundTreeOf', () => {
   it('shows what was found and the folders above it, open, folders first, by name, from the paths alone', () => {
-    expect(shape(foundTreeOf({ found, tree, choices: none, failures: new Map(), collapsed: new Set() }).rows)).toEqual([
+    expect(shape(foundTreeOf({ query: 'unix', found, tree, choices: none, failures: new Map(), collapsed: new Set() }).rows)).toEqual([
       'Art v',
       '  Archive v',
       '    unix.png *',
@@ -46,12 +46,12 @@ describe('foundTreeOf', () => {
 
   it('shows only what was found and the folders above it, never their other items', () => {
     const books: DownloadTree = { items: new Map([['', [{ path: 'algorithms', isDirectory: true, iconType: 'directory' }, { path: 'cloud', isDirectory: true, iconType: 'directory' }]]]), loadedIn: new Map([['', []]]) };
-    const rows = foundTreeOf({ found: [file('algorithms/Algorithms in a Nutshell.pdf')], tree: books, choices: none, failures: new Map(), collapsed: new Set() }).rows;
+    const rows = foundTreeOf({ query: 'nutsh', found: [file('algorithms/Algorithms in a Nutshell.pdf')], tree: books, choices: none, failures: new Map(), collapsed: new Set() }).rows;
     expect(rows.map((row) => row.path)).toEqual(['algorithms', 'algorithms/Algorithms in a Nutshell.pdf']);
   });
 
   it('hides what is below a folder the user closed', () => {
-    expect(shape(foundTreeOf({ found, tree, choices: none, failures: new Map(), collapsed: new Set(['network']) }).rows)).toEqual([
+    expect(shape(foundTreeOf({ query: 'unix', found, tree, choices: none, failures: new Map(), collapsed: new Set(['network']) }).rows)).toEqual([
       'Art v',
       '  Archive v',
       '    unix.png *',
@@ -63,39 +63,61 @@ describe('foundTreeOf', () => {
 
   it('ticks a found item as the whole tree does: a folder ticked means all it holds', () => {
     const choices = toggled('network', tree, none);
-    const rows = foundTreeOf({ found, tree, choices, failures: new Map(), collapsed: new Set() }).rows;
+    const rows = foundTreeOf({ query: 'unix', found, tree, choices, failures: new Map(), collapsed: new Set() }).rows;
     expect(rows.filter((row) => row.check === true).map((row) => row.path)).toEqual(['network', 'network/books', 'network/books/unix.epub', 'network/UNIX tools.pdf']);
   });
 
   it('tags only the row a whole download starts at, not what it holds', () => {
     const choices = toggled('network', tree, none);
-    const rows = foundTreeOf({ found, tree, choices, failures: new Map(), collapsed: new Set() }).rows;
+    const rows = foundTreeOf({ query: 'unix', found, tree, choices, failures: new Map(), collapsed: new Set() }).rows;
     expect(rows.filter((row) => row.marker).map((row) => [row.path, row.marker])).toEqual([['network', 'Download']]);
   });
 
   it('shows a folder not read yet as mixed when something below it is ticked', () => {
     const choices = new Map([['network/books/unix.epub', true]]);
-    const rows = foundTreeOf({ found, tree, choices, failures: new Map(), collapsed: new Set() }).rows;
+    const rows = foundTreeOf({ query: 'unix', found, tree, choices, failures: new Map(), collapsed: new Set() }).rows;
     expect(rows.find((row) => row.path === 'network')?.check).toBe('mixed');
     expect(rows.find((row) => row.path === 'network/books')?.check).toBe('mixed');
     expect(rows.find((row) => row.path === 'Art')?.check).toBe(false);
   });
 
   it('says a folder above that could not be read on its items', () => {
-    const rows = foundTreeOf({ found, tree, choices: none, failures: new Map([['Art', 'Couldn’t read this folder']]), collapsed: new Set() }).rows;
+    const rows = foundTreeOf({ query: 'unix', found, tree, choices: none, failures: new Map([['Art', 'Couldn’t read this folder']]), collapsed: new Set() }).rows;
     expect(rows.find((row) => row.path === 'Art/Archive/unix.png')).toMatchObject({ note: 'failed', failure: 'Couldn’t read this folder' });
+  });
+
+  it('shows one match deep in one folder with only the folders above it: no other item, no folder without a match', () => {
+    const books: DownloadTree = {
+      items: new Map([
+        ['', [{ path: 'algorithms', isDirectory: true, iconType: 'directory' }, { path: 'cloud', isDirectory: true, iconType: 'directory' }, { path: 'code', isDirectory: true, iconType: 'directory' }]],
+        ['algorithms', [{ path: 'algorithms/classics', isDirectory: true, iconType: 'directory' }, { path: 'algorithms/Introduction_to_algorithms.pdf', isDirectory: false, iconType: 'file' }]],
+      ]),
+      loadedIn: new Map([['', []]]),
+    };
+    const rows = foundTreeOf({ query: 'NutS', found: [file('algorithms/classics/Algorithms in a Nutshell.pdf')], tree: books, choices: none, failures: new Map(), collapsed: new Set() }).rows;
+    expect(rows.map((row) => [row.path, row.matched])).toEqual([
+      ['algorithms', false],
+      ['algorithms/classics', false],
+      ['algorithms/classics/Algorithms in a Nutshell.pdf', true],
+    ]);
+  });
+
+  it('shows only what holds every word typed now, never what an earlier query found or letters scattered', () => {
+    const stale = [file('algorithms/Algorithms in a Nutshell.pdf'), file('algorithms/Introduction_to_algorithms.pdf'), file('cloud/DevelopingCloudApplications.pdf')];
+    const rows = foundTreeOf({ query: 'NutS', found: stale, tree, choices: none, failures: new Map(), collapsed: new Set() }).rows;
+    expect(rows.map((row) => row.path)).toEqual(['algorithms', 'algorithms/Algorithms in a Nutshell.pdf']);
   });
 
   it('shows at most the matches it can draw quickly, and says there are more', () => {
     const many = Array.from({ length: WORD_MATCHES_SHOWN + 1 }, (_, index) => file(`Docs/note${index}.md`));
-    const shown = foundTreeOf({ found: many, tree, choices: none, failures: new Map(), collapsed: new Set() });
+    const shown = foundTreeOf({ query: 'note', found: many, tree, choices: none, failures: new Map(), collapsed: new Set() });
     expect(shown.capped).toBe(true);
     expect(shown.rows.filter((row) => row.matched)).toHaveLength(WORD_MATCHES_SHOWN);
-    expect(foundTreeOf({ found: many.slice(0, WORD_MATCHES_SHOWN), tree, choices: none, failures: new Map(), collapsed: new Set() }).capped).toBe(false);
+    expect(foundTreeOf({ query: 'note', found: many.slice(0, WORD_MATCHES_SHOWN), tree, choices: none, failures: new Map(), collapsed: new Set() }).capped).toBe(false);
   });
 
   it('shows nothing when nothing was found', () => {
-    expect(foundTreeOf({ found: [], tree, choices: none, failures: new Map(), collapsed: new Set() })).toEqual({ rows: [], capped: false });
+    expect(foundTreeOf({ query: 'unix', found: [], tree, choices: none, failures: new Map(), collapsed: new Set() })).toEqual({ rows: [], capped: false });
   });
 });
 
