@@ -144,3 +144,18 @@ function checkWithChoicesBelow(path: string, isDirectory: boolean, check: CheckS
 function nameOf(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1);
 }
+
+/** What the frame of a search shows: a spinner while it reads, what it says when it found nothing, or its tree. */
+export type FoundTreeBody = { kind: 'loading' } | { kind: 'note'; text: string } | { kind: 'rows'; rows: FoundRow[]; capped: boolean };
+
+/**
+ * The frame of a search, from what it read (`repositoryFileSearchView`) and its tree (`foundTreeOf`): the tree when it
+ * has rows, the cap said only when the results answer the query typed now (`current`); a spinner while the first
+ * results come, or while a newer search runs and the older results hold none of the words typed now, so the frame is
+ * never blank; else what the search says (no match, a failure).
+ */
+export function foundTreeBodyOf(view: { loading: boolean; note: string | null; current: boolean }, found: FoundTree): FoundTreeBody {
+  if (found.rows.length > 0) return { kind: 'rows', rows: found.rows, capped: found.capped && view.current };
+  if (view.loading || !view.current || view.note === null) return { kind: 'loading' };
+  return { kind: 'note', text: view.note };
+}

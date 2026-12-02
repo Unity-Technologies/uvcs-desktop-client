@@ -11,7 +11,7 @@ import { fieldKeyAction, FOUND_KEY_HINTS, keyboardStartsIn, type PickerKey } fro
 import type { DownloadTree, DownloadedChoices } from './downloadSelection';
 import type { DownloadRow } from './downloadTree';
 import { DownloadTreeView } from './DownloadTreeView';
-import { CAPPED_NOTE, foundTreeOf, foundTreeViewFor, type FoundTreeView } from './foundTree';
+import { CAPPED_NOTE, foundTreeBodyOf, foundTreeOf, foundTreeViewFor, type FoundTreeView } from './foundTree';
 import styles from './DownloadPicker.module.css';
 
 interface DownloadPickerProps {
@@ -71,6 +71,7 @@ export function DownloadPicker(props: DownloadPickerProps) {
     failures,
     collapsed: foundView.collapsed,
   });
+  const body = foundTreeBodyOf(search, found);
   const changeFoundView = (change: Partial<FoundTreeView>): void => setFoundView({ ...foundView, ...change });
 
   // The whole tree takes the keyboard once it shows again: it stays mounted while a search shows (hidden).
@@ -138,18 +139,18 @@ export function DownloadPicker(props: DownloadPickerProps) {
       )}
       {searching && (
         <div className={classNames(styles.found, frameClassName)} {...TAKES_ESCAPE}>
-          {search.loading && (
+          {body.kind === 'loading' && (
             <div className={styles.message}>
               <Spinner size={14} />
             </div>
           )}
-          {!search.loading && found.rows.length === 0 && <div className={styles.message}>{search.note}</div>}
-          {found.rows.length > 0 && (
+          {body.kind === 'note' && <div className={styles.message}>{body.text}</div>}
+          {body.kind === 'rows' && (
             <>
               <HighlightQuery query={query}>
                 <DownloadTreeView
                   ref={foundRef}
-                  rows={found.rows}
+                  rows={body.rows}
                   selected={foundView.selected}
                   label="Files and folders found"
                   className={styles.foundTree}
@@ -161,7 +162,7 @@ export function DownloadPicker(props: DownloadPickerProps) {
                   found={{ onReveal: reveal, onClearSearch: backToField }}
                 />
               </HighlightQuery>
-              {found.capped && <div className={styles.capped}>{CAPPED_NOTE}</div>}
+              {body.capped && <div className={styles.capped}>{CAPPED_NOTE}</div>}
               <KeyHints hints={FOUND_KEY_HINTS} oneLine />
             </>
           )}
