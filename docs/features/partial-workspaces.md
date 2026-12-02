@@ -52,7 +52,11 @@ Create workspace runs `workspaces.createPartial` as one operation with its progr
 --silent` in the new workspace, through `execute()` since it downloads (`partialConfigureArgs`, every rule a download).
 The first `cm partial configure` of a regular workspace makes it partial, so no other command marks it. Then the
 workspace list is read, as after any create: three commands in all. The dialog stays open meanwhile, its button
-waiting, and the workspace opens only once its files are there.
+waiting, and the workspace opens only once its files are there. Its Cancel and Esc are off while it creates
+(`canClose`), as closing it wouldn't stop the create; the progress card's Cancel stops the download, and the workspace
+is deleted. `createPartial` refuses a request with nothing to download before running anything, and one stopped while
+`cm workspace create` runs deletes the workspace without downloading. What each primary button does is decided in
+`newWorkspaceStep`.
 
 If the download fails or is stopped, the workspace is deleted, and its folder if `createPartial` made it
 (`discardNew`): left behind, it would be a standard workspace with nothing downloaded (`cm` refuses the whole configure
