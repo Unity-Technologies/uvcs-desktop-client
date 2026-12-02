@@ -69,7 +69,7 @@ describe('the "…" of rows, cards and headers', () => {
       .filter(({ name, source }) => name !== 'RowActionsButton.tsx' && /<RowActionsButton\b/.test(source))
       .filter(({ file }) => {
         const source = sourceWithItsImports(file);
-        const overTheRow = [...readFileSync(file, 'utf8').matchAll(/<RowActionsButton\b[\s\S]*?\/>/g)].some(([element]) => !/\bplace="(inline|beforeMarks)"/.test(element));
+        const overTheRow = [...readFileSync(file, 'utf8').matchAll(/<RowActionsButton\b[\s\S]*?\/>/g)].some(([element]) => !/\bplace=/.test(element) || /\bplace="overContent"/.test(element));
         return !/\.\.\.rowActionsShown\(/.test(source) || (overTheRow && !/(\.\.\.|\? )ROW_CONTENT\b/.test(source));
       })
       .map(({ name }) => name);

@@ -274,6 +274,7 @@ export function DataTable<Row>({
   );
 
   const actionsPlacement = rowActionsPlacementOf(shownColumns);
+  const keepsActionsColumn = !!contextMenu && actionsPlacement?.place === 'ownColumn';
   const renderedKeys = virtualizer.getVirtualItems().flatMap(({ index: place }) => {
     const index = rowAtPlace(place, separatorIndex);
     return index === null ? [] : [orderedKeys[index]!];
@@ -344,7 +345,7 @@ export function DataTable<Row>({
 
   if (notice) {
     return (
-      <div ref={tableRef} className={styles.table} role="table" aria-label={label}>
+      <div ref={tableRef} className={styles.table} role="table" aria-label={label} data-actions-column={keepsActionsColumn || undefined}>
         {header}
         {notice}
       </div>
@@ -356,6 +357,7 @@ export function DataTable<Row>({
       ref={tableRef}
       className={styles.table}
       data-divided={divided || undefined}
+      data-actions-column={keepsActionsColumn || undefined}
       tabIndex={0}
       role="grid"
       aria-label={label}

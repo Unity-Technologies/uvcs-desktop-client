@@ -20,8 +20,8 @@ interface RowActionsButtonProps {
   /** What it opens the actions of, for screen readers ("Actions for cs:156"); "Actions" without it. */
   label?: string;
   /**
-   * Where it sits: over the end of the row's content, which fades under it (`overContent`: a picker's, a short list's
-   * or a table's row); last among the row's own buttons, its room kept so they never move (`inline`: the shelves' Apply,
+   * Where it sits: over the end of the row's content, which fades under it (`overContent`: a narrow picker's row); at
+   * the row's end, in a column the table keeps for it on every row (`ownColumn`: a table of things); last among the row's own buttons, its room kept so they never move (`inline`: the shelves' Apply,
    * a repository's New workspace); or before an item's tags and status letter, which must stay readable, taking room only while
    * it shows (`beforeMarks`, through `RowActionsSlot`: Changes and every list of files).
    */
@@ -35,7 +35,7 @@ interface RowActionsButtonProps {
   ref?: Ref<HTMLButtonElement>;
 }
 
-export type RowActionsPlace = 'overContent' | 'inline' | 'beforeMarks';
+export type RowActionsPlace = 'overContent' | 'ownColumn' | 'inline' | 'beforeMarks';
 
 /**
  * The "…" of a row in a list: it opens the row's own menu, the one its right click and the menu key open
@@ -49,7 +49,7 @@ export function RowActionsButton({ entries, open, onOpenChange, onCloseAutoFocus
         ref={ref}
         type="button"
         tabIndex={focusable ? 0 : -1}
-        className={place === 'overContent' ? styles.actions : `${styles.actions} ${styles.inline}`}
+        className={place === 'overContent' || place === 'ownColumn' ? styles.actions : `${styles.actions} ${styles.inline}`}
         data-place={place}
         aria-label={label}
         data-tip="Actions"

@@ -1,6 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { classNames } from '../../lib/classNames';
-import { ROW_CONTENT, rowActionsShown, type RowActionsShown } from '../../lib/rowMenu';
+import { rowActionsShown, type RowActionsShown } from '../../lib/rowMenu';
 import { RowActionsSlotContext } from '../menu/RowActionsSlot';
 import { cellText } from './cellText';
 import { columnStyle, type HeaderlessColumn } from './column';
@@ -58,12 +58,15 @@ export function DataTableRow<Row>({ row, id, index, rowCount, columns, top, heig
           role="gridcell"
           className={classNames(styles.cell, column.secondary && styles.secondary, column.align === 'end' && styles.end)}
           style={columnStyle(column)}
-          {...(actions && actionsPlacement?.place === 'overContent' && column.id === actionsPlacement.columnId ? ROW_CONTENT : {})}
         >
-          {actions && column.id === actionsPlacement?.columnId ? cellWithActions(cellText(column.render(row)), actions, actionsPlacement.place) : cellText(column.render(row))}
+          {actions && actionsPlacement?.place === 'beforeMarks' && column.id === actionsPlacement.columnId ? (
+            <RowActionsSlotContext.Provider value={actions}>{cellText(column.render(row))}</RowActionsSlotContext.Provider>
+          ) : (
+            cellText(column.render(row))
+          )}
         </div>
       ))}
-      {actionsPlacement?.place === 'overContent' && actions}
+      {actionsPlacement?.place === 'ownColumn' && actions}
     </div>
   );
 }
@@ -75,22 +78,3 @@ function dividerPlace(index: number, rowCount: number): 'first' | 'between' | 'l
 }
 
 
-/**
- * The cell the "…" goes in: handed to its items, which place it before their marks (`beforeMarks`); at its end, its
- * content giving way (`inline`); or left as it is, the "…" lying over the row's end (`overContent`).
- */
-function cellWithActions(content: ReactNode, actions: ReactNode, place: RowActionsPlacement['place']): ReactNode {
-  switch (place) {
-    case 'beforeMarks':
-      return <RowActionsSlotContext.Provider value={actions}>{content}</RowActionsSlotContext.Provider>;
-    case 'inline':
-      return (
-        <>
-          <span className={styles.actionsCellContent}>{content}</span>
-          {actions}
-        </>
-      );
-    case 'overContent':
-      return content;
-  }
-}

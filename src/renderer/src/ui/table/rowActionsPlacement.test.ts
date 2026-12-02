@@ -10,20 +10,14 @@ describe('where a table row\'s "…" goes', () => {
     expect(rowActionsPlacementOf([column('path', { holdsRowActions: true })])).toEqual({ place: 'beforeMarks', columnId: 'path' });
   });
 
-  it('over the row\'s end once other columns show (Files with its details hidden), the last cell fading under it', () => {
-    expect(rowActionsPlacementOf([column('name', { holdsRowActions: true }), column('date', { width: 112 })])).toEqual({ place: 'overContent', columnId: 'date' });
+  it('in a column of its own once other columns show (Files with its details hidden)', () => {
+    expect(rowActionsPlacementOf([column('name', { holdsRowActions: true }), column('date', { width: 112 })])).toEqual({ place: 'ownColumn' });
   });
 
-  it('over the row\'s end in a table of things', () => {
-    expect(rowActionsPlacementOf([column('name'), column('comment', { grow: 2 }), column('date', { width: 100 })])).toEqual({ place: 'overContent', columnId: 'date' });
-  });
-
-  it('after a last column of buttons, never over them (Sync\'s Push and Pull)', () => {
-    expect(rowActionsPlacementOf([column('repository'), buttons])).toEqual({ place: 'inline', columnId: 'sync' });
-  });
-
-  it('after a last column aligned to its end, never over its value (Files\' Size)', () => {
-    expect(rowActionsPlacementOf([column('name'), column('size', { width: 80, align: 'end' })])).toEqual({ place: 'inline', columnId: 'size' });
+  it('in a column of its own in a table of things, after a last column of buttons or of end-aligned values too', () => {
+    expect(rowActionsPlacementOf([column('name'), column('comment', { grow: 2 }), column('date', { width: 100 })])).toEqual({ place: 'ownColumn' });
+    expect(rowActionsPlacementOf([column('repository'), buttons])).toEqual({ place: 'ownColumn' });
+    expect(rowActionsPlacementOf([column('name'), column('size', { width: 80, align: 'end' })])).toEqual({ place: 'ownColumn' });
   });
 
   it('nowhere in a table without columns', () => {

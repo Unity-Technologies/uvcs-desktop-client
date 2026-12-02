@@ -205,15 +205,22 @@
   background: var(--bg-selected-strong);
 }
 
-/* What a cell ending in its row's "…" shows (a last column of buttons or of values aligned to its end): it gives way. */
-.actionsCellContent {
-  display: flex;
-  flex: 1;
-  justify-content: inherit;
-  align-items: center;
-  gap: inherit;
-  min-width: 0;
-  overflow: hidden;
+/* A table of things with a menu keeps a column at its rows' end for the "…" (`ownColumn`), the header too so the
+   columns line up: it covers nothing, and nothing moves as it shows. */
+.table[data-actions-column] {
+  --actions-column: 18px;
+}
+
+.table[data-actions-column] .header {
+  padding-right: calc(var(--space-1) + 10px + var(--actions-column));
+}
+
+.table[data-actions-column] .row {
+  padding-right: var(--actions-column);
+}
+
+.table[data-actions-column] .row[data-divided] {
+  padding-right: calc(var(--space-1) + var(--actions-column));
 }
 
 /* A cell is as tall as its row, its content centered in it, so a little that reaches past the content's box (an
