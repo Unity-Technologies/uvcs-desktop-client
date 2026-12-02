@@ -34,8 +34,8 @@ soft line under it, with its buttons on the right.
   4. **A merge request waiting for its reviewers**: last, as there's nothing to do but watch.
   5. **Off a branch** (a changeset, a label, a shelve), a switch to one: nothing new comes in there.
 - **Tinted only when it holds the user back** (`holdsBack`): new changesets, as nothing more checks in until the
-  workspace is updated, take the accent's lightest wash. The other steps stay plain: their primary button says what to
-  do first, and a tint on every step would say nothing.
+  workspace is updated, take the accent's lightest wash, as the top bar's incoming chip does (`IncomingChip`). The other
+  steps stay plain: their primary button says what to do first, and a tint on every step would say nothing.
 - **No card shows only to be replaced**: while something ranked higher is still read, nothing shows (`reading`;
   `taskStepSettled` says when the task's step is final). What ranks lower never waits for it.
 - **Always under it**: start a new task on a branch (`newBranchFromWorkspace`), open the workspace in the user's editor
