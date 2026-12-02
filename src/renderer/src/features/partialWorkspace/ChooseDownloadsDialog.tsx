@@ -1,14 +1,11 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronRight } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { RepositoryTreePoint } from '@shared/domain/explorer';
 import { repositoryPlace, workspacePlace } from '@shared/domain/place';
 import { api } from '../../api/client';
 import { queryKeys } from '../../api/queryKeys';
 import { SLOW_CHANGING_QUERY } from '../../app/queryClient';
 import { useWorkspaceInfoOf } from '../../app/workspace/useWorkspace';
-import { ItemIcon } from '../../components/ItemIcon';
-import { ItemRow } from '../../components/ItemRow';
 import { Button } from '../../ui/Button';
 import { Checkbox } from '../../ui/Checkbox';
 import { Dialog } from '../../ui/dialog/Dialog';
@@ -25,8 +22,6 @@ import { choicesAwaitReads, downloadSearchRow, foldersOfResultsSoFar } from './d
 import { chooseDownloadsNote } from './workspaceDownloads';
 import { downloadRules, toggled, type DownloadedChoices } from './downloadSelection';
 import {
-  downloadChangeMarker,
-  downloadKey,
   downloadRows,
   downloadSearchOf,
   downloadTreeOf,
@@ -38,6 +33,8 @@ import {
 } from './downloadTree';
 import { canApply, dataByFolder, downloadTreeReads, type FolderRead } from './downloadTreeReads';
 import styles from './ChooseDownloadsDialog.module.css';
+import { DownloadTreeView } from './DownloadTreeView';
+import treeStyles from './DownloadTreeView.module.css';
 
 const ROOT = '';
 /** Stands in while there's no tree to list (the query is disabled then): a workspace on a shelve, or still loading. */
@@ -134,14 +131,7 @@ function ChooseDownloadsDialog({ workspacePath, initialPath, close }: { workspac
   const rows = downloadRows(tree, choices, expanded, failures);
   const rules = downloadRules(tree, choices);
   const foundRows = new Map(foundPaths.map((path) => [path, downloadSearchRow(path, tree, choices, failures)]));
-  const treeId = useId();
-  const rowId = (index: number) => `${treeId}-${index}`;
-  const selectedIndex = rows.findIndex((row) => row.path === selected);
-  const treeRef = useRef<HTMLDivElement>(null);
-  // The selection moved by the keyboard stays in sight in a tree taller than the dialog.
-  useEffect(() => {
-    treeRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
-  }, [selected, selectedIndex, searching]);
+  const treeRef = useRef<{ focus: () => void }>(null);
   // A pick gives the tree the keyboard once the search's results make way for it. The tree stays mounted while the
   // results show (hidden), so clearing the search by hand leaves the keyboard in the search field.
   useEffect(() => {
@@ -160,15 +150,6 @@ function ChooseDownloadsDialog({ workspacePath, initialPath, close }: { workspac
   const toggleFound = (path: string): void => {
     toggleChecked(path);
     setExpanded((open) => revealedDownload(path, open).expanded);
-  };
-
-  const onKeyDown = (event: KeyboardEvent): void => {
-    const outcome = downloadKey(rows, selected, event.key);
-    if (!outcome) return;
-    event.preventDefault();
-    if (outcome.select !== undefined) setSelected(outcome.select);
-    if (outcome.expand !== undefined) toggleExpanded(outcome.expand);
-    if (outcome.check !== undefined) toggleChecked(outcome.check);
   };
 
   // A pick shows the item in the tree: its folders open as they're read, and the tree takes the keyboard back.
@@ -246,10 +227,10 @@ function ChooseDownloadsDialog({ workspacePath, initialPath, close }: { workspac
             }}
             end={(path) => {
               const found = foundRows.get(path);
-              if (found?.kind === 'failed') return <span className={styles.failed}>{found.failure}</span>;
+              if (found?.kind === 'failed') return <span className={treeStyles.failed}>{found.failure}</span>;
               if (found?.kind !== 'check' || !found.marker) return null;
               return (
-                <span className={styles.marker} data-change={found.change}>
+                <span className={treeStyles.marker} data-change={found.change}>
                   {found.marker}
                 </span>
               );
@@ -258,66 +239,18 @@ function ChooseDownloadsDialog({ workspacePath, initialPath, close }: { workspac
         </div>
       )}
       {status === 'ready' && (
-        <div
+        <DownloadTreeView
           ref={treeRef}
+          rows={rows}
+          selected={selected}
+          label="Choose what to download"
+          showsChanges
           hidden={searching}
           className={styles.tree}
-          role="tree"
-          aria-label="Choose what to download"
-          aria-activedescendant={selectedIndex >= 0 ? rowId(selectedIndex) : undefined}
-          tabIndex={0}
-          onKeyDown={onKeyDown}
-          autoFocus
-        >
-          {rows.map((row, index) => {
-            const marker = downloadChangeMarker(row.change);
-            return (
-              <div
-                key={row.path}
-                id={rowId(index)}
-                role="treeitem"
-                aria-selected={row.path === selected}
-                aria-expanded={row.expandable ? row.expanded : undefined}
-                aria-checked={row.check}
-                className={styles.row}
-                style={{ paddingInlineStart: `calc(${row.level} * var(--space-4) + var(--space-1))` }}
-                onClick={() => setSelected(row.path)}
-                onDoubleClick={() => row.expandable && toggleExpanded(row.path)}
-              >
-                {row.expandable ? (
-                  <button
-                    className={styles.chevron}
-                    data-expanded={row.expanded}
-                    aria-label={row.expanded ? 'Collapse' : 'Expand'}
-                    tabIndex={-1}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      toggleExpanded(row.path);
-                    }}
-                  >
-                    <ChevronRight size={13} />
-                  </button>
-                ) : (
-                  <span className={styles.chevronSpace} />
-                )}
-                <Checkbox
-                  checked={row.check}
-                  focusable={false}
-                  ariaLabel={row.name}
-                  onChange={() => toggleChecked(row.path)}
-                />
-                <ItemRow icon={<ItemIcon itemType={row.iconType} name={row.name} />} label={<span className={styles.name}>{row.name}</span>} />
-                {marker && (
-                  <span className={styles.marker} data-change={row.change}>
-                    {marker}
-                  </span>
-                )}
-                {row.note === 'loading' && <Spinner size={12} />}
-                {row.note === 'failed' && <span className={styles.failed}>{row.failure}</span>}
-              </div>
-            );
-          })}
-        </div>
+          onSelect={setSelected}
+          onToggleExpanded={toggleExpanded}
+          onToggleChecked={toggleChecked}
+        />
       )}
     </Dialog>
   );

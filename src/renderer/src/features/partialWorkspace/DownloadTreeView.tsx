@@ -1,0 +1,113 @@
+import { ChevronRight } from 'lucide-react';
+import { forwardRef, useEffect, useId, useImperativeHandle, useRef, type KeyboardEvent } from 'react';
+import { ItemIcon } from '../../components/ItemIcon';
+import { ItemRow } from '../../components/ItemRow';
+import { Checkbox } from '../../ui/Checkbox';
+import { Spinner } from '../../ui/Spinner';
+import { classNames } from '../../lib/classNames';
+import { downloadChangeMarker, downloadKey, type DownloadRow } from './downloadTree';
+import styles from './DownloadTreeView.module.css';
+
+interface DownloadTreeViewProps {
+  rows: readonly DownloadRow[];
+  selected: string;
+  /** What the tree is for, to screen readers. */
+  label: string;
+  /** Tags the rows Apply downloads or removes (`downloadChangeMarker`): not for a new workspace, where every pick downloads. */
+  showsChanges: boolean;
+  /** Kept mounted but out of sight (a search's results stand in its place), so it keeps its scroll and selection. */
+  hidden?: boolean;
+  /** Sizes the tree's frame: the dialog it's in says how tall. */
+  className?: string;
+  onSelect: (path: string) => void;
+  onToggleExpanded: (path: string) => void;
+  onToggleChecked: (path: string) => void;
+}
+
+/**
+ * A repository's files and folders with a checkbox each, to pick what a workspace downloads: rows from `downloadRows`,
+ * a desktop tree's keys (`downloadKey`). The selection stays in sight as the keyboard moves it. Its ref focuses it.
+ */
+export const DownloadTreeView = forwardRef<{ focus: () => void }, DownloadTreeViewProps>(function DownloadTreeView(
+  { rows, selected, label, showsChanges, hidden, className, onSelect, onToggleExpanded, onToggleChecked },
+  ref,
+) {
+  const treeRef = useRef<HTMLDivElement>(null);
+  useImperativeHandle(ref, () => ({ focus: () => treeRef.current?.focus() }), []);
+  const treeId = useId();
+  const rowId = (index: number) => `${treeId}-${index}`;
+  const selectedIndex = rows.findIndex((row) => row.path === selected);
+
+  // The selection moved by the keyboard stays in sight in a tree taller than the dialog.
+  useEffect(() => {
+    treeRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [selected, selectedIndex, hidden]);
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    const outcome = downloadKey(rows, selected, event.key);
+    if (!outcome) return;
+    event.preventDefault();
+    if (outcome.select !== undefined) onSelect(outcome.select);
+    if (outcome.expand !== undefined) onToggleExpanded(outcome.expand);
+    if (outcome.check !== undefined) onToggleChecked(outcome.check);
+  };
+
+  return (
+    <div
+      ref={treeRef}
+      hidden={hidden}
+      className={classNames(styles.tree, className)}
+      role="tree"
+      aria-label={label}
+      aria-activedescendant={selectedIndex >= 0 ? rowId(selectedIndex) : undefined}
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+      autoFocus
+    >
+      {rows.map((row, index) => {
+        const marker = showsChanges ? downloadChangeMarker(row.change) : undefined;
+        return (
+          <div
+            key={row.path}
+            id={rowId(index)}
+            role="treeitem"
+            aria-selected={row.path === selected}
+            aria-expanded={row.expandable ? row.expanded : undefined}
+            aria-checked={row.check}
+            className={styles.row}
+            style={{ paddingInlineStart: `calc(${row.level} * var(--space-4) + var(--space-1))` }}
+            onClick={() => onSelect(row.path)}
+            onDoubleClick={() => row.expandable && onToggleExpanded(row.path)}
+          >
+            {row.expandable ? (
+              <button
+                type="button"
+                className={styles.chevron}
+                data-expanded={row.expanded}
+                aria-label={row.expanded ? 'Collapse' : 'Expand'}
+                tabIndex={-1}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onToggleExpanded(row.path);
+                }}
+              >
+                <ChevronRight size={13} />
+              </button>
+            ) : (
+              <span className={styles.chevronSpace} />
+            )}
+            <Checkbox checked={row.check} focusable={false} ariaLabel={row.name} onChange={() => onToggleChecked(row.path)} />
+            <ItemRow icon={<ItemIcon itemType={row.iconType} name={row.name} />} label={<span className={styles.name}>{row.name}</span>} />
+            {marker && (
+              <span className={styles.marker} data-change={row.change}>
+                {marker}
+              </span>
+            )}
+            {row.note === 'loading' && <Spinner size={12} />}
+            {row.note === 'failed' && <span className={styles.failed}>{row.failure}</span>}
+          </div>
+        );
+      })}
+    </div>
+  );
+});
