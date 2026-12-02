@@ -61,6 +61,12 @@ describe('foundTreeOf', () => {
     expect(rows.filter((row) => row.check === true).map((row) => row.path)).toEqual(['network', 'network/books', 'network/books/unix.epub', 'network/UNIX tools.pdf']);
   });
 
+  it('tags only the row a whole download starts at, not what it holds', () => {
+    const choices = toggled('network', tree, none);
+    const rows = foundTreeOf({ found, tree, choices, failures: new Map(), collapsed: new Set() }).rows;
+    expect(rows.filter((row) => row.marker).map((row) => [row.path, row.marker])).toEqual([['network', 'Download']]);
+  });
+
   it('shows a folder not read yet as mixed when something below it is ticked', () => {
     const choices = new Map([['network/books/unix.epub', true]]);
     const rows = foundTreeOf({ found, tree, choices, failures: new Map(), collapsed: new Set() }).rows;
