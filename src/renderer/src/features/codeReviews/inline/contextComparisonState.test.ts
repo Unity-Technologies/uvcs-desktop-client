@@ -6,8 +6,8 @@ import { contextComparisonState } from './contextComparisonState';
 import type { LineThread } from './fileThreads';
 
 const REPOSITORY = 'game@local';
-const PLAYER: ShownEntry = { path: 'src/Player.cs', baseRevisionId: 10, revisionId: 30, repository: REPOSITORY };
-const OTHER: ShownEntry = { path: 'src/Enemy.cs', baseRevisionId: 11, revisionId: 31, repository: REPOSITORY };
+const PLAYER: ShownEntry = { status: 'changed', path: 'src/Player.cs', baseRevisionId: 10, revisionId: 30, repository: REPOSITORY };
+const OTHER: ShownEntry = { status: 'changed', path: 'src/Enemy.cs', baseRevisionId: 11, revisionId: 31, repository: REPOSITORY };
 const ON_SCREEN: OnScreen = { view: { kind: 'whole' }, entry: PLAYER };
 const READ: ContextEntry = { kind: 'read', target: { kind: 'changeset', changesetId: 8 } };
 

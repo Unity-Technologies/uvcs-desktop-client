@@ -38,10 +38,13 @@ export function formerDiffReviewName(target: DiffTarget): string | undefined {
   return target.kind === 'branch' ? `br:${target.branch}` : undefined;
 }
 
-/** A file in a diff is reviewed while the diff shows the revision that was reviewed; another one changed since. */
+/**
+ * A file in a diff is reviewed while the diff shows the revision that was reviewed; another one changed since. A
+ * folder isn't reviewed, nor the deleted item of a path replaced: its mark would be the item put there's.
+ */
 export function diffReviewStatusOf(marks: DiffReviewMarks): ReviewStatusOf<DiffEntry> {
   return (entry) => {
-    if (entry.itemType === 'directory') return null;
+    if (entry.itemType === 'directory' || (entry.replaced && entry.status === 'deleted')) return null;
     const reviewed = marks.get(entry.path);
     if (reviewed === undefined) return 'unreviewed';
     return reviewed === entry.revisionId ? 'reviewed' : 'changedSinceReview';

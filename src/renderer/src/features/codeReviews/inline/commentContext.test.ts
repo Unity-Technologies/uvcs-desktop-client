@@ -8,7 +8,7 @@ import type { LineThread } from './fileThreads';
 const BRANCH: CodeReviewTarget = { kind: 'branch', branch: '/main/task' };
 const REPOSITORY = 'game@local';
 // The whole branch's diff of the file: from the branch's base (10) to the newest (30).
-const SHOWN: ShownEntry = { path: 'src/Player.cs', baseRevisionId: 10, revisionId: 30, repository: REPOSITORY };
+const SHOWN: ShownEntry = { status: 'changed', path: 'src/Player.cs', baseRevisionId: 10, revisionId: 30, repository: REPOSITORY };
 
 function threadOn(revisionId: number, fields: Partial<ReviewComment> = {}, replies: Partial<ReviewComment>[] = []): LineThread {
   const root: ReviewComment = {
@@ -60,6 +60,13 @@ describe('entryOfThread', () => {
     expect(entryOfThread([{ ...SHOWN, path: 'src/Enemy.cs' }, moved], threadOn(20))).toBe(moved);
     expect(entryOfThread([{ ...SHOWN, path: 'src/Enemy.cs' }], threadOn(20))).toBeUndefined();
   });
+
+  it('finds the item now at a path replaced, not the deleted one before it', () => {
+    const deleted: ShownEntry = { ...SHOWN, status: 'deleted', revisionId: -1, replaced: true };
+    const added: ShownEntry = { ...SHOWN, status: 'added', baseRevisionId: -1, replaced: true };
+    expect(entryOfThread([deleted, added], threadOn(30))).toBe(added);
+    expect(entryOfThread([added, deleted], threadOn(30))).toBe(added);
+  });
 });
 
 describe('commentedComparison', () => {
@@ -100,7 +107,7 @@ describe('appliedComparison', () => {
   // Changeset 15 deleted the file commented on (revision 20) and put another item at its path (25), with the same
   // contents: "make it a move of Score.cs", so its history follows that file's. The review's whole diff says so.
   const replaced: ShownEntry = { ...SHOWN, baseRevisionId: 20, revisionId: 25, replaced: true };
-  const movedInReview: ShownEntry = { path: 'src/Player.cs', oldPath: 'src/Score.cs', baseRevisionId: 5, revisionId: 30, repository: REPOSITORY };
+  const movedInReview: ShownEntry = { status: 'moved', path: 'src/Player.cs', oldPath: 'src/Score.cs', baseRevisionId: 5, revisionId: 30, repository: REPOSITORY };
 
   it('shows a file the changeset replaced as the move it made: the file it continues against what the changeset left, the thread on the newer side', () => {
     expect(appliedComparison(applied, replaced, movedInReview)).toEqual({

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DiffEntry } from '@shared/domain/diff';
 import { entryAt, entryToFocus, pairedEntryAt, pairedFocus } from './diffFocus';
 import { pairDiffMetas } from './diffMetaPairs';
+import { diffEntryKey } from './diffEntryKey';
 
 const entry = (path: string, status: DiffEntry['status'] = 'changed', oldPath?: string): DiffEntry => ({
   status,
@@ -19,6 +20,27 @@ describe('entryAt', () => {
   it('finds a file by its path or the one it moved from, and nothing else', () => {
     expect(entryAt(entries, 'src/old.ts')).toBe(entries[1]);
     expect(entryAt(entries, 'missing.ts')).toBeUndefined();
+  });
+});
+
+describe('a path replaced', () => {
+  const deleted: DiffEntry = { ...entry('Boss.cs', 'deleted'), replaced: true };
+  const added: DiffEntry = { ...entry('Boss.cs', 'added'), replaced: true };
+
+  it('is found as the item now at the path, the added one, in either order', () => {
+    expect(entryAt([deleted, added], 'Boss.cs')).toBe(added);
+    expect(entryAt([added, deleted], 'Boss.cs')).toBe(added);
+    expect(entryToFocus([deleted, added], 'Boss.cs')).toBe(added);
+  });
+
+  it('opens the deleted item for the key of its own row, which a row of the list names', () => {
+    expect(entryAt([deleted, added], diffEntryKey(deleted))).toBe(deleted);
+    expect(entryAt([deleted, added], diffEntryKey(added))).toBe(added);
+    expect(pairedEntryAt(pairDiffMetas([deleted, added]), diffEntryKey(deleted))?.entry).toBe(deleted);
+  });
+
+  it('is found as the deleted item when only it is listed', () => {
+    expect(entryAt([deleted], 'Boss.cs')).toBe(deleted);
   });
 });
 

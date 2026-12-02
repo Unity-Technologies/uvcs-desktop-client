@@ -82,7 +82,7 @@ export function ChangesetDetails({ changeset, menu, links = PLAIN_LINKS, relatio
         { label: 'GUID', value: changeset.guid, mono: true, copyText: changeset.guid },
         ...relations,
       ]}
-      changes={withChangedFiles && <ChangedFilesSection target={{ kind: 'changeset', changesetId: changeset.id }} onOpen={(path) => openChangesetDiff(changeset, path)} />}
+      changes={withChangedFiles && <ChangedFilesSection target={{ kind: 'changeset', changesetId: changeset.id }} onOpen={(focusKey) => openChangesetDiff(changeset, focusKey)} />}
     >
       <AttributesDetailsSection objectSpec={spec.changeset(changeset.id)} />
     </DetailsPanel>

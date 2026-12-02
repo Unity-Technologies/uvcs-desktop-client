@@ -3,6 +3,7 @@ import { shortBranchName } from '@shared/domain/specs';
 import type { LinkLines, LinkObject } from '@shared/links/link';
 import type { ShownBrowseItem } from '../../features/browseRepository/shownBrowseItem';
 import type { ShownRevision } from '../../features/history/shownRevision';
+import { pathOfDiffEntryKey } from '../../features/diff/diffEntryKey';
 import { openingTab } from '../../features/codeReviews/reviewTab';
 import type { Page } from '../navigation/pages';
 import type { ViewId } from '../navigation/views';
@@ -103,7 +104,7 @@ function historyLinkTarget(page: Extract<Page, { kind: 'history' }>, shown: Show
 
 /** The file a diff shows and the lines selected in it, else the file it opened on. */
 function fileIn(focusPath: string | undefined, shown: ShownFile | null): Pick<LinkTarget, 'page' | 'lines'> {
-  const path = shown?.path ?? focusPath;
+  const path = shown?.path ?? (focusPath === undefined ? undefined : pathOfDiffEntryKey(focusPath));
   if (!path) return {};
   return shown?.lines ? { page: { kind: 'diffFile', path: `/${path}` }, lines: shown.lines } : { page: { kind: 'diffFile', path: `/${path}` } };
 }

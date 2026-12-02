@@ -26,6 +26,12 @@ describe('reviewFileFlag', () => {
     expect(markOf(entry('src/Other.cs'))).toBeNull();
   });
 
+  it('marks the item now at a replaced path with its comments, and the deleted one that shared the path with none', () => {
+    const markOf = reviewFileFlag(threads, BRANCH).markOf({ kind: 'branch', branch: '/main/task' });
+    expect(markOf({ ...entry('src/Player.cs'), status: 'added', replaced: true })).toBe('2 comments');
+    expect(markOf({ ...entry('src/Player.cs'), status: 'deleted', replaced: true })).toBeNull();
+  });
+
   it('counts the comments on points and areas of an image', () => {
     const onImage = (id: number): ReviewComment => ({ ...onLine(id, 'Art/Hero.png'), anchor: { kind: 'image', revisionId: 30, itemId: 9, path: '/Art/Hero.png', spot: { x: id, y: 0 } } });
     const markOf = reviewFileFlag(threadsOf([onImage(1), onImage(2)]), BRANCH).markOf({ kind: 'branch', branch: '/main/task' });

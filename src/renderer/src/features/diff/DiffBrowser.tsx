@@ -30,7 +30,8 @@ import type { FoundText } from './viewer/codeFind';
 import { pageTextSelection } from './viewer/pierreDom';
 import type { DiffBrowserSlots } from './DiffBrowserLayout';
 import { DIFF_ENTRY_FACTS, DIFF_VIEW_OFFER, diffEntryTones } from './diffEntrySources';
-import { DiffEntryList, diffEntryKey } from './DiffEntryList';
+import { DiffEntryList } from './DiffEntryList';
+import { diffEntryKey, entryWithPath, pathOfDiffEntryKey } from './diffEntryKey';
 import { diffEntryMenu } from './diffEntryMenu';
 import { pairedEntryAt, pairedFocus } from './diffFocus';
 import { DiffFocusRequestContext } from './diffFocusRequest';
@@ -102,7 +103,7 @@ export function DiffBrowser({ target, entries: diffEntries, initialPath, initial
   const showsMeta = focused !== focusedAsset;
   const showMetaOf = (meta: DiffEntry): void => {
     const assetPath = assetOfMeta(meta.path);
-    const asset = entries.find((entry) => entry.path === assetPath);
+    const asset = assetPath === null ? undefined : entryWithPath(entries, assetPath);
     if (!asset) return;
     setSelection(singleSelection(diffEntryKey(asset)));
     setMetaShownFor(asset.path);
@@ -175,7 +176,7 @@ export function DiffBrowser({ target, entries: diffEntries, initialPath, initial
   const findAssetsPoint = useMemo(() => diffAssetsPoint(readEntries, target), [readEntries, target]);
   // Every row in list order: from a folder selected, the arrows go on to the files around it (`adjacentKey`).
   const rowOrder = useMemo(() => rows.map((row) => row.key), [rows]);
-  const fileSteps = useFileSteps({ keys: rowKeys, rowOrder, current: selection.anchor, select: (key, selected) => selectNow(selected, () => setSelection(singleSelection(key))), pathOf: (key) => key });
+  const fileSteps = useFileSteps({ keys: rowKeys, rowOrder, current: selection.anchor, select: (key, selected) => selectNow(selected, () => setSelection(singleSelection(key))), pathOf: pathOfDiffEntryKey });
 
   // The file asked for once the files are read, else the first, before the list paints: something is always selected
   // for the diff pane. A selected file the diff no longer holds (read again after a check-in) gives way the same.

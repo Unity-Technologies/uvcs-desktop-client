@@ -18,4 +18,12 @@ describe('diffSearchedFiles', () => {
     expect(files.byPath.get('New.cs')).toBe(moved);
     expect(files.headerOf(moved)).toEqual({ itemType: 'file', oldPath: 'Old.cs', status: { tone: 'moved', label: 'Moved' } });
   });
+
+  it('opens a hit on a path replaced on the item now at it, the added one, whatever the order', () => {
+    const deleted = entry('Boss.cs', 'file', { status: 'deleted', replaced: true });
+    const added = entry('Boss.cs', 'file', { status: 'added', replaced: true });
+
+    expect(diffSearchedFiles([deleted, added]).byPath.get('Boss.cs')).toBe(added);
+    expect(diffSearchedFiles([added, deleted]).byPath.get('Boss.cs')).toBe(added);
+  });
 });
