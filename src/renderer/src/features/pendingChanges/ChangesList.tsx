@@ -1,15 +1,19 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useNewValuesEffect } from '../../lib/useNewValuesEffect';
-import { useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
+import { useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import type { Changelist, PendingChange } from '@shared/domain/pendingChanges';
 import type { MenuEntry } from '../../lib/actions';
 import { Arrivals } from '../../lib/arrivals';
+import { focusAs } from '../../lib/focusRing';
 import { MAIN_FOCUS } from '../../lib/mainFocus';
-import { holdBackMenuKeyRelease, isListMenuKey, openContextMenuOf } from '../../lib/rowMenu';
+import { holdBackMenuKeyRelease, isListMenuKey, openContextMenuOf, listRowActionsShown, rowActionsShown, rowShowingSelectionActions, type RowActionsShown } from '../../lib/rowMenu';
+import { hotkey } from '../../lib/shortcutRegistry';
 import { isModPressed } from '../../lib/shortcuts';
 import { focusedKeyOf, selectOnArrow, selectOnClick, singleSelection, type SelectionState } from '../../lib/selection';
 import { treeArrowMove } from '../../lib/treeArrowMove';
 import { ActionContextMenu } from '../../ui/menu/ActionContextMenu';
+import { RowActionsButton } from '../../ui/menu/RowActionsButton';
+import { RowActionsSlotContext } from '../../ui/menu/RowActionsSlot';
 import { GroupRowContent, ItemRowContent, type RowActions, type ToggleIncluded } from './ChangeRowContent';
 import { indexChangeRows, perRow } from './changeRowIndex';
 import { candidatesUnderRow, checkStateOver, spaceToggle } from './changeRowChecks';
@@ -141,6 +145,36 @@ export function ChangesList({
         return changelistMenu(target.changelist);
     }
   };
+  // A row's "…" opens the menu its right click opens: the selection's for a file, what a folder or a header stands for.
+  const [actionsMenuFor, setActionsMenuFor] = useState<string | null>(null);
+  const actionsRowKey = rowShowingSelectionActions(selection, focused, actionsMenuFor);
+  const hasMenu = (row: ChangeRow): boolean => {
+    const target = menuTargetOf(row);
+    return target.kind !== 'changelist' || hasChangelistMenu(target.changelist);
+  };
+  // In the row's line, before its tags and status letter, or a group's count (`RowActionsSlot`): on the selected row, and on hover.
+  const actionsShownOn = (row: ChangeRow): RowActionsShown | null => (hasMenu(row) ? listRowActionsShown(row.key === actionsRowKey) : null);
+  const actionsButton = (row: ChangeRow): ReactNode => (
+    <RowActionsButton
+      entries={menuEntries}
+      open={actionsMenuFor === row.key}
+      onOpenChange={(open) => {
+        if (open) menuRow.current = row.type === 'file' ? null : row;
+        // A hovered file's "…" acts on that file, as a right click on it does: it is selected first.
+        if (open && row.type === 'file' && !selection.selected.has(row.key)) {
+          setFocusedKey(row.key);
+          onSelectionChange(singleSelection(row.key));
+        }
+        setActionsMenuFor(open ? row.key : null);
+      }}
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        if (viewportRef.current) focusAs(viewportRef.current, 'pointer');
+      }}
+      shortcut={hotkey('listContextMenu')}
+      place="beforeMarks"
+    />
+  );
   const { dragProps, dropProps, listDropProps, isInDropTarget } = useChangelistDrop({ rows, selection, onSelectionChange, selectedChanges, onMoveToChangelist });
 
   const moveSteps = (key: string): number | undefined => {
@@ -236,6 +270,7 @@ export function ChangesList({
         <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
           {virtualizer.getVirtualItems().map((item) => {
             const row = rows[item.index]!;
+            const actionsShown = actionsShownOn(row);
             return (
               <div
                 key={row.key}
@@ -259,20 +294,23 @@ export function ChangesList({
                 onContextMenu={() => (menuRow.current = row.type === 'file' ? null : row)}
                 {...dragProps(row)}
                 {...dropProps(row)}
+                {...rowActionsShown(actionsShown)}
               >
-                {row.type === 'group' ? (
-                  <GroupRowContent row={row} checkState={checkStateOf(row)} onToggleIncluded={onToggleIncluded} changelistMenu={changelistMenu} hasChangelistMenu={hasChangelistMenu} />
-                ) : (
-                  <ItemRowContent
-                    row={row}
-                    checkState={checkStateOf(row)}
-                    reviewStatus={reviewStatusOf(row)}
-                    reviewPartial={reviewPartialOf(row)}
-                    lock={row.type === 'file' ? locks.get(row.item.path) : undefined}
-                    hasMeta={row.item !== undefined && metaOf(row.item) !== undefined}
-                    actions={rowActions}
-                  />
-                )}
+                <RowActionsSlotContext.Provider value={actionsShown && actionsButton(row)}>
+                  {row.type === 'group' ? (
+                    <GroupRowContent row={row} checkState={checkStateOf(row)} onToggleIncluded={onToggleIncluded} />
+                  ) : (
+                    <ItemRowContent
+                      row={row}
+                      checkState={checkStateOf(row)}
+                      reviewStatus={reviewStatusOf(row)}
+                      reviewPartial={reviewPartialOf(row)}
+                      lock={row.type === 'file' ? locks.get(row.item.path) : undefined}
+                      hasMeta={row.item !== undefined && metaOf(row.item) !== undefined}
+                      actions={rowActions}
+                    />
+                  )}
+                </RowActionsSlotContext.Provider>
               </div>
             );
           })}
