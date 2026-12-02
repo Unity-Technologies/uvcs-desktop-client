@@ -88,6 +88,8 @@ export const REPOSITORY_SETTINGS_IDENTITY: { readonly [Setting in keyof Required
   branchPins: { byIdIn: 'repository', because: 'The Branch Explorer draws branches by their number, which a rename keeps.' },
   syncRemote: { byName: 'The spec sync takes, kept with syncRemoteGuid: once its name names the remote no more, the GUID finds it.' },
   syncRemoteGuid: 'repositoryGuid',
+  startTaskSuggestionOff: 'namesNoObject',
+  dismissedShelves: { byIdIn: 'repository', because: 'A shelve by its number, which a rename keeps.' },
 };
 
 export const SERVER_SETTINGS_IDENTITY: { readonly [Setting in keyof Required<ServerSettings>]: SettingIdentity } = {
