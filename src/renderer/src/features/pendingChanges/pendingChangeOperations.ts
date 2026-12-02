@@ -38,11 +38,12 @@ export async function undoChanges(workspacePath: string, changes: PendingChange[
   const answer = await askUndoChanges(controlled);
   if (!answer) return;
 
-  const paths = controlled.map((change) => change.path);
+  // A deleted item and the item added at its path are undone with one path.
+  const paths = [...new Set(controlled.map((change) => change.path))];
   let backupShelveId: number | undefined;
   if (answer.backup) {
     // Backup before undo: if the shelve fails, nothing is undone.
-    const backedUp = controlled.filter(isShelvable).map((change) => change.path);
+    const backedUp = [...new Set(controlled.filter(isShelvable).map((change) => change.path))];
     backupShelveId = await runOperation({
       title: `Backing up ${pluralize(controlled.length, 'change')}`,
       workspacePath,

@@ -46,6 +46,19 @@ describe('undoChanges', () => {
     expect(shownToasts()).toEqual([{ kind: 'success', title: 'Undid 2 changes' }]);
   });
 
+  it('gives a path once when both a deleted item and the item added at its path are picked', async () => {
+    const deleted = { ...change('README.md', ['deleted']), pathTaken: true };
+    const addedThere = change('README.md', ['added']);
+    dialogs.undo = { backup: true };
+    fakeApi.answer('pendingChanges.shelve', () => 32);
+    fakeApi.answer('pendingChanges.undo', () => undefined);
+
+    await undoChanges(ws, [deleted, addedThere]);
+
+    expect(fakeApi.argsOf('pendingChanges.shelve')[0]!.slice(0, 2)).toEqual([ws, ['README.md']]);
+    expect(fakeApi.argsOf('pendingChanges.undo')).toEqual([[ws, ['README.md']]]);
+  });
+
   it('refreshes the workspace and its locks, not the repository', async () => {
     dialogs.undo = { backup: false };
     fakeApi.answer('pendingChanges.undo', () => undefined);
