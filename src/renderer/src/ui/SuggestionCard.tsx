@@ -27,7 +27,7 @@ interface SuggestionCardProps {
 
 /**
  * One suggestion of what to do next, as a calm card: a tinted tile, a title saying what's there, one line of detail,
- * and its buttons beside them (under them when there are several, or the card is narrow). It rises into place when it appears.
+ * and its buttons beside them (under them when there are several, or the card is narrow).
  */
 export function SuggestionCard({ icon, tone, title, titleTip, detail, people, actions, stacked = false, onDismiss, dismissLabel = 'Dismiss' }: SuggestionCardProps) {
   return (
