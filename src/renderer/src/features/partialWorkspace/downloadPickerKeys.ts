@@ -86,11 +86,12 @@ export function keyboardStartsIn({ searchable, opensOnItem }: { searchable: bool
 export type FoundKeyAction = DownloadKeyOutcome | FocusField | { reveal: string } | { clearSearch: true };
 
 /**
- * The row a tree activates as it takes the keyboard (Tab, a search's Enter), so there is never a tree with the keyboard
- * and no row showing it: its active row, else its first. Undefined when it has one, or no rows.
+ * The row a tree activates as it takes the keyboard (Tab, ↓ from the field), so there is never a tree with the keyboard
+ * and no row showing it: its first, when none is active. Undefined when one is, with no rows, or when a click gave it
+ * focus (`byPointer`): the row clicked becomes active, and activating the first would scroll the tree away from it.
  */
-export function rowActiveOnFocus(rows: readonly Pick<DownloadRow, 'path'>[], selected: string): string | undefined {
-  if (rows.length === 0 || rows.some((row) => row.path === selected)) return undefined;
+export function rowActiveOnFocus(rows: readonly Pick<DownloadRow, 'path'>[], selected: string, { byPointer }: { byPointer: boolean }): string | undefined {
+  if (byPointer || rows.length === 0 || rows.some((row) => row.path === selected)) return undefined;
   return rows[0]!.path;
 }
 

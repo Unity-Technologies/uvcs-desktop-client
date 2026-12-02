@@ -49,6 +49,8 @@ export const DownloadTreeView = forwardRef<{ focus: () => void }, DownloadTreeVi
   ref,
 ) {
   const treeRef = useRef<HTMLDivElement>(null);
+  // Whether the pointer is giving the tree focus: set as it goes down, read as focus arrives (`rowActiveOnFocus`).
+  const pointerFocus = useRef(false);
   useImperativeHandle(ref, () => ({ focus: () => treeRef.current?.focus() }), []);
   const treeId = useId();
   const rowId = (index: number) => `${treeId}-${index}`;
@@ -88,11 +90,16 @@ export const DownloadTreeView = forwardRef<{ focus: () => void }, DownloadTreeVi
       aria-activedescendant={selectedIndex >= 0 ? rowId(selectedIndex) : undefined}
       tabIndex={0}
       onKeyDown={onKeyDown}
-      // Never the keyboard with no row showing it: the first row is activated as the tree takes it.
+      // Never the keyboard with no row showing it: the first row is activated as the tree takes it, unless a click gave
+      // it focus, which makes the row clicked active.
+      onPointerDown={() => (pointerFocus.current = true)}
       onFocus={(event) => {
-        const active = event.target === event.currentTarget ? rowActiveOnFocus(rows, selected) : undefined;
+        const byPointer = pointerFocus.current;
+        pointerFocus.current = false;
+        const active = event.target === event.currentTarget ? rowActiveOnFocus(rows, selected, { byPointer }) : undefined;
         if (active !== undefined) onSelect(active);
       }}
+      onBlur={() => (pointerFocus.current = false)}
     >
       {rows.map((row, index) => {
         return (
