@@ -38,6 +38,7 @@
   color: var(--text-tertiary);
 }
 
+/* Its tile, its name over what it holds, and the check at the end: names start in one column, picked or not. */
 .choice {
   display: flex;
   flex: 1;
@@ -45,6 +46,12 @@
   gap: var(--space-2);
   min-width: 0;
   height: 100%;
+}
+
+/* A project under its organization: one step in, its tile under the organization's name. Two levels only, so the
+   step alone shows the hierarchy: no tree lines. */
+.choice[data-level='1'] {
+  padding-left: var(--space-4);
 }
 
 /* The choice that filters nothing, pinned between the search and the choices, a rule across the popover under it. */
@@ -72,12 +79,7 @@
   background: var(--bg-hover);
 }
 
-/* A project under its organization: its icon indented past the organization's, the checks still in one column. */
-.choice[data-nested='true'] .check {
-  margin-right: var(--space-4);
-}
-
-/* Every row keeps the check's room, so names line up whether it's picked or not. */
+/* Every row keeps the check's room, so the names end in one column, picked or not. */
 .check {
   display: flex;
   flex: none;
