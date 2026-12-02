@@ -36,15 +36,19 @@ soft line under it, with its buttons on the right.
 - **Tinted only when it holds the user back** (`holdsBack`): new changesets, as nothing more checks in until the
   workspace is updated, take the accent's lightest wash, as the top bar's incoming chip does (`IncomingChip`). The other
   steps stay plain: their primary button says what to do first, and a tint on every step would say nothing.
-- **No card shows only to be replaced**: while something ranked higher is still read, nothing shows (`reading`;
-  `taskStepSettled` says when the task's step is final). What ranks lower never waits for it.
+- **No row shows only to be replaced**: while something ranked higher is still read, the list waits (`reading`;
+  `taskStepSettled` says when the task's step is final), then shows whole, so no row slides in above one the user may
+  be about to click. What ranks lower never waits for what ranks higher, and a read that failed holds nothing back
+  (`incomingInputOf`, `shelveInputOf`).
 - **Always under it**: start a new task on a branch (`newBranchFromWorkspace`), open the workspace in the user's editor
-  (when it opens folders) and in the file manager (`WorkspaceShortcuts`). Their second line says where else it's done,
+  (when it opens folders) and in the file manager (`workspaceShortcutRowsOf`, drawn by `WorkspaceShortcuts`). Their second line says where else it's done,
   with the shortcut as key caps: "Branch menu or ⌘B", "File menu or ⇧⌘A", "File menu or ⇧⌘R"; the next step shows
   its own (Update's ⇧⌘U), and every button's tooltip too.
-- **No command of its own** (`useChangesNextStep`): the task's step is `useTaskNextStep`'s reads, what came in the
-  incoming check's (`useKnownIncomingSummary`), the shelves the header's "Your shelves" (`useMyShelves`), what the
-  workspace is on its info. Only a button runs anything.
+- **What it reads** (`useChangesNextStep`): the task's step is `useTaskNextStep`'s reads, what came in the incoming
+  check's (`useKnownIncomingSummary`), the shelves the header's "Your shelves" (`useMyShelves`), what the workspace is
+  on its info. Its one read of its own is the repository's GUID (`useRepositoryGuidRead`), which keeps the shelves the
+  user dismissed, asked for only while a shelve made here could be offered: free once a listing taught it, else one
+  listing of the server. One that can't be read lets the shelve show. Only a button runs anything else.
 
 Rejected: suggesting the reviews that wait for the user (they aren't Changes' business, and there can be many: a "My
 work" page is the place); locks the user holds and shelves from elsewhere on the branch (each would cost a server read
