@@ -3,7 +3,7 @@ import { useMemo, type ReactNode, type Ref } from 'react';
 import type { MergeOperation, MergePlan } from '@shared/domain/merge';
 import { shortBranchName } from '@shared/domain/specs';
 import { usePageShown } from '../../app/navigation/pageShown';
-import { updateWorkspace } from '../../app/shell/workspaceOperations';
+import { updateUnlessUpToDate } from '../../app/shell/workspaceOperations';
 import { CommentField } from '../../components/commentEditor/CommentField';
 import { oneLineText } from '../../components/commentEditor/commentFieldText';
 import { useWorkspacePath } from '../../app/workspace/useWorkspace';
@@ -147,7 +147,7 @@ function BehindHeadNotice() {
     <div className={styles.notice}>
       <ArrowDownToLine size={13} />
       {notice}
-      <Button size="small" onClick={() => void updateWorkspace(workspacePath)}>
+      <Button size="small" onClick={() => void updateUnlessUpToDate(workspacePath)}>
         Update
       </Button>
     </div>
