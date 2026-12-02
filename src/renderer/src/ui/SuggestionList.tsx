@@ -28,7 +28,7 @@ interface SuggestionRowProps {
   actions?: ReactNode;
   /** The buttons go under the words, where several fit: beside them, one keeps the row a single line. */
   stacked?: boolean;
-  /** It asks the user to act now: the accent's tint says "start here". */
+  /** It holds the user back until done: the accent's wash says "this first". */
   highlighted?: boolean;
   /** A close button, for a suggestion the user may simply not want. */
   onDismiss?: () => void;

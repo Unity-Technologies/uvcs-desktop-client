@@ -33,9 +33,9 @@ soft line under it, with its buttons on the right.
      offering that shelve in this repository (`RepositorySettings.dismissedShelves`).
   4. **A merge request waiting for its reviewers**: last, as there's nothing to do but watch.
   5. **Off a branch** (a changeset, a label, a shelve), a switch to one: nothing new comes in there.
-- **Tinted when it asks the user to act** (`asksToAct`): a row whose buttons include a primary one (Update, Merge,
-  Apply…) takes the accent's tint, whatever it's about; its icon's color says what it's about. A request waiting for
-  reviewers stays plain.
+- **Tinted only when it holds the user back** (`holdsBack`): new changesets, as nothing more checks in until the
+  workspace is updated, take the accent's lightest wash. The other steps stay plain: their primary button says what to
+  do first, and a tint on every step would say nothing.
 - **No card shows only to be replaced**: while something ranked higher is still read, nothing shows (`reading`;
   `taskStepSettled` says when the task's step is final). What ranks lower never waits for it.
 - **Always under it**: start a new task on a branch (`newBranchFromWorkspace`), open the workspace in the user's editor

@@ -5,7 +5,7 @@ import type { BranchIncoming, IncomingSummary } from '@shared/domain/incoming';
 import type { MergeRequestReview } from '../../codeReviews/mergeRequestState';
 import type { MyShelve } from '../../shelves/myShelves';
 import { codeReviewSummary } from '../../../testing/codeReviewSummary';
-import { asksToAct, cardOf, nextStepCardOf, stacksActions } from './nextStepCardView';
+import { cardOf, holdsBack, nextStepCardOf, stacksActions } from './nextStepCardView';
 
 const incoming = (more: Partial<BranchIncoming> = {}): BranchIncoming =>
   ({ branch: '/main', loadedChangeset: 50, headChangeset: 53, changesetCount: 3, countCapped: false, authors: ['ana.ruiz', 'luis', 'eva', 'tom'], ...more });
@@ -93,10 +93,10 @@ describe('cardOf', () => {
   });
 });
 
-describe('asksToAct', () => {
-  it('is true for a step with a primary button, as Update; not for one only to open', () => {
-    expect(asksToAct([{ primary: true }])).toBe(true);
-    expect(asksToAct([{ primary: false }])).toBe(false);
-    expect(asksToAct([])).toBe(false);
+describe('holdsBack', () => {
+  it('is true only for new changesets, which nothing more checks in before', () => {
+    expect(holdsBack({ kind: 'incoming', incoming: incoming() })).toBe(true);
+    expect(holdsBack({ kind: 'task', step: { kind: 'create', branch: taskBranch } })).toBe(false);
+    expect(holdsBack({ kind: 'fixedPoint', selector: { kind: 'changeset', name: '42' } })).toBe(false);
   });
 });

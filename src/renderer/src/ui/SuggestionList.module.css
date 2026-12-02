@@ -30,9 +30,9 @@
   text-align: left;
 }
 
-/* What asks the user to act now, in the accent's tint whatever it's about, as a review's description band. */
+/* What holds the user back (nothing more checks in until it's done), in the accent's lightest wash. */
 .row[data-highlighted='true'] {
-  background: var(--accent-soft);
+  background: var(--accent-wash);
 }
 
 .row[data-tone='neutral'] {
