@@ -27,6 +27,18 @@ const marks = new Map([
   ['gone.ts', 12],
 ]);
 
+describe('a path replaced', () => {
+  const deleted: DiffEntry = { ...entry('Boss.cs', -1), status: 'deleted', replaced: true };
+  const added: DiffEntry = { ...entry('Boss.cs', 12), status: 'added', replaced: true };
+
+  it('reviews the item now at the path, never the deleted one that shares its mark', () => {
+    const status = diffReviewStatusOf(new Map([['Boss.cs', 12]]));
+
+    expect(status(added)).toBe('reviewed');
+    expect(status(deleted)).toBeNull();
+  });
+});
+
 describe('diff review', () => {
   it('names each kind of diff, a branch by its GUID without its head', () => {
     const task = branchGuidFor(1);

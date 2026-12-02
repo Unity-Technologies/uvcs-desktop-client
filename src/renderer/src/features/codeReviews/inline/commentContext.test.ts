@@ -60,6 +60,13 @@ describe('entryOfThread', () => {
     expect(entryOfThread([{ ...SHOWN, path: 'src/Enemy.cs' }, moved], threadOn(20))).toBe(moved);
     expect(entryOfThread([{ ...SHOWN, path: 'src/Enemy.cs' }], threadOn(20))).toBeUndefined();
   });
+
+  it('finds the item now at a path replaced, not the deleted one before it', () => {
+    const deleted: ShownEntry = { ...SHOWN, status: 'deleted', revisionId: -1, replaced: true };
+    const added: ShownEntry = { ...SHOWN, status: 'added', baseRevisionId: -1, replaced: true };
+    expect(entryOfThread([deleted, added], threadOn(30))).toBe(added);
+    expect(entryOfThread([added, deleted], threadOn(30))).toBe(added);
+  });
 });
 
 describe('commentedComparison', () => {

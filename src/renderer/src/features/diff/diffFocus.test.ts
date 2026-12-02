@@ -22,6 +22,21 @@ describe('entryAt', () => {
   });
 });
 
+describe('a path replaced', () => {
+  const deleted: DiffEntry = { ...entry('Boss.cs', 'deleted'), replaced: true };
+  const added: DiffEntry = { ...entry('Boss.cs', 'added'), replaced: true };
+
+  it('is found as the item now at the path, the added one, in either order', () => {
+    expect(entryAt([deleted, added], 'Boss.cs')).toBe(added);
+    expect(entryAt([added, deleted], 'Boss.cs')).toBe(added);
+    expect(entryToFocus([deleted, added], 'Boss.cs')).toBe(added);
+  });
+
+  it('is found as the deleted item when only it is listed', () => {
+    expect(entryAt([deleted], 'Boss.cs')).toBe(deleted);
+  });
+});
+
 describe('entryToFocus', () => {
   it('finds the file asked for', () => {
     expect(entryToFocus(entries, 'b.ts')).toBe(entries[2]);
