@@ -1,0 +1,94 @@
+/* Shaped as the search field beside it (`Field.module.css`'s input): a picker, not one more filter chip. */
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 280px;
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-size: var(--text-md);
+  outline: none;
+  transition: border-color var(--duration-fast);
+}
+
+.trigger:hover,
+.trigger[data-state='open'] {
+  border-color: var(--border-strong);
+}
+
+.trigger:focus-visible {
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+
+/* Unity project names run long ("HidyUVCSToolbarButtonHunt"): cut to fit. */
+.triggerLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  flex: none;
+  color: var(--text-tertiary);
+}
+
+/* Its tile, its name over what it holds, and the check at the end: names start in one column, picked or not. */
+.choice {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 100%;
+}
+
+/* A project under its organization: one step in, its tile under the organization's name. Two levels only, so the
+   step alone shows the hierarchy: no tree lines. */
+.choice[data-level='1'] {
+  padding-left: var(--space-4);
+}
+
+/* Every row keeps the check's room, so the names end in one column, picked or not. */
+.check {
+  display: flex;
+  flex: none;
+  width: 14px;
+  color: var(--accent);
+}
+
+/* Its name over what it holds, as a branch's name sits over its comment in the branch lists. */
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.label,
+.detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.label {
+  line-height: 16px;
+}
+
+/* An organization over its projects: the group's name, a little heavier than theirs. */
+.choice[data-heads] .label {
+  font-weight: var(--weight-medium);
+}
+
+.detail {
+  color: var(--text-tertiary);
+  font-size: var(--text-sm);
+  line-height: 15px;
+}
