@@ -121,3 +121,9 @@
   font-size: var(--text-sm);
   line-height: 15px;
 }
+
+/* A repository's initial, as its avatar on the home screen shows it, sized to the tile's glyph. */
+.initial {
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+}

@@ -5,7 +5,11 @@ export type PickTile =
   | { kind: 'everywhere' }
   | { kind: 'server'; server: string }
   | { kind: 'project'; guid: string | undefined }
-  | { kind: 'projectColor'; color: ProjectColor };
+  | { kind: 'projectColor'; color: ProjectColor }
+  /** A repository: its initial on the color the home screen gives it (`avatarColor`). */
+  | { kind: 'repository'; spec: string; name: string }
+  /** A repository about to be created: a plus, as the buttons that create something show. */
+  | { kind: 'newRepository' };
 
 /** One row of a picker: its tile, its name over what it holds, whether it is the one picked. */
 export interface PickRow {

@@ -1,0 +1,60 @@
+import { useCallback } from 'react';
+import type { RepositorySummary } from '@shared/domain/repository';
+import { PickField } from '../../../components/pick/PickField';
+import { repositoryChoices, repositoryRow, repositoryTrigger, type RepositoryChoice } from '../../../components/repositoryChoices';
+import { ServerPicker } from '../../../components/ServerPicker';
+import styles from './HomeDialogs.module.css';
+import type { NamedRepository, NewWorkspaceForm } from './newWorkspaceForm';
+
+const NO_REPOSITORIES: RepositorySummary[] = [];
+
+interface RepositoryNamePickerProps {
+  server: string;
+  onServerChange: (server: string) => void;
+  name: string;
+  onNameChange: (name: string) => void;
+  /** The server's repositories, as read; undefined until then. */
+  listed: readonly RepositorySummary[] | undefined;
+  /** The repository the caller fixed: both fields show it and can't change. */
+  fixed?: NamedRepository;
+  /** Why the server's repositories couldn't be read. */
+  error?: string;
+  form: Pick<NewWorkspaceForm, 'repositoryList' | 'repositoryNote' | 'repositoryLocked'>;
+}
+
+function noteText(note: NewWorkspaceForm['repositoryNote']): string | undefined {
+  if (!note) return undefined;
+  return note.kind === 'creates' ? 'A new repository, created with the workspace.' : `A new repository: there is one named ${note.existingName}.`;
+}
+
+/**
+ * A server, then a repository: one of the server's, found by typing, or a new one, which the list's last row offers
+ * for a name no repository has (`repositoryChoices`).
+ */
+export function RepositoryNamePicker({ server, onServerChange, name, onNameChange, listed, fixed, error, form }: RepositoryNamePickerProps) {
+  const repositories = listed ?? NO_REPOSITORIES;
+  const rowsFor = useCallback((search: string) => repositoryChoices(repositories, search, { offersNew: true }), [repositories]);
+  const readOnly = Boolean(fixed) || form.repositoryLocked;
+
+  return (
+    <div className={styles.repositoryRow}>
+      <ServerPicker value={server} onChange={onServerChange} readOnly={readOnly} />
+      <PickField<RepositoryChoice>
+        label="Repository"
+        picked={repositoryTrigger(name, fixed ? [fixed] : listed)}
+        placeholder="Choose a repository"
+        rowsFor={rowsFor}
+        rowOf={(choice) => repositoryRow(choice, name)}
+        onPick={(choice) => onNameChange(choice.kind === 'new' ? choice.name : choice.repository.name)}
+        rowsLabel="Repositories"
+        searchPlaceholder="Find a repository, or name a new one"
+        empty="No repositories yet. Type a name to create one."
+        loading={form.repositoryList === 'loading'}
+        readOnly={readOnly}
+        error={error}
+        hint={noteText(form.repositoryNote)}
+        autoFocus={!readOnly}
+      />
+    </div>
+  );
+}

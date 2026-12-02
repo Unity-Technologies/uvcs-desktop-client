@@ -277,8 +277,9 @@ belong to it and aren't workspace windows: `features/page-windows.md`.
   never `cm`'s own files; `newWorkspaceFormOf`'s `offersDynamic`). A dynamic one is created with `cm workspace create
   --dynamic --tree=br:/main@<repository>` (`workspaceCreateArgs`) in a process of its own, as it waits for the mount,
   and opens without an Update: its files download as they're first opened.
-  The New workspace dialog can create its repository too: its Repository field is editable, suggesting the server's
-  repositories (`ui/Combobox`: lists.md "Big lists render only the rows in view"); a name the server has is that repository,
+  The New workspace dialog can create its repository too: its Repository field lists the server's repositories, and
+  the list's last row offers to create the name searched for when none has it (`repositoryChoices`: lists.md "Big lists
+  render only the rows in view"); a name the server has is that repository,
   any other (by case, as `cm` tells them apart) is created with the workspace (`newWorkspaceFormOf`,
   `createNewWorkspace`). As a slip would create a repository on a shared server, the button then says "Create
   repository and workspace", and a name that differs from a repository's only by case names it

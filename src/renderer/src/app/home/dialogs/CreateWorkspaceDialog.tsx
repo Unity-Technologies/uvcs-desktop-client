@@ -14,7 +14,7 @@ import { useDefaultWorkspaceRoot } from '../useDefaultWorkspaceRoot';
 import { createNewWorkspace } from './createNewWorkspace';
 import styles from './HomeDialogs.module.css';
 import { LocationField } from './LocationField';
-import { RepositoryNameCombobox } from './RepositoryNameCombobox';
+import { RepositoryNamePicker } from './RepositoryNamePicker';
 import { useStartingServer } from './useStartingServer';
 import {
   DYNAMIC_WORKSPACES_URL,
@@ -103,19 +103,16 @@ function CreateWorkspaceDialog({ repository: initialRepository, path: initialPat
         </>
       }
     >
-      {initialRepository ? (
-        <TextField label="Repository" value={initialRepository.spec} readOnly />
-      ) : (
-        <RepositoryNameCombobox
-          server={server}
-          onServerChange={setServer}
-          name={repositoryName}
-          onNameChange={setRepositoryName}
-          repositories={repositories}
-          error={error?.message}
-          form={form}
-        />
-      )}
+      <RepositoryNamePicker
+        server={server}
+        onServerChange={setServer}
+        name={repositoryName}
+        onNameChange={setRepositoryName}
+        listed={listed}
+        fixed={initialRepository}
+        error={error?.message}
+        form={form}
+      />
       <TextField
         label="Workspace name"
         value={form.workspaceName}

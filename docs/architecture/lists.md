@@ -184,11 +184,14 @@ item rows, lists of changed files and file icons. The summary every change respe
   (`repositoryRowIndex`), and acts on keys only from a row's own button, never its ⋯ menu's (`movesBetweenRows`). The filtering and sorting behind
   such a list is memoized on its inputs, so a hover or a key doesn't redo it (`memberCandidates` sorts once per list
   read). A suggestions list (`<datalist>`) holds the best few matches, never every object (`branchSuggestions`). A
-  field that may hold any value or one of a server's (the New workspace dialog's repository) is a `ui/Combobox`: its
-  arrow, or ↓, lists every option whatever the field holds, only the rows in view rendered, and typing narrows them
-  (`comboboxState`: typing highlights no row, so Enter keeps a new name). A `<datalist>` was dropped there: Chromium
-  lists only the options matching the field's text, so the arrow of a field prefilled with a dropped folder's name
-  showed nothing.
+  dialog's field that picks one of many (a server, a repository: `ServerPicker`, `RepositoryPicker`, the New workspace
+  dialog's `RepositoryNamePicker`) is a `PickField`: a button shaped as the field, opening a `PickList` as wide as it,
+  with a search across its top; typing on the closed button opens it searching for what was typed
+  (`searchTypedOn`). A field that may also name something new (the New workspace dialog's repository) offers it as the
+  list's last row, for a name nothing listed has (`repositoryChoices`), so a new name is picked, never left in a field.
+  An editable combobox was dropped there: what was typed and left in it created a repository without the user choosing
+  to, and its list didn't read as one to search; a `<datalist>` before it showed only the options matching the
+  field's text.
 - **Long names**: branch names run past 120 characters (`/main/child-br-cr-sample/empty-branch2/child_1/subtask/merge-test`),
   so nothing that shows one may overflow, wrap a row or push another control out. Each place names a branch one of two
   ways, by what it does with it:

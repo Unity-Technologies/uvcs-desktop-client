@@ -1,4 +1,4 @@
-/* Above a dialog (`Dialog.module.css`), as a combobox's list is (`Combobox.module.css`). */
+/* Above a dialog (`Dialog.module.css`), as a popover is (`Popover.module.css`). */
 .list {
   position: fixed;
   z-index: 900;

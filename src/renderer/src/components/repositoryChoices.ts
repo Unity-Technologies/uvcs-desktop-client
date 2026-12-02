@@ -1,0 +1,56 @@
+import type { RepositorySummary } from '@shared/domain/repository';
+import { repositoryNamed } from '../app/home/workspaceNaming';
+import { matchesWordFilter } from '../lib/matchesAllWords';
+import { displayName } from '../lib/userName';
+import type { PickRow, PickTrigger } from './pick/pickRow';
+
+/** A repository to pick: one of the server's, or a new one named by the search. */
+export type RepositoryChoice = { kind: 'existing'; repository: RepositorySummary } | { kind: 'new'; name: string };
+
+interface RepositoryChoiceOptions {
+  /** The search may name a repository to create: the last row offers it when no repository has that name. */
+  offersNew: boolean;
+  /** A repository that can't be picked, e.g. the source of a push. */
+  exclude?: string;
+}
+
+/**
+ * The repositories whose name or project holds every word of `search` (deleted ones aren't offered), then, when the
+ * picker creates and no repository has the name typed, a row to create it. Creating one is a row of its own the user
+ * picks, never a name left in a field, so a slip can't create a repository on a shared server.
+ */
+export function repositoryChoices(repositories: readonly RepositorySummary[], search: string, { offersNew, exclude }: RepositoryChoiceOptions): RepositoryChoice[] {
+  const offered = repositories.filter((repository) => !repository.deleted && repository.spec !== exclude);
+  const matching = offered.filter((repository) => matchesWordFilter([repository.name, repository.project ?? ''], search));
+  const existing = matching.map((repository): RepositoryChoice => ({ kind: 'existing', repository }));
+  const name = search.trim();
+  return offersNew && name && !repositoryNamed(name, offered) ? [...existing, { kind: 'new', name }] : existing;
+}
+
+/** A repository's row: its initial on its color, its name over who created it; the new one's plus over what it does. */
+export function repositoryRow(choice: RepositoryChoice, pickedName: string): PickRow {
+  if (choice.kind === 'new') {
+    return { key: `new:${choice.name}`, tile: { kind: 'newRepository' }, label: choice.name, detail: 'New repository', picked: false, level: 0, heads: false };
+  }
+  const { repository } = choice;
+  return {
+    key: repository.spec,
+    tile: { kind: 'repository', spec: repository.spec, name: repository.name },
+    label: repository.name,
+    detail: repository.owner ? `Created by ${displayName(repository.owner)}` : '',
+    picked: repository.name === pickedName,
+    level: 0,
+    heads: false,
+  };
+}
+
+/**
+ * What the Repository button shows for the name picked: the server's repository of that name, or a new one to create;
+ * none while nothing is named.
+ */
+export function repositoryTrigger(name: string, repositories: readonly Pick<RepositorySummary, 'name' | 'spec'>[] | undefined): PickTrigger | undefined {
+  if (!name) return undefined;
+  const repository = repositoryNamed(name, repositories ?? []);
+  if (repository) return { tile: { kind: 'repository', spec: repository.spec, name: repository.name }, label: repository.name };
+  return { tile: repositories ? { kind: 'newRepository' } : { kind: 'repository', spec: name, name }, label: name };
+}
