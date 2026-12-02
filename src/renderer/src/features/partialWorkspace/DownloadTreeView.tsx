@@ -67,7 +67,6 @@ export const DownloadTreeView = forwardRef<{ focus: () => void }, DownloadTreeVi
       aria-activedescendant={selectedIndex >= 0 ? rowId(selectedIndex) : undefined}
       tabIndex={0}
       onKeyDown={onKeyDown}
-      autoFocus
     >
       {rows.map((row, index) => {
         const marker = showsChanges ? downloadChangeMarker(row.change) : undefined;

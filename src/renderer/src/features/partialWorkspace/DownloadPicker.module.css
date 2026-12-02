@@ -7,6 +7,8 @@
 .found {
   display: flex;
   flex-direction: column;
+  /* Gives way, as the tree does, when the dialog is shorter than its content, so neither the dialog scrolls. */
+  min-height: 0;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
   padding: var(--space-1) var(--space-2);

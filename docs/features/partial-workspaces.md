@@ -139,7 +139,8 @@ wait for that folder.
 What the search found stands where the tree was, a flat list of paths; the tree stays as it was behind it, its
 folders open and its row selected, and Esc, the field's ×, Enter on a result or a click on one go back to it (Enter and
 a click show that result there, selected, with the folders above it open). What's ticked is one set for both, so the
-count under the tree is the same in either. The keys move between the field and the list (`downloadPickerKeys.ts`):
+count under the tree is the same in either. The keyboard starts in the search field as the chooser opens, and moves
+between the field and the list (`downloadPickerKeys.ts`):
 
 - in the search field, every key types, Space too, as names hold spaces ("Continuous Delivery"); ↓ or Tab goes into
   the list below, the results or the tree, and Enter shows the first result in the tree;

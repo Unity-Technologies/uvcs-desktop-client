@@ -109,7 +109,17 @@ export function DownloadPicker(props: DownloadPickerProps) {
     <>
       {searchable && (
         <div className={styles.search} {...(searching ? TAKES_ESCAPE : {})}>
-          <SearchField ref={fieldRef} value={query} onChange={changeQuery} onKeyDown={onFieldKeyDown} placeholder="Find files and folders by name" width="100%" clearable />
+          {/* The keyboard starts in the search, the way into the list below it (`downloadPickerKeys`). */}
+          <SearchField
+            ref={fieldRef}
+            value={query}
+            onChange={changeQuery}
+            onKeyDown={onFieldKeyDown}
+            placeholder="Find files and folders by name"
+            width="100%"
+            clearable
+            autoFocus
+          />
         </div>
       )}
       {searching && (
