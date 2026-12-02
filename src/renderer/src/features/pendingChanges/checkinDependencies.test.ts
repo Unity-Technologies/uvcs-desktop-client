@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { PendingChange } from '@shared/domain/pendingChanges';
+import { changeIdOf, type PendingChange } from '@shared/domain/pendingChanges';
 import { countCalls } from '@shared/testing/countCalls';
 import { consistentlyIncluded, indexPending, neededWith, needingThem } from './checkinDependencies';
 
 const file = (path: string, kinds: PendingChange['kinds'], oldPath?: string): PendingChange => ({ path, kinds, itemType: 'file', size: 1, lastModified: '', ...(oldPath && { oldPath }) });
 const folder = (path: string, kinds: PendingChange['kinds'], oldPath?: string): PendingChange => ({ path, kinds, itemType: 'directory', size: 0, lastModified: '', ...(oldPath && { oldPath }) });
 const paths = (changes: PendingChange[]): string[] => changes.map((change) => change.path).sort();
+const ids = (changes: PendingChange[]): string[] => changes.map(changeIdOf).sort();
+/** A deleted item whose path another pending item has (cm status lists both). */
+const deletedTaken = (path: string): PendingChange => ({ ...file(path, ['deleted']), pathTaken: true });
 
 // Each case is one cm refuses, or takes more than asked, when what it depends on isn't given (measured on a sandbox).
 const foo = folder('foo', ['private']);
@@ -43,10 +46,11 @@ describe('neededWith', () => {
     expect(paths(neededWith([lib], index))).toEqual(['lib', 'lib/b.cs', 'lib/c.cs']);
   });
 
-  it('checks a file of the moved folder deleted but kept on disk: cm takes the delete with the move', () => {
-    const kept = file('lib/old.cs', ['deleted', 'private']);
+  it('checks a file of the moved folder deleted but kept on disk: cm takes the delete with the move, not the file now private', () => {
+    const kept = deletedTaken('lib/old.cs');
+    const nowPrivate = file('lib/old.cs', ['private']);
 
-    expect(paths(neededWith([lib], indexPending([lib, b, kept])))).toEqual(['lib', 'lib/b.cs', 'lib/old.cs']);
+    expect(ids(neededWith([lib], indexPending([lib, b, kept, nowPrivate])))).toEqual(ids([lib, b, kept]));
   });
 
   it('checks the move away from where an added file now is', () => {
@@ -149,6 +153,42 @@ describe('consistentlyIncluded', () => {
     const isIncluded = consistentlyIncluded((change) => checked.has(change.path), index);
 
     expect([lib, b, c, p].filter(isIncluded)).toEqual([lib, b, c]);
+  });
+});
+
+// Two items: cm adds the new one only with the delete, and checks in an added one and the delete only together.
+describe('a deleted item and the item now at its path', () => {
+  const kept = deletedTaken('README.md');
+  const nowPrivate = file('README.md', ['private']);
+  const replaced = deletedTaken('Boss.cs');
+  const added = file('Boss.cs', ['added']);
+  const both = indexPending([kept, nowPrivate, replaced, added]);
+
+  it('checks the delete with the private item, and nothing more with the delete', () => {
+    expect(ids(neededWith([nowPrivate], both))).toEqual(ids([kept, nowPrivate]));
+    expect(ids(neededWith([kept], both))).toEqual(ids([kept]));
+  });
+
+  it('unchecks the private item with the delete, and nothing more with the private item', () => {
+    expect(ids(needingThem([kept], both))).toEqual(ids([kept, nowPrivate]));
+    expect(ids(needingThem([nowPrivate], both))).toEqual(ids([nowPrivate]));
+  });
+
+  it('checks and unchecks an added item and the delete together', () => {
+    expect(ids(neededWith([replaced], both))).toEqual(ids([replaced, added]));
+    expect(ids(neededWith([added], both))).toEqual(ids([replaced, added]));
+    expect(ids(needingThem([replaced], both))).toEqual(ids([replaced, added]));
+    expect(ids(needingThem([added], both))).toEqual(ids([replaced, added]));
+  });
+
+  it('leaves out the item now at the path while the delete is unchecked, and the delete while an added item is', () => {
+    const isIncluded = consistentlyIncluded((change) => change !== kept && change !== added, both);
+
+    expect([kept, nowPrivate, replaced, added].filter(isIncluded)).toEqual([]);
+  });
+
+  it('looks the item at a path up, not the delete', () => {
+    expect(both.byPath.get('README.md')).toBe(nowPrivate);
   });
 });
 

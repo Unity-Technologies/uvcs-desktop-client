@@ -88,26 +88,39 @@ describe('checkinPathsOf', () => {
     expect(checkinPathsOf([moved, notes], [moved, b, p, notes])).toEqual({ paths: ['lib', 'notes.txt'], addsPrivate: true, addsFirst: [], pulledIn: [b, p], pullingFolders: ['lib'] });
   });
 
-  // Deleted while kept on disk, the item is private too: cm lists it twice. `--private` would add it back.
-  it('checks in a deleted item still on disk as a delete, never with --private', () => {
-    const kept = file('README.md', ['deleted', 'private']);
-    const moved = folder('lib', ['moved']);
-    const keptInMoved = file('lib/old.cs', ['deleted', 'private']);
+  // Deleted while kept on disk, the file is a private item at the same path: `--private` would add it back.
+  const kept = { ...file('README.md', ['deleted']), pathTaken: true as const };
+  const keptFile = file('README.md', ['private']);
 
-    expect(checkinPathsOf([kept], [kept])).toEqual({ paths: ['README.md'], addsPrivate: false, addsFirst: [], ...none });
-    expect(checkinPathsOf([moved], [moved, keptInMoved])).toEqual({ paths: ['lib'], addsPrivate: false, addsFirst: [], pulledIn: [keptInMoved], pullingFolders: ['lib'] });
+  it('checks in a deleted item still on disk as a delete, never with --private', () => {
+    const moved = folder('lib', ['moved']);
+    const keptInMoved = { ...file('lib/old.cs', ['deleted']), pathTaken: true as const };
+    const keptInMovedFile = file('lib/old.cs', ['private']);
+
+    expect(checkinPathsOf([kept], [kept, keptFile])).toEqual({ paths: ['README.md'], addsPrivate: false, addsFirst: [], ...none });
+    expect(checkinPathsOf([moved, keptInMoved], [moved, keptInMoved, keptInMovedFile])).toEqual({ paths: ['lib'], addsPrivate: false, addsFirst: [], ...none });
+  });
+
+  it('gives the path once for the delete and the file now private there: the file goes in as a new item', () => {
+    expect(checkinPathsOf([kept, keptFile], [kept, keptFile])).toEqual({ paths: ['README.md'], addsPrivate: true, addsFirst: [], ...none });
   });
 
   // `--private` takes every path given, the delete's too: the private items are added first instead.
   it('adds the private items first when a delete still on disk goes in with them', () => {
-    const kept = file('README.md', ['deleted', 'private']);
     const docs = folder('docs', ['private']);
     const guide = file('docs/guide.md', ['private']);
     const moved = folder('lib', ['moved']);
     const inMoved = file('lib/p.txt', ['private']);
+    const pending = [kept, keptFile, docs, guide, notes];
 
-    expect(checkinPathsOf([kept, docs, guide, notes], [kept, docs, guide, notes])).toEqual({ paths: ['README.md', 'docs', 'notes.txt'], addsPrivate: false, addsFirst: ['docs', 'notes.txt'], ...none });
-    expect(checkinPathsOf([kept, moved, notes], [kept, moved, inMoved, notes])).toEqual({ paths: ['README.md', 'lib', 'notes.txt'], addsPrivate: false, addsFirst: ['notes.txt', 'lib/p.txt'], pulledIn: [inMoved], pullingFolders: ['lib'] });
+    expect(checkinPathsOf([kept, docs, guide, notes], pending)).toEqual({ paths: ['README.md', 'docs', 'notes.txt'], addsPrivate: false, addsFirst: ['docs', 'notes.txt'], ...none });
+    expect(checkinPathsOf([kept, moved, notes], [...pending, moved, inMoved])).toEqual({
+      paths: ['README.md', 'lib', 'notes.txt'],
+      addsPrivate: false,
+      addsFirst: ['notes.txt', 'lib/p.txt'],
+      pulledIn: [inMoved],
+      pullingFolders: ['lib'],
+    });
   });
 
   it('gives a deleted, locally moved, or checked-out and moved folder: cm takes none of them along', () => {

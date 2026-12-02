@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { countCalls } from '@shared/testing/countCalls';
-import type { PendingChange } from '@shared/domain/pendingChanges';
+import { changeIdOf, type PendingChange } from '@shared/domain/pendingChanges';
 import { bulkPrivateFiles } from './bulkPrivate';
 import { isShelvable } from './changeCategories';
 import { consistentlyIncluded, indexPending, neededWith } from './checkinDependencies';
@@ -30,6 +30,14 @@ describe('includedBy', () => {
 
   it('leaves out the changes whose box was unchecked', () => {
     expect(all.filter(includedBy(unchecking(['src/a.ts', 'notes.txt'])))).toEqual([added, link]);
+  });
+
+  it('tells a deleted item from the item now at its path', () => {
+    const deleted: PendingChange = { ...change('README.md', ['deleted']), pathTaken: true };
+    const nowPrivate = change('README.md', ['private']);
+
+    expect([deleted, nowPrivate].filter(includedBy(unchecking(['README.md'])))).toEqual([deleted]);
+    expect([deleted, nowPrivate].filter(includedBy(unchecking([changeIdOf(deleted)])))).toEqual([nowPrivate]);
   });
 });
 
@@ -199,5 +207,12 @@ describe('everyBoxChecked', () => {
     expect(everyBoxChecked(unchecking(['src/a.ts']), index)).toBe(false);
     expect(everyBoxChecked(unchecking(['src/gone.ts', 'build/out.bin']), index)).toBe(true);
     expect(everyBoxChecked({ excludedPaths: new Set(), prepared: { name: 'ui', paths: new Set(), readied: new Set() } }, index)).toBe(false);
+  });
+
+  it('reads the box of a deleted item unchecked apart from the item now at its path', () => {
+    const deleted: PendingChange = { ...change('README.md', ['deleted']), pathTaken: true };
+    const nowIgnored = change('README.md', ['ignored']);
+
+    expect(everyBoxChecked(unchecking([changeIdOf(deleted)]), indexPending([deleted, nowIgnored]))).toBe(false);
   });
 });
