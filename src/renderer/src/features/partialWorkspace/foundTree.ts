@@ -37,7 +37,7 @@ export function foundTreeViewFor(kept: FoundTreeView | undefined, query: string)
 /** What the tree a search shows says under it when the search found more than it shows. */
 export const CAPPED_NOTE = `Showing the first ${WORD_MATCHES_SHOWN} matches. Type more to narrow them.`;
 
-const byName =new Intl.Collator(undefined, { sensitivity: 'base', numeric: true }).compare;
+const byName = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true }).compare;
 
 interface FoundTreeInput {
   /** The query typed now: what the search found is held to it (`pathMatchesWords`). */
@@ -52,11 +52,11 @@ interface FoundTreeInput {
 
 /**
  * The tree a search shows, in place of the whole one: the items it found that hold the words typed now, and the
- * folders above them, nothing else, open unless the
- * user closed one, built from the paths alone (each path names its folders), so it reads nothing more. Each folder
- * lists folders first, then files, by name, as the tree does. Checkboxes and Download or Remove pills are the whole
- * tree's (`downloadSearchRow`): a folder ticked means all of it, and a folder not read yet shows mixed when what's
- * ticked below it differs from it (`checkWithChoicesBelow`).
+ * folders above them, nothing else, open unless the user closed one, built from the paths alone (each path names its
+ * folders), so it reads nothing more. Each folder lists folders first, then files, by name, as the tree does.
+ * Checkboxes and Download or Remove pills are the whole tree's (`downloadSearchRow`): a folder ticked means all of it,
+ * and a folder not read yet shows mixed when what's ticked below it, or an item found below it, differs from it
+ * (`checkWithChoicesBelow`, `stateOf`).
  */
 export function foundTreeOf({ query, found, tree, choices, failures, collapsed }: FoundTreeInput): FoundTree {
   // A search keeps showing what the query before it found until its own results come: held to the words typed now, an
