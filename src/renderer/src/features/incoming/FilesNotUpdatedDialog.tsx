@@ -46,7 +46,7 @@ function FilesNotUpdatedDialog({ files, onFinish }: { files: readonly FileNotUpd
   return (
     <Dialog
       title={view.title}
-      width={820}
+      width={640}
       onClose={close}
       footer={
         <>
@@ -70,10 +70,10 @@ function FilesNotUpdatedDialog({ files, onFinish }: { files: readonly FileNotUpd
       }
     >
       <p className={styles.intro}>{view.intro}</p>
-      <div className={styles.selectAll}>
-        <Checkbox checked={view.allChecked} onChange={checkAll} label="Select all" />
-      </div>
-      <div className={styles.panes}>
+      <div className={styles.box}>
+        <div className={styles.header}>
+          <Checkbox checked={view.allChecked} onChange={checkAll} label="Select all" />
+        </div>
         <ul ref={list} className={styles.files} aria-label="Files not updated" onKeyDown={moveSelection}>
           {view.rows.map((row) => (
             <li key={row.path} className={row.selected ? styles.selected : undefined}>

@@ -85,7 +85,7 @@ A line starting `Error:` refuses the whole command (a file locked before it star
 which fails as before. The words are `cm`'s English ones: in another language the failure shows as it always did.
 
 Afterwards `offerFilesNotUpdated` opens `FilesNotUpdatedDialog` (`notUpdatedViewOf`) with each file, why, and a
-checkbox, every file checked at first. Beside the list, the selected file (the first, at first; the arrow keys move
+checkbox, every file checked at first. Under the list, the selected file (the first, at first; the arrow keys move
 it, `pathAfter`) shows what happened to it in `cm`'s words and what to do about it (`NotUpdatedDetail`). Its ways out
 act on the checked files:
 
