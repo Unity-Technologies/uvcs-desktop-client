@@ -13,6 +13,7 @@ vi.mock('../ipc/sendEvent', () => ({
   },
 }));
 
+import { WORD_MATCHES_SHOWN } from '@shared/domain/explorer';
 import { repositoryPlace } from '@shared/domain/place';
 import { formatOutput } from '../cm/testing/cmOutput';
 import { fakeCmClient, runsUntilCancelled, type CmAnswer } from '../cm/testing/fakeCmClient';
@@ -41,6 +42,23 @@ describe("finding a repository's files", () => {
 
     expect(await service.findRepositoryPaths(GAME, 12, 'player', 'search-1')).toEqual([{ path: 'Assets/Player.cs', isDirectory: false }]);
     expect(sent).toEqual([['A', 'repositoryPathsFound', { searchId: 'search-1', paths: [{ path: 'Assets/Player.cs', isDirectory: false }], source: 'server' }]]);
+  });
+
+  it('keeps the paths matching every word when asked, never scattered letters, in the order the tree lists them', async () => {
+    const { service } = await explorer(formatOutput(['dir', '/'], ['dir', '/network'], ['txt', '/network/UNIX tools.pdf'], ['txt', '/UNIX.Network.Programming.Nov.pdf'], ['txt', '/Nuths.md']));
+
+    expect(await service.findRepositoryPaths(GAME, 12, 'network unix', 'search-1', 'words')).toEqual([
+      { path: 'network/UNIX tools.pdf', isDirectory: false },
+      { path: 'UNIX.Network.Programming.Nov.pdf', isDirectory: false },
+    ]);
+    expect(await service.findRepositoryPaths(GAME, 12, 'nuths', 'search-2', 'words')).toEqual([{ path: 'Nuths.md', isDirectory: false }]);
+  });
+
+  it('keeps one more match by words than the chooser shows, so it can say there are more', async () => {
+    const many = Array.from({ length: WORD_MATCHES_SHOWN + 50 }, (_, index) => ['txt', `/Docs/note${index}.md`]);
+    const { service } = await explorer(formatOutput(['dir', '/'], ['dir', '/Docs'], ...many));
+
+    expect(await service.findRepositoryPaths(GAME, 12, 'note', 'search-1', 'words')).toHaveLength(WORD_MATCHES_SHOWN + 1);
   });
 
   it('lists the tree when Go to file opens, ahead of its first search, which reads no more from the server', async () => {
