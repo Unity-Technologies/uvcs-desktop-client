@@ -6,13 +6,13 @@ const behind = (changesetCount: number, countCapped = false): IncomingSummary =>
 
 describe('behindHeadNotice', () => {
   it('counts how far behind its branch the workspace merged into is', () => {
-    expect(behindHeadNotice(behind(3))).toBe('Your workspace is 3 changesets behind /main. Update first to merge into the latest version.');
-    expect(behindHeadNotice(behind(100, true))).toBe('Your workspace is 100+ changesets behind /main. Update first to merge into the latest version.');
+    expect(behindHeadNotice(behind(3))).toBe('Your workspace is 3 changesets behind main. Update first to merge into the latest version.');
+    expect(behindHeadNotice(behind(100, true))).toBe('Your workspace is 100+ changesets behind main. Update first to merge into the latest version.');
   });
 
   it('says a workspace that has downloaded nothing has nothing of its branch, without counting it', () => {
     expect(behindHeadNotice({ branch: '/main', nothingDownloaded: true, headChangeset: 432654 })).toBe(
-      'Your workspace has nothing downloaded from /main yet. Update first to merge into the latest version.',
+      'Your workspace has nothing downloaded from main yet. Update first to merge into the latest version.',
     );
   });
 
