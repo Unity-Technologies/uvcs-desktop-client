@@ -28,6 +28,8 @@ interface SuggestionRowProps {
   actions?: ReactNode;
   /** The buttons go under the words, where several fit: beside them, one keeps the row a single line. */
   stacked?: boolean;
+  /** It asks the user to act now: the accent's tint says "start here". */
+  highlighted?: boolean;
   /** A close button, for a suggestion the user may simply not want. */
   onDismiss?: () => void;
   /** What closing it does: "Don't suggest this again". */
@@ -38,10 +40,10 @@ interface SuggestionRowProps {
  * One suggestion, always two lines: a title saying what it does, then a soft line of detail with its shortcut; its
  * icon on a tile in the tone's color, and its buttons beside them (under them when there are several, or the list is narrow).
  */
-export function SuggestionRow({ icon, tone, title, titleTip, detail, people, shortcut, actions, stacked = false, onDismiss, dismissLabel = 'Dismiss' }: SuggestionRowProps) {
+export function SuggestionRow({ icon, tone, title, titleTip, detail, people, shortcut, actions, stacked = false, highlighted = false, onDismiss, dismissLabel = 'Dismiss' }: SuggestionRowProps) {
   return (
     <div className={styles.frame}>
-      <div className={styles.row} data-tone={tone} data-stacked={stacked}>
+      <div className={styles.row} data-tone={tone} data-stacked={stacked} data-highlighted={highlighted}>
         <div className={styles.tile}>{icon}</div>
         <div className={styles.text}>
           <div className={styles.title} data-tip={titleTip}>

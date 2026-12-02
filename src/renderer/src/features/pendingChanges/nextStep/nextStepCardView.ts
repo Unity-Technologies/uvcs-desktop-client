@@ -137,6 +137,11 @@ function sentence(words: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/** A step asks the user to act now when one of its buttons is primary (Update, Merge…); a request waiting for reviewers doesn't. */
+export function asksToAct(actions: readonly { primary: boolean }[]): boolean {
+  return actions.some((action) => action.primary);
+}
+
 /** Several buttons go under the card's words; one sits beside them, keeping the card a single row. */
 export function stacksActions(count: number): boolean {
   return count > 1;

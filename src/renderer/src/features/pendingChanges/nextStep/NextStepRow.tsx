@@ -15,7 +15,7 @@ import { taskNextStepView } from '../../mergeTask/taskNextStep';
 import { TaskNextStepButtons } from '../../mergeTask/TaskNextStepButtons';
 import { applyShelve, showShelveChanges } from '../../shelves/shelveOperations';
 import { hotkey } from '../../../lib/shortcutRegistry';
-import { cardOf, NEXT_STEP_SHORTCUTS, nextStepCardOf, stacksActions, type NextStepAction, type NextStepIcon, type ShownNextStep } from './nextStepCardView';
+import { asksToAct, cardOf, NEXT_STEP_SHORTCUTS, nextStepCardOf, stacksActions, type NextStepAction, type NextStepIcon, type ShownNextStep } from './nextStepCardView';
 
 interface NextStepRowProps {
   workspacePath: string;
@@ -67,6 +67,7 @@ export function NextStepRow({ workspacePath, step, task, open, dismissShelve }: 
       detail={view.detail}
       people={view.people.length > 0 && <AvatarStack size={18} avatars={view.people.map((user) => ({ user, tip: displayName(user) }))} still />}
       stacked={stacksActions(actionCount)}
+      highlighted={asksToAct(taskView ? taskView.actions : view.actions)}
       shortcut={view.actions[0] && shortcutOf(view.actions[0])}
       onDismiss={view.dismissible ? close : undefined}
       dismissLabel="Don't suggest this again"

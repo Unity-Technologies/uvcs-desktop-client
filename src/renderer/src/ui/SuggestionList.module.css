@@ -30,6 +30,11 @@
   text-align: left;
 }
 
+/* What asks the user to act now, in the accent's tint whatever it's about, as a review's description band. */
+.row[data-highlighted='true'] {
+  background: var(--accent-soft);
+}
+
 .row[data-tone='neutral'] {
   --tone: var(--text-secondary);
 }
