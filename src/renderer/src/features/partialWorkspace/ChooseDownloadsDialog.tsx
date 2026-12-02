@@ -138,7 +138,6 @@ function ChooseDownloadsDialog({ workspacePath, initialPath, close }: { workspac
           choices={choices}
           failures={failures}
           selected={picks.selected}
-          showsChanges
           searchable={searchOf !== null}
           opensOnItem={initialPath !== undefined}
           query={query}

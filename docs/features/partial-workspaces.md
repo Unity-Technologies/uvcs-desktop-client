@@ -35,7 +35,8 @@ since a new workspace holds nothing (`pickTreeOf`); Create workspace waits until
 Under the tree, how much is picked (`pickSummary`) and one toggle: **Select all**, which becomes **Clear** once anything
 is ticked (`bulkPick`). A repository that holds nothing yet has nothing to pick, and the page says to go back for the
 whole branch (`EMPTY_REPOSITORY_NOTE`). The page is the same chooser as Choose what to download (`DownloadPicker`,
-"Choosing what to download"), with no Download pills, as every pick downloads. Its decisions are in `pickFolders.ts`.
+"Choosing what to download"), Download pills included: each pick shows what Create workspace downloads, a folder
+ticked whole on its own row only, and Remove never shows. Its decisions are in `pickFolders.ts`.
 
 The page reads the tree with no workspace, as a repository explored without one does (ARCHITECTURE.md "Places"): one
 `cm ls /<folder> --tree=br:/main@<repository>` per folder as it opens (`useNewWorkspaceFolders`, `useFolderListings`,

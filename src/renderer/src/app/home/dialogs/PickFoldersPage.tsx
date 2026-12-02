@@ -37,7 +37,6 @@ export function PickFoldersPage({ folders, picks, onPicksChange, height }: PickF
             choices={picks.choices}
             failures={failures}
             selected={picks.selected}
-            showsChanges={false}
             searchable
             query={picks.query}
             onQueryChange={(query) => onPicksChange((current) => ({ ...current, query }))}

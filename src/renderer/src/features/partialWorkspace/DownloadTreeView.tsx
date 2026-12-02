@@ -15,8 +15,6 @@ interface DownloadTreeViewProps {
   selected: string;
   /** What the tree is for, to screen readers. */
   label: string;
-  /** Tags the rows Apply downloads or removes (`downloadChangeMarker`): not for a new workspace, where every pick downloads. */
-  showsChanges: boolean;
   /** Kept mounted but out of sight (a search's results stand in its place), so it keeps its scroll and selection. */
   hidden?: boolean;
   /** Sizes the tree's frame: the dialog it's in says how tall. */
@@ -46,7 +44,7 @@ interface DownloadTreeViewProps {
  * surrounding `HighlightQuery`. The selection stays in sight as the keyboard moves it. Its ref focuses it.
  */
 export const DownloadTreeView = forwardRef<{ focus: () => void }, DownloadTreeViewProps>(function DownloadTreeView(
-  { rows, selected, label, showsChanges, hidden, className, onSelect, onToggleExpanded, onToggleChecked, onFocusField, takesKeyboard = false, found, framed = true },
+  { rows, selected, label, hidden, className, onSelect, onToggleExpanded, onToggleChecked, onFocusField, takesKeyboard = false, found, framed = true },
   ref,
 ) {
   const treeRef = useRef<HTMLDivElement>(null);
@@ -91,7 +89,6 @@ export const DownloadTreeView = forwardRef<{ focus: () => void }, DownloadTreeVi
       onKeyDown={onKeyDown}
     >
       {rows.map((row, index) => {
-        const marker = showsChanges ? row.marker : undefined;
         return (
           <div
             key={row.path}
@@ -124,9 +121,9 @@ export const DownloadTreeView = forwardRef<{ focus: () => void }, DownloadTreeVi
             )}
             <Checkbox checked={row.check} focusable={false} ariaLabel={row.name} onChange={() => onToggleChecked(row.path)} />
             <ItemRow icon={<ItemIcon itemType={row.iconType} name={row.name} />} label={<span className={styles.name}><Highlight text={row.name} /></span>} />
-            {marker && (
+            {row.marker && (
               <span className={styles.marker} data-change={row.change}>
-                {marker}
+                {row.marker}
               </span>
             )}
             {row.note === 'loading' && <Spinner size={12} />}

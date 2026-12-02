@@ -22,8 +22,6 @@ interface DownloadPickerProps {
   choices: DownloadedChoices;
   failures: ReadonlyMap<string, string>;
   selected: string;
-  /** Tags the rows Apply downloads or removes: not for a new workspace, where every pick downloads. */
-  showsChanges: boolean;
   /** Whether the search field shows: only once there's a tree to search. */
   searchable: boolean;
   /** Opened on an item (Files' menu): the keyboard starts in the tree, on it (`keyboardStartsIn`). */
@@ -54,7 +52,7 @@ function pickerKey(event: KeyboardEvent): PickerKey {
  * the tree (`downloadPickerKeys`): while typing no row is active, and ↓ activates the tree's first.
  */
 export function DownloadPicker(props: DownloadPickerProps) {
-  const { label, rows, tree, choices, failures, selected, showsChanges, searchable, opensOnItem = false, query, onQueryChange, search, frameClassName } = props;
+  const { label, rows, tree, choices, failures, selected, searchable, opensOnItem = false, query, onQueryChange, search, frameClassName } = props;
   const { onSelect, onToggleExpanded, onToggleChecked, onToggleFound, onReveal } = props;
   const [startsIn] = useState(() => keyboardStartsIn({ searchable, opensOnItem }));
   const [treeFocusAsked, setTreeFocusAsked] = useState(0);
@@ -146,7 +144,6 @@ export function DownloadPicker(props: DownloadPickerProps) {
                   rows={found.rows}
                   selected={foundView.selected}
                   label="Files and folders found"
-                  showsChanges={showsChanges}
                   className={styles.foundTree}
                   framed={false}
                   onSelect={(path) => changeFoundView({ selected: path })}
@@ -168,7 +165,6 @@ export function DownloadPicker(props: DownloadPickerProps) {
           rows={rows}
           selected={selected}
           label={label}
-          showsChanges={showsChanges}
           hidden={searching}
           className={frameClassName}
           onSelect={onSelect}
