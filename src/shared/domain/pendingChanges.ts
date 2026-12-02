@@ -101,6 +101,16 @@ export function changeIdOf(change: PendingChange): string {
 }
 
 /**
+ * The changes by path. Where a deleted item shares its path with another change (`pathTaken`), the path is the other's:
+ * what a path opens or names is the item that is there.
+ */
+export function changesByPath(changes: readonly PendingChange[]): Map<string, PendingChange> {
+  const byPath = new Map<string, PendingChange>();
+  for (const change of changes) if (!change.pathTaken || !byPath.has(change.path)) byPath.set(change.path, change);
+  return byPath;
+}
+
+/**
  * A checkout without edits (`cm status --iscochanged` reads it `CO`, not `CO+CH`): checking it in or undoing it only
  * releases the item.
  */
