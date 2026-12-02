@@ -53,7 +53,7 @@ export function workspaceContext(info: WorkspaceInfo, summary: IncomingSummary |
 }
 
 function notDownloadedSync(branch: string): SyncState {
-  return { kind: 'notDownloaded', label: 'Not downloaded yet', tip: `${nothingDownloadedTitle(branch)}: update in Incoming` };
+  return { kind: 'notDownloaded', label: 'Nothing downloaded', tip: `${nothingDownloadedTitle(branch)}: update in Incoming` };
 }
 
 /** A partial workspace loads no one changeset: what its branch head brings is the items it would change. */
