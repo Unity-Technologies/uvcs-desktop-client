@@ -105,7 +105,7 @@ export function IncomingChip() {
             card.toggle();
           }}
         >
-          <span className={styles.tile}>{verifying ? <Spinner size={13} /> : <ArrowDownToLine size={14} />}</span>
+          {verifying ? <Spinner size={13} /> : <ArrowDownToLine size={14} className={styles.icon} />}
           <span className={styles.count}>{chipCount(state)}</span>
           {chipConflictCount(state) > 0 && (
             <span className={styles.conflicts}>

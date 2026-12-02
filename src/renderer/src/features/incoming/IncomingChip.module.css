@@ -31,19 +31,6 @@
   color: var(--tone);
 }
 
-/* The arrow on a tile of its tone, as Changes' Update row draws its own (`SuggestionRow`). */
-.tile {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--tone) 12%, transparent);
-  color: var(--tone);
-}
-
 .count {
   min-width: 18px;
   padding: 0 5px;
