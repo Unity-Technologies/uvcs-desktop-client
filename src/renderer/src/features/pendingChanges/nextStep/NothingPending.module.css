@@ -1,0 +1,18 @@
+/* The next step's card over the shortcuts, as wide as a card reads well. */
+.next {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  margin-top: var(--space-3);
+}
+
+/* Quiet, side by side: there whenever wanted, never competing with the card. */
+.shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1);
+  color: var(--text-secondary);
+}

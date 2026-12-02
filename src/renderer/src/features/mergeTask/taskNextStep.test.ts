@@ -122,7 +122,6 @@ describe('mergedCheckDestinationOf, where the branch head is looked for as merge
 describe('taskNextStepView, its line and buttons', () => {
   const view = (reviews: CodeReviewSummary[], quiet = false, open?: { changeRequests: number; questions: number }) =>
     taskNextStepView(taskNextStepOf(input(reviews)), { quiet, open });
-  const besideAnother = (reviews: CodeReviewSummary[]) => taskNextStepView(taskNextStepOf(input(reviews)), { quiet: false, besideAnotherAction: true });
 
   it('with no request: Create merge request first, then the merge into the parent, a ghost that says it finishes without one', () => {
     expect(view([])).toEqual({
@@ -188,20 +187,6 @@ describe('taskNextStepView, its line and buttons', () => {
       { kind: 'merge', label: 'Merge into main…', primary: true },
       { kind: 'open', label: 'Open', primary: false },
     ]);
-  });
-
-  it('beside another action (after a check-in, by Copy link): its line, and its single most useful action', () => {
-    expect(besideAnother([])).toEqual({ actions: [{ kind: 'create', label: 'Create merge request', primary: true }] });
-    const reviewed = besideAnother([openRequest(12, 'Reviewed')]);
-    expect(reviewed.line?.status).toBe('reviewed');
-    expect(reviewed.actions.map(({ label, primary }) => ({ label, primary }))).toEqual([{ label: 'Merge into main…', primary: true }]);
-    expect(besideAnother([request(12, 'Draft')]).actions.map(({ label }) => label)).toEqual(['Ready for review']);
-    expect(besideAnother([openRequest(12, 'Under review')]).actions.map(({ label }) => label)).toEqual(['Open']);
-    expect(besideAnother([openRequest(12, 'Rework required')]).actions.map(({ label }) => label)).toEqual(['Open']);
-  });
-
-  it('beside another action with the reviews unread: the merge into the parent, its one button', () => {
-    expect(taskNextStepView(taskNextStepOf(input(undefined)), { quiet: false, besideAnotherAction: true }).taskMerge).toMatchObject({ subdued: false });
   });
 
   it('under a list, the single most useful action, quiet and named whole', () => {

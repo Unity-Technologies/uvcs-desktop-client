@@ -15,6 +15,8 @@ interface TaskMergeButtonProps {
   quiet?: boolean;
   /** After the step's own buttons (Create merge request): a ghost button, the way to finish without a request. */
   subdued?: boolean;
+  /** In a card's row of buttons: small, taking the rest of the row rather than a row of its own. */
+  inRow?: boolean;
   onClick: () => void;
 }
 
@@ -22,7 +24,7 @@ interface TaskMergeButtonProps {
  * "Merge subtask into child_1", never wider than where it sits: the words stay and the branches give way from their
  * middle (`fitMergeTitle`), fitted to the room less the button's own padding and icon.
  */
-export function TaskMergeButton({ source, destination, tooltip, quiet, subdued, onClick }: TaskMergeButtonProps) {
+export function TaskMergeButton({ source, destination, tooltip, quiet, subdued, inRow, onClick }: TaskMergeButtonProps) {
   const roomRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const labelRef = useRef<HTMLSpanElement>(null);
@@ -44,12 +46,12 @@ export function TaskMergeButton({ source, destination, tooltip, quiet, subdued, 
   }, [title]);
 
   return (
-    <div ref={roomRef} className={styles.room} data-quiet={quiet}>
+    <div ref={roomRef} className={styles.room} data-quiet={quiet} data-in-row={inRow}>
       <Button
         ref={buttonRef}
         className={styles.button}
         variant={quiet || subdued ? 'ghost' : 'secondary'}
-        size={quiet ? 'small' : 'medium'}
+        size={quiet || inRow ? 'small' : 'medium'}
         icon={<GitPullRequest size={13} />}
         onClick={onClick}
         data-tip={tooltip}

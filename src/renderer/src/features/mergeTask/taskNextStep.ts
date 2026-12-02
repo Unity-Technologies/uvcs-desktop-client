@@ -145,11 +145,6 @@ export interface TaskNextStepView {
 interface TaskNextStepViewOptions {
   /** Under a list: the single most useful action, quiet and named whole, with no line. */
   quiet: boolean;
-  /**
-   * Beside another action (after a check-in, by its Copy link): the line, and the single most useful action, so the
-   * screen keeps two buttons at most.
-   */
-  besideAnotherAction?: boolean;
   /** What the request's conversation still has open, once read (the read a check-in makes for the change requests it applies). */
   open?: OpenItems;
 }
@@ -158,8 +153,7 @@ interface TaskNextStepViewOptions {
  * The line and buttons of a step: as calm as the empty state it sits in, one line and at most two buttons, the next
  * move first. Merging the task with no request stays offered beside Create, quiet, while there's room for it.
  */
-export function taskNextStepView(step: TaskNextStep, { quiet, besideAnotherAction = false, open }: TaskNextStepViewOptions): TaskNextStepView {
-  const single = quiet || besideAnotherAction;
+export function taskNextStepView(step: TaskNextStep, { quiet, open }: TaskNextStepViewOptions): TaskNextStepView {
   switch (step.kind) {
     case 'none':
     case 'finished':
@@ -168,12 +162,12 @@ export function taskNextStepView(step: TaskNextStep, { quiet, besideAnotherActio
       return { actions: [], taskMerge: taskMergeOffer(step.branch, 'Finish the task', false) };
     case 'create': {
       const create: TaskNextStepAction = { kind: 'create', label: 'Create merge request', primary: !quiet };
-      return single ? { actions: [create] } : { actions: [create], taskMerge: taskMergeOffer(step.branch, 'Finish the task without a merge request', true) };
+      return quiet ? { actions: [create] } : { actions: [create], taskMerge: taskMergeOffer(step.branch, 'Finish the task without a merge request', true) };
     }
   }
   const actions = actionsOf(step, quiet);
   if (quiet) return { actions: [{ ...actions[0]!, primary: false }] };
-  return { line: lineOf(step, open), actions: besideAnotherAction ? actions.slice(0, 1) : actions };
+  return { line: lineOf(step, open), actions };
 }
 
 function taskMergeOffer(branch: TaskBranch, what: string, subdued: boolean): TaskMergeOffer {

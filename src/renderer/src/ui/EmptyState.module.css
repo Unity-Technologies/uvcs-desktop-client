@@ -48,3 +48,7 @@
   max-width: 360px;
   margin-top: var(--space-3);
 }
+
+.action[data-wide='true'] {
+  max-width: 480px;
+}

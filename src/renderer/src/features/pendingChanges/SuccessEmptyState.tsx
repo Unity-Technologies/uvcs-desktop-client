@@ -13,15 +13,15 @@ interface SuccessEmptyStateProps {
   moment: SuccessMoment;
   repositoryName: string;
   server: string;
-  /** What the usual empty state offers next (finishing the task), under the moment's own action. */
-  suggestion?: ReactNode;
+  /** What comes next (`NothingPending`), under the moment's own action. */
+  next?: ReactNode;
 }
 
 /**
  * Changes' empty state after a check-in or an update, until the next change: "Checked in cs:4", the changeset a link to
  * its diff (the range an update brought), the summary under it, and a link to share.
  */
-export function SuccessEmptyState({ moment, repositoryName, server, suggestion }: SuccessEmptyStateProps) {
+export function SuccessEmptyState({ moment, repositoryName, server, next }: SuccessEmptyStateProps) {
   const { verb, changesetId, fromChangeset, detail } = moment;
   const range = fromChangeset !== undefined && changesetId - fromChangeset > 1;
   const view = (): void =>
@@ -46,12 +46,13 @@ export function SuccessEmptyState({ moment, repositoryName, server, suggestion }
           </>
         }
         description={detail}
+        wideAction
         action={
           <div className={styles.actions}>
             <Button icon={<Link size={13} />} onClick={() => copyToClipboard(link, 'Link')} data-tip={link}>
               Copy link
             </Button>
-            {suggestion}
+            {next}
           </div>
         }
       />
