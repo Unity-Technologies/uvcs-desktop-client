@@ -34,17 +34,15 @@ export async function queryDiffEntries(cm: Pick<CmClient, 'queryRecords'>, specs
 }
 
 /**
- * The entries of `cm diff`, sorted by path. `cm` reports some paths twice, so entries are merged by path (one entry a
- * path, as every list of files keys them): a moved-and-changed item (M and C) is "moved" but keeps the content change's
- * revisions; an item deleted and another put at its path (D and A) is one replaced entry (`replacedEntry`).
+ * The entries of `cm diff`, sorted by path. `cm` reports a moved-and-changed item twice (M and C): one "moved" entry
+ * that keeps the content change's revisions. A deleted item and another put at its path (D and A, two item ids) stay
+ * two entries, the deleted one first, each marked `replaced`: different items never share a row.
  */
 export function mergedDiffEntries(entries: readonly DiffEntry[]): DiffEntry[] {
-  const entriesByPath = new Map<string, DiffEntry>();
-  for (const entry of entries) {
-    const existing = entriesByPath.get(entry.path);
-    entriesByPath.set(entry.path, existing ? mergeEntries(existing, entry) : entry);
-  }
-  return [...entriesByPath.values()].sort((a, b) => comparePaths(a.path, b.path));
+  const entriesByPath = new Map<string, DiffEntry[]>();
+  for (const entry of entries) entriesByPath.set(entry.path, [...(entriesByPath.get(entry.path) ?? []), entry]);
+  const merged = [...entriesByPath.values()].flatMap((atPath) => markReplaced(mergeMovedAndChanged(atPath)));
+  return merged.sort((a, b) => comparePaths(a.path, b.path) || Number(b.status === 'deleted') - Number(a.status === 'deleted'));
 }
 
 /** One record of `DIFF_FORMAT`; none for a status `cm` has no word for here. */
@@ -120,27 +118,20 @@ function permissionsChange(before: string, after: string): PermissionsChange {
   return { before: before || null, after: after || null };
 }
 
-function mergeEntries(first: DiffEntry, second: DiffEntry): DiffEntry {
-  const withStatus = (status: DiffStatus) => [first, second].find((entry) => entry.status === status);
-  const [moved, changed] = [withStatus('moved'), withStatus('changed')];
-  if (moved && changed) return { ...moved, baseRevisionId: changed.baseRevisionId, revisionId: changed.revisionId, date: changed.date };
-  const [deleted, added] = [withStatus('deleted'), withStatus('added')];
-  if (deleted && added) return sameKind(deleted, added) ? replacedEntry(deleted, added) : added;
-  return first;
+/** The entries of one path, one a status (`cm` repeats some); the moved one and the changed one (one item) made one. */
+function mergeMovedAndChanged(listed: readonly DiffEntry[]): DiffEntry[] {
+  const atPath = listed.filter((entry, index) => listed.findIndex((other) => other.status === entry.status) === index);
+  const moved = atPath.find((entry) => entry.status === 'moved');
+  const changed = atPath.find((entry) => entry.status === 'changed');
+  if (!moved || !changed) return [...atPath];
+  const merged = { ...moved, baseRevisionId: changed.baseRevisionId, revisionId: changed.revisionId, date: changed.date };
+  return [merged, ...atPath.filter((entry) => entry !== moved && entry !== changed)];
 }
 
-/**
- * Whether two items at one path have contents to compare: two files (text or binary), or two folders. A folder replaced
- * by a file, or anything by an xlink, has none, so the path reads as the added item alone, as before.
- */
-function sameKind(deleted: DiffEntry, added: DiffEntry): boolean {
-  const kindOf = (entry: DiffEntry) => (entry.itemType === 'binaryFile' ? 'file' : entry.itemType);
-  return kindOf(deleted) === kindOf(added) && added.itemType !== 'xlink';
-}
-
-/** The path changed from the deleted item's last revision to the added one's: two items, so it's marked `replaced`. */
-function replacedEntry(deleted: DiffEntry, added: DiffEntry): DiffEntry {
-  return { ...added, status: 'changed', baseRevisionId: deleted.baseRevisionId, replaced: true };
+/** Marks `DiffEntry.replaced` on the deleted and the added entry of a path that holds both. */
+function markReplaced(atPath: DiffEntry[]): DiffEntry[] {
+  const isReplaced = atPath.some((entry) => entry.status === 'deleted') && atPath.some((entry) => entry.status === 'added');
+  return isReplaced ? atPath.map((entry) => (entry.status === 'deleted' || entry.status === 'added' ? { ...entry, replaced: true } : entry)) : atPath;
 }
 
 function withoutLeadingSlash(path: string): string {
