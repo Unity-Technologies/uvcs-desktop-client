@@ -56,15 +56,6 @@ describe('nextStepCardOf, what the next step card says', () => {
     expect(nextStepCardOf({ kind: 'fixedPoint', selector: { kind: 'label', name: 'v1.2' } }).title).toBe('On label v1.2');
   });
 
-  it('suggests starting a task quietly, as something the user may dismiss', () => {
-    expect(nextStepCardOf({ kind: 'startTask', branch: '/main' })).toMatchObject({
-      title: 'Start a task on its own branch',
-      detail: "Merge it into main once it's ready.",
-      actions: [{ id: 'newBranch', primary: false }],
-      dismissible: true,
-    });
-  });
-
   it("names the task's branch to get reviewed, and where it merges", () => {
     expect(nextStepCardOf({ kind: 'task', step: { kind: 'create', branch: taskBranch } })).toMatchObject({
       icon: 'createRequest',
@@ -98,6 +89,6 @@ describe('cardOf', () => {
   it("gives a finished task its own card, and every other step this one", () => {
     const task = { branch: '/main/task', destination: '/main', changesetId: 52, hidden: false };
     expect(cardOf({ kind: 'task', step: { kind: 'finished', task } })).toEqual({ kind: 'finishedTask', task });
-    expect(cardOf({ kind: 'startTask', branch: '/main' })).toEqual({ kind: 'card', step: { kind: 'startTask', branch: '/main' } });
+    expect(cardOf({ kind: 'fixedPoint', selector: { kind: 'changeset', name: '42' } })).toEqual({ kind: 'card', step: { kind: 'fixedPoint', selector: { kind: 'changeset', name: '42' } } });
   });
 });

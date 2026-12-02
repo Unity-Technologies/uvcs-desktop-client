@@ -23,27 +23,21 @@ export function useChangesNextStep(workspacePath: string, workspace: WorkspaceIn
   const { switchShelves } = useSettings();
   // What the user closed is kept with the repository's settings, by its GUID: none is offered until it's known.
   const repository = useRepositoryGuid(workspace?.repository);
-  const { dismissedShelves = NO_SHELVES, startTaskSuggestionOff = false } = useRepositorySettings(repository);
+  const { dismissedShelves = NO_SHELVES } = useRepositorySettings(repository);
 
   const step = changesNextStepOf({
     selector: workspace?.selector,
-    task: task.settled ? { step: task.step, onTaskBranch: task.task !== undefined } : undefined,
+    task: task.settled ? task.step : undefined,
     // A check that failed doesn't hold back what ranks below it.
     incoming: incoming ?? (incomingCheck.isPending ? undefined : null),
     shelve: shelves.isPending || repository === undefined
       ? undefined
       : (shelveToResume(shelves.data ?? [], switchShelves, { loadedChangeset: workspace?.loadedChangeset ?? null, dismissed: dismissedShelves }) ?? null),
-    startTaskDismissed: startTaskSuggestionOff || repository === undefined,
   });
-  const dismiss = {
-    shelve: (shelveId: number): void => {
-      if (repository) void updateRepositorySettings(repository, { dismissedShelves: [...dismissedShelves, shelveId] });
-    },
-    startTask: (): void => {
-      if (repository) void updateRepositorySettings(repository, { startTaskSuggestionOff: true });
-    },
+  const dismissShelve = (shelveId: number): void => {
+    if (repository) void updateRepositorySettings(repository, { dismissedShelves: [...dismissedShelves, shelveId] });
   };
-  return { step, task: task.task, open: task.open, dismiss };
+  return { step, task: task.task, open: task.open, dismissShelve };
 }
 
 const NO_SHELVES: number[] = [];

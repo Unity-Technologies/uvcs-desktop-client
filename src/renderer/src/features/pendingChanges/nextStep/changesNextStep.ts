@@ -17,32 +17,28 @@ export type ChangesNextStep =
   | { kind: 'task'; step: Exclude<TaskNextStep, { kind: 'none' }> }
   | { kind: 'incoming'; incoming: IncomingToUpdate }
   | { kind: 'shelve'; shelve: MyShelve }
-  | { kind: 'fixedPoint'; selector: WorkspaceSelector }
-  | { kind: 'startTask'; branch: string };
+  | { kind: 'fixedPoint'; selector: WorkspaceSelector };
 
 /** What it's decided from: each undefined while still being read, null when there's none (or it couldn't be read). */
 export interface ChangesNextStepInput {
   selector: WorkspaceSelector | undefined;
-  /** The branch's task step once final (`taskStepSettled`), and whether the branch is a task at all. */
-  task: { step: TaskNextStep; onTaskBranch: boolean } | undefined;
+  /** The branch's task step once final (`taskStepSettled`). */
+  task: TaskNextStep | undefined;
   incoming: IncomingSummary | null | undefined;
   shelve: MyShelve | null | undefined;
-  /** The user said not to suggest starting a task again. */
-  startTaskDismissed: boolean;
 }
 
 /**
  * The most useful next step, by what the user can do now before what they can only watch: their task's own step
  * (create its merge request, get it ready, apply its change requests, merge it, what to do once merged); what came in,
  * to update to; a shelve made right here, to apply; the request still waiting for reviewers; off a branch, a switch to
- * one; and on a branch that is no task, starting one. Only one shows.
+ * one. Only one shows; starting a new task on a branch is always offered under it (`NothingPending`).
  */
-export function changesNextStepOf({ selector, task, incoming, shelve, startTaskDismissed }: ChangesNextStepInput): ChangesNextStep {
+export function changesNextStepOf({ selector, task: step, incoming, shelve }: ChangesNextStepInput): ChangesNextStep {
   if (!selector) return READING;
   if (selector.kind !== 'branch') return { kind: 'fixedPoint', selector };
 
-  if (!task) return READING;
-  const { step, onTaskBranch } = task;
+  if (!step) return READING;
   if (step.kind !== 'none' && step.kind !== 'waiting') return { kind: 'task', step };
 
   if (incoming === undefined) return READING;
@@ -51,9 +47,7 @@ export function changesNextStepOf({ selector, task, incoming, shelve, startTaskD
   if (shelve === undefined) return READING;
   if (shelve) return { kind: 'shelve', shelve };
 
-  if (step.kind === 'waiting') return { kind: 'task', step };
-  if (!onTaskBranch && !startTaskDismissed) return { kind: 'startTask', branch: selector.name };
-  return NONE;
+  return step.kind === 'waiting' ? { kind: 'task', step } : NONE;
 }
 
 function hasSomethingIncoming(incoming: IncomingSummary): incoming is IncomingToUpdate {

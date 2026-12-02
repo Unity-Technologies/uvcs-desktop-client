@@ -22,14 +22,14 @@ export function cardOf(step: ShownNextStep): { kind: 'card'; step: CardNextStep 
 }
 
 /** The card's glyph, and the color its tile takes. */
-export type NextStepIcon = 'incoming' | 'shelve' | 'fixedPoint' | 'startTask' | 'createRequest' | 'finishTask' | 'request';
+export type NextStepIcon = 'incoming' | 'shelve' | 'fixedPoint' | 'createRequest' | 'finishTask' | 'request';
 
 
 /** A button of a step that isn't the task's (`taskNextStepView` names those). */
-export type NextStepAction = { id: 'update' | 'applyShelve' | 'viewShelve' | 'switchBranch' | 'newBranch'; label: string; tip?: string; primary: boolean };
+export type NextStepAction = { id: 'update' | 'applyShelve' | 'viewShelve' | 'switchBranch'; label: string; tip?: string; primary: boolean };
 
 /** The shortcut that does what a button does, shown in its tooltip so the keyboard is learned along the way. */
-export const NEXT_STEP_SHORTCUTS: Partial<Record<NextStepAction['id'], ShortcutId>> = { update: 'updateWorkspace', switchBranch: 'switchBranch', newBranch: 'newBranch' };
+export const NEXT_STEP_SHORTCUTS: Partial<Record<NextStepAction['id'], ShortcutId>> = { update: 'updateWorkspace', switchBranch: 'switchBranch' };
 
 /** What the next step's card says (`NextStepCard` draws it). */
 export interface NextStepCardView {
@@ -43,7 +43,7 @@ export interface NextStepCardView {
   people: string[];
   /** Its own buttons; a task's come from `taskNextStepView`. */
   actions: NextStepAction[];
-  /** Offered for what the user may simply not want: a shelve kept on purpose, a team that works on its main branch. */
+  /** Offered for what the user may simply not want: a shelve kept on purpose. */
   dismissible: boolean;
 }
 
@@ -80,16 +80,6 @@ export function nextStepCardOf(step: CardNextStep, open?: OpenItems): NextStepCa
         people: [],
         actions: [{ id: 'switchBranch', label: 'Switch branch…', primary: true }],
         dismissible: false,
-      };
-    case 'startTask':
-      return {
-        icon: 'startTask',
-        tone: 'neutral',
-        title: 'Start a task on its own branch',
-        detail: `Merge it into ${branchLabel(step.branch)} once it's ready.`,
-        people: [],
-        actions: [{ id: 'newBranch', label: 'New branch…', primary: false }],
-        dismissible: true,
       };
     case 'task':
       return taskCard(step.step, open);

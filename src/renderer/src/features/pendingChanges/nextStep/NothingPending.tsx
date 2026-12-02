@@ -23,7 +23,7 @@ interface NothingPendingProps {
  * in the editor or the file manager, each with its shortcut (docs/features/changes.md "Nothing pending").
  */
 export function NothingPending({ workspacePath, workspace, successMoment }: NothingPendingProps) {
-  const { step, task, open, dismiss } = useChangesNextStep(workspacePath, workspace);
+  const { step, task, open, dismissShelve } = useChangesNextStep(workspacePath, workspace);
   const shown = shownNextStep(step);
 
   return (
@@ -35,8 +35,8 @@ export function NothingPending({ workspacePath, workspace, successMoment }: Noth
           <RestingHeading icon={<CheckCircle2 size={20} />} title="No pending changes" description="Changes you make show up here." />
         )}
         <SuggestionList>
-          {shown && workspace && <NextStepRow workspacePath={workspacePath} workspace={workspace} step={shown} task={task} open={open} dismiss={dismiss} />}
-          <WorkspaceShortcuts workspacePath={workspacePath} />
+          {shown && workspace && <NextStepRow workspacePath={workspacePath} step={shown} task={task} open={open} dismissShelve={dismissShelve} />}
+          {workspace && <WorkspaceShortcuts workspace={workspace} />}
         </SuggestionList>
       </div>
     </div>
