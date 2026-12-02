@@ -2,12 +2,13 @@ import { CommentLine } from '../../components/comments/CommentLine';
 import { workspacePlace } from '@shared/domain/place';
 import { COPY_ENTRY_IDS } from '../../components/copyMenu';
 import { runningFirst, withoutAction } from '../../lib/actions';
-import { rowActionsShown } from '../../lib/rowMenu';
+import { ROW_NAME, rowActionsShown } from '../../lib/rowMenu';
 import { Avatar } from '../../ui/Avatar';
 import { Button } from '../../ui/Button';
 import { Highlight } from '../../ui/Highlight';
 import { ActionContextMenu } from '../../ui/menu/ActionContextMenu';
 import { RowActionsButton } from '../../ui/menu/RowActionsButton';
+import { RowActionsSlot, RowActionsSlotContext } from '../../ui/menu/RowActionsSlot';
 import type { MyShelve } from './myShelves';
 import { shelveMenu } from './shelveMenu';
 import { applyShelve, showShelveChanges } from './shelveOperations';
@@ -31,6 +32,7 @@ export function MyShelveRow({ workspacePath, row, onDone }: MyShelveRowProps) {
           type="button"
           className={styles.open}
           data-shelve-row
+          {...ROW_NAME}
           data-tip={left ? 'Show the changes left here' : 'Show the shelved changes'}
           onClick={() => {
             onDone();
@@ -52,17 +54,22 @@ export function MyShelveRow({ workspacePath, row, onDone }: MyShelveRowProps) {
             </span>
           </span>
         </button>
-        <Button
-          size="small"
-          data-tip={left ? 'Apply the changes and delete the shelve' : 'Merge the shelved changes here; the shelve stays'}
-          onClick={() => {
-            onDone();
-            void applyShelve(workspacePath, shelve.id, left);
-          }}
-        >
-          {left ? 'Restore' : 'Apply'}
-        </Button>
-        <RowActionsButton entries={menu} label={`Actions for ${spec}`} place="inline" focusable />
+        {/* The "…" shows on hover just left of Apply, over the end of the title, so Apply stays at the row's end. */}
+        <span className={styles.apply}>
+          <RowActionsSlotContext.Provider value={<RowActionsButton entries={menu} label={`Actions for ${spec}`} place="beforeMarks" focusable />}>
+            <RowActionsSlot />
+          </RowActionsSlotContext.Provider>
+          <Button
+            size="small"
+            data-tip={left ? 'Apply the changes and delete the shelve' : 'Merge the shelved changes here; the shelve stays'}
+            onClick={() => {
+              onDone();
+              void applyShelve(workspacePath, shelve.id, left);
+            }}
+          >
+            {left ? 'Restore' : 'Apply'}
+          </Button>
+        </span>
       </li>
     </ActionContextMenu>
   );
