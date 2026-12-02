@@ -6,9 +6,9 @@ const place = { fileManager: 'Finder', openInFileManager: 'Open in Finder' };
 describe('workspaceShortcutRowsOf, the rows under the next step', () => {
   it('always offers a new task first, then the editor and the file manager', () => {
     expect(workspaceShortcutRowsOf({ ...place, editor: { name: 'Visual Studio Code', opensFolders: true } })).toEqual([
-      { id: 'newBranch', title: 'Start a new task on its own branch', menu: 'Branch', shortcut: 'newBranch', button: 'New branch…', buttonTip: 'New branch' },
-      { id: 'openInEditor', title: 'Open the workspace in Visual Studio Code', menu: 'File', shortcut: 'openInEditor', button: 'Open', buttonTip: 'Open in Visual Studio Code' },
-      { id: 'openInFileManager', title: "See the workspace's files in Finder", menu: 'File', shortcut: 'openInFileManager', button: 'Open', buttonTip: 'Open in Finder' },
+      { id: 'newBranch', title: 'Start a new task on its own branch', menu: 'Branch', shortcutId: 'newBranch', button: 'New branch…', buttonTip: 'New branch' },
+      { id: 'openInEditor', title: 'Open the workspace in Visual Studio Code', menu: 'File', shortcutId: 'openInEditor', button: 'Open', buttonTip: 'Open in Visual Studio Code' },
+      { id: 'openInFileManager', title: "See the workspace's files in Finder", menu: 'File', shortcutId: 'openInFileManager', button: 'Open', buttonTip: 'Open in Finder' },
     ]);
   });
 

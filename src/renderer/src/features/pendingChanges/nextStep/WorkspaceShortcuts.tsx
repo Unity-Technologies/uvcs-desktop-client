@@ -33,7 +33,7 @@ export function WorkspaceShortcuts({ workspace }: { workspace: WorkspaceInfo }) 
   };
 
   return workspaceShortcutRowsOf({ editor, fileManager: FILE_MANAGER_NAME, openInFileManager: OPEN_IN_FILE_MANAGER_LABEL }).map((row) => {
-    const keys = hotkey(row.shortcut);
+    const keys = hotkey(row.shortcutId);
     const howElse = howElseOf(row.menu, keys);
     return (
       <SuggestionRow

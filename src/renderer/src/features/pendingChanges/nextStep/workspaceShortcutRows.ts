@@ -9,7 +9,7 @@ export interface WorkspaceShortcutRow {
   title: string;
   /** The menu that holds the same command, for the row's second line. */
   menu: 'Branch' | 'File';
-  shortcut: ShortcutId;
+  shortcutId: ShortcutId;
   button: string;
   buttonTip: string;
 }
@@ -29,12 +29,12 @@ interface WorkspaceShortcutPlace {
  */
 export function workspaceShortcutRowsOf({ editor, fileManager, openInFileManager }: WorkspaceShortcutPlace): WorkspaceShortcutRow[] {
   const rows: WorkspaceShortcutRow[] = [
-    { id: 'newBranch', title: 'Start a new task on its own branch', menu: 'Branch', shortcut: 'newBranch', button: 'New branch…', buttonTip: 'New branch' },
+    { id: 'newBranch', title: 'Start a new task on its own branch', menu: 'Branch', shortcutId: 'newBranch', button: 'New branch…', buttonTip: 'New branch' },
   ];
   if (editor?.opensFolders) {
-    rows.push({ id: 'openInEditor', title: `Open the workspace in ${editor.name}`, menu: 'File', shortcut: 'openInEditor', button: 'Open', buttonTip: `Open in ${editor.name}` });
+    rows.push({ id: 'openInEditor', title: `Open the workspace in ${editor.name}`, menu: 'File', shortcutId: 'openInEditor', button: 'Open', buttonTip: `Open in ${editor.name}` });
   }
-  rows.push({ id: 'openInFileManager', title: `See the workspace's files in ${fileManager}`, menu: 'File', shortcut: 'openInFileManager', button: 'Open', buttonTip: openInFileManager });
+  rows.push({ id: 'openInFileManager', title: `See the workspace's files in ${fileManager}`, menu: 'File', shortcutId: 'openInFileManager', button: 'Open', buttonTip: openInFileManager });
   return rows;
 }
 
