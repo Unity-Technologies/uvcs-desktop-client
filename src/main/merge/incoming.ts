@@ -119,7 +119,7 @@ export async function readIncomingChanges(cm: CmClient, workspacePath: string, l
   load ??= await readWorkspaceLoad(cm, workspacePath);
   const { selector, loadedChangeset } = load;
   if (selector.kind === 'branch' && loadedChangeset === null) return readPartialIncomingChanges(cm, workspacePath, selector.name);
-  if (selector.kind === 'branch' && loadedChangeset === EMPTY_CHANGESET) return readNothingDownloadedChanges(cm, workspacePath, selector.name);
+  if (selector.kind === 'branch' && loadedChangeset !== null && hasDownloadedNothing({ branch: selector.name, loadedChangeset })) return readNothingDownloadedChanges(cm, workspacePath, selector.name);
   return changesetIncomingChangesOf(cm, workspacePath, load);
 }
 
