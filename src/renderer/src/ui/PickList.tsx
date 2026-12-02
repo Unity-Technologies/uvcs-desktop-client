@@ -2,7 +2,7 @@ import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { keepRendered } from '../lib/keepRendered';
 import { HighlightQuery } from './Highlight';
-import { pickListKeyAction } from './pickListKeys';
+import { pickListKeyAction, startingRow } from './pickListKeys';
 import { SearchField } from './SearchField';
 import { CenteredSpinner } from './Spinner';
 import styles from './PickList.module.css';
@@ -32,6 +32,8 @@ interface PickListProps<T> {
   height?: number;
   /** In a popover: the search as its top bar (`SearchField`'s `bare`), the rows inset from its edges. */
   inPopover?: boolean;
+  /** The row of what's already picked, where the keys start while nothing is searched (`startingRow`); -1 for none. */
+  pickedIndex?: number;
 }
 
 /**
@@ -39,7 +41,7 @@ interface PickListProps<T> {
  * (↑↓ and Page Up / Down through the rows, Enter picks, Esc empties it), then the rows, only those in view rendered,
  * so thousands open at once.
  */
-export function PickList<T>({ items, itemKey, search, onSearchChange, placeholder, label, onPick, isDisabled, renderItem, empty, note, loading, rowHeight, height, inPopover }: PickListProps<T>) {
+export function PickList<T>({ items, itemKey, search, onSearchChange, placeholder, label, onPick, isDisabled, renderItem, empty, note, loading, rowHeight, height, inPopover, pickedIndex = -1 }: PickListProps<T>) {
   const listRef = useRef<HTMLDivElement>(null);
   const id = useId();
   const [active, setActive] = useState(0);
@@ -53,10 +55,13 @@ export function PickList<T>({ items, itemKey, search, onSearchChange, placeholde
     rangeExtractor: (range) => keepRendered(defaultRangeExtractor(range), activeIndex, items.length),
   });
 
-  // Typing starts over from the first match.
+  // Typing starts over from the first match; an empty search, from what's picked, scrolled into view.
+  const start = startingRow(search, pickedIndex);
   useEffect(() => {
-    setActive(0);
-    listRef.current?.scrollTo({ top: 0 });
+    setActive(start);
+    if (start === 0) listRef.current?.scrollTo({ top: 0 });
+    else virtualizer.scrollToIndex(start, { align: 'center' });
+    // Only a new search starts over: the picked row moving as the list is read again doesn't take the keys back.
   }, [search]);
 
   const pick = (item: T | undefined): void => {

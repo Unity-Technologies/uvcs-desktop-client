@@ -92,6 +92,7 @@ export function PickField<Choice>(props: PickFieldProps<Choice>) {
             rowHeight={PICK_ROW_HEIGHT}
             empty={empty}
             loading={loading}
+            pickedIndex={rows.findIndex((choice) => rowOf(choice).picked)}
             renderItem={(choice) => <PickRowView row={rowOf(choice)} highlighted />}
           />
         </FilterPopover>
