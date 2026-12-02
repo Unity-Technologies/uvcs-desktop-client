@@ -57,7 +57,7 @@ describe('readListedPath', () => {
 
 describe('a tree file line', () => {
   it('reads back as written, folders and files apart', () => {
-    for (const item of [{ path: 'Assets', isDirectory: true }, { path: 'Assets/A file with spaces.cs', isDirectory: false }, { path: 'Packages/Engine', isDirectory: true, xlink: true }]) {
+    for (const item of [{ path: 'Assets', isDirectory: true }, { path: 'Assets/A file with spaces.cs', isDirectory: false }, { path: 'Packages/Engine', isDirectory: true, xlink: true as const }]) {
       expect(readListedPathLine(listedPathLine(item).trimEnd())).toEqual(item);
     }
   });

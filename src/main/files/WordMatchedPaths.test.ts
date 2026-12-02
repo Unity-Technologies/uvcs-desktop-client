@@ -30,7 +30,7 @@ describe('WordMatchedPaths', () => {
   it('stands an xlink for what it finds below it, once: an xlink is downloaded whole', () => {
     const matched = new WordMatchedPaths('shader', 10);
     for (const item of [
-      { path: 'Packages/Engine', isDirectory: true, xlink: true },
+      { path: 'Packages/Engine', isDirectory: true, xlink: true as const },
       file('Packages/Engine/Shaders/Water.shader'),
       file('Packages/Engine/Shaders/Lava.shader'),
       file('Assets/Sky.shader'),

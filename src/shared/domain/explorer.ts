@@ -117,6 +117,8 @@ export interface RestoreOutcome {
 export interface FoundPath {
   path: string;
   isDirectory: boolean;
+  /** An xlink, which `cm` lists as a folder and walks into: a folder chooser downloads it whole. */
+  xlink?: true;
 }
 
 /**

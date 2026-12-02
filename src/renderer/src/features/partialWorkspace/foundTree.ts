@@ -69,7 +69,9 @@ export function foundTreeOf({ query, found, tree, choices, failures, collapsed }
   const words = pathQueryWords(query);
   const shown = found.slice(0, WORD_MATCHES_SHOWN).filter((item) => pathMatchesWords(item.path, words));
   const matched = new Set(shown.map((item) => item.path));
-  const folders = new Set(shown.filter((item) => item.isDirectory).map((item) => item.path));
+  // An xlink is downloaded whole, like a file: its own repository's folders aren't chosen here.
+  const xlinks = new Set(shown.filter((item) => item.xlink).map((item) => item.path));
+  const folders = new Set(shown.filter((item) => item.isDirectory && !item.xlink).map((item) => item.path));
   const children = new Map<string, Set<string>>();
   for (const { path } of shown) {
     for (const at of [...ancestorsOf(path), path]) {
@@ -115,7 +117,7 @@ export function foundTreeOf({ query, found, tree, choices, failures, collapsed }
       name: nameOf(path),
       level,
       isDirectory,
-      iconType: isDirectory ? 'directory' : 'file',
+      iconType: xlinks.has(path) ? 'xlink' : isDirectory ? 'directory' : 'file',
       expanded,
       expandable,
       check,

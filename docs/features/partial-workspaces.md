@@ -116,7 +116,9 @@ Its decisions are pure and tested:
 - `downloadTreeReads.ts`: what the folder reads give the tree (`downloadTreeReads`: the listings, what's loaded, the
   folders that failed to read) and when Apply can run (`canApply`).
 
-An xlink is downloaded whole, like a file: its own repository's folders aren't chosen here.
+An xlink is downloaded whole, like a file: its own repository's folders aren't chosen here. The tree's listing for
+the search (`cm ls -R`) walks into xlinks and lists each as a folder; its `{name}` tells it apart (`parseXlinkName`,
+`FoundPath.xlink`), and a match below an xlink shows as the xlink itself, once (`WordMatchedPaths`), ticked whole.
 
 The tree and its search are `DownloadPicker` (with `DownloadTreeView`), which the New workspace dialog's folder page
 shares; what the user did there (open folders, the row selected, what's ticked) is one value, `DownloadPicks`, changed

@@ -12,7 +12,7 @@ import { SessionFolder } from './SessionFolder';
 
 const GAME = repositoryPlace('game@local');
 
-/** `cm ls / -R --tree=… --format={type}␟{path}␞` as cm prints it: the root, then every item. */
+/** `cm ls / -R --tree=… --format={type}␟{path}␟{name}␞` as cm prints it: the root, then every item. */
 const TREE = formatOutput(
   ['dir', '/'],
   ['dir', '/Assets'],
@@ -41,7 +41,7 @@ describe('finding a file in a repository explored without a workspace', () => {
     expect(paths(await search.search(GAME, 12, 'player', { limit: 10 }))).toEqual(['Assets/Players', 'Assets/Player.cs', 'Assets/PlayerController.cs']);
 
     expect(fake.commands.map(({ via, args, options }) => ({ via, args, outsideWorkspaces: options.outsideWorkspaces }))).toEqual([
-      { via: 'execute', args: ['ls', '/', '-R', '--tree=cs:12@game@local', '--format={type}\u001f{path}\u001e'], outsideWorkspaces: true },
+      { via: 'execute', args: ['ls', '/', '-R', '--tree=cs:12@game@local', '--format={type}\u001f{path}\u001f{name}\u001e'], outsideWorkspaces: true },
     ]);
     expect(fake.commands[0]!.readsRecords).toBe(true);
   });
