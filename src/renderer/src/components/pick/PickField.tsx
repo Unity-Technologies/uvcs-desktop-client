@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type ReactNode } from 'react';
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FilterPopover } from '../../ui/FilterPopover';
 import { PickList } from '../../ui/PickList';
 import { FieldFrame, type FieldChrome } from '../../ui/TextField';
@@ -39,10 +39,14 @@ export function PickField<Choice>(props: PickFieldProps<Choice>) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
+  // Keys typed fast reach the button again before the list opens and takes the focus: each adds to the search.
+  const opening = useRef(false);
   const rows = useMemo(() => (open ? rowsFor(search) : []), [open, rowsFor, search]);
   const openChanged = (next: boolean): void => {
     setOpen(next);
-    if (!next) setSearch('');
+    if (next) return;
+    opening.current = false;
+    setSearch('');
   };
   const pick = (choice: Choice): void => {
     openChanged(false);
@@ -62,7 +66,9 @@ export function PickField<Choice>(props: PickFieldProps<Choice>) {
         const typed = searchTypedOn(event);
         if (typed === undefined || open) return;
         event.preventDefault();
-        setSearch(typed);
+        const continuing = opening.current;
+        setSearch((current) => (continuing ? current + typed : typed));
+        opening.current = true;
         setOpen(true);
       }}
     />
