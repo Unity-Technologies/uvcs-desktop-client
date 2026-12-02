@@ -56,15 +56,19 @@ function mostCharactersFitting(length: number, fits: (kept: number) => boolean):
 const MIN_CUT_FOLDER_CHARS = 4;
 
 /**
- * A folder (ending in `/`) shortened to fit by dropping whole segments from its middle, so what is left still reads
- * as a path: `/main/…/child_1/` for `/main/child-br/empty-branch2/child_1/`. Keeps the first segment and as many of
- * the last ones as fit; when not even the last one does, it is cut rather than dropped, since it tells rows apart
- * (`trimLastFolderToFit`); when not even `/main/…/` fits, just `…/`, or nothing.
+ * A folder (ending in `/`) shortened to fit by dropping segments from its middle, so what is left still reads as a
+ * path: `/main/…/child_1/` for `/main/child-br/empty-branch2/child_1/`. Keeps the first segment and as many of the
+ * last ones as fit, and fills the room left with the end of the last folder dropped, next to the ellipsis
+ * (`01plastic/…unitclient/helpers/`), when at least `MIN_CUT_FOLDER_CHARS` of it show (`fillWithDroppedEnd`); when
+ * not even the last one fits, it is cut rather than dropped, since it tells rows apart (`trimLastFolderToFit`); when
+ * not even `/main/…/` fits, just `…/`, or nothing.
  */
 export function trimFolderToFit(folder: string, maxWidth: number, measure: Measure): string {
   if (measure(folder) <= maxWidth) return folder;
   const headEnd = folder.indexOf('/', folder.startsWith('/') ? 1 : 0) + 1;
   const segments = folder.slice(headEnd, -1).split('/');
+  const filled = headEnd > 0 && segments.length > 1 ? fillWithDroppedEnd(folder.slice(0, headEnd), folder.slice(headEnd), maxWidth, measure) : '';
+  if (filled) return filled;
   const head = folder.slice(0, headEnd) + ELLIPSIS + '/';
   for (let kept = segments.length - 1; headEnd > 0 && kept >= 1; kept--) {
     const shortened = head + segments.slice(segments.length - kept).map((segment) => `${segment}/`).join('');
@@ -74,6 +78,20 @@ export function trimFolderToFit(folder: string, maxWidth: number, measure: Measu
   if (lastCut) return lastCut;
   if (headEnd > 0 && measure(head) <= maxWidth) return head;
   return measure(`${ELLIPSIS}/`) <= maxWidth ? `${ELLIPSIS}/` : '';
+}
+
+/**
+ * The first segment, then as much of the end of the rest as fits after one ellipsis, when the cut lands inside a
+ * folder and leaves at least `MIN_CUT_FOLDER_CHARS` of it: `01plastic/…unitclient/helpers/`, where dropping
+ * `nunitclient/` whole would leave its room empty. '' otherwise: a cut on a `/`, or a sliver of a folder (`…t/`), reads
+ * worse than the folder dropped whole.
+ */
+function fillWithDroppedEnd(first: string, rest: string, maxWidth: number, measure: Measure): string {
+  const cut = trimStartToFit(rest, maxWidth - measure(first), measure);
+  const shownOfDropped = cut.slice(ELLIPSIS.length).split('/')[0]!;
+  const hasWholeFolders = cut.slice(ELLIPSIS.length).includes('/');
+  // Measured joined too: kerning can make the whole a fraction wider than its parts.
+  return hasWholeFolders && Array.from(shownOfDropped).length >= MIN_CUT_FOLDER_CHARS && measure(first + cut) <= maxWidth ? first + cut : '';
 }
 
 /**
