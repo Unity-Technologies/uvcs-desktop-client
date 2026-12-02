@@ -46,4 +46,15 @@ describe('PendingChangesIndex', () => {
     expect(index.hasChangesInside('src/ui')).toBe(true);
     expect(index.hasChangesInside('src/ui/b.ts')).toBe(false);
   });
+
+  // Not under version control, they show their own Private or Ignored mark only.
+  it('counts no private or ignored item as a change inside a folder', () => {
+    const outside = (path: string, kind: 'private' | 'ignored'): PendingChange => ({ ...change(path), kinds: [kind] });
+    const withPrivates = new PendingChangesIndex([outside('lib/notes.txt', 'private'), outside('lib/bin/out.dll', 'ignored'), change('src/a.ts')]);
+
+    expect(withPrivates.hasChangesInside('lib')).toBe(false);
+    expect(withPrivates.hasChangesInside('lib/bin')).toBe(false);
+    expect(withPrivates.countInside('lib')).toBe(0);
+    expect(withPrivates.countInside('')).toBe(1);
+  });
 });
