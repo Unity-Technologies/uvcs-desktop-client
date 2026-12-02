@@ -4,7 +4,8 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type M
 import type { MenuEntry } from '../../lib/actions';
 import { focusAs, ringsOnClickFocus } from '../../lib/focusRing';
 import { MAIN_FOCUS } from '../../lib/mainFocus';
-import { holdBackMenuKeyRelease, isListMenuKey, openContextMenuOf, listRowActionsShown, rowShowingSelectionActions, type RowActionsShown } from '../../lib/rowMenu';
+import { useRowMenuClosedOffScreen } from '../../lib/useRowMenuClosedOffScreen';
+import { holdBackMenuKeyRelease, isListMenuKey, openContextMenuOf, listRowActionsShown, rowShowingSelectionActions, selectionForRowActions, type RowActionsShown } from '../../lib/rowMenu';
 import { hotkey } from '../../lib/shortcutRegistry';
 import { isModPressed } from '../../lib/shortcuts';
 import { focusedKeyOf, selectionWithout, selectOnArrow, selectOnClick, type SelectionState } from '../../lib/selection';
@@ -32,7 +33,7 @@ import { useKeepRowSelected } from './useKeepRowSelected';
 import { useSortedRows, type TableSort } from './useSortedRows';
 import { useTableWidth } from './useTableWidth';
 import { visibleColumns } from './visibleColumns';
-import { rowActionsColumnOf } from './rowActionsColumn';
+import { rowActionsPlacementOf } from './rowActionsPlacement';
 import styles from './DataTable.module.css';
 
 /**
@@ -256,10 +257,10 @@ export function DataTable<Row>({
       entries={() => menu(selectedRows())}
       open={actionsMenuFor === key}
       onOpenChange={(open) => {
-        // A hovered row's "…" acts on that row, as a right click on it does: it is selected first.
-        if (open && !selection.selected.has(key)) {
+        const selected = open ? selectionForRowActions(selection, key) : null;
+        if (selected) {
           setFocusedKey(key);
-          onSelectionChange(selectOnClick(selection, key, orderedKeys, { shift: false, toggle: false }));
+          onSelectionChange(selected);
         }
         setActionsMenuFor(open ? key : null);
       }}
@@ -272,7 +273,12 @@ export function DataTable<Row>({
     />
   );
 
-  const actionsColumnId = rowActionsColumnOf(shownColumns)?.id;
+  const actionsPlacement = rowActionsPlacementOf(shownColumns);
+  const renderedKeys = virtualizer.getVirtualItems().flatMap(({ index: place }) => {
+    const index = rowAtPlace(place, separatorIndex);
+    return index === null ? [] : [orderedKeys[index]!];
+  });
+  useRowMenuClosedOffScreen(actionsMenuFor, renderedKeys, () => setActionsMenuFor(null));
   const isSelectedAt = (index: number): boolean => selection.selected.has(orderedKeys[index] ?? '');
   const body = (
     <div ref={viewportRef} className={styles.viewport}>
@@ -307,9 +313,9 @@ export function DataTable<Row>({
               divided={divided}
               onMouseDown={(event) => onRowMouseDown(key, event)}
               onDoubleClick={() => onActivate?.(row)}
-              actions={actionsShown && contextMenu ? rowActions(key, contextMenu, actionsColumnId === undefined ? 'overContent' : 'beforeMarks') : undefined}
+              actions={actionsShown && contextMenu && actionsPlacement ? rowActions(key, contextMenu, actionsPlacement.place) : undefined}
               actionsShown={actionsShown}
-              actionsColumnId={actionsColumnId}
+              actionsPlacement={actionsPlacement}
             />
           );
         })}

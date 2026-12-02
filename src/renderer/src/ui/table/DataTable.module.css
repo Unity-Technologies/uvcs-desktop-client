@@ -205,6 +205,17 @@
   background: var(--bg-selected-strong);
 }
 
+/* What a cell ending in its row's "…" shows (a last column of buttons or of values aligned to its end): it gives way. */
+.actionsCellContent {
+  display: flex;
+  flex: 1;
+  justify-content: inherit;
+  align-items: center;
+  gap: inherit;
+  min-width: 0;
+  overflow: hidden;
+}
+
 /* A cell is as tall as its row, its content centered in it, so a little that reaches past the content's box (an
    avatar's corner badge) shows whole rather than cut at the content's height. What reaches past the row (a lifted avatar's
    shadow) is still cut at the cell's edge. */

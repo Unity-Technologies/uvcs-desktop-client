@@ -4,6 +4,7 @@ import { ROW_CONTENT, rowActionsShown, type RowActionsShown } from '../../lib/ro
 import { RowActionsSlotContext } from '../menu/RowActionsSlot';
 import { cellText } from './cellText';
 import { columnStyle, type HeaderlessColumn } from './column';
+import type { RowActionsPlacement } from './rowActionsPlacement';
 import styles from './DataTable.module.css';
 
 interface DataTableRowProps<Row> {
@@ -28,12 +29,12 @@ interface DataTableRowProps<Row> {
   /** Its "…" (`RowActionsButton`) in a table with a menu, and when it shows (`listRowActionsShown`). */
   actions?: ReactNode;
   actionsShown?: RowActionsShown | null;
-  /** The cell whose items place it (`rowActionsColumnOf`); without one, it sits over the row's end, on the last cell. */
-  actionsColumnId?: string;
+  /** Where it goes (`rowActionsPlacementOf`). */
+  actionsPlacement?: RowActionsPlacement;
 }
 
 /** One row of a `DataTable`: a cell per shown column, placed where the virtual list puts it. */
-export function DataTableRow<Row>({ row, id, index, rowCount, columns, top, height, selected, joinsAbove, joinsBelow, focused, divided, onMouseDown, onDoubleClick, actions, actionsShown = null, actionsColumnId }: DataTableRowProps<Row>) {
+export function DataTableRow<Row>({ row, id, index, rowCount, columns, top, height, selected, joinsAbove, joinsBelow, focused, divided, onMouseDown, onDoubleClick, actions, actionsShown = null, actionsPlacement }: DataTableRowProps<Row>) {
   return (
     <div
       id={id}
@@ -51,23 +52,18 @@ export function DataTableRow<Row>({ row, id, index, rowCount, columns, top, heig
       onDoubleClick={onDoubleClick}
       {...rowActionsShown(actions ? actionsShown : null)}
     >
-      {columns.map((column, index) => (
+      {columns.map((column) => (
         <div
           key={column.id}
           role="gridcell"
           className={classNames(styles.cell, column.secondary && styles.secondary, column.align === 'end' && styles.end)}
           style={columnStyle(column)}
-          // Over the row's end, the "…" fades what the last cell shows under it.
-          {...(actions && actionsColumnId === undefined && index === columns.length - 1 ? ROW_CONTENT : {})}
+          {...(actions && actionsPlacement?.place === 'overContent' && column.id === actionsPlacement.columnId ? ROW_CONTENT : {})}
         >
-          {actions && column.id === actionsColumnId ? (
-            <RowActionsSlotContext.Provider value={actions}>{cellText(column.render(row))}</RowActionsSlotContext.Provider>
-          ) : (
-            cellText(column.render(row))
-          )}
+          {actions && column.id === actionsPlacement?.columnId ? cellWithActions(cellText(column.render(row)), actions, actionsPlacement.place) : cellText(column.render(row))}
         </div>
       ))}
-      {actionsColumnId === undefined && actions}
+      {actionsPlacement?.place === 'overContent' && actions}
     </div>
   );
 }
@@ -78,3 +74,23 @@ function dividerPlace(index: number, rowCount: number): 'first' | 'between' | 'l
   return index > 0 ? 'between' : 'first';
 }
 
+
+/**
+ * The cell the "…" goes in: handed to its items, which place it before their marks (`beforeMarks`); at its end, its
+ * content giving way (`inline`); or left as it is, the "…" lying over the row's end (`overContent`).
+ */
+function cellWithActions(content: ReactNode, actions: ReactNode, place: RowActionsPlacement['place']): ReactNode {
+  switch (place) {
+    case 'beforeMarks':
+      return <RowActionsSlotContext.Provider value={actions}>{content}</RowActionsSlotContext.Provider>;
+    case 'inline':
+      return (
+        <>
+          <span className={styles.actionsCellContent}>{content}</span>
+          {actions}
+        </>
+      );
+    case 'overContent':
+      return content;
+  }
+}
