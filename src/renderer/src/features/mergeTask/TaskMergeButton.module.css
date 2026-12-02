@@ -1,19 +1,13 @@
-/* The width the button may take: centered in an empty state, at the start under a list or in a card's row. */
+/* The width the button may take: under a list, its own line from the start; in a row, what's left of its buttons' line. */
 .room {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   width: 100%;
   min-width: 0;
 }
 
-.room[data-quiet='true'] {
-  justify-content: flex-start;
-}
-
-/* Beside other buttons: what's left of their row, at the least room for its words with the branches cut short. */
-.room[data-in-row='true'] {
+.room[data-placement='row'] {
   flex: 1 1 0;
-  justify-content: flex-start;
   width: auto;
   min-width: 140px;
 }

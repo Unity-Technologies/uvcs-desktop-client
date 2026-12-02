@@ -15,8 +15,8 @@ interface TaskNextStepButtonsProps {
   task: Branch;
   step: TaskNextStep;
   view: TaskNextStepView;
-  /** Under a list, quiet ghost buttons; in a card (`NextStepCard`), the card's own. */
-  placement: 'list' | 'card';
+  /** Under a list, quiet ghost buttons; in Changes' next step row (`NextStepRow`), the row's own. */
+  placement: 'list' | 'row';
 }
 
 /** The buttons of a task's next step (`taskNextStepView`): create its request, get it ready, open it, merge it; or merge the task with no request. */
@@ -52,8 +52,7 @@ export function TaskNextStepButtons({ task, step, view, placement }: TaskNextSte
           source={view.taskMerge.source}
           destination={view.taskMerge.destination}
           tooltip={view.taskMerge.tip}
-          quiet={quiet}
-          inRow={!quiet}
+          placement={placement}
           subdued={view.taskMerge.subdued}
           onClick={() => openTaskMerge(task)}
         />

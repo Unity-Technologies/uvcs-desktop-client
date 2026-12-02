@@ -85,7 +85,7 @@ export function NextStepRow({ workspacePath, step, task, open, dismissShelve }: 
       dismissLabel="Don't suggest this again"
       actions={
         task && shown.kind === 'task' && taskView ? (
-          <TaskNextStepButtons task={task} step={shown.step} view={taskView} placement="card" />
+          <TaskNextStepButtons task={task} step={shown.step} view={taskView} placement="row" />
         ) : (
           view.actions.map((action) => (
             <Button key={action.id} size="small" variant={action.primary ? 'primary' : 'secondary'} icon={ACTION_ICONS[action.id]} data-tip={action.tip ?? action.label} data-tip-shortcut={shortcutOf(action)} onClick={() => run(action)}>

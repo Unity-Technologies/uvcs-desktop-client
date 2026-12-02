@@ -8,7 +8,7 @@ import styles from './MergeTaskSuggestion.module.css';
 /**
  * Under a list of changes holding only files never checked in, which don't make a task unfinished: the task's next step
  * (`useTaskNextStep`), its single most useful action, quiet. On a clean workspace Changes offers it as a card instead
- * (`NextStepCard`).
+ * (`NextStepRow`).
  */
 export function MergeTaskSuggestion({ workspacePath, branchName }: { workspacePath: string; branchName: string }) {
   const { task, step, open } = useTaskNextStep(workspacePath, branchName);
