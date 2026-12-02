@@ -120,19 +120,25 @@ never counted or listed:
   Changes holds back no next step for it, so the rest of its list shows (`incomingInputOf`); the chip shows the update,
   as for any update. When the update ends, `runOperation` refreshes the workspace info, which still says changeset 0
   until that read answers: the check keeps waiting while it reads (`incomingCheckWaits`' `readingInfo`), then starts
-  under the new key, from the changeset the update loaded, as for any workspace.
+  under the new key, from the changeset the update loaded, as for any workspace. Meanwhile what an earlier check saw
+  of the workspace is dropped (`summaryWhileChecking`), so no screen says "Update" for a moment after the update ended:
+  Incoming, Changes and the check-in button take the check as unanswered.
 - **Otherwise** (its first update failed or was stopped), the check reads only the branch head (`readBranchHead`: one
   `limit 1` find, the partial check's) and returns `NothingDownloaded`. Incoming says "Nothing downloaded from <branch>
-  yet" with Update (`updateUnlessUpToDate`, which then runs `updateToBranchHead`), Changes offers the same as its next
-  step, the status bar reads "Not downloaded yet", leading to Incoming (`workspaceContext`), and the merge page says so
-  over a merge (`behindHeadNotice`). The chip, the sidebar and every count show nothing (`incomingChipState`,
+  yet" with Update (`updateUnlessUpToDate`, which then runs `updateToBranchHead`, from what the check last saw should
+  it be waiting: `lastIncomingSummary`), Changes offers the same as its next step, the status bar reads "Nothing
+  downloaded", leading to Incoming (`workspaceContext`), the merge page says so over a merge (`behindHeadNotice`), and a
+  review suggestion says so instead of applying (docs/features/code-reviews.md). The chip, the sidebar and every count show nothing (`incomingChipState`,
   `incomingCount`, `chipUpdateStep`); the incoming changes are never read (`incomingChangesFor` is undefined), and
   should anything ask for them (the check failed, a check-in catching up), `readIncomingChanges` reads the head alone
   and answers `NothingDownloaded` too.
 - **Checking in** from it: it is behind by the whole branch, uncounted (`behindBranch`'s `wholeBranch`), so the button
   reads "Update & check in" and the update brings the branch before checking in (`downloadAndCheckin`). Refused by
-  `cm` instead (the check hadn't told yet), a toast says the branch hasn't been downloaded and offers "Update & check
-  in".
+  `cm` instead (the check hadn't told yet), a dialog asks first ("Update before checking in"), and its answer reaches
+  the caller, so the panel clears its comment once the check-in went in.
+- **Files of its own the branch holds too** (added at the paths the branch has) stop its first update: `cm update
+  --dontmerge` says it "detected conflicts". Incoming has nothing to merge them with, so the update says to shelve or
+  undo them, then update, and leads to Changes (`explainFirstUpdateConflicts`).
 - **A branch with nothing on it either** (a new repository's workspace, which isn't updated) is up to date, read the
   same way: head 0 or none.
 - **A workspace kept at changeset 0 on purpose**, with files of its own, reads the same: nothing has been downloaded
