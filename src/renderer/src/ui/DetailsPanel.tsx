@@ -1,14 +1,13 @@
-import { MoreHorizontal } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { withoutAction, type MenuEntry } from '../lib/actions';
 import { displayName } from '../lib/userName';
 import { Avatar } from './Avatar';
-import { IconButton } from './IconButton';
 import { ActionDropdownMenu } from './menu/ActionDropdownMenu';
 import { MoreDetails, MoreDetailsDisclosure, MoreDetailsToggle } from './MoreDetails';
 import type { Property } from './PropertyList';
 import { RelativeTime } from './RelativeTime';
 import styles from './DetailsPanel.module.css';
+import { MoreActionsButton } from './menu/MoreActionsButton';
 
 interface DetailsPanelProps {
   icon: ReactNode;
@@ -83,7 +82,7 @@ export function DetailsPanel({
               {primaryAction}
               {moreActions.length > 0 && (
                 <ActionDropdownMenu entries={moreActions}>
-                  <IconButton size="small" variant="ghost" icon={<MoreHorizontal size={15} />} label="More actions" />
+                  <MoreActionsButton size="small" variant="ghost" />
                 </ActionDropdownMenu>
               )}
             </span>
