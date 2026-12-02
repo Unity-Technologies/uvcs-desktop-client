@@ -1,11 +1,11 @@
-import { MoreHorizontal, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import type { MergeToolRule } from '@shared/domain/mergeTools';
 import type { MenuEntry } from '../../lib/actions';
 import { useMergeTools } from '../../features/merge/mergeTools/useMergeTools';
+import { rowActionsShown } from '../../lib/rowMenu';
 import { Button } from '../../ui/Button';
 import { Checkbox } from '../../ui/Checkbox';
-import { IconButton } from '../../ui/IconButton';
-import { ActionDropdownMenu } from '../../ui/menu/ActionDropdownMenu';
+import { RowActionsButton } from '../../ui/menu/RowActionsButton';
 import { openMergeRuleDialog } from './MergeRuleDialog';
 import { rowMenuEntries } from './mergeToolRules';
 import { EVERY_OTHER_FILE, mergeToolRows, rowTarget, type MergeToolRowView } from './mergeToolRows';
@@ -70,7 +70,7 @@ interface MergeToolRowProps {
 function MergeToolRow({ row, filesRef, onEdit, menu }: MergeToolRowProps) {
   const ToolIcon = row.toolIcon;
   return (
-    <div className={styles.rule} role="listitem">
+    <div className={styles.rule} role="listitem" {...rowActionsShown('onHover')}>
       <button type="button" className={styles.ruleMain} onClick={onEdit} aria-label={row.label}>
         <span ref={filesRef} className={styles.ruleFiles} data-code={row.filesAreCode || undefined} data-tip={row.filesTip}>
           <span className={styles.ruleFilesShown}>{row.files}</span>
@@ -82,9 +82,7 @@ function MergeToolRow({ row, filesRef, onEdit, menu }: MergeToolRowProps) {
           {row.toolDetail && <span className={styles.ruleToolDetail}>{row.toolDetail}</span>}
         </span>
       </button>
-      <ActionDropdownMenu entries={menu}>
-        <IconButton size="small" className={styles.ruleMenu} icon={<MoreHorizontal size={14} />} label={row.menuLabel} />
-      </ActionDropdownMenu>
+      <RowActionsButton entries={menu} label={row.menuLabel} place="inline" />
     </div>
   );
 }

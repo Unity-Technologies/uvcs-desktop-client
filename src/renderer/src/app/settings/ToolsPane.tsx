@@ -1,8 +1,8 @@
-import { MoreHorizontal, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import type { Tool } from '@shared/domain/tools';
+import { rowActionsShown } from '../../lib/rowMenu';
 import { Button } from '../../ui/Button';
-import { IconButton } from '../../ui/IconButton';
-import { ActionDropdownMenu } from '../../ui/menu/ActionDropdownMenu';
+import { RowActionsButton } from '../../ui/menu/RowActionsButton';
 import { openToolDialog } from './ToolDialog';
 import { toolRowMenu, toolRows, withSavedTool } from './toolSettings';
 import { SettingsGroup } from './SettingsGroup';
@@ -27,14 +27,16 @@ export function ToolsPane() {
           <div className={styles.rulesFrame}>
             <div className={styles.rules} role="list" aria-label="Tools">
               {toolRows(tools).map((row, index) => (
-                <div key={row.id} className={styles.rule} role="listitem">
+                <div key={row.id} className={styles.rule} role="listitem" {...rowActionsShown('onHover')}>
                   <button type="button" className={styles.ruleMain} onClick={edit(tools[index]!)} aria-label={`Edit ${row.name}`}>
                     <span className={styles.oneLine}>{row.name}</span>
                     <span className={`${styles.ruleToolDetail} ${styles.oneLine}`}>{row.runsOn}</span>
                   </button>
-                  <ActionDropdownMenu entries={toolRowMenu(tools, row.id, edit(tools[index]!), (changed) => void saveTools(changed), () => `tool:${crypto.randomUUID()}`)}>
-                    <IconButton size="small" className={styles.ruleMenu} icon={<MoreHorizontal size={14} />} label={`More for ${row.name}`} />
-                  </ActionDropdownMenu>
+                  <RowActionsButton
+                    entries={() => toolRowMenu(tools, row.id, edit(tools[index]!), (changed) => void saveTools(changed), () => `tool:${crypto.randomUUID()}`)}
+                    label={`Actions for ${row.name}`}
+                    place="inline"
+                  />
                 </div>
               ))}
             </div>

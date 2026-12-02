@@ -132,8 +132,8 @@ describe('mergeToolRows', () => {
 
   it('labels each row for screen readers by every file type and its tool, and its menu by the file types', () => {
     const [rule, others] = mergeToolRows([{ id: 'u', patterns: UNITY, toolId: 'unityyamlmerge' }], 'auto', list);
-    expect(rule).toMatchObject({ label: `${UNITY.join(' ')}: UnityYAMLMerge. Edit`, menuLabel: `More for ${UNITY.join(' ')}` });
-    expect(others).toMatchObject({ label: 'Every other file: UVCS merge tool. Edit', menuLabel: 'More for Every other file' });
+    expect(rule).toMatchObject({ label: `${UNITY.join(' ')}: UnityYAMLMerge. Edit`, menuLabel: `Actions for ${UNITY.join(' ')}` });
+    expect(others).toMatchObject({ label: 'Every other file: UVCS merge tool. Edit', menuLabel: 'Actions for Every other file' });
   });
 
   it('edits a row’s rule, or every other file’s tool as stored', () => {
