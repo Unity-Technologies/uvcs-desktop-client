@@ -221,3 +221,27 @@ function statusWords(step: RequestStep, open: OpenItems | undefined): string {
     }
   }
 }
+
+/** Where the reads a task's next step comes from stand (`useTaskNextStep`): which still wait for their first answer. */
+export interface TaskStepReads {
+  branchPending: boolean;
+  /** The branch, once read, is a task: it has a parent. */
+  isTask: boolean;
+  hasChangesetsPending: boolean;
+  hasChangesets: boolean | undefined;
+  reviewsPending: boolean;
+  mergedIntoPending: boolean;
+}
+
+/**
+ * Whether the step is final: every read it waits on answered (or failed, which settles it too). Until then `none` only
+ * means "not known yet", and what Changes would offer below it must wait, or it would show and be replaced a moment later.
+ */
+export function taskStepSettled(step: TaskNextStep, reads: TaskStepReads): boolean {
+  if (step.kind === 'finished') return true;
+  if (reads.branchPending) return false;
+  if (!reads.isTask) return true;
+  if (reads.hasChangesetsPending) return false;
+  if (reads.hasChangesets !== true) return true;
+  return !reads.reviewsPending && !reads.mergedIntoPending;
+}

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { CodeReviewStatus, CodeReviewSummary, MergeRequestState } from '@shared/domain/codeReview';
 import { codeReviewSummary } from '../../testing/codeReviewSummary';
 import type { FinishedTask } from './finishedTask';
-import { conversationToRead, keepsPreviousMergedCheck, mergedCheckDestinationOf, taskNextStepOf, taskNextStepView, type TaskNextStep, type TaskNextStepInput } from './taskNextStep';
+import { conversationToRead, keepsPreviousMergedCheck, mergedCheckDestinationOf, taskNextStepOf, taskNextStepView, taskStepSettled, type TaskNextStep, type TaskNextStepInput } from './taskNextStep';
 
 const task = { name: '/main/release/task', parent: '/main/release' };
 
@@ -249,5 +249,38 @@ describe('conversationToRead', () => {
     expect(conversationToRead(taskNextStepOf(input([openRequest(12, 'Rework required')])))).toBeUndefined();
     expect(conversationToRead(taskNextStepOf(input([openRequest(12, 'Under review', { openIssueCount: 2 })])))).toBeUndefined();
     expect(conversationToRead(taskNextStepOf(input([])))).toBeUndefined();
+  });
+});
+
+describe('taskStepSettled, whether the step is final or still being read', () => {
+  const settledReads = { branchPending: false, isTask: true, hasChangesetsPending: false, hasChangesets: true, reviewsPending: false, mergedIntoPending: false };
+  const none: TaskNextStep = { kind: 'none' };
+
+  it('waits for the branch to be read', () => {
+    expect(taskStepSettled(none, { ...settledReads, branchPending: true })).toBe(false);
+  });
+
+  it('is final at once for a branch that is no task', () => {
+    expect(taskStepSettled(none, { ...settledReads, isTask: false, hasChangesetsPending: true, reviewsPending: true })).toBe(true);
+  });
+
+  it('waits to know whether the task has changesets, and is final when it has none', () => {
+    expect(taskStepSettled(none, { ...settledReads, hasChangesetsPending: true, hasChangesets: undefined })).toBe(false);
+    expect(taskStepSettled(none, { ...settledReads, hasChangesets: false, reviewsPending: true })).toBe(true);
+  });
+
+  it('is final when the changesets could not be counted: there is no step to wait for', () => {
+    expect(taskStepSettled(none, { ...settledReads, hasChangesets: undefined, reviewsPending: true })).toBe(true);
+  });
+
+  it('waits for the reviews and the merged check of a task with changesets', () => {
+    expect(taskStepSettled(none, { ...settledReads, reviewsPending: true })).toBe(false);
+    expect(taskStepSettled(none, { ...settledReads, mergedIntoPending: true })).toBe(false);
+    expect(taskStepSettled({ kind: 'create', branch: task }, settledReads)).toBe(true);
+  });
+
+  it('a finished task is final whatever is still read', () => {
+    const finished = { kind: 'finished', task: { branch: task.name } as FinishedTask } as const;
+    expect(taskStepSettled(finished, { ...settledReads, branchPending: true })).toBe(true);
   });
 });
