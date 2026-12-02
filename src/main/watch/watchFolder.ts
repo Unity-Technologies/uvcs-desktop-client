@@ -8,14 +8,14 @@ export interface FolderWatch {
 }
 
 /**
- * Starts watching a folder, recursively or not, as `fs.watch` does: `onEvent` gets `rename` (added, deleted, moved) or
+ * Starts watching a folder, the items directly in it, as `fs.watch` does: `onEvent` gets `rename` (added, deleted, moved) or
  * `change`, and the item's path relative to the folder, or null when the platform didn't say (Windows, when a burst
  * overflowed its buffer). Throws when the folder can't be watched. Tests pass a fake that fires events on demand.
  */
-export type WatchFolder = (path: string, recursive: boolean, onEvent: (event: string, fileName: string | null) => void) => FolderWatch;
+export type WatchFolder = (path: string, onEvent: (event: string, fileName: string | null) => void) => FolderWatch;
 
-export const watchFolder: WatchFolder = (path, recursive, onEvent) => {
-  const watcher = watch(path, { recursive }, onEvent);
+export const watchFolder: WatchFolder = (path, onEvent) => {
+  const watcher = watch(path, onEvent);
   return {
     close: () => watcher.close(),
     onError: (listener) => watcher.on('error', listener),

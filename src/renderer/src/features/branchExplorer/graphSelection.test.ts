@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GraphTarget } from './canvas/graphTargets';
-import { isSelected, leadOf, NOTHING_SELECTED, selectedOnClick, selectedOnContextClick, selectedOnGesture, selectionFor, selectionHighlights, selectionsLaidOut, severalSelected } from './graphSelection';
+import { isSelected, leadOf, NOTHING_SELECTED, selectedOnClick, selectedOnContextClick, selectedOnGesture, selectionFor, selectionHighlights, selectionOfHit, selectionsLaidOut, severalSelected } from './graphSelection';
 import { sampleHistory } from './model/graphFixtures';
 import { layoutGraph } from './model/layoutGraph';
 
@@ -103,6 +103,13 @@ describe('selectedOnContextClick', () => {
     expect(selectedOnContextClick([{ kind: 'pending' }], { kind: 'pending' }, false)).toEqual([{ kind: 'pending' }]);
   });
 
+  it("selects a right-clicked label itself, not its changeset, so the label is drawn as what the menu is for", () => {
+    const selections = selectedOnContextClick(changesets, labelOn('v1', 6), false);
+    expect(selections).toEqual([{ kind: 'changeset', id: 6, label: 'v1' }]);
+    expect(selectionHighlights(selections).selectedLabels).toEqual(new Set(['v1']));
+    expect(selectionHighlights(selections).selectedChangesets).toEqual(new Set());
+  });
+
   it('clears the selection on empty space', () => {
     expect(selectedOnContextClick(changesets, null, false)).toEqual([]);
   });
@@ -160,18 +167,46 @@ describe('selectionHighlights', () => {
       selectedPending: false,
       selectedChangesets: new Set(),
       selectedBranches: new Set(['/main']),
+      selectedLabels: new Set(),
+      labeledChangesets: new Set(),
     });
     expect(selectionHighlights([{ kind: 'pending' }]).selectedPending).toBe(true);
   });
 
-  it('draws every one of several, labels by their changesets, led by the last picked', () => {
+  it('draws a selected label as selected, and its changeset only as where the label is', () => {
+    expect(selectionHighlights([{ kind: 'changeset', id: 6, label: 'v1' }])).toEqual({
+      selectedChangeset: 6,
+      selectedBranch: null,
+      selectedPending: false,
+      selectedChangesets: new Set(),
+      selectedBranches: new Set(),
+      selectedLabels: new Set(['v1']),
+      labeledChangesets: new Set([6]),
+    });
+  });
+
+  it('draws every one of several, led by the last picked', () => {
     expect(selectionHighlights([{ kind: 'changeset', id: 6, label: 'v1' }, { kind: 'changeset', id: 4, label: 'v2' }])).toEqual({
       selectedChangeset: 4,
       selectedBranch: null,
       selectedPending: false,
-      selectedChangesets: new Set([6, 4]),
+      selectedChangesets: new Set(),
       selectedBranches: new Set(),
+      selectedLabels: new Set(['v1', 'v2']),
+      labeledChangesets: new Set([6, 4]),
     });
+    expect(selectionHighlights([{ kind: 'changeset', id: 3 }, { kind: 'changeset', id: 4 }]).selectedChangesets).toEqual(new Set([3, 4]));
+  });
+});
+
+describe('selectionOfHit: what going to a search hit or a reveal selects', () => {
+  it('selects a label itself, as a click on it does', () => {
+    expect(selectionOfHit({ kind: 'label', name: 'v1', changeset: 6 })).toEqual({ kind: 'changeset', id: 6, label: 'v1' });
+  });
+
+  it('selects a changeset or a branch as themselves', () => {
+    expect(selectionOfHit({ kind: 'changeset', id: 4 })).toEqual({ kind: 'changeset', id: 4 });
+    expect(selectionOfHit({ kind: 'branch', name: '/main/a' })).toEqual({ kind: 'branch', name: '/main/a' });
   });
 });
 

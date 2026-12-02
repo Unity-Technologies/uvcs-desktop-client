@@ -1,23 +1,22 @@
 import type { WatchFolder } from '../watchFolder';
 
 interface FakeWatch {
-  recursive: boolean;
   onEvent: (event: string, fileName: string | null) => void;
   onError?: () => void;
 }
 
 /**
  * A `WatchFolder` whose watches fire when the test says, as the platform would: `emit(folder, 'change', 'a.txt')`.
- * Folders listed in `unwatchable` can't be watched (recursively, with `{ recursive: true }` entries).
+ * Folders listed in `unwatchable` can't be watched.
  */
-export function fakeFolderWatches(unwatchable: { path: string; recursive?: boolean }[] = []) {
+export function fakeFolderWatches(unwatchable: string[] = []) {
   const watches = new Map<string, FakeWatch>();
 
-  const watch: WatchFolder = (path, recursive, onEvent) => {
-    if (unwatchable.some((folder) => folder.path === path && (folder.recursive === undefined || folder.recursive === recursive))) {
+  const watch: WatchFolder = (path, onEvent) => {
+    if (unwatchable.includes(path)) {
       throw Object.assign(new Error(`ENOSPC: System limit for number of file watchers reached, watch '${path}'`), { code: 'ENOSPC' });
     }
-    const entry: FakeWatch = { recursive, onEvent };
+    const entry: FakeWatch = { onEvent };
     watches.set(path, entry);
     return {
       close: () => void (watches.get(path) === entry && watches.delete(path)),
@@ -33,8 +32,8 @@ export function fakeFolderWatches(unwatchable: { path: string; recursive?: boole
 
   return {
     watch,
-    /** The folders watched now, and whether recursively. */
-    watched: (): Map<string, boolean> => new Map([...watches].map(([path, entry]) => [path, entry.recursive])),
+    /** The folders watched now. */
+    watched: (): string[] => [...watches.keys()],
     /** The watch on `folder` reports `event` for `fileName` (relative to it; null: the platform didn't say). */
     emit: (folder: string, event: 'rename' | 'change', fileName: string | null): void => watchOf(folder).onEvent(event, fileName),
     /** The watch on `folder` breaks. */

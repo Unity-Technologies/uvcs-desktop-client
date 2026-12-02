@@ -2,6 +2,10 @@
 # docs/features/updates.md); electron-builder.yml alone builds unsigned.
 extends: ./electron-builder.yml
 win:
+  # The native workspace watcher (resources/native/parcel-watcher.node) is a DLL the app loads: signed like the .exe,
+  # so Windows' Smart App Control and other code-integrity policies let it load. electron-builder signs it as it copies
+  # it into resources, which it does only because electron-builder.yml's entry copies the watcher's folder.
+  signExts: ['.node']
   signtoolOptions:
     # Signs each file through jsign (scripts/build/signWindows.ts); the release then checks every file names the
     # publisher below on real Windows (scripts/build/verifyWindowsSignatures.ts).

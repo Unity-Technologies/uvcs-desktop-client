@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { PartialIncomingItem } from '@shared/domain/incoming';
 import { partialItemKey } from './partialIncomingItems';
 import { countCalls } from '@shared/testing/countCalls';
-import { canUpdateSelection, partialGroupCheckState, partialItemChecked, partialUpdateMessage, partialUpdateSelection, withItemsChecked } from './partialIncomingSelection';
+import type { UpdateConflict } from '@shared/domain/incoming';
+import { canUpdateSelection, mergedItems, partialGroupCheckState, partialItemChecked, partialUpdateButton, partialUpdateMerges, partialUpdateMessage, partialUpdateSelection, withItemsChecked, type PartialMerges } from './partialIncomingSelection';
 
 const item = (kind: PartialIncomingItem['kind'], path: string, extra: Partial<PartialIncomingItem> = {}): PartialIncomingItem => ({
   kind,
@@ -15,6 +16,14 @@ const item = (kind: PartialIncomingItem['kind'], path: string, extra: Partial<Pa
 });
 
 const uncheckedOf = (...items: PartialIncomingItem[]): ReadonlySet<string> => new Set(items.map(partialItemKey));
+
+/** No file is merged: every conflict keeps its local version. */
+const NO_MERGES: PartialMerges = { mergeable: new Set(), resolutions: {} };
+const KEEP_YOURS = { choice: 'destination' } as const;
+const mergesOf = (mergeable: string[], pending: string[] = []): PartialMerges => ({
+  mergeable: new Set(mergeable),
+  resolutions: Object.fromEntries(mergeable.filter((path) => !pending.includes(path)).map((path) => [path, KEEP_YOURS])),
+});
 
 describe('checking items', () => {
   const ship = item('changed', 'Code/Ship.cs');
@@ -138,8 +147,8 @@ describe('partialUpdateSelection', () => {
 });
 
 describe('partialUpdateMessage', () => {
-  const message = (items: PartialIncomingItem[], unchecked: ReadonlySet<string> = new Set()): string =>
-    partialUpdateMessage('/main/task', partialUpdateSelection(items, unchecked), unchecked);
+  const message = (items: PartialIncomingItem[], unchecked: ReadonlySet<string> = new Set(), merges = NO_MERGES): string =>
+    partialUpdateMessage('/main/task', partialUpdateSelection(items, unchecked), unchecked, merges);
 
   it('counts what updating brings from the branch', () => {
     expect(message([item('changed', 'Code/Ship.cs'), item('added', 'Art/new.png')])).toBe('Updating brings 2 items from task.');
@@ -169,6 +178,27 @@ describe('partialUpdateMessage', () => {
     );
   });
 
+  it('says which files it merges still need a decision, then that they are merged', () => {
+    const items = [item('changed', 'Code/Ship.cs'), item('changed', 'Code/Player.cs', { conflict: true }), item('changed', 'Code/Enemy.cs', { conflict: true })];
+    const both = ['Code/Player.cs', 'Code/Enemy.cs'];
+    expect(message(items, new Set(), mergesOf(both, both))).toBe('Updating brings 1 item from task. 2 files you changed also changed on task. Merge them to update.');
+    expect(message(items, new Set(), mergesOf(both, ['Code/Enemy.cs']))).toBe('Updating brings 1 item from task. 1 of 2 conflicts with your changes still needs merging.');
+    expect(message(items, new Set(), mergesOf(both))).toBe('Updating brings 1 item from task. All 2 files are merged. Update to apply them.');
+  });
+
+  it('says a conflict it cannot merge keeps the local version beside those it merges', () => {
+    const items = [item('changed', 'Code/Player.cs', { conflict: true }), item('moved', 'Code/Old.cs', { conflict: true, oldPath: 'Old.cs' })];
+    expect(message(items, new Set(), mergesOf(['Code/Player.cs']))).toBe(
+      'The file is merged. Update to apply it. 1 item you changed keeps your version until you check it in, shelve it or undo it.',
+    );
+  });
+
+  it('leaves out the merges of conflicts left unchecked', () => {
+    const player = item('changed', 'Code/Player.cs', { conflict: true });
+    const sky = item('changed', 'Art/sky.png');
+    expect(message([player, sky], uncheckedOf(player), mergesOf(['Code/Player.cs'], ['Code/Player.cs']))).toBe('Updating brings 1 item from task.');
+  });
+
   it('asks to check items when none is', () => {
     const ship = item('changed', 'Code/Ship.cs');
     expect(message([ship], uncheckedOf(ship))).toBe('Check the items to bring.');
@@ -180,14 +210,31 @@ describe('canUpdateSelection', () => {
     const hull = item('added', 'Code/Hull.cs', { conflict: true });
     const ship = item('changed', 'Code/Ship.cs');
     const sky = item('changed', 'Art/sky.png');
-    expect(canUpdateSelection(partialUpdateSelection([hull, ship, sky], uncheckedOf(ship)))).toBe(true);
+    expect(canUpdateSelection(partialUpdateSelection([hull, ship, sky], uncheckedOf(ship)), NO_MERGES)).toBe(true);
   });
 
   it('does not update when every item it brings conflicts, or none is checked', () => {
     const ship = item('changed', 'Code/Ship.cs', { conflict: true });
     const sky = item('changed', 'Art/sky.png');
-    expect(canUpdateSelection(partialUpdateSelection([ship, sky], uncheckedOf(sky)))).toBe(false);
-    expect(canUpdateSelection(partialUpdateSelection([ship, sky], uncheckedOf(ship, sky)))).toBe(false);
+    expect(canUpdateSelection(partialUpdateSelection([ship, sky], uncheckedOf(sky)), NO_MERGES)).toBe(false);
+    expect(canUpdateSelection(partialUpdateSelection([ship, sky], uncheckedOf(ship, sky)), NO_MERGES)).toBe(false);
+  });
+
+  it('updates to apply the merges once every file it merges is decided, even when it brings nothing else', () => {
+    const player = item('changed', 'Code/Player.cs', { conflict: true });
+    const sky = item('changed', 'Art/sky.png');
+    const selection = partialUpdateSelection([player, sky], uncheckedOf(sky));
+    expect(canUpdateSelection(selection, mergesOf(['Code/Player.cs'], ['Code/Player.cs']))).toBe(false);
+    expect(canUpdateSelection(selection, mergesOf(['Code/Player.cs']))).toBe(true);
+  });
+
+  it('waits for a file it merges that a folder brings along unchecked', () => {
+    const hull = item('added', 'Code/Hull.cs');
+    const player = item('changed', 'Code/Player.cs', { conflict: true });
+    const sky = item('changed', 'Art/sky.png');
+    const selection = partialUpdateSelection([hull, player, sky], uncheckedOf(player, sky));
+    expect(mergedItems(selection, mergesOf(['Code/Player.cs']))).toEqual([player]);
+    expect(canUpdateSelection(selection, mergesOf(['Code/Player.cs'], ['Code/Player.cs']))).toBe(false);
   });
 });
 
@@ -198,5 +245,39 @@ describe('partialUpdateSelection at scale', () => {
     const { result, calls } = countCalls(String.prototype, 'startsWith', () => partialUpdateSelection(items, unchecked));
     expect(result.brought.length).toBeGreaterThan(unchecked.size);
     expect(calls).toBeLessThan(items.length * 3);
+  });
+});
+
+describe('partialUpdateButton', () => {
+  const player = item('changed', 'Code/Player.cs', { conflict: true });
+  const sky = item('changed', 'Art/sky.png');
+
+  it('updates the workspace when nothing it brings is merged', () => {
+    expect(partialUpdateButton(partialUpdateSelection([sky], new Set()), NO_MERGES)).toEqual({ label: 'Update workspace', enabled: true });
+  });
+
+  it('applies the merges it brings, once every one is decided', () => {
+    const selection = partialUpdateSelection([player, sky], new Set());
+    expect(partialUpdateButton(selection, mergesOf(['Code/Player.cs'], ['Code/Player.cs']))).toEqual({ label: 'Update and apply merges', enabled: false });
+    expect(partialUpdateButton(selection, mergesOf(['Code/Player.cs']))).toEqual({ label: 'Update and apply merges', enabled: true });
+  });
+
+  it('shows none when the update would only bring conflicts it leaves alone', () => {
+    expect(partialUpdateButton(partialUpdateSelection([player, sky], uncheckedOf(sky)), NO_MERGES)).toBeNull();
+  });
+});
+
+describe('partialUpdateMerges', () => {
+  const conflictOf = (path: string): UpdateConflict => ({ path, isBinary: false, baseRevisionId: 1, incomingRevisionId: 2, repository: 'game@local' });
+
+  it('merges only the conflicts the update brings, with their decisions', () => {
+    const player = item('changed', 'Code/Player.cs', { conflict: true });
+    const enemy = item('changed', 'Code/Enemy.cs', { conflict: true });
+    const selection = partialUpdateSelection([player, enemy, item('changed', 'Art/sky.png')], uncheckedOf(enemy));
+    const merges = mergesOf(['Code/Player.cs', 'Code/Enemy.cs']);
+    expect(partialUpdateMerges(selection, merges, [conflictOf('Code/Player.cs'), conflictOf('Code/Enemy.cs')])).toEqual({
+      conflicts: [conflictOf('Code/Player.cs')],
+      resolutions: { 'Code/Player.cs': KEEP_YOURS },
+    });
   });
 });

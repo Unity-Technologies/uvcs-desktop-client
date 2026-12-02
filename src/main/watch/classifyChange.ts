@@ -15,7 +15,7 @@ export type ChangeKind = 'content' | 'metadata' | 'anything' | null;
 /** Written by `cm` whenever the loaded tree, the selector or the list of changed items changes. */
 const WORKSPACE_STATE_FILES = new Set(['plastic.selector', 'plastic.wktree', 'plastic.changes']);
 
-/** `relativePath` as reported by `fs.watch`; either separator. Undefined when the platform can't tell. */
+/** `relativePath` as a `TreeWatch` reports it, workspace-relative and `/`-separated; undefined when the platform lost track. */
 export function classifyChange(relativePath: string | undefined, ignoreRules: IgnoreRules): ChangeKind {
   if (!relativePath) return 'anything';
   const path = relativePath.replaceAll('\\', '/');
@@ -36,11 +36,11 @@ export function isChangelistFile(relativePath: string | undefined): boolean {
 export const ANY_FILE_EDIT: WorkspaceChange = { content: true, pathsChanged: true, metadata: false, folders: null };
 
 /**
- * What an event of `kind` tells the windows. `event` is `fs.watch`'s: `rename` for additions, deletions and moves,
- * `change` for edits. `folder` holds the item (`changedFolder`); a `.plastic` rewrite changes no folder's listing.
+ * What a change of `kind` tells the windows. `listingChanged`: an item was added, deleted or moved, not only edited.
+ * `folder` holds the item (`changedFolder`); a `.plastic` rewrite changes no folder's listing.
  */
-export function workspaceChangeOf(kind: Exclude<ChangeKind, null>, event: string, folder: string | null): WorkspaceChange {
+export function workspaceChangeOf(kind: Exclude<ChangeKind, null>, listingChanged: boolean, folder: string | null): WorkspaceChange {
   if (kind === 'anything') return { content: true, pathsChanged: true, metadata: true, folders: null };
   if (kind === 'metadata') return { content: false, pathsChanged: false, metadata: true, folders: [] };
-  return { content: true, pathsChanged: event === 'rename', metadata: false, folders: folder === null ? null : [folder] };
+  return { content: true, pathsChanged: listingChanged, metadata: false, folders: folder === null ? null : [folder] };
 }

@@ -1,0 +1,10 @@
+/* A glyph centered on a rounded square: a project's white cube on its color, by default a quiet fill. */
+.tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: var(--tile-fill, var(--bg-active));
+  color: var(--tile-glyph, var(--text-secondary));
+}

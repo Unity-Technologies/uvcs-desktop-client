@@ -1,0 +1,13 @@
+/* The custom row keeps the days on one line, "Change…" at its end; the menu widens to fit them. */
+.custom {
+  display: flex;
+  flex: 1;
+  gap: var(--space-4);
+  white-space: nowrap;
+}
+
+.change {
+  margin-left: auto;
+  color: var(--text-tertiary);
+  font-size: var(--text-sm);
+}

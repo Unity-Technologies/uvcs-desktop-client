@@ -48,14 +48,23 @@ item rows, lists of changed files and file icons. The summary every change respe
     (`pickedNames`), History and Attributes filter what they read. Merge requests have two people chips: who created
     them, and their reviewers (I'm a reviewer is the server's `reviewer = 'me'`; others picked narrow the rows read,
     code-reviews.md "The list"). `cm find` fails on an owner it doesn't know, so only people from the rows are offered.
-  - **Time range**: `DateRangePicker` (`components/dateRange`) is every view's time chip. Its popover lists the presets
-    of `lib/sincePresets` (any time last), which apply at once, beside "Since a date" or "Between dates" and calendars
-    in the app's style (`Calendar`, laid out by `lib/calendarMonth`): one for since, From and To for between, applied
-    with Show. The picker's choices are `lib/dateRange` (`daysDraftOf`, `pickDraftDay`, `draftLimits`): no day after
-    today, no To before From, so nothing it can apply is wrong. Picked days (`PickedDays`) are whole days in the user's
-    time zone, both ends in: `dateBoundsOf` turns a range into `sinceDate` and `untilDate`, and `whereClause` ends the
-    find before midnight of the day after the last (`addDays`). They're remembered like a preset
-    (`rememberedDateRange`).
+  - **Time range**: `DateRangePicker` (`components/dateRange`) is every view's time chip. Its popover stays a short
+    menu: the presets of `lib/sincePresets` (any time last), which apply at once, then "Custom dates…", which opens
+    `CustomDatesDialog`; once custom dates apply, that row names them, checked, with "Change…" to reopen the dialog on
+    them (`customChoice`), and the menu widens to keep them on one line. Over a preset, the dialog opens since that
+    preset's first day, so the user adjusts what the list shows ("Any time" since a month ago: `customDatesDraftOf`).
+    The dialog picks "Since a date" or "Between dates" on one calendar in the app's style (`Calendar`, laid out by
+    `lib/calendarMonth`, always six weeks tall so nothing moves as its months turn), applied with Show. A range picks as
+    on booking sites: the first click starts it, the band follows the pointer to the second click, which ends it, and a
+    click on a finished range starts a new one; a drag across days picks a range at once, and a drag on an end moves
+    that end. A click on a field changes only that end. Since a date marks its day alone, with no band, so it never
+    reads as a range. Two months side by side and a From and a To calendar were tried and dropped: wider, and the second
+    never shows what a long range needs. Every choice is `lib/customDates` (`pickDay`, `focusEnd`, `dragAnchor`,
+    `customDatesMarks`, `customDatesHint`, `customDatesFields`; the fields show the days, so the footer holds only the
+    buttons). The calendar tells a drag from a click with `ui/dayDragGesture`: no day after today, so nothing it can
+    apply is wrong. Picked days (`PickedDays`) are whole days in the user's time zone, both ends in: `dateBoundsOf`
+    turns a range into `sinceDate` and `untilDate`, and `whereClause` ends the find before midnight of the day after the
+    last (`addDays`). They're remembered like a preset (`rememberedDateRange`).
   - **Branch** (Changesets): one chip, `BranchScopeFilter`, for every branch's changesets, "This branch" (the one the
     workspace is on, followed as it switches) or any branch picked from the switcher's list (`branchSwitcherGroups`
     over `useBranches`, the every-branch read the switcher, the pickers and the palette share, asked for only once the
@@ -189,10 +198,11 @@ item rows, lists of changed files and file icons. The summary every change respe
     keeps fewer, `serverMergeLabel`), two side by side told apart by `branchLabels` ("Merge merge-test into subtask").
     The full name goes in the tooltip where the control has one.
   - **On its own** (a row, a cell, a chip, a header, a field's button): the whole path fitted to the room by
-    `PathLabel` (parents dropped from the middle, `/main/…/child_1/subtask`, then the last parent cut rather than
-    dropped while `MIN_CUT_FOLDER_CHARS` of it stay, `/main/child…mple/subtask`, the name cut in its middle last: the
+    `PathLabel` (parents dropped from the middle, the room left filled with the end of the last one dropped when at
+    least `MIN_CUT_FOLDER_CHARS` of it show, `/main/…nch2/child_1/subtask`, else `/main/…/child_1/subtask`; then the
+    last parent cut rather than dropped while `MIN_CUT_FOLDER_CHARS` of it stay, `/main/child…mple/subtask`, the name cut in its middle last: the
     one rule for every path and branch, `trimFolderToFit`), the full name in its tooltip; the Branch Explorer's canvas
-    the same way (`fitBranchName`, a tooltip on a cut name), the merge page's title both branches together (`fitMergeTitle`). A table cell may show just the own name, its tooltip
+    the same way (`fitBranchName`, a tooltip on a cut name), the merge page's title both branches together (`fitMergeTitle`, by whole folders, so the two stay balanced). A table cell may show just the own name, its tooltip
     the path (Changesets' Branch column).
   - The full path stays in words only where the user must know exactly which branch: the confirmation to delete it,
     the rename dialog's description, the new branch's "A child of …" and "Full name: …". There it wraps anywhere
@@ -205,9 +215,10 @@ item rows, lists of changed files and file icons. The summary every change respe
   dialog, the Locks view (a lock names no item type, and only files are locked). `ItemRow` lays out the icon, the name
   (cut first, in the middle as every path is: `PathLabel`), extras and, last on the row in one column, `ItemStatusMark`:
   the status letter (`StatusBadge`, the same tones and letters everywhere; its tooltip says what it means there), or a
-  dot for a folder with changes inside. A moved file that changed shows its C before its M (`StatusMark.changedLabel`,
-  in a diff's header too), and both filter chips find it (`statusTones`). A moved item's name and its M show the move on
-  hover, through the one tooltip (`data-tip-move-from`/`-to`, `PathMoveLines`): the folder both paths share said once
+  dot for a folder with changes inside (only changes to items under version control count: `PendingChangesIndex`,
+  `isControlled`). A moved file that changed shows its C before its M (`StatusMark.changedLabel`, in a diff's header
+  too), and both filter chips find it (`statusTones`). A moved item's name and its M show the move on hover, through
+  the one tooltip (`data-tip-move-from`/`-to`, `PathMoveLines`): the folder both paths share said once
   ("in"), then one line each for where it was ("from") and is ("to"), the paths monospaced and what the move removed and
   added tinted as a diff tints them (`pathChangeSegments`); a line too wide is cut where nothing changed, folders first
   (`trimFolderToFit`), never wrapped (`fitPathParts`). Wrapping the two whole paths was tried and rejected: a long path

@@ -1,38 +1,32 @@
 import { Check, ChevronDown } from 'lucide-react';
-import { forwardRef, useMemo, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useMemo, useState, type ButtonHTMLAttributes } from 'react';
 import { FilterPopover } from '../../ui/FilterPopover';
 import { Highlight } from '../../ui/Highlight';
 import { PickList } from '../../ui/PickList';
+import type { PickRow, PickTrigger } from './pickFilterRows';
+import { PickTileIcon } from './PickTileIcon';
 import styles from './PickFilter.module.css';
 
 /** A name over a quiet line, as the branch lists' rows are. */
 const ROW_HEIGHT = 44;
-
-/** One choice of a `PickFilter`, as its row shows it. */
-export interface PickFilterRow {
-  key: string;
-  icon: ReactNode;
-  label: string;
-  /** The quiet line under the label: what it holds ("4 repositories"). */
-  detail: string;
-  picked: boolean;
-  /** Under the row before it: a project under its organization. */
-  nested?: boolean;
-}
+/** Every row's tile, the same for a project, an organization and a server, so they line up as one column. */
+const ROW_TILE = 20;
+/** The button's tile, smaller to sit in a field's height. */
+const TRIGGER_TILE = 16;
 
 interface PickFilterProps<Choice> {
-  /** What the trigger shows: the choice picked, or the one that filters nothing. */
-  trigger: { icon: ReactNode; label: string };
+  /** What the button shows: the choice picked, or the one that filters nothing. */
+  trigger: PickTrigger;
   /** What the filter picks, for screen readers: "Project", "Place". */
   name: string;
   /** What its rows are, for screen readers: "Projects", "Places". */
   rowsLabel: string;
-  /** The choice that filters nothing ("All projects", "Everywhere"), pinned above the choices. */
-  all: Omit<PickFilterRow, 'key' | 'nested'>;
+  /** The row that filters nothing ("All projects", "Everywhere"), pinned above the choices. */
+  all: PickRow;
   choices: readonly Choice[];
   /** The choices `search` finds, in the order the list shows them. */
   matching: (choices: readonly Choice[], search: string) => Choice[];
-  rowOf: (choice: Choice) => PickFilterRow;
+  rowOf: (choice: Choice) => PickRow;
   placeholder: string;
   empty: string;
   /** The choice picked, or none for the one that filters nothing. */
@@ -59,7 +53,7 @@ export function PickFilter<Choice>({ trigger, name, rowsLabel, all, choices, mat
       open={open}
       onOpenChange={setOpen}
       width={320}
-      trigger={<PickTrigger icon={trigger.icon} label={trigger.label} aria-label={`${name}: ${trigger.label}`} />}
+      trigger={<PickButton tile={trigger.tile} label={trigger.label} aria-label={`${name}: ${trigger.label}`} />}
     >
       <PickList
         inPopover
@@ -75,40 +69,37 @@ export function PickFilter<Choice>({ trigger, name, rowsLabel, all, choices, mat
         note={
           <div className={styles.pinned}>
             <button type="button" className={styles.all} role="menuitemradio" aria-checked={all.picked} onClick={() => choose(null)}>
-              <PickRow row={all} />
+              <PickRowView row={all} />
             </button>
           </div>
         }
-        renderItem={(choice) => <PickRow row={rowOf(choice)} highlighted />}
+        renderItem={(choice) => <PickRowView row={rowOf(choice)} highlighted />}
       />
     </FilterPopover>
   );
 }
 
-/** A choice's row: the check's column, its icon, its name over what it holds. */
-function PickRow({ row, highlighted = false }: { row: Omit<PickFilterRow, 'key'>; highlighted?: boolean }) {
+/** A choice's row: its tile, its name over what it holds, a check at the end when it is the one picked. */
+function PickRowView({ row, highlighted = false }: { row: PickRow; highlighted?: boolean }) {
   return (
-    <span className={styles.choice} data-nested={row.nested === true}>
-      <span className={styles.check}>{row.picked && <Check size={14} />}</span>
-      {row.icon}
+    <span className={styles.choice} data-level={row.level} data-heads={row.heads || undefined}>
+      <PickTileIcon tile={row.tile} size={ROW_TILE} />
       <span className={styles.text}>
         <span className={styles.label}>{highlighted ? <Highlight text={row.label} /> : row.label}</span>
         <span className={styles.detail}>{row.detail}</span>
       </span>
+      <span className={styles.check}>{row.picked && <Check size={14} />}</span>
     </span>
   );
 }
 
-interface PickTriggerProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  icon: ReactNode;
-  label: string;
-}
+interface PickButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, PickTrigger {}
 
-/** The picker's button: shaped as the search field beside it, the choice's icon and name, a chevron. */
-const PickTrigger = forwardRef<HTMLButtonElement, PickTriggerProps>(function PickTrigger({ icon, label, ...rest }, ref) {
+/** The picker's button: shaped as the search field beside it, the choice's tile and name, a chevron. */
+const PickButton = forwardRef<HTMLButtonElement, PickButtonProps>(function PickButton({ tile, label, ...rest }, ref) {
   return (
     <button ref={ref} type="button" className={styles.trigger} {...rest}>
-      {icon}
+      <PickTileIcon tile={tile} size={TRIGGER_TILE} />
       <span className={styles.triggerLabel}>{label}</span>
       <ChevronDown size={13} className={styles.chevron} />
     </button>

@@ -1,0 +1,40 @@
+/* The pill a code review's status (`CodeReviewStatusBadge`) and a merge request's state (`MergeRequestStateBadge`)
+   show in: its glyph and name, in the color each badge gives it. Each badge composes it, so the two stay one size. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Beside a branch's name: smaller. Its line is set to the pill's height: an inherited line taller or shorter by an odd
+   number of pixels (the top bar's 17px) would put the name a pixel low. */
+.pill[data-compact='true'] {
+  gap: 3px;
+  height: 16px;
+  padding: 0 6px;
+  line-height: 16px;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.pill[data-compact='true'] svg {
+  width: 10px;
+  height: 10px;
+}
+
+.pill[data-icon-only='true'] {
+  padding: 0 4px;
+}
+
+/* The top bar's merge request state, narrow: just the glyph (`MergeRequestStateBadge` hides its name). Here, after the
+   compact padding, so it wins whatever order the badges' stylesheets load in. */
+@media (max-width: 820px) {
+  .pill[data-narrow-icon-only] {
+    padding: 0 4px;
+  }
+}

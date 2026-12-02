@@ -17,14 +17,15 @@ interface FilterOptionsProps {
   options: FilterOption[];
   /** Several on at once (`checkbox`), or one of them (`radio`). */
   kind?: 'checkbox' | 'radio';
-  /** Above what it picks from, or in a column beside it (the dates picker's presets, beside its calendars). */
-  placement?: 'top' | 'side';
 }
 
-/** The options at the top of a filter's popover (`FilterPopover`), each a row with its check, above what it picks from. */
-export function FilterOptions({ label, options, kind = 'checkbox', placement = 'top' }: FilterOptionsProps) {
+/**
+ * Options, each a row with its check: at the top of a filter's popover (`FilterPopover`), above what it picks from, or
+ * a whole menu in groups (the time filter's presets, then Custom dates…).
+ */
+export function FilterOptions({ label, options, kind = 'checkbox' }: FilterOptionsProps) {
   return (
-    <div role="group" aria-label={label} className={styles.options} data-placement={placement}>
+    <div role="group" aria-label={label} className={styles.options}>
       {options.map((option) => (
         <button
           key={option.id}

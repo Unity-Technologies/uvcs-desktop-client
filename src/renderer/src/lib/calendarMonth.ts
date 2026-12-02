@@ -32,7 +32,7 @@ export interface CalendarMonthOptions {
   limits: DayLimits;
 }
 
-/** Always six weeks, so calendars side by side line up and keep their height from month to month. */
+/** Always six weeks, so a calendar keeps its height from month to month and what's under it never moves. */
 const WEEKS_SHOWN = 6;
 
 export function monthOf(day: string): Month {

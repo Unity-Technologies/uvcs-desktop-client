@@ -76,7 +76,8 @@ src/renderer/  React UI. Talks to main only through `api.<area>.<method>` (`rend
 Before adding or changing a `cm` call, answer these (the why and the numbers: docs/architecture/running-cm.md):
 
 1. **Is it needed at all?** Can a result already read answer it (a list's `--format` fields, `BranchNamesCache`, the
-   workspace info that follows `.plastic`, `cm status` already on screen)? Only local reads are free (the list is
+   workspace info that follows `.plastic`, `cm status` already on screen)? What's already read is a shortcut, never a
+   feature's only source: with nothing read yet, the feature reads it itself. Only local reads are free (the list is
    `LOCAL_COMMANDS` in `main/cm/repeatedCommands.ts`); everything else hits the server.
 2. **One call for N things.** Never loop a command over rows, files, branches or ids, and never OR ids together. One
    `cm find`/`cm ls` with `--format` holding just the fields needed, filtered on the server (date, `limit`, owners).
@@ -249,7 +250,10 @@ skip or loosen it.
 - **Same on every OS**: build paths with `path.join`, don't assume `/` or `\n`, sort before comparing what has no
   order. An expected path is built the way the code builds it (`join`, `normalize`), never written out as `/a/b`
   when the code under test uses the OS's own separators: Windows CI runs every test. Code that decides per OS takes
-  the platform (and the environment) as input, so one machine tests all three.
+  the platform (and the environment) as input, so one machine tests all three. The paths and the platform a test
+  gives the code agree: paths built with `join` (or a real temp folder) go with `process.platform`; a fixed platform
+  (`'win32'`, `'darwin'`) goes with that OS's paths written out (`'C:\\Work\\game'`). A helper that defaults to a
+  fixed platform while its paths come from `join` passes on the machine it was written on and fails on Windows CI.
 - **Precise assertions**: compare the result that matters (`toEqual` on the value), not snapshots of large objects.
 
 ### Rules the tests enforce

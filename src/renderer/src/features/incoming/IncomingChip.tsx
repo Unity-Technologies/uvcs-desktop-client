@@ -60,8 +60,8 @@ export function IncomingChip() {
   };
 
   // Local changes may have changed since the last check: look again right before updating, and never update blindly.
-  // A partial workspace's update never merges (it keeps the local version of an item changed on both sides), so it
-  // updates to the items its check already compared.
+  // The card's update of a partial workspace merges nothing (an item changed on both sides keeps the local version;
+  // Incoming merges it), so it updates to the items its check already compared.
   const update = async (): Promise<void> => {
     card.close();
     if (changes && 'partial' in changes) {

@@ -371,12 +371,14 @@ Where it shows, all from the name, so lists of thousands of branches ask no trac
 | The palette | "Open VCS-12 in Jira" for the branch the workspace is on (`workspace.openIssue`) |
 
 **Settings** (the Projects section, `projectRows`' `branchNames`): the project row grows a second, quiet line only when
-there's something to say. While the repository keeps no rule and the branch names the window already read
-(`useBranchNaming`, no command) show a habit (`suggestedBranchNaming`: one word of two letters or more, maybe with a
-`-` or `_`, before a number, in at least three names and a quarter of them; names whose key the tracker reads already
-count for none), every project's row offers it, as the numbers may be any project's: "Branches like SCM1009636 are
-VCS-1009636", the sample as the name writes it, with Use it. A rule kept shows on its project's row, "Branches scm1234 → VCS-1234", removable on hover as a project is. Adding
-a project keeps the rule; removing its project removes it (`IssueTrackers.setBranchNames`, `removeProject`).
+there's something to say. While the repository keeps no rule and its branch names show a habit (`suggestedBranchNaming`:
+one word of two letters or more, maybe with a `-` or `_`, before a number, in at least three names and a quarter of
+them; names whose key the tracker reads already count for none), every project's row offers it, as the numbers may be
+any project's: "Branches like SCM1009636 are VCS-1009636", the sample as the name writes it, with Use it. A rule kept
+shows on its project's row, "Branches scm1234 → VCS-1234", removable on hover as a project is. The names are every
+visible branch, read under the palette's key (`useBranchNaming`, `suggestionBranchesQuery`), so a list the palette or a
+comment's suggestions read recently answers it with no command. Adding a project keeps the rule; removing its project
+removes it (`IssueTrackers.setBranchNames`, `removeProject`).
 
 ## Suggesting issues: `#` in the editor
 
@@ -438,9 +440,9 @@ click. Under a repository's connected tracker they're a quiet section with a sma
 **A repository with no tracker** (`RepositoryStart`; which of the repository's cards shows: `repositoryTrackerView`)
 reads as Home does: "Connect an issue tracker", what it does, the sign-ins that work (`usableSignIns`), each with Use
 and a ⋯ menu whose Sign out… asks first, as Home's does (`SignInMenu`, `signInMenuEntries`, `askToSignOut`), or "No
-sign-ins yet", and "Add a sign-in" in the header, signing in and connecting at once. When the branch comments the window
-already read hold issue addresses a grammar recognizes (`suggestedTrackerLink`, over the cached branch lists, no
-command), "Your branch comments link to Jira" above them, with "Use it", which fills the link. Never filled in silently.
+sign-ins yet", and "Add a sign-in" in the header, signing in and connecting at once. When the branch comments hold issue
+addresses a grammar recognizes (`suggestedTrackerLink`, over every branch read as the palette reads them,
+`suggestionBranchesQuery`), "Your branch comments link to Jira" above them, with "Use it", which fills the link. Never filled in silently.
 "Change tracker…" on a connected tracker opens it with Back. A big picker of tracker cards before any of this was tried
 and dropped: with sign-ins already kept, it hid that connecting was one click away.
 
@@ -643,6 +645,10 @@ The registries' `Record`s fail to compile until 2 and 3 exist.
   branches for other reasons. Offered, and kept only on a click.
 - **GitHub's own branch names (`12-fix-login`)**: a number alone starts many names that aren't issues (`2024-release`,
   `3d-models`); a team that names branches so can keep a rule with a word (`issue-12`).
+- **Suggesting only from the branches the window already read**, to send no command: Settings then offered nothing
+  until the Branches view, the switcher or the palette had read them, so a fresh window never saw the suggestion.
+  Reading every branch under the palette's key costs one read the palette shares, and only while there's something
+  to suggest.
 - **A suggestion to dismiss**: it shows only while the names hold a habit, in one quiet line; a word of one letter (`v1`)
   is never offered.
 - **A branch's issue as a column, or its name as a link**: a column mostly repeats the name's number and would read

@@ -4,12 +4,13 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { app } from 'electron';
 import type { CreateWorkspaceRequest, WatchCoverage, WorkspacesApi } from '@shared/api/workspaces';
+import type { FileNotUpdated, UpdateOutcome } from '@shared/domain/filesNotUpdated';
 import type { SwitchResult, WholeBranchChangesAction } from '@shared/domain/switchWithChanges';
 import type { PartialRule, WorkspaceInfo, WorkspaceKind, WorkspaceSummary } from '@shared/domain/workspace';
 import { recordFormat } from '../cm/formatRecords';
 import { loadedItemsArgs, readLoadedItem } from '../cm/loadedItems';
 import { EMPTY_PARTIAL_UPDATE_ARGS, partialConfigureArgs } from '../cm/partialWorkspace';
-import { partialUpdateCommands, switchCommand, updateCommand, type ProgressingCommand } from '../cm/updateArgs';
+import { fileUpdateCommand, partialUpdateCommands, switchCommand, updateCommand, type ProgressingCommand } from '../cm/updateArgs';
 import { readWorkingObjectComment } from '../cm/workingObjectComment';
 import { readWorkspaceGlance } from '../cm/workspaceGlance';
 import { workspaceCreateArgs } from '../cm/workspaceCreateArgs';
@@ -24,6 +25,7 @@ import { checkNewWorkspaceFolder } from '../files/newWorkspaceFolder';
 import { callerId } from '../ipc/caller';
 import { kindDependencies } from '../workspace/shelveFlowDependencies';
 import { readTrayRuns } from '../system/uvcsTray';
+import { runUpdating } from '../workspace/runUpdating';
 import { readSwitchPreflight } from '../workspace/switchPreflight';
 import { downloadWholeBranch, switchWithChanges } from '../workspace/switchWithChanges';
 import type { ServiceContext, SwitchContext } from './ServiceContext';
@@ -99,14 +101,18 @@ export function createWorkspacesService(
     await cm.query(['workspace', 'delete', workspacePath]);
   }
 
-  /** `paths` (a partial workspace's) update one batch after the other: a stop leaves the later batches as they were. */
-  function update(workspacePath: string, operationId: string, paths?: readonly string[]): Promise<void> {
-    return operations.run(operationId, async ({ signal, progressOf }) => {
+  /**
+   * `paths` update one batch after the other (a partial workspace's) or one file after the other (a standard one's): a
+   * stop leaves the later ones as they were, and one that fails fails the update, the files earlier ones couldn't write
+   * included.
+   */
+  function update(workspacePath: string, operationId: string, paths?: readonly string[]): Promise<UpdateOutcome> {
+    return operations.run(operationId, async (context) => {
       try {
-        const commands: ProgressingCommand[] = paths ? partialUpdateCommands(paths) : [updateCommand(await kindOf(workspacePath))];
-        for (const { args, readProgress } of commands) {
-          await cm.execute(args, { cwd: workspacePath, signal, onOutputLine: progressOf(readProgress) });
-        }
+        const commands = updateCommandsFor(await kindOf(workspacePath), paths);
+        const notUpdated: FileNotUpdated[] = [];
+        for (const command of commands) notUpdated.push(...(await runUpdating(cm, workspacePath, command, context)));
+        return { notUpdated };
       } catch (error) {
         if (error instanceof CmError && error.message.includes('--dontmerge')) throw error.withMessage(UPDATE_NEEDS_MERGE);
         throw error;
@@ -129,11 +135,10 @@ export function createWorkspacesService(
     return coverage;
   }
 
-  function switchNewWorkspace(workspacePath: string, targetSpec: string, operationId: string): Promise<void> {
-    return operations.run(operationId, async ({ signal, progressOf }) => {
-      const { args, readProgress } = switchCommand(targetSpec, await kindOf(workspacePath));
-      await cm.execute(args, { cwd: workspacePath, signal, onOutputLine: progressOf(readProgress) });
-    });
+  function switchNewWorkspace(workspacePath: string, targetSpec: string, operationId: string): Promise<UpdateOutcome> {
+    return operations.run(operationId, async (context) => ({
+      notUpdated: await runUpdating(cm, workspacePath, switchCommand(targetSpec, await kindOf(workspacePath)), context),
+    }));
   }
 
   /**
@@ -221,4 +226,10 @@ export function createWorkspacesService(
       operations.run(operationId, (context) => switchWithChanges(switchDependencies, workspacePath, targetSpec, pendingChanges, context)),
     downloadWholeBranch: downloadWholeBranchOf,
   };
+}
+
+/** `cm update` takes one path per command, and `cm partial update` would make a standard workspace partial. */
+function updateCommandsFor(kind: WorkspaceKind, paths: readonly string[] | undefined): ProgressingCommand[] {
+  if (!paths) return [updateCommand(kind)];
+  return kind === 'partial' ? partialUpdateCommands(paths) : paths.map(fileUpdateCommand);
 }

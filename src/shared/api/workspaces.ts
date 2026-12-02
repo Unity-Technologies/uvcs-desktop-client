@@ -1,3 +1,4 @@
+import type { UpdateOutcome } from '../domain/filesNotUpdated';
 import type { SwitchChangesAction, SwitchPreflight, SwitchResult, WholeBranchChangesAction } from '../domain/switchWithChanges';
 import type { NewFolderCheck, PartialRule, WorkspaceGlance, WorkspaceHead, WorkspaceInfo, WorkspaceKind, WorkspaceLocation, WorkspaceSelector, WorkspaceSummary } from '../domain/workspace';
 
@@ -64,10 +65,12 @@ export interface WorkspacesApi {
   /** Unregisters the workspace; files on disk are kept. */
   remove(workspacePath: string): Promise<void>;
   /**
-   * Downloads the latest changes of the loaded branch. `paths`, in a partial workspace only: just those items and what
-   * they hold, relative to the workspace (Incoming's checked items); none updates everything it loads.
+   * Downloads the latest changes of the loaded branch. `paths`, relative to the workspace: just those items, in a
+   * partial workspace with what they hold (Incoming's checked items); in a standard one, files of a workspace already at
+   * its branch's head (the files an update couldn't write). None updates everything it loads. Files it couldn't write
+   * (held by another program) come back, the rest updated: updating again brings them.
    */
-  update(workspacePath: string, operationId: string, paths?: readonly string[]): Promise<void>;
+  update(workspacePath: string, operationId: string, paths?: readonly string[]): Promise<UpdateOutcome>;
   /**
    * The calling window now shows this workspace: it gets `workspaceChanged` events when the workspace changes on
    * disk, instead of the ones of the workspace it showed before. Windows showing the same workspace share a watcher.
@@ -84,7 +87,7 @@ export interface WorkspacesApi {
   /** Whether a new workspace can go in this folder. No `cm` call. */
   checkNewFolder(path: string): Promise<NewFolderCheck>;
   /** Loads `targetSpec` in a workspace just created (nothing pending, nothing loaded): a plain `cm switch`. */
-  switchNewWorkspace(workspacePath: string, targetSpec: string, operationId: string): Promise<void>;
+  switchNewWorkspace(workspacePath: string, targetSpec: string, operationId: string): Promise<UpdateOutcome>;
   /**
    * Changes what a partial workspace has loaded, all at once or not at all: each rule downloads or removes a file or a
    * folder and everything below it, as it's configured, so no update follows. One `cm partial configure`.

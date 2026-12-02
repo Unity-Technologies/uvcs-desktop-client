@@ -1,30 +1,7 @@
+/* A code review's status as a pill (`reviewPill.module.css`), in the status's color on its tint. */
 .badge {
+  composes: pill from './reviewPill.module.css';
   composes: statusColor from './reviewStatusColors.module.css';
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 1px 8px;
-  border-radius: var(--radius-full);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.badge[data-compact='true'] {
-  gap: 3px;
-  height: 16px;
-  padding: 0 6px;
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
-}
-
-.badge[data-compact='true'] svg {
-  width: 10px;
-  height: 10px;
-}
-
-.badge[data-icon-only='true'] {
-  padding: 0 4px;
 }
 
 /* A compact badge made clickable. */

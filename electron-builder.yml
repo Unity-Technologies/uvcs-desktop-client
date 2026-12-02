@@ -3,10 +3,13 @@ directories:
   output: dist
   buildResources: build
 # electron-vite bundles everything the app runs into out/ (its libraries are devDependencies),
-# so there are no node_modules to ship or native modules to rebuild.
+# so there are no node_modules to ship or native modules to rebuild. The one native binary, the workspace watcher's,
+# comes prebuilt and is copied beside the app (`afterExtract` below).
 files:
   - out/**
   - '!out/THIRD_PARTY_NOTICES.txt'
+  # Staged for `extraResources` below, one per platform and architecture: never inside app.asar.
+  - '!out/native/**'
   - package.json
 npmRebuild: false
 # uvcs:// links open in the app (docs/features/deep-links.md): Info.plist's CFBundleURLTypes on macOS, the .desktop
@@ -17,6 +20,9 @@ protocols:
 # Packs the Windows installer's archive with a filter its extractor can read: the arm64 installer otherwise leaves out
 # the app's .exe and DLLs.
 beforePack: ./scripts/build/windowsInstallerFilter.ts
+# Stages the native workspace watcher's binary for the platform and architecture being packed (Windows and macOS),
+# which each one's `extraResources` below copies outside app.asar (scripts/build/watcherBinary.ts).
+afterExtract: ./scripts/build/watcherBinary.ts
 
 # The app's license, and the notices of the libraries bundled into out/ (written by the build:
 # scripts/build/thirdPartyNoticesPlugin.ts), as plain files in the app's resources folder, where the About dialog opens
@@ -47,12 +53,21 @@ mac:
   # none): releases build x64 and arm64 in two runs at once, so Apple notarizes both apps at the same time, and join
   # their latest-mac.yml (scripts/build/mergeMacUpdateInfo.ts).
   target: [dmg, zip]
+  extraResources:
+    - from: out/native/darwin-${arch}/parcel-watcher.node
+      to: native/parcel-watcher.node
 win:
   icon: build/icon.ico
   artifactName: UnityVersionControl-${version}-Windows-${arch}.${ext}
   target:
     - target: nsis
       arch: [x64, arm64]
+  # The folder, not the file: electron-builder (26.15) signs what it copies (electron-builder.windows-signed.yml's
+  # signExts) only when an entry copies a folder, and copies an entry naming a single file unsigned.
+  extraResources:
+    - from: out/native/win32-${arch}
+      to: native
+      filter: [parcel-watcher.node]
 # Registers uvcs:// links for the user who installs, and removes them with the app (electron-builder's NSIS writes no
 # URL scheme itself): docs/features/deep-links.md, "Registering the scheme".
 nsis:

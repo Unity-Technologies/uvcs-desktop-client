@@ -2,7 +2,6 @@ import type { WatchCoverage } from '@shared/api/workspaces';
 import type { WorkspaceChange } from '@shared/domain/workspaceChange';
 import { ANY_FILE_EDIT } from './classifyChange';
 import { AFTER_OWN_WRITE_GRACE_MS } from './OwnWrites';
-import { WorkspaceWatcher } from './WorkspaceWatcher';
 
 /** What the registry needs from a watcher; tests pass a fake. */
 export interface Watcher {
@@ -55,7 +54,7 @@ export class WorkspaceWatchers {
 
   constructor(
     private readonly listener: WatchersListener,
-    private readonly createWatcher: CreateWatcher = (path, onChanged, onBroken) => new WorkspaceWatcher(path, onChanged, onBroken),
+    private readonly createWatcher: CreateWatcher,
   ) {}
 
   /**

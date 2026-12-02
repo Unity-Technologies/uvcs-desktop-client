@@ -189,7 +189,11 @@ and many people use the same server. Every `cm` command other than local reads (
   incoming check, the branch the workspace is on) wait for it, and when the operation gave them another key they are only
   marked stale: they are read under the new key as they show, never once more under the old one. Event-driven refreshes
   are scoped too: someone else's checkin leaves labels, shelves, attributes, reviews and the workspace's own annotations alone.
-- **Reuse**: what a command already returned answers later questions instead of another command. Code reviews name
+- **Reuse**: what a command already returned answers later questions instead of another command. It's a shortcut,
+  never the only source: what a feature needs is read when nothing read it yet (a branch list already read, else one
+  read: `cachedBranch` before `fetchBranch`; Settings' suggestions read the palette's list, `suggestionBranchesQuery`).
+  Only an extra on something that works without it, like a comment reference's hover card (`useCachedObject`), shows
+  from the cache alone, and it follows the cache as it changes. Code reviews name
   their branch by object id: the branch chips (Branch Explorer, Branches, finishing a task) match it against the ids
   their branch lists already carry, and share one review list with the palette; the sidebar's count on Merge requests
   needs no name and reads none (`reviewListSummariesQuery`). The Merge requests view and the review's page name it

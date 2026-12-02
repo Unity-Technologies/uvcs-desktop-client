@@ -1,7 +1,7 @@
 import { trimFolderToFit } from '../../../lib/trimToFit';
 import { pierreTint } from '../../diff/viewer/pierreTint';
 
-/** How many characters the source's branch gets in its label before whole folders are dropped from its middle. */
+/** How many characters the source's branch gets in its label before folders go from its middle. */
 const LABEL_CHARS = 40;
 
 /**
@@ -20,7 +20,10 @@ export function conflictHunkCss(sourceRole: string, sourceBranch: string): strin
   ].join('');
 }
 
-/** `/main/…/child_1/task`: the first and last folders kept, measured in characters (CSS content can't be measured). */
+/**
+ * `/main/…ranch2/child_1/task`: the first folder and as much of the end as fits (`trimFolderToFit`), measured in
+ * characters (CSS content can't be measured).
+ */
 export function shortenBranch(branch: string): string {
   const nameStart = branch.lastIndexOf('/') + 1;
   const name = branch.slice(nameStart);

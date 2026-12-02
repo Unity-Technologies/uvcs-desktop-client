@@ -15,6 +15,10 @@ describe('fitBranchName', () => {
     expect(fitBranchName(context('parents'), '/main/child-br-cr-sample/empty-branch2/child_1/subtask', 24)).toBe('/main/…/child_1/subtask');
   });
 
+  it('fills the room parents leave with the end of the last one dropped', () => {
+    expect(fitBranchName(context('filled'), '/main/child-br-cr-sample/empty-branch2/child_1/subtask', 28)).toBe('/main/…anch2/child_1/subtask');
+  });
+
   it('cuts a long parent branch in its middle rather than dropping it', () => {
     expect(fitBranchName(context('long parent'), '/main/child-br-cr-sample/subtask', 24)).toBe('/main/child…mple/subtask');
   });

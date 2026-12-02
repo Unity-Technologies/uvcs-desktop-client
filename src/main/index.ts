@@ -105,7 +105,15 @@ const headers = new WorkspaceHeaders(
 );
 // One sign-in state per server: from here on, no command goes to a server that needs a sign-in.
 const signIns = trackSignIns(cm, workspaceServers, (sessions) => sendEvent('serverSessionsChanged', sessions));
-const watchers = watchShownWorkspaces({ cm, headers, branchNames });
+const watchers = watchShownWorkspaces({
+  cm,
+  headers,
+  branchNames,
+  log: (text) => {
+    console.warn(text);
+    appLog.write(text);
+  },
+});
 // Every listing of a server's repositories, which teaches the GUIDs their settings are kept by (`RepositoryGuids`).
 const repositoryGuids = new RepositoryGuids({ list: (server) => listRepositories(cm, server), idOf: (spec, server) => repositoryIdOf(cm, spec, server) });
 // What a Unity organization keeps follows it to its new name when its owners rename it (`OrganizationRenames`).

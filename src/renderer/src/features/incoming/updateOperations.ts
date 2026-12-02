@@ -1,3 +1,4 @@
+import type { FileNotUpdated, UpdateOutcome } from '@shared/domain/filesNotUpdated';
 import type { BranchIncomingChanges, IncomingSummary, PartialIncomingChanges, UpdateResolutions } from '@shared/domain/incoming';
 import { spec } from '@shared/domain/specs';
 import { ApiError, api } from '../../api/client';
@@ -9,8 +10,9 @@ import { pluralize } from '../../lib/text';
 import { useToastStore } from '../../ui/toast/toastStore';
 import { useSuccessMomentStore } from '../pendingChanges/successMoment';
 import { changesetsFrom, updatedMessage } from './updatedMessage';
+import { askAboutFilesNotUpdated } from './FilesNotUpdatedDialog';
 import { updateStoppedByConflicts } from './updateFailure';
-import { conflictsIn, type PartialUpdateSelection } from './partialIncomingSelection';
+import { conflictsIn, type PartialUpdateMerges, type PartialUpdateSelection } from './partialIncomingSelection';
 
 /**
  * Updates to the incoming changesets (known not to collide with local changes), then says what came in and offers
@@ -23,43 +25,49 @@ export async function updateToIncoming(workspacePath: string, incoming: BranchIn
     title: 'Updating workspace',
     workspacePath,
     kind: 'update',
-    run: async (operationId) => {
-      await api.workspaces.update(workspacePath, operationId);
-      return true;
-    },
+    run: (operationId) => api.workspaces.update(workspacePath, operationId),
     affects: isAffectedByCheckinOrUpdate,
     success: () => ({ title: updatedMessage(incoming), action: { label: 'View', run: () => viewIncoming(incoming) } }),
     onFailure: explainUpdateConflicts,
   });
-  if (updated === true) showUpdatedMoment(workspacePath, incoming);
-  return updated === true;
+  if (!updated) return false;
+  showUpdatedMoment(workspacePath, incoming);
+  await offerFilesNotUpdated(workspacePath, updated.notUpdated);
+  return true;
 }
 
 /**
  * Updates a partial workspace to the items its branch head changes (`cm partial update`: an item changed both locally
  * and on the branch stops it, and leads to Incoming), then says how many came. Given a `selection`, it updates just
- * the paths it names (`partialUpdateSelection`) and counts what they bring; without one, every item. Conflicts
- * aren't counted: they keep the local version.
+ * the paths it names (`partialUpdateSelection`) and counts what they bring; without one, every item. The files in
+ * `merges` are merged as they say, with their local versions backed up; other conflicts aren't counted: they keep the
+ * local version.
  * Resolves to whether it updated.
  */
-export async function updatePartialToIncoming(workspacePath: string, incoming: PartialIncomingChanges, selection?: PartialUpdateSelection): Promise<boolean> {
+export async function updatePartialToIncoming(workspacePath: string, incoming: PartialIncomingChanges, selection?: PartialUpdateSelection, merges?: PartialUpdateMerges): Promise<boolean> {
   const brought = selection?.brought ?? incoming.items;
-  const itemCount = brought.length - conflictsIn(brought);
-  const paths = selection === undefined || selection.paths === 'all' ? undefined : selection.paths;
+  const { conflicts, resolutions } = merges ?? { conflicts: [], resolutions: {} };
+  const itemCount = brought.length - conflictsIn(brought) + conflicts.length;
+  const paths = selection === undefined || selection.paths === 'all' ? undefined : [...selection.paths];
   const updated = await runOperation({
     title: 'Updating workspace',
     workspacePath,
     kind: 'update',
     run: async (operationId) => {
-      await api.workspaces.update(workspacePath, operationId, paths);
-      return true;
+      if (conflicts.length === 0) return { backupDirectory: null, ...(await api.workspaces.update(workspacePath, operationId, paths)) };
+      return api.merge.updatePartialResolvingConflicts(workspacePath, { ...(paths && { paths }), conflicts, resolutions }, operationId);
     },
     affects: isAffectedByCheckinOrUpdate,
-    success: () => ({ title: `Updated ${pluralize(itemCount, 'item')} from ${branchLabel(incoming.branch)}` }),
+    success: ({ backupDirectory }) => ({
+      title: `Updated ${pluralize(itemCount, 'item')} from ${branchLabel(incoming.branch)}`,
+      action: backupDirectory ? { label: 'Show backups', run: () => void api.system.revealInFileManager(backupDirectory) } : undefined,
+    }),
     onFailure: explainUpdateConflicts,
   });
-  if (updated === true) showUpdatedMoment(workspacePath, { branch: incoming.branch, partial: true, headChangeset: incoming.headChangeset, itemCount });
-  return updated === true;
+  if (!updated) return false;
+  showUpdatedMoment(workspacePath, { branch: incoming.branch, partial: true, headChangeset: incoming.headChangeset, itemCount });
+  await offerFilesNotUpdated(workspacePath, updated.notUpdated, paths !== undefined);
+  return true;
 }
 
 /** Changes shows what the update brought until the next change, as it does after a check-in. */
@@ -103,6 +111,7 @@ export async function shelveBlockedAndUpdate(workspacePath: string, incoming: Br
     onFailure: explainUpdateConflicts,
   });
   if (result?.updated) showUpdatedMoment(workspacePath, incoming);
+  await offerFilesNotUpdated(workspacePath, result?.notUpdated);
   return result !== undefined;
 }
 
@@ -145,5 +154,64 @@ export async function updateResolvingConflicts(workspacePath: string, incoming: 
     onFailure: explainUpdateConflicts,
   });
   if (result) showUpdatedMoment(workspacePath, incoming);
+  await offerFilesNotUpdated(workspacePath, result?.notUpdated);
   return result !== undefined;
+}
+
+/**
+ * Shows the files an update or a switch couldn't write, if any, and takes the way out the user picks for the files
+ * they checked: updating them again, which brings them once nothing holds them (and shows what still couldn't be
+ * written); discarding the changes made here to them, then updating them; or Incoming. `onlyThem`, for a partial
+ * workspace's update of the items the user picked: trying them all again updates just those files, not everything it
+ * loads.
+ */
+export async function offerFilesNotUpdated(workspacePath: string, notUpdated: readonly FileNotUpdated[] | undefined, onlyThem = false): Promise<void> {
+  if (!notUpdated?.length) return;
+  const choice = await askAboutFilesNotUpdated(notUpdated);
+  if (choice?.action === 'incoming') navigation.goToView('incoming');
+  if (choice === undefined || choice.action === 'incoming') return;
+  const leftAlone = leftAloneBy(notUpdated, choice.files, choice.action);
+  const stillNotUpdated = (updated: UpdateOutcome): FileNotUpdated[] => uniqueByPath([...updated.notUpdated, ...leftAlone]);
+  const updated = await runOperation({
+    title: 'Updating workspace',
+    workspacePath,
+    kind: 'update',
+    run: (operationId) =>
+      choice.action === 'discard'
+        ? discardChangesAndUpdate(workspacePath, operationId, choice.files)
+        : api.workspaces.update(workspacePath, operationId, retriedPaths(notUpdated, choice.files, onlyThem)),
+    affects: isAffectedByCheckinOrUpdate,
+    success: (outcome) => (stillNotUpdated(outcome).length > 0 ? null : { title: 'Workspace is up to date' }),
+    onFailure: explainUpdateConflicts,
+  });
+  if (updated) await offerFilesNotUpdated(workspacePath, stillNotUpdated(updated), onlyThem);
+}
+
+/** The files the way out doesn't update keep their old version: the unchecked ones, and those changed here on a retry. */
+function leftAloneBy(notUpdated: readonly FileNotUpdated[], checked: readonly FileNotUpdated[], action: 'retry' | 'discard'): FileNotUpdated[] {
+  const updated = new Set(checked.filter((file) => action === 'discard' || file.reason !== 'changedHere').map((file) => file.path));
+  return notUpdated.filter((file) => !updated.has(file.path));
+}
+
+function uniqueByPath(files: readonly FileNotUpdated[]): FileNotUpdated[] {
+  return [...new Map(files.map((file) => [file.path, file])).values()];
+}
+
+/**
+ * The checked files, but those changed here: an update skips them again. Every other file checked, the workspace's
+ * whole update instead, which brings only what's missing; a standard workspace updates its files one per command.
+ */
+function retriedPaths(notUpdated: readonly FileNotUpdated[], checked: readonly FileNotUpdated[], onlyThem: boolean): string[] | undefined {
+  const retried = checked.filter((file) => file.reason !== 'changedHere');
+  const all = notUpdated.filter((file) => file.reason !== 'changedHere');
+  return !onlyThem && retried.length === all.length ? undefined : retried.map((file) => file.path);
+}
+
+/** Only a partial workspace skips a file changed here: undone, `cm partial update` brings its new version. */
+async function discardChangesAndUpdate(workspacePath: string, operationId: string, files: readonly FileNotUpdated[]): Promise<UpdateOutcome> {
+  await api.pendingChanges.undo(
+    workspacePath,
+    files.filter((file) => file.reason === 'changedHere').map((file) => file.path),
+  );
+  return api.workspaces.update(workspacePath, operationId, files.map((file) => file.path));
 }

@@ -18,6 +18,11 @@ export function updateConflictFiles(conflicts: UpdateConflict[]): ConflictedFile
   }));
 }
 
+/** How each file decided so far is resolved: a partial update merges only the files it brings. */
+export function decidedResolutionsOf(states: FileConflictState[]): UpdateResolutions {
+  return Object.fromEntries(states.flatMap((state) => (state.resolution ? [[state.file.key, state.resolution]] : [])));
+}
+
 /** What the update writes for each file that needs merging, once every one is decided; null while some wait. */
 export function updateResolutionsOf(states: FileConflictState[]): UpdateResolutions | null {
   const resolutions: UpdateResolutions = {};

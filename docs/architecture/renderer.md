@@ -68,14 +68,11 @@ module beside it, and the `.tsx` only maps the result to JSX (CLAUDE.md "Tests a
   operation marked stale).
 - **Refresh**: views refresh themselves when something changes, never on a timer except the incoming check (the app's
   own update check runs hourly too, against GitHub, never the server: features/updates.md).
-  - `main/watch/WorkspaceWatcher` watches an open workspace (recursive on macOS/Windows; on Linux a watch per folder,
-    `FolderTreeWatch`, as Node's recursive mode there watches every file and loses files saved by replacing them;
-    it walks the tree asynchronously, `FOLDERS_PER_STEP` folders at a time, so a big project never holds the main
-    process, and `workspaces.watch` answers once every walk under way is done (the windows take the workspace as
-    partly watched until then); once its first walks have watched every folder, the watch reports a file edit
-    anywhere once, for the edits made in folders not yet watched (`ANY_FILE_EDIT`);
-    an event Windows sends without a name, when a burst overflowed its buffer, refreshes everything),
-    skips `ignore.conf` folders (on Linux the folders watched follow its edits, `followSkipRule`) and `.plastic` lock/temp files, coalesces bursts (300 ms quiet, 2 s max wait) and drops what the
+  - `main/watch/WorkspaceWatcher` watches an open workspace, each platform its own way and never opening what changed
+    (main-process.md "Watching a workspace"). On Linux the walk takes a while: `workspaces.watch` answers once every
+    walk under way is done (the windows take the workspace as partly watched until then), and the watch then reports a
+    file edit anywhere once, for the edits made in folders not yet watched (`ANY_FILE_EDIT`). A burst the platform lost
+    track of (`lost`) refreshes everything. It skips `ignore.conf` folders and `.plastic` lock/temp files, coalesces bursts (300 ms quiet, 2 s max wait) and drops what the
     app's own writes cause (`changesWorkspace` commands and tracked operations): the renderer refreshes after those anyway.
     `cm status --changelists` writes the changelist files back on every read, so those rewrites count as its own too (`rewritesChangelists`).
     A watch that sees only part of the workspace re-reads the local views on screen on every focus instead, however fresh (`localQueryDefaults`), from the
@@ -206,6 +203,10 @@ module beside it, and the `.tsx` only maps the result to JSX (CLAUDE.md "Tests a
   range it remembers (`showPersonChangesets`, the people filter's `onlyPerson`).
 - **Long menus scroll** within the room the window leaves them (`ui/menu/Menu.module.css`: Radix measures it), never
   running off-screen: a picker of many tools, a long "Open with ▸".
+- **Long tooltips are cut, never scrolled**: a tooltip never takes the pointer, so it can't scroll. `TooltipBubble`
+  shows at most `TIP_MAX_ROWS` rows of its text and of its second line, counting a long line by the rows it wraps to,
+  and ends what it cuts in "…" (`trimTipText`). The whole text stays where the app shows it in full, such as a branch's
+  details panel.
 - **Menus**: one grammar for every object's menu (`lib/menuGroups`): the default action (what Enter does in the app:
   open the workspace, a diff), every way to open it in other apps (the editor, the terminal, "Open with ▸", Reveal:
   `openOnDiskEntries`, docs/features/open-with.md; a file's Enter is its "Open in <editor>"), what it does (switch, apply, check out), merges, what it creates, where it leads (history,

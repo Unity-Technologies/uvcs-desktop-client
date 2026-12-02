@@ -416,7 +416,8 @@ The app asks `cm`, never reads what `cm` keeps for itself, whose format is `cm`'
 `cm getworkspacefrompath`, its changelists `cm status --changelists`. The few modules that name those files do so only
 to watch, skip or look for them, or to tell `cm`'s words:
 
-- the workspace watcher (`WorkspaceWatcher`, `classifyChange`): `.plastic` rewrites are refresh signals;
+- the workspace watcher (`classifyChange`, and `ShallowTreeWatch`, which watches `.plastic` where the tree can only be
+  watched in part): `.plastic` rewrites are refresh signals;
 - `listWorkspacePaths`, which skips `.plastic`, and `describeDraggedFolder`, which takes a `.plastic` folder above a
   dragged one for a workspace while it's dragged (the drop asks `cm getworkspacefrompath`);
 - `setupCheck`, which tells `cm`'s "client.conf not found" error.

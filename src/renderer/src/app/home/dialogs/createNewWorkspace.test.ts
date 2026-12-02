@@ -13,7 +13,7 @@ describe('createNewWorkspace', () => {
     it('creates the workspace, opens it and updates it', async () => {
       const open = vi.fn();
       fakeApi.answer('workspaces.create', () => created);
-      fakeApi.answer('workspaces.update', () => undefined);
+      fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
 
       const outcome = await createNewWorkspace({ name, path, repository: { kind: 'existing', spec: 'game@local' } }, open);
 
