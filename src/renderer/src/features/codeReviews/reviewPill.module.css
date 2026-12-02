@@ -11,9 +11,8 @@
   white-space: nowrap;
 }
 
-/* Beside a branch's name: smaller. Its line is as tall as the pill: one inherited from around it is centered in the
-   pill too, and when the two heights differ by an odd number of pixels (the top bar's 17px line in a 16px pill) the
-   name sits a pixel low. */
+/* Beside a branch's name: smaller. Its line is set to the pill's height: an inherited line taller or shorter by an odd
+   number of pixels (the top bar's 17px) would put the name a pixel low. */
 .pill[data-compact='true'] {
   gap: 3px;
   height: 16px;
@@ -30,4 +29,12 @@
 
 .pill[data-icon-only='true'] {
   padding: 0 4px;
+}
+
+/* The top bar's merge request state, narrow: just the glyph (`MergeRequestStateBadge` hides its name). Here, after the
+   compact padding, so it wins whatever order the badges' stylesheets load in. */
+@media (max-width: 820px) {
+  .pill[data-narrow-icon-only] {
+    padding: 0 4px;
+  }
 }

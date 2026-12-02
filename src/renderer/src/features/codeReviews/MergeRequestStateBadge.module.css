@@ -6,12 +6,9 @@
   color: var(--merge-request-color);
 }
 
-/* The top bar's, narrow: the glyph says enough, before the branch pill gives up its room. */
+/* The top bar's, narrow: the glyph says enough, before the branch pill gives up its room (its padding:
+   `reviewPill.module.css`). */
 @media (max-width: 820px) {
-  .badge[data-narrow-icon-only] {
-    padding: 0 4px;
-  }
-
   .badge[data-narrow-icon-only] .name {
     display: none;
   }
