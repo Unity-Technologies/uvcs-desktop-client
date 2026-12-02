@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DownloadRow } from './downloadTree';
-import { fieldKeyAction, foundKeyAction, keyboardStartsIn, treeKeyAction } from './downloadPickerKeys';
+import { fieldKeyAction, foundKeyAction, keyboardStartsIn, rowActiveOnFocus, treeKeyAction } from './downloadPickerKeys';
 
 const press = (key: string, modified = false) => ({ key, modified });
 
@@ -39,6 +39,10 @@ describe('the search field', () => {
     expect(fieldKeyAction(press('ArrowDown'), { rows: [], selected: '' })).toBeNull();
   });
 
+  it('leaves Esc to the field, which empties itself and keeps the keyboard', () => {
+    expect(fieldKeyAction(press('Escape'), typing)).toBeNull();
+  });
+
   it('leaves a modified key to the field and the window (⌘A selects the text)', () => {
     expect(fieldKeyAction(press('ArrowDown', true), typing)).toBeNull();
   });
@@ -67,8 +71,8 @@ describe('the tree a search shows', () => {
     expect(foundKeyAction(press('Enter'), foundRows, '')).toBeUndefined();
   });
 
-  it('goes back to the whole tree on Esc', () => {
-    expect(foundKeyAction(press('Escape'), foundRows, 'Docs')).toEqual({ clearSearch: true });
+  it('goes back to the search field, emptied, on Esc from a row', () => {
+    expect(foundKeyAction(press('Escape'), foundRows, 'Docs/Continuous Delivery.md')).toEqual({ clearSearch: true });
   });
 });
 
@@ -117,5 +121,16 @@ describe('keyboardStartsIn', () => {
 
   it('starts in the tree on the item the chooser was opened on', () => {
     expect(keyboardStartsIn({ searchable: true, opensOnItem: true })).toBe('tree');
+  });
+});
+
+describe('rowActiveOnFocus', () => {
+  it('activates the first row of a tree taking the keyboard with none active, so its focus always shows', () => {
+    expect(rowActiveOnFocus(rows, '')).toBe('Art');
+  });
+
+  it('keeps the active row, and has nothing to activate in an empty tree', () => {
+    expect(rowActiveOnFocus(rows, 'Code')).toBeUndefined();
+    expect(rowActiveOnFocus([], '')).toBeUndefined();
   });
 });
