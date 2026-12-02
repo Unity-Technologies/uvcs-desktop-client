@@ -272,6 +272,8 @@ belong to it and aren't workspace windows: `features/page-windows.md`.
   of its own, its progress card, its refreshes). `cm workspace create` already puts it on /main with nothing loaded, so
   there is no switch. A failed update leaves the workspace created and open, reported as any failed update. Recreating a
   missing workspace downloads its files the same way; a new repository's workspace isn't updated: it has nothing yet.
+  A partial one opens only once the folders picked in the dialog are downloaded (`createPartialWorkspace`;
+  docs/features/partial-workspaces.md "Creating one").
   On Windows, where the UVCS tray runs (its file system mounts dynamic workspaces), the dialog offers to make the
   workspace dynamic (`workspaces.canCreateDynamic`, which lists local processes with `tasklist`: never a server, and
   never `cm`'s own files; `newWorkspaceFormOf`'s `offersDynamic`). A dynamic one is created with `cm workspace create
