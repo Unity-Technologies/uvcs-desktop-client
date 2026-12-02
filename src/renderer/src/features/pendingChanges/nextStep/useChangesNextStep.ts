@@ -3,7 +3,7 @@ import { updateRepositorySettings, useRepositorySettings } from '../../../app/se
 import { useSettings } from '../../../app/settings/useSettings';
 import { useRepositoryGuidRead } from '../../../app/workspace/repositoryGuid';
 import { branchWorkedOn } from '../../../components/workingObject';
-import { useIncomingSummary } from '../../incoming/useIncomingSummary';
+import { useIncomingCheckWaits, useIncomingSummary } from '../../incoming/useIncomingSummary';
 import { useKnownIncomingSummary } from '../../incoming/useKnownIncomingSummary';
 import { useTaskNextStep } from '../../mergeTask/useTaskNextStep';
 import { useMyShelves } from '../../shelves/useMyShelves';
@@ -20,6 +20,7 @@ export function useChangesNextStep(workspacePath: string, workspace: WorkspaceIn
   const task = useTaskNextStep(workspacePath, branchName);
   const incomingCheck = useIncomingSummary();
   const incoming = useKnownIncomingSummary();
+  const { downloading } = useIncomingCheckWaits();
   const shelves = useMyShelves();
   const { switchShelves } = useSettings();
   const loadedChangeset = workspace?.loadedChangeset ?? null;
@@ -32,7 +33,7 @@ export function useChangesNextStep(workspacePath: string, workspace: WorkspaceIn
   const step = changesNextStepOf({
     selector: workspace?.selector,
     task: task.settled ? task.step : undefined,
-    incoming: incomingInputOf(incoming, incomingCheck.isPending),
+    incoming: incomingInputOf(incoming, incomingCheck.isPending, downloading),
     shelve: shelveInputOf({
       shelvesPending: shelves.isPending,
       madeHere,

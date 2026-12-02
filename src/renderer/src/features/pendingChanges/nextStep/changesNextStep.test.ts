@@ -103,9 +103,14 @@ describe('changesNextStepOf, the one next step Changes offers on a clean workspa
 
 describe('incomingInputOf', () => {
   it('waits for the check, and goes on without it once it failed', () => {
-    expect(incomingInputOf(incoming(2), false)).toEqual(incoming(2));
-    expect(incomingInputOf(undefined, true)).toBeUndefined();
-    expect(incomingInputOf(undefined, false)).toBeNull();
+    expect(incomingInputOf(incoming(2), false, false)).toEqual(incoming(2));
+    expect(incomingInputOf(undefined, true, false)).toBeUndefined();
+    expect(incomingInputOf(undefined, false, false)).toBeNull();
+  });
+
+  it("holds back nothing while the check waits for a first update, which brings the whole branch: the rest of the list shows", () => {
+    expect(incomingInputOf(undefined, true, true)).toBeNull();
+    expect(changesNextStepOf(input({ incoming: incomingInputOf(undefined, true, true) }))).toEqual({ kind: 'none' });
   });
 });
 

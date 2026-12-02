@@ -38,7 +38,7 @@ export function useIncomingSummary() {
   const workspacePath = useWorkspacePath();
   const { data: workspace } = useWorkspaceInfo();
   const loaded = workspace && loadedBranchOf(workspace);
-  const waits = useIncomingCheckWaits();
+  const { waits } = useIncomingCheckWaits();
   const pollInterval = useSyncExternalStore(onPresenceChange, currentPollInterval);
   return useQuery({
     queryKey: incomingSummaryKey(workspacePath, loaded),
@@ -56,12 +56,17 @@ export function useIncomingSummary() {
   });
 }
 
-/** Whether the incoming check waits for the first update of a workspace that has downloaded nothing (`incomingCheckWaits`). */
-export function useIncomingCheckWaits(): boolean {
+/**
+ * Whether the incoming check waits for the first update of a workspace that has downloaded nothing
+ * (`incomingCheckWaits`), and whether that update runs (`downloading`), which Incoming and Changes show: a read of the
+ * workspace info alone, as on focus, leaves on screen what they showed.
+ */
+export function useIncomingCheckWaits(): { waits: boolean; downloading: boolean } {
   const workspacePath = useWorkspacePath();
-  const { data: workspace } = useWorkspaceInfo();
+  const { data: workspace, isFetching: readingInfo } = useWorkspaceInfo();
   const rewritingFiles = useRunningOperationsStore((state) => rewritesFiles(state.operations, workspacePath));
-  return incomingCheckWaits(workspace && loadedBranchOf(workspace), rewritingFiles);
+  const loaded = workspace && loadedBranchOf(workspace);
+  return { waits: incomingCheckWaits(loaded, { rewritingFiles, readingInfo }), downloading: incomingCheckWaits(loaded, { rewritingFiles, readingInfo: false }) };
 }
 
 /** An update or a switch runs on the workspace: what blocks any other operation there (`blockingOperation`). */
@@ -90,7 +95,9 @@ export async function recheckIncoming(workspacePath: string): Promise<IncomingSu
   const workspace = queryClient.getQueryData<WorkspaceInfo>(queryKeys.inWorkspace(workspacePath, 'info'));
   if (!workspace) return undefined;
   const loaded = loadedBranchOf(workspace);
-  if (incomingCheckWaits(loaded, rewritesFiles(useRunningOperationsStore.getState().operations, workspacePath))) return undefined;
+  const rewritingFiles = rewritesFiles(useRunningOperationsStore.getState().operations, workspacePath);
+  const readingInfo = queryClient.isFetching({ queryKey: queryKeys.inWorkspace(workspacePath, 'info'), exact: true }) > 0;
+  if (incomingCheckWaits(loaded, { rewritingFiles, readingInfo })) return undefined;
   const queryKey = incomingSummaryKey(workspacePath, loaded);
   return queryClient.fetchQuery({ queryKey, queryFn: () => checkIncoming(workspacePath, loaded, queryKey), staleTime: 0 });
 }

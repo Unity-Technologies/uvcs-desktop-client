@@ -80,11 +80,11 @@ describe('workspaceContext', () => {
 });
 
 describe('workspaceContext of a workspace that has downloaded nothing', () => {
-  it('says it has no files yet, leading to Incoming, rather than counting the whole history', () => {
+  it('says nothing was downloaded yet, leading to Incoming, rather than counting the whole history', () => {
     expect(workspaceContext(info({ kind: 'branch', name: '/main' }, 0), { branch: '/main', nothingDownloaded: true, headChangeset: 432654 }).sync).toEqual({
       kind: 'notDownloaded',
-      label: 'No files yet',
-      tip: 'Your workspace has no files yet. Update to download the latest from main.',
+      label: 'Not downloaded yet',
+      tip: 'Nothing downloaded from main yet: update in Incoming',
     });
   });
 });

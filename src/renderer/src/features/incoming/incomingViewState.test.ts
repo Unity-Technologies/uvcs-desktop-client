@@ -30,7 +30,7 @@ const upToDate: IncomingChanges = { ...behind, headChangeset: 40, changesetCount
 const offBranch: IncomingChanges = { branch: null, changesetCount: 0, countCapped: false, authors: [], ...details };
 
 /** The check tells nothing that takes the view over: it doesn't wait for a first update, nor see a workspace with nothing downloaded. */
-const NO_NEWS = { summary: undefined, waits: false };
+const NO_NEWS = { summary: undefined, downloading: false };
 
 describe('incomingViewState', () => {
   it('reads until the check first answers', () => {
@@ -97,7 +97,7 @@ describe('incomingViewState in a workspace that has downloaded nothing', () => {
   const nothingDownloaded = { branch: '/main', nothingDownloaded: true, headChangeset: 432654 } as const;
 
   it('says so with what the check saw, while the incoming changes are never read: never the whole history', () => {
-    expect(incomingViewState(undefined, true, false, { summary: nothingDownloaded, waits: false })).toEqual({ kind: 'nothingDownloaded', branch: '/main' });
+    expect(incomingViewState(undefined, true, false, { summary: nothingDownloaded, downloading: false })).toEqual({ kind: 'nothingDownloaded', branch: '/main' });
   });
 
   it('says so with what a read told when the check failed', () => {
@@ -105,7 +105,7 @@ describe('incomingViewState in a workspace that has downloaded nothing', () => {
   });
 
   it('says its files are downloading while its first update runs, with nothing read', () => {
-    expect(incomingViewState(undefined, true, false, { summary: undefined, waits: true })).toEqual({ kind: 'downloading' });
+    expect(incomingViewState(undefined, true, false, { summary: undefined, downloading: true })).toEqual({ kind: 'downloading' });
   });
 
   it('lists no diffs', () => {

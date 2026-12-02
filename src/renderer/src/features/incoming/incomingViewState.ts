@@ -23,15 +23,15 @@ export type IncomingViewState =
  * fails after one that answered (a refresh, a focus) keeps what that one read (`incomingRefreshFailed` says so in the
  * header): only with nothing read does the error take the body. `check`: what the incoming check saw, which tells a
  * workspace that has downloaded nothing, for which the incoming changes are never read (`incomingChangesFor`), and
- * whether it waits for that workspace's first update, which is downloading the whole branch (`incomingCheckWaits`).
+ * whether that workspace's first update runs, downloading the whole branch (`useIncomingCheckWaits`).
  */
 export function incomingViewState(
   incoming: IncomingChanges | undefined,
   pending: boolean,
   failed: boolean,
-  check: { summary: IncomingSummary | undefined; waits: boolean },
+  check: { summary: IncomingSummary | undefined; downloading: boolean },
 ): IncomingViewState {
-  if (check.waits) return { kind: 'downloading' };
+  if (check.downloading) return { kind: 'downloading' };
   if (check.summary && 'nothingDownloaded' in check.summary) return { kind: 'nothingDownloaded', branch: check.summary.branch };
   if (!incoming) return pending || !failed ? { kind: 'reading' } : { kind: 'failed' };
   if (!incoming.branch) return { kind: 'notOnBranch' };

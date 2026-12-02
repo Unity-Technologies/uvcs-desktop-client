@@ -2,7 +2,7 @@ import type { IncomingSummary, PartialIncoming } from '@shared/domain/incoming';
 import type { WorkspaceInfo } from '@shared/domain/workspace';
 import { SELECTOR_KIND_LABELS, workingObjectName } from '../../components/workingObject';
 import { formatCountAtLeast, pluralizeAtLeast } from '../../lib/text';
-import { NOTHING_DOWNLOADED_TITLE, nothingDownloadedDetail } from '../../features/incoming/nothingDownloaded';
+import { nothingDownloadedTitle } from '../../features/incoming/nothingDownloaded';
 
 /** How the workspace compares to its branch head, as the status bar words it. */
 export type SyncState =
@@ -53,7 +53,7 @@ export function workspaceContext(info: WorkspaceInfo, summary: IncomingSummary |
 }
 
 function notDownloadedSync(branch: string): SyncState {
-  return { kind: 'notDownloaded', label: 'No files yet', tip: `${NOTHING_DOWNLOADED_TITLE}. ${nothingDownloadedDetail(branch)}` };
+  return { kind: 'notDownloaded', label: 'Not downloaded yet', tip: `${nothingDownloadedTitle(branch)}: update in Incoming` };
 }
 
 /** A partial workspace loads no one changeset: what its branch head brings is the items it would change. */
