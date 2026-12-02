@@ -10,13 +10,6 @@
   gap: var(--space-3);
 }
 
-/* A narrow window stacks the details under the list. */
-@media (max-width: 720px) {
-  .panes {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .files {
   height: 280px;
   margin: 0;
@@ -83,4 +76,15 @@
 
 .next {
   color: var(--text-secondary);
+}
+
+/* A narrow window stacks the details under the list. */
+@media (max-width: 720px) {
+  .panes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .files {
+    height: 140px;
+  }
 }

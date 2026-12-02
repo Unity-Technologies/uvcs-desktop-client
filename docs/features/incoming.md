@@ -85,7 +85,9 @@ A line starting `Error:` refuses the whole command (a file locked before it star
 which fails as before. The words are `cm`'s English ones: in another language the failure shows as it always did.
 
 Afterwards `offerFilesNotUpdated` opens `FilesNotUpdatedDialog` (`notUpdatedViewOf`) with each file, why, and a
-checkbox, every file checked at first; its ways out act on the checked files:
+checkbox, every file checked at first. Beside the list, the selected file (the first, at first; the arrow keys move
+it, `pathAfter`) shows what happened to it in `cm`'s words and what to do about it (`NotUpdatedDetail`). Its ways out
+act on the checked files:
 
 - **Try again** updates them, but those changed here, which an update skips again. Every other file checked, it runs
   the workspace's plain update, which brings them, since `cm` walks the whole tree even when it says the workspace is
