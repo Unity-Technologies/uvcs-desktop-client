@@ -93,10 +93,6 @@ export const DEFAULT_PENDING_CHANGES_FILTER: PendingChangesFilter = {
 };
 
 /**
- * A checkout without edits (`cm status --iscochanged` reads it `CO`, not `CO+CH`): checking it in or undoing it only
- * releases the item.
- */
-/**
  * What tells a change from the others: its path, but for a deleted item whose path another change has (`pathTaken`).
  * No workspace path starts with `/`.
  */
@@ -104,6 +100,10 @@ export function changeIdOf(change: PendingChange): string {
   return change.pathTaken ? `//deleted/${change.path}` : change.path;
 }
 
+/**
+ * A checkout without edits (`cm status --iscochanged` reads it `CO`, not `CO+CH`): checking it in or undoing it only
+ * releases the item.
+ */
 export function isUnchangedCheckout(change: PendingChange): boolean {
   return change.kinds.length > 0 && change.kinds.every((kind) => kind === 'checkedOut');
 }
