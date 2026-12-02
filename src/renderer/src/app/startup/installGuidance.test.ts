@@ -19,4 +19,12 @@ describe('installGuidance', () => {
     expect(command).not.toMatch(/apt-key|plasticscm\.com/);
     expect(commandNote).toMatch(/Debian or Ubuntu/);
   });
+
+  it('opens Unity’s download page for each platform: the installers for Windows and macOS, the repositories for Linux', () => {
+    const desktopClientPage =
+      'https://docs.unity.com/en-us/unity-version-control/version-control-desktop-client#download-the-installer-for-windows-or-macos';
+    expect(installGuidance('darwin').downloadUrl).toBe(desktopClientPage);
+    expect(installGuidance('win32').downloadUrl).toBe(desktopClientPage);
+    expect(installGuidance('linux').downloadUrl).toBe('https://docs.unity.com/en-us/unity-version-control/install-uvcs-on-linux');
+  });
 });
