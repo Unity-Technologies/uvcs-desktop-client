@@ -42,8 +42,8 @@ interface ChangelistCheckin {
 export function prepareChangelistCheckin({ workspacePath, changelist, changes, index, changelists, clearFilter }: ChangelistCheckin): void {
   clearFilter();
   const store = useCheckinDraftStore.getState();
-  const readied = new Set(readiedChanges(workspacePath, changelist, changes, index).map(changeIdOf));
-  store.prepareChangelist(workspacePath, { name: changelist?.name ?? null, paths: readied, readied });
+  const readiedIds = new Set(readiedChanges(workspacePath, changelist, changes, index).map(changeIdOf));
+  store.prepareChangelist(workspacePath, { name: changelist?.name ?? null, ids: readiedIds, readiedIds });
   if (!userWroteComment(workspacePath, changelists)) store.setMessage(workspacePath, splitComment(changelist?.description ?? ''));
 }
 
@@ -54,8 +54,8 @@ export function prepareChangelistCheckin({ workspacePath, changelist, changes, i
  * would keep the default changelist readied while they stay pending (`preparedStillPending`).
  */
 function readiedChanges(workspacePath: string, changelist: Changelist | null, changes: PendingChange[], index: PendingIndex): PendingChange[] {
-  const { excludedPaths } = checkinDraftOf(workspacePath);
-  const asked = changelist ? changes : changes.filter((change) => !excludedPaths.has(changeIdOf(change)));
+  const { excludedIds } = checkinDraftOf(workspacePath);
+  const asked = changelist ? changes : changes.filter((change) => !excludedIds.has(changeIdOf(change)));
   return neededWith(asked, index).filter(isCheckinCandidate);
 }
 

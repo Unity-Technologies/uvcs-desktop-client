@@ -114,7 +114,7 @@ describe('prepareChangelistCheckin', () => {
     const api: Changelist = { name: 'api', description: '' };
     prepareChangelistCheckin({ workspacePath: ws, changelist: api, changes: [generatedFile], index: indexPending([generated, generatedFile]), changelists: [api], clearFilter: filterCleared });
 
-    expect([...checkinDraftOf(ws).prepared!.paths].sort()).toEqual(['gen', 'gen/Api.cs']);
+    expect([...checkinDraftOf(ws).prepared!.ids].sort()).toEqual(['gen', 'gen/Api.cs']);
   });
 
   it("takes for a shelve what a shelve can of the changelist's changes: not the link", () => {

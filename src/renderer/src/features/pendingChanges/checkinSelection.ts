@@ -29,30 +29,30 @@ export interface CheckinSelection {
 }
 
 /**
- * A changelist readied to check in or shelve alone ("Check in this changelist"): only these paths go in, so a change
+ * A changelist readied to check in or shelve alone ("Check in this changelist"): only these ids go in, so a change
  * that appears meanwhile (an editor saving, a new `.meta`) stays out. Checking files by hand adds or takes them here.
  */
 export interface PreparedChangelist {
   /** Null for the default changelist (`changelistNameOf`). */
   name: string | null;
-  /** What is checked: the paths readied, then as the user checks or unchecks files by hand. */
-  paths: ReadonlySet<string>;
-  /** The paths readied, as they were: what the default changelist's end is read by (`preparedStillPending`). */
-  readied: ReadonlySet<string>;
+  /** What is checked: the ids readied (`changeIdOf`), then as the user checks or unchecks files by hand. */
+  ids: ReadonlySet<string>;
+  /** The ids readied, as they were: what the default changelist's end is read by (`preparedStillPending`). */
+  readiedIds: ReadonlySet<string>;
 }
 
 /** What the user checked for the next check-in. */
 export interface CheckinChoice {
   /** Paths the user unchecked (`changeIdOf`). New changes are included by default, so we remember exclusions. */
-  excludedPaths: ReadonlySet<string>;
-  /** While set, it alone says what goes in; `excludedPaths` waits, as it was, for it to end. */
+  excludedIds: ReadonlySet<string>;
+  /** While set, it alone says what goes in; `excludedIds` waits, as it was, for it to end. */
   prepared: PreparedChangelist | null;
 }
 
 /** Whether a change goes into the check-in: any that can be checked in, unless its box was unchecked. */
-export function includedBy({ excludedPaths, prepared }: CheckinChoice): (change: PendingChange) => boolean {
-  if (prepared) return (change) => isCheckinCandidate(change) && prepared.paths.has(changeIdOf(change));
-  return (change) => isCheckinCandidate(change) && !excludedPaths.has(changeIdOf(change));
+export function includedBy({ excludedIds, prepared }: CheckinChoice): (change: PendingChange) => boolean {
+  if (prepared) return (change) => isCheckinCandidate(change) && prepared.ids.has(changeIdOf(change));
+  return (change) => isCheckinCandidate(change) && !excludedIds.has(changeIdOf(change));
 }
 
 /** The ids (`changeIdOf`) of `changes`: what a check holds, where a path would leave a kept-on-disk delete unchecked. */
@@ -60,19 +60,19 @@ export function idsOf(changes: PendingChange[]): string[] {
   return changes.map(changeIdOf);
 }
 
-/** The choice once the user checks every file, none hidden: no changelist prepared, and none of `paths` left out. */
-export function withEverythingIncluded(choice: CheckinChoice, paths: string[]): CheckinChoice {
-  return { prepared: null, excludedPaths: withIncluded({ ...choice, prepared: null }, paths, true).excludedPaths };
+/** The choice once the user checks every file, none hidden: no changelist prepared, and none of `ids` left out. */
+export function withEverythingIncluded(choice: CheckinChoice, ids: string[]): CheckinChoice {
+  return { prepared: null, excludedIds: withIncluded({ ...choice, prepared: null }, ids, true).excludedIds };
 }
 
 /**
  * Whether the prepared changelist still holds a pending change, checked or not. A user changelist is read by the
  * changelist, not the paths: an added file undone stays on disk, private, at its path, and files the user checked
- * besides don't keep it going. The default changelist is read by the paths readied still in it, whether the user
+ * besides don't keep it going. The default changelist is read by the ids readied still in it, whether the user
  * unchecked them or not: every new edit lands there, so it would never end otherwise.
  */
 export function preparedStillPending(prepared: PreparedChangelist, allChanges: PendingChange[]): boolean {
-  if (prepared.name === null) return allChanges.some((change) => changelistNameOf(change) === null && prepared.readied.has(changeIdOf(change)));
+  if (prepared.name === null) return allChanges.some((change) => changelistNameOf(change) === null && prepared.readiedIds.has(changeIdOf(change)));
   return allChanges.some((change) => changelistNameOf(change) === prepared.name);
 }
 
@@ -84,16 +84,16 @@ export function currentChoice(choice: CheckinChoice, allChanges: PendingChange[]
   return choice.prepared && !preparedStillPending(choice.prepared, allChanges) ? { ...choice, prepared: null } : choice;
 }
 
-/** The choice once the user checks (or unchecks) `paths` by hand: in a prepared changelist's paths while there is one. */
-export function withIncluded(choice: CheckinChoice, paths: string[], included: boolean): CheckinChoice {
+/** The choice once the user checks (or unchecks) `ids` by hand: in a prepared changelist's ids while there is one. */
+export function withIncluded(choice: CheckinChoice, ids: string[], included: boolean): CheckinChoice {
   if (choice.prepared) {
-    const preparedPaths = new Set(choice.prepared.paths);
-    paths.forEach((path) => (included ? preparedPaths.add(path) : preparedPaths.delete(path)));
-    return { ...choice, prepared: { ...choice.prepared, paths: preparedPaths } };
+    const preparedIds = new Set(choice.prepared.ids);
+    ids.forEach((id) => (included ? preparedIds.add(id) : preparedIds.delete(id)));
+    return { ...choice, prepared: { ...choice.prepared, ids: preparedIds } };
   }
-  const excludedPaths = new Set(choice.excludedPaths);
-  paths.forEach((path) => (included ? excludedPaths.delete(path) : excludedPaths.add(path)));
-  return { ...choice, excludedPaths };
+  const excludedIds = new Set(choice.excludedIds);
+  ids.forEach((id) => (included ? excludedIds.delete(id) : excludedIds.add(id)));
+  return { ...choice, excludedIds };
 }
 
 /**
@@ -149,12 +149,12 @@ export function checkinSelectionOf(listed: ListedChanges, choice: CheckinChoice)
 }
 
 /**
- * Whether no box of a pending change that can go in is unchecked, and no changelist is prepared: paths unchecked that
+ * Whether no box of a pending change that can go in is unchecked, and no changelist is prepared: ids unchecked that
  * are no longer pending (undone, checked in) leave every box checked.
  */
-export function everyBoxChecked({ prepared, excludedPaths }: CheckinChoice, index: PendingIndex): boolean {
+export function everyBoxChecked({ prepared, excludedIds }: CheckinChoice, index: PendingIndex): boolean {
   if (prepared) return false;
-  for (const id of excludedPaths) {
+  for (const id of excludedIds) {
     const change = index.byId.get(id);
     if (change && isCheckinCandidate(change)) return false;
   }

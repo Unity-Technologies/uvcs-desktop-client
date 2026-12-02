@@ -11,7 +11,7 @@ import { uploadSummary } from './uploadSummary';
 const listing = (all: PendingChange[], matchingFilter = all): ListedChanges => ({ all, matchingFilter, index: indexPending(all), facts: checkinFactsOf(all) });
 
 /** The choice of a user who unchecked `paths`. */
-const unchecking = (paths: string[]): CheckinChoice => ({ excludedPaths: new Set(paths), prepared: null });
+const unchecking = (ids: string[]): CheckinChoice => ({ excludedIds: new Set(ids), prepared: null });
 
 const change = (path: string, kinds: PendingChange['kinds'], size = 10, itemType: PendingChange['itemType'] = 'file'): PendingChange => ({ path, kinds, itemType, size, lastModified: '' });
 
@@ -147,7 +147,7 @@ describe('checkinSelectionOf, over many changes', () => {
     ['a moved folder unchecked', unchecking(['moved'])],
     ['the move a deleted folder waits for unchecked', unchecking(['kept/b.ts'])],
     ['a merge change unchecked', unchecking(['m/merged.ts'])],
-    ['a changelist prepared', { excludedPaths: new Set<string>(), prepared: { name: 'ui', paths: new Set(['src/f5/edit5.ts', 'gen/sub2/p2.g', 'gen']), readied: new Set<string>() } }],
+    ['a changelist prepared', { excludedIds: new Set<string>(), prepared: { name: 'ui', ids: new Set(['src/f5/edit5.ts', 'gen/sub2/p2.g', 'gen']), readiedIds: new Set<string>() } }],
   ];
 
   it.each(choices.flatMap(([name, choice]) => [[`${name}, nothing filtered`, many, choice] as const, [`${name}, filtered by Changed`, edits, choice] as const]))(
@@ -162,13 +162,13 @@ describe('checkinSelectionOf, over many changes', () => {
   it("asks only the merge's boxes while every box is checked and nothing filtered, and each box about once when one is unchecked", () => {
     const listed = listing(many);
     const everyBox = unchecking([]);
-    const everything = countCalls(everyBox.excludedPaths as Set<string>, 'has', () => checkinSelectionOf(listed, everyBox));
+    const everything = countCalls(everyBox.excludedIds as Set<string>, 'has', () => checkinSelectionOf(listed, everyBox));
     // Only whether the pending merge's two changes are checked (`consistentlyIncluded` asks it once a click).
     expect(everything.calls).toBe(2);
     expect(everything.result.everyCandidateIncluded).toBe(true);
 
     const oneBox = unchecking(['src/f0/edit0.ts']);
-    const oneUnchecked = countCalls(oneBox.excludedPaths as Set<string>, 'has', () => checkinSelectionOf(listed, oneBox));
+    const oneUnchecked = countCalls(oneBox.excludedIds as Set<string>, 'has', () => checkinSelectionOf(listed, oneBox));
     expect(oneUnchecked.result.everyCandidateIncluded).toBe(false);
     // One pass: each change that can go in once, and the merge's and each folder's above them once more.
     const candidates = many.filter((item) => !item.kinds.includes('ignored')).length;
@@ -205,7 +205,7 @@ describe('withEverythingIncluded', () => {
     const nowPrivate = change('README.md', ['private']);
     const unchecked = unchecking([changeIdOf(deleted), nowPrivate.path]);
 
-    expect(withEverythingIncluded(unchecked, idsOf([deleted, nowPrivate])).excludedPaths.size).toBe(0);
+    expect(withEverythingIncluded(unchecked, idsOf([deleted, nowPrivate])).excludedIds.size).toBe(0);
   });
 });
 
@@ -216,7 +216,7 @@ describe('everyBoxChecked', () => {
     expect(everyBoxChecked(unchecking([]), index)).toBe(true);
     expect(everyBoxChecked(unchecking(['src/a.ts']), index)).toBe(false);
     expect(everyBoxChecked(unchecking(['src/gone.ts', 'build/out.bin']), index)).toBe(true);
-    expect(everyBoxChecked({ excludedPaths: new Set(), prepared: { name: 'ui', paths: new Set(), readied: new Set() } }, index)).toBe(false);
+    expect(everyBoxChecked({ excludedIds: new Set(), prepared: { name: 'ui', ids: new Set(), readiedIds: new Set() } }, index)).toBe(false);
   });
 
   it('reads the box of a deleted item unchecked apart from the item now at its path', () => {
