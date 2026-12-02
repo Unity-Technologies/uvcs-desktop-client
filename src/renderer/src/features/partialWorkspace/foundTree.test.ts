@@ -3,7 +3,7 @@ import { WORD_MATCHES_SHOWN } from '@shared/domain/explorer';
 import type { DownloadTree } from './downloadSelection';
 import { toggled } from './downloadSelection';
 import { initialPicks, withFoundToggled } from './downloadPicks';
-import { foundTreeOf, foundTreeViewFor } from './foundTree';
+import { CAPPED_NOTE, foundTreeBodyOf, foundTreeOf, foundTreeViewFor } from './foundTree';
 
 const file = (path: string) => ({ path, isDirectory: false });
 const folder = (path: string) => ({ path, isDirectory: true });
@@ -175,5 +175,36 @@ describe('ticking a row of the tree a search shows', () => {
     picks = withFoundToggled(picks, 'network', shownCheck(rowsOf(), 'network'));
     expect(picks.choices).toEqual(new Map([['network', true]]));
     expect(shownCheck(rowsOf(), 'network')).toBe(true);
+  });
+});
+
+describe('foundTreeBodyOf', () => {
+  const answered = { loading: false, note: null, current: true };
+  const unix = foundTreeOf({ query: 'unix', found, tree, choices: none, failures: new Map(), collapsed: new Set() });
+
+  it('shows the tree of what was found, the cap said only when the results answer what is typed', () => {
+    const many = Array.from({ length: WORD_MATCHES_SHOWN + 1 }, (_, index) => file(`Docs/note${index}.md`));
+    const capped = foundTreeOf({ query: 'note', found: many, tree, choices: none, failures: new Map(), collapsed: new Set() });
+    expect(foundTreeBodyOf(answered, capped)).toMatchObject({ kind: 'rows', capped: true });
+    expect(foundTreeBodyOf({ ...answered, current: false }, capped)).toMatchObject({ kind: 'rows', capped: false });
+    expect(foundTreeBodyOf(answered, unix)).toEqual({ kind: 'rows', rows: unix.rows, capped: false });
+  });
+
+  it('waits, never blank, while a newer search runs and the older results hold none of the words typed now', () => {
+    const olderFiltered = foundTreeOf({ query: 'unix z', found, tree, choices: none, failures: new Map(), collapsed: new Set() });
+    expect(olderFiltered.rows).toEqual([]);
+    expect(foundTreeBodyOf({ loading: false, note: null, current: false }, olderFiltered)).toEqual({ kind: 'loading' });
+  });
+
+  it('waits for the first results', () => {
+    expect(foundTreeBodyOf({ loading: true, note: null, current: false }, { rows: [], capped: false })).toEqual({ kind: 'loading' });
+  });
+
+  it('says what the search says when it found nothing', () => {
+    expect(foundTreeBodyOf({ loading: false, note: 'No files match “zzz”.', current: true }, { rows: [], capped: false })).toEqual({ kind: 'note', text: 'No files match “zzz”.' });
+  });
+
+  it('has the cap say there are more, and how to narrow them', () => {
+    expect(CAPPED_NOTE).toBe(`Showing the first ${WORD_MATCHES_SHOWN} matches. Type more to narrow them.`);
   });
 });
