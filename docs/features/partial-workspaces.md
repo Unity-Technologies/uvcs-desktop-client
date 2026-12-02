@@ -142,9 +142,11 @@ names (`foundTreeOf`, `HighlightQuery`), built from the paths alone, so it reads
 row ticks as in the whole tree: a folder ticked means all it holds, and a folder the whole tree hasn't read shows mixed
 when something below it is ticked the other way (`checkWithChoicesBelow`), or when an item found below it shows
 otherwise, as a loaded folder does where the workspace holds only part of it (`stateOf`). A click acts on what the row
-shows (`withFoundToggled`, `toggledFrom`): a folder shown mixed is ticked whole, never removed. Ticking opens the folders above the item in the
-whole tree, so they're read: the rules walk the tree from its root and would leave out a choice in a folder not read
-yet, so Apply waits for them (`choicesAwaitReads`, `canApply`). A row's checkbox shows once whether it's loaded is
+shows (`withFoundToggled`, `toggledFrom`): a folder shown mixed is ticked whole, never removed. Ticking opens the
+folders above the item in the whole tree, so they're read: the rules walk the tree from its root and would leave out a
+choice in a folder not read yet, so Apply waits for them (`choicesAwaitReads`, `canApply`). A folder ticked whole that
+the workspace holds part of opens too (`isLoadedFolder`), and Apply waits for its items, which the rules complete one by
+one, as `cm` won't download a folder it holds anything of. A row's checkbox shows once whether it's loaded is
 known (`isLoadKnown`, `downloadSearchRow`): the folders above the matches have their loaded items read
 (`foldersAboveResults`, local), kept while the dialog is open so typing on doesn't read them again. A match below a
 folder that couldn't be read says so, and Apply doesn't wait for that folder. The tree a search shows keeps its own
