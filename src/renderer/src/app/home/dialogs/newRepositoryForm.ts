@@ -1,5 +1,5 @@
 import { nameWithProject } from '@shared/domain/organizations';
-import { isRepositoryNameTaken } from '../workspaceNaming';
+import { defaultWorkspacePath, isRepositoryNameTaken, isWorkspaceNameTaken, suggestWorkspaceName } from '../workspaceNaming';
 
 interface NewRepositoryForm {
   /** As typed. */
@@ -35,4 +35,28 @@ export function newRepositoryOf({ name, project, projects, takenNames }: NewRepo
 export function formProject(picked: string | null | undefined, shown: string | null | undefined, projects: readonly string[]): string | null {
   if (picked !== undefined) return picked;
   return shown && projects.includes(shown) ? shown : null;
+}
+
+interface NewRepositoryWorkspaceInput {
+  /** The repository's name, as typed. */
+  repositoryName: string;
+  /** What the user typed in the workspace name field; undefined until they type. */
+  typedName: string | undefined;
+  workspaceNames: readonly string[];
+  /** A folder the user chose or typed for the workspace. */
+  chosenPath: string | undefined;
+  /** The folder new workspaces go in. */
+  root: string | undefined;
+}
+
+/**
+ * The workspace the New repository dialog creates with the repository: named after it (a free name, as the New
+ * workspace dialog suggests one) until the user types another, in a folder of that name in the workspaces' folder
+ * until they choose one.
+ */
+export function newRepositoryWorkspace({ repositoryName, typedName, workspaceNames, chosenPath, root }: NewRepositoryWorkspaceInput) {
+  const repository = repositoryName.trim();
+  const name = typedName ?? (repository ? suggestWorkspaceName(repository, workspaceNames) : '');
+  const path = chosenPath ?? (name.trim() ? defaultWorkspacePath(root, name.trim()) : '');
+  return { name, nameTaken: isWorkspaceNameTaken(name, workspaceNames), path };
 }
