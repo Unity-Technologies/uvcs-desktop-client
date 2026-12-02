@@ -76,7 +76,7 @@ export function neededWith(changes: PendingChange[], index: PendingIndex): Pendi
     if (hasAny(change, NEEDED_BY_WHAT_IT_HOLDS) && !hasAny(change, MOVED)) index.movedFrom.get(change.path)?.forEach(reach);
     if (isDeletedFolder(change)) index.movedOutOf.get(change.path)?.forEach(reach);
     const other = otherItemAt(change, index);
-    if (other && (other.pathTaken || isAddedItem(other))) reach(other);
+    if (other && goesInWithItemAtItsPath(other)) reach(other);
   });
 }
 
@@ -105,7 +105,7 @@ export function needingThem(changes: PendingChange[], index: PendingIndex): Pend
       });
     }
     const other = otherItemAt(change, index);
-    if (other && (change.pathTaken || isAddedItem(change))) reach(other);
+    if (other && goesInWithItemAtItsPath(change)) reach(other);
   });
 }
 
@@ -150,7 +150,7 @@ export function consistentlyIncluded(isChecked: (change: PendingChange) => boole
     if (leftOut(parent)) return false;
     if (waitsForMove(change)) return false;
     const other = otherItemAt(change, index);
-    if (other && (other.pathTaken || isAddedItem(other)) && !isChecked(other)) return false;
+    if (other && goesInWithItemAtItsPath(other) && !isChecked(other)) return false;
     return isChecked(change) || (goesInWithMovedFolder(change) && takenWhole(parent));
   };
   return includedNow;
@@ -159,6 +159,11 @@ export function consistentlyIncluded(isChecked: (change: PendingChange) => boole
 /** The changes a click checks or unchecks (`changeIdOf`): those clicked and what they need, or what needs them (`neededWith`, `needingThem`). */
 export function idsCheckedTogether(changes: PendingChange[], include: boolean, index: PendingIndex): string[] {
   return (include ? neededWith(changes, index) : needingThem(changes, index)).map(changeIdOf);
+}
+
+/** Whether the change is a delete whose path another item has, or an item added at a deleted one's path: they go in together. */
+function goesInWithItemAtItsPath(change: PendingChange): boolean {
+  return !!change.pathTaken || isAddedItem(change);
 }
 
 /** The deleted item at the path of the item, or the item at the path of the deleted one. */
