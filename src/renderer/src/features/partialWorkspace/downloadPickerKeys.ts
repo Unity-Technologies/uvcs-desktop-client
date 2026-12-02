@@ -93,11 +93,14 @@ export function foundKeyAction(pressed: PickerKey, rows: readonly DownloadRow[],
   return treeKeyAction(pressed, rows, selected, true);
 }
 
-/** The keys the tree a search shows takes, told under it: Enter and Esc don't do there what they do in the whole tree. */
+/**
+ * The keys the tree a search shows takes, told under it, the most needed first, as a narrow line drops the last:
+ * Enter and Esc don't do there what they do in the whole tree.
+ */
 export const FOUND_KEY_HINTS: readonly KeyHint[] = [
   { keys: ['up', 'down'], label: 'move' },
   { keys: 'space', label: 'tick' },
+  { keys: 'escape', label: 'all folders' },
   { keys: ['left', 'right'], label: 'close or open' },
   { keys: 'enter', label: 'show in all folders' },
-  { keys: 'escape', label: 'back to all folders' },
 ];
