@@ -3,7 +3,8 @@ import { api } from '../../api/client';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/dialog/Dialog';
 import { OutputBlock } from '../../ui/OutputBlock';
-import { appDownloadUrl } from './installGuidance';
+import { PLATFORM } from '../../lib/platform';
+import { installGuidance } from './installGuidance';
 
 interface ConnectionProblemDialogProps {
   title: string;
@@ -29,7 +30,7 @@ export function ConnectionProblemDialog({ title, explanation, details, offersSig
       footer={
         <>
           {offersSignInApp && (
-            <Button variant="ghost" icon={<Download size={14} />} onClick={() => void api.system.openExternal(appDownloadUrl())}>
+            <Button variant="ghost" icon={<Download size={14} />} onClick={() => void api.system.openExternal(installGuidance(PLATFORM).downloadUrl)}>
               Get the Unity Version Control app
             </Button>
           )}

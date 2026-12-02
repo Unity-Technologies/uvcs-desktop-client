@@ -53,8 +53,3 @@ export function installGuidance(platform: string): InstallGuidance {
       };
   }
 }
-
-/** The page with the Unity Version Control installer for the platform the app runs on. */
-export function appDownloadUrl(): string {
-  return installGuidance(window.uvcs.platform).downloadUrl;
-}
