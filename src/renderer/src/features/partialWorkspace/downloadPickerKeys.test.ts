@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RepositoryFileSearchView } from '../repositoryFiles/repositoryFileSearch';
 import type { DownloadRow } from './downloadTree';
-import { fieldKeyAction, resultsKeyAction, treeKeyAction } from './downloadPickerKeys';
+import { fieldKeyAction, keyboardStartsIn, resultsKeyAction, treeKeyAction } from './downloadPickerKeys';
 
 const press = (key: string, modified = false) => ({ key, modified });
 
@@ -132,5 +132,19 @@ describe('the tree', () => {
   it('stays in the tree when there is no field above it', () => {
     expect(treeKeyAction(press('ArrowUp'), rows, 'Art', false)).toEqual({ select: 'Art' });
     expect(treeKeyAction(press('d'), rows, 'Code', false)).toBeUndefined();
+  });
+});
+
+describe('keyboardStartsIn', () => {
+  it('starts in the search when it shows as the chooser opens', () => {
+    expect(keyboardStartsIn({ searchable: true, opensOnItem: false })).toBe('field');
+  });
+
+  it('starts in the tree when the search is not there yet, so nothing else, Cancel, holds the keyboard', () => {
+    expect(keyboardStartsIn({ searchable: false, opensOnItem: false })).toBe('tree');
+  });
+
+  it('starts in the tree on the item the chooser was opened on', () => {
+    expect(keyboardStartsIn({ searchable: true, opensOnItem: true })).toBe('tree');
   });
 });
