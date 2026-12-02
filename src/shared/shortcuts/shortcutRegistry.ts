@@ -81,6 +81,9 @@ export const SHORTCUTS = {
   // ⌘P as in other editors; ⌘F and / where the legacy client finds files (`alternativeKeys`, the tree adding the plain one).
   goToFile: { area: 'Files', label: 'Go to file', keys: ['mod+p', 'mod+f', '/'], customizable: true },
   openWorkspace: { area: 'General', label: 'Open another workspace', keys: ['mod+shift+o'], commandId: 'workspace.open', customizable: true },
+  // ⌘⇧A as other version control clients open the editor; R for reveal, ⌘⇧F being Find in files.
+  openInEditor: { area: 'General', label: 'Open workspace in your editor', keys: ['mod+shift+a'], commandId: 'workspace.openInEditor', customizable: true },
+  openInFileManager: { area: 'General', label: 'Open workspace in the file manager', keys: ['mod+shift+r'], commandId: 'workspace.openInFileManager', customizable: true },
   newWindow: { area: 'General', label: 'New window', keys: ['mod+n'], commandId: 'app.newWindow', customizable: true },
   dropInNewWindow: { area: 'General', label: 'Open a folder dropped on the window in a new window (hold while dropping)', keys: ['shift'], fixed: 'shared' },
   workspaceInNewWindow: { area: 'General', label: 'Open the workspace in a new window, or Shift-click it (home screen, switcher, palette)', keys: ['shift+enter'], fixed: 'shared' },
