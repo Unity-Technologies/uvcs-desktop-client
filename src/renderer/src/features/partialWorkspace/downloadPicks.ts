@@ -1,5 +1,5 @@
 import type { CheckState } from '../../ui/Checkbox';
-import { isFolderRead, isLoadedFolder, toggled, toggledFrom, type DownloadTree, type DownloadedChoices } from './downloadSelection';
+import { toggled, toggledFrom, type DownloadTree, type DownloadedChoices } from './downloadSelection';
 import { revealedDownload } from './downloadTree';
 
 /**
@@ -34,16 +34,12 @@ export function withCheckToggled<T extends DownloadPicks>(picks: T, path: string
 /**
  * A row of the tree a search shows ticked or unticked, from the checkbox it shows (`shown`), which knows what the whole
  * tree hasn't read: a folder shown mixed is ticked whole, as in the whole tree (`toggledFrom`). The folders above it
- * open too, so they're read and the rules can reach it (`choicesAwaitReads`), and the whole tree shows it once the
- * search is cleared; so does a folder the workspace holds part of, whose items the rules complete one by one, as `cm`
- * won't download a folder it holds anything of (`downloadRules`). The row selected stays.
+ * open too, and the whole tree shows it once the search is cleared; what the choice needs read is read whatever is
+ * open (`foldersChoicesNeed`). The row selected stays.
  */
-export function withFoundToggled<T extends DownloadPicks>(picks: T, path: string, shown: CheckState, tree: DownloadTree): T {
-  const expanded = revealedDownload(path, picks.expanded).expanded;
-  if (isLoadedFolder(path, tree) && !isFolderRead(path, tree)) expanded.add(path);
-  return { ...picks, choices: toggledFrom(path, shown, picks.choices), expanded };
+export function withFoundToggled<T extends DownloadPicks>(picks: T, path: string, shown: CheckState): T {
+  return { ...picks, choices: toggledFrom(path, shown, picks.choices), expanded: revealedDownload(path, picks.expanded).expanded };
 }
-
 
 /** A search's result shown in the tree: the folders above it open, it selected, what's ticked kept. */
 export function withRevealed<T extends DownloadPicks>(picks: T, path: string): T {

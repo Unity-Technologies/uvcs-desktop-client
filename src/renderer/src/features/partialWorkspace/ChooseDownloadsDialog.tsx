@@ -15,7 +15,7 @@ import { useRepositoryFileSearch } from '../repositoryFiles/useRepositoryFileSea
 import { applyDownloads } from './applyDownloads';
 import { DownloadPicker } from './DownloadPicker';
 import { initialPicks, withCheckToggled, withExpandToggled, withFoundToggled, withRevealed } from './downloadPicks';
-import { choicesAwaitReads, foldersOfResultsSoFar } from './downloadSearch';
+import { choicesAwaitReads, foldersAddedTo, foldersChoicesNeed, foldersOfResultsSoFar } from './downloadSearch';
 import { downloadRules } from './downloadSelection';
 import { downloadRows, downloadSearchOf, downloadTreeOf, downloadTreePoint, foldersToReadLoaded, rootStatus, rulesSummary } from './downloadTree';
 import { canApply, dataByFolder, downloadTreeReads, rootFailure } from './downloadTreeReads';
@@ -66,13 +66,17 @@ function ChooseDownloadsDialog({ workspacePath, initialPath, close }: { workspac
   const foldersSoFar = foldersOfResultsSoFar(foldersOfResults, foundPaths);
   if (foldersSoFar !== foldersOfResults) setFoldersOfResults(foldersSoFar);
 
+  // The folders the choices need read (`foldersChoicesNeed`), whether open or not, kept while the dialog is open: found
+  // as the reads come, folder by folder, and updated while rendering, as for the results' folders.
+  const [neededFolders, setNeededFolders] = useState<ReadonlySet<string>>(() => new Set());
+
   // The repository side: what the workspace's changeset (or branch) holds, folder by folder.
-  const listingReads = useFolderListings(place, treePoint, expanded);
+  const listingReads = useFolderListings(place, treePoint, new Set([...expanded, ...neededFolders]));
 
   // The workspace side: what it holds of each loaded folder. Whether a folder is loaded shows only once its parent is
   // read, so the folders to read come from what this dialog read so far; dropped as it closes (`gcTime` 0), they're
   // read afresh each time it opens, since applying changes them.
-  const foldersShown = new Set([...expanded, ...foldersOfResults]);
+  const foldersShown = new Set([...expanded, ...foldersOfResults, ...neededFolders]);
   const loadedSoFar = dataByFolder(
     [ROOT, ...foldersShown].map((folder) => ({
       folder,
@@ -96,6 +100,8 @@ function ChooseDownloadsDialog({ workspacePath, initialPath, close }: { workspac
   });
 
   const tree = downloadTreeOf(listings, loadedIn);
+  const neededSoFar = foldersAddedTo(neededFolders, foldersChoicesNeed(tree, choices));
+  if (neededSoFar !== neededFolders) setNeededFolders(neededSoFar);
   const status = rootStatus(tree, failures);
   const rows = downloadRows(tree, choices, expanded, failures);
   const rules = downloadRules(tree, choices);
@@ -147,7 +153,7 @@ function ChooseDownloadsDialog({ workspacePath, initialPath, close }: { workspac
           onSelect={(path) => setPicks((current) => ({ ...current, selected: path }))}
           onToggleExpanded={(path) => setPicks((current) => withExpandToggled(current, path))}
           onToggleChecked={(path) => setPicks((current) => withCheckToggled(current, path, tree))}
-          onToggleFound={(path, shown) => setPicks((current) => withFoundToggled(current, path, shown, tree))}
+          onToggleFound={(path, shown) => setPicks((current) => withFoundToggled(current, path, shown))}
           onReveal={(path) => setPicks((current) => withRevealed(current, path))}
         />
       )}

@@ -25,7 +25,7 @@ describe('the search keeps the picks', () => {
   const browsed = withCheckToggled(withExpandToggled(initialPicks(), 'Code'), 'Code', tree);
 
   it('ticks a result, opening the folders above it, and keeps the row selected and what was ticked', () => {
-    const picks = withFoundToggled({ ...browsed, selected: 'Code' }, 'Art/Textures/ship.png', false, tree);
+    const picks = withFoundToggled({ ...browsed, selected: 'Code' }, 'Art/Textures/ship.png', false);
     expect(picks.selected).toBe('Code');
     expect(picks.expanded).toEqual(new Set(['Code', 'Art', 'Art/Textures']));
     expect(picks.choices).toEqual(new Map([['Code', true], ['Art/Textures/ship.png', true]]));

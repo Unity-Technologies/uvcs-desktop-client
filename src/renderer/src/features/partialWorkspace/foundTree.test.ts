@@ -3,6 +3,7 @@ import { WORD_MATCHES_SHOWN } from '@shared/domain/explorer';
 import type { DownloadTree } from './downloadSelection';
 import { toggled } from './downloadSelection';
 import { initialPicks, withFoundToggled } from './downloadPicks';
+import { foldersChoicesNeed } from './downloadSearch';
 import { CAPPED_NOTE, foundTreeBodyOf, foundTreeOf, foundTreeViewFor } from './foundTree';
 
 const file = (path: string) => ({ path, isDirectory: false });
@@ -176,23 +177,23 @@ describe('ticking a row of the tree a search shows', () => {
     const rows = foundTreeOf({ query: 'md', found, tree: partlyLoaded, choices: none, failures: new Map(), collapsed: new Set() }).rows;
     expect(shownCheck(rows, 'Art')).toBe('mixed');
 
-    const picks = withFoundToggled(initialPicks(), 'Art', shownCheck(rows, 'Art'), partlyLoaded);
+    const picks = withFoundToggled(initialPicks(), 'Art', shownCheck(rows, 'Art'));
     expect(picks.choices).toEqual(new Map([['Art', true]]));
     // What it holds is read, so Apply can complete it item by item: `cm` won't download a folder it holds part of.
-    expect(picks.expanded).toEqual(new Set(['Art']));
+    expect(foldersChoicesNeed(partlyLoaded, picks.choices)).toEqual(['Art']);
   });
 
   it('ticks whole a folder ticked with one found item unticked below it, as the whole tree does', () => {
-    let picks = withFoundToggled(initialPicks(), 'network', false, tree);
+    let picks = withFoundToggled(initialPicks(), 'network', false);
     const rowsOf = () => foundTreeOf({ query: 'unix', found, tree, choices: picks.choices, failures: new Map(), collapsed: new Set() }).rows;
-    picks = withFoundToggled(picks, 'network/UNIX tools.pdf', shownCheck(rowsOf(), 'network/UNIX tools.pdf'), tree);
+    picks = withFoundToggled(picks, 'network/UNIX tools.pdf', shownCheck(rowsOf(), 'network/UNIX tools.pdf'));
     expect(shownCheck(rowsOf(), 'network')).toBe('mixed');
 
-    picks = withFoundToggled(picks, 'network', shownCheck(rowsOf(), 'network'), tree);
+    picks = withFoundToggled(picks, 'network', shownCheck(rowsOf(), 'network'));
     expect(picks.choices).toEqual(new Map([['network', true]]));
     expect(shownCheck(rowsOf(), 'network')).toBe(true);
     // Nothing of it is loaded: one rule downloads it whole, with nothing to read first.
-    expect(picks.expanded).toEqual(new Set(['network']));
+    expect(foldersChoicesNeed(tree, picks.choices)).toEqual([]);
   });
 });
 

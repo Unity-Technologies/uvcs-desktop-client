@@ -70,3 +70,25 @@ export function choicesAwaitReads(tree: DownloadTree, choices: DownloadedChoices
     [ROOT, ...ancestorsOf(path), ...(ticked && isLoadedFolder(path, tree) ? [path] : [])].some((folder) => !isFolderRead(folder, tree) && !failures.has(folder)),
   );
 }
+
+/**
+ * The folders the choices need read before their rules are whole (`downloadRules`, `choicesAwaitReads`): the folders
+ * above each choice, and a folder ticked whole that the workspace holds part of, whose items the rules complete one by
+ * one, as `cm` won't download a folder it holds anything of. Taken from the choices themselves, whichever way they were
+ * made (the whole tree, a search's tree, ticked again), so none waits for good. A folder below one not read yet shows
+ * as one only once that one is read: asked again as the reads come (`foldersAddedTo`).
+ */
+export function foldersChoicesNeed(tree: DownloadTree, choices: DownloadedChoices): string[] {
+  const needed = new Set<string>();
+  for (const [path, ticked] of choices) {
+    for (const folder of ancestorsOf(path)) needed.add(folder);
+    if (ticked && isLoadedFolder(path, tree)) needed.add(path);
+  }
+  return [...needed];
+}
+
+/** `known` with `folders` added: `known` itself when none is new, so a caller can tell nothing changed. */
+export function foldersAddedTo(known: ReadonlySet<string>, folders: readonly string[]): ReadonlySet<string> {
+  const added = folders.filter((folder) => !known.has(folder));
+  return added.length === 0 ? known : new Set([...known, ...added]);
+}
