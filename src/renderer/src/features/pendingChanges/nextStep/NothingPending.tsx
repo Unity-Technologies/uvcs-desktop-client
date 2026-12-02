@@ -20,7 +20,7 @@ interface NothingPendingProps {
 /**
  * Changes with nothing pending, beside the empty list: a heading saying so (or what just went well), then one list of
  * what to do next: the one next step worth taking (`useChangesNextStep`), first and tinted, and the workspace's folder
- * in the editor or the file manager, each with its shortcut (docs/features/changes.md "Nothing pending").
+ * in the editor or the file manager, each with its shortcut (docs/features/changes.md "Nothing pending: the next step").
  */
 export function NothingPending({ workspacePath, workspace, successMoment }: NothingPendingProps) {
   const { step, task, open, dismissShelve } = useChangesNextStep(workspacePath, workspace);

@@ -8,7 +8,7 @@ export type IncomingToUpdate = Exclude<IncomingSummary, { branch: null }>;
 
 /**
  * The one thing Changes offers on a clean workspace, under "No pending changes" or a check-in's success
- * (docs/features/pending-changes.md "Nothing pending: the next step"). `reading` while something it would rank higher
+ * (docs/features/changes.md "Nothing pending: the next step"). `reading` while something it would rank higher
  * is still being read: nothing shows yet, so no card shows only to be replaced a moment later.
  */
 export type ChangesNextStep =
