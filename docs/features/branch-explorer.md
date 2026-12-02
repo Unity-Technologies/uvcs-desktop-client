@@ -247,8 +247,10 @@ what acts on two changesets orders them by id (`intervalMenu`).
 A label is selected as itself, whether clicked, right-clicked, found by the search or shown from another view (the
 Labels view, a `…/labels/<name>/-/branch-explorer` link: `selectionOfHit`). Its chip wears the selection, a soft halo
 and an accent border (`isChipSelected`, a chip counting it among those that didn't fit too), and its changeset only the
-soft halo, without the ring (`changesetSelectionMark`'s `labeled`): it shows where the label is without reading as a
-second thing picked, so the label is plainly what the menu, the details, the following window and Copy ▸ Link are for.
+soft halo, without the ring (`changesetSelectionMark`'s `labeled`), and its comment in the selected text color: it
+shows where the label is without reading as a second thing picked, so the label is plainly what the menu, the details,
+the following window and Copy ▸ Link are for. While no chip is drawn (zoomed out, or labels hidden: `labelsDrawn`), the
+changeset wears the whole selection, as it is all that can show it.
 Selecting the changeset as well was dropped: the details, the menu and links would then have two candidates, and a
 label is one object, as in the Labels view. The keys walk on from the label's changeset, as from a changeset, and
 select changesets; a merge into it lights up as for its changeset, and the graph keeps it in place.
