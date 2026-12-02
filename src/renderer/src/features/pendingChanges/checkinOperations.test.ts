@@ -409,6 +409,61 @@ describe('checkinChanges with "Update & check in" (updateFirst)', () => {
   });
 });
 
+describe('checkinChanges from a workspace that has downloaded nothing', () => {
+  // A new repository: someone else checked in cs:1 while this workspace still sits at cs:0 with files of its own.
+  const nothingDownloaded = { branch: '/main', nothingDownloaded: true, headChangeset: 1 } as const;
+
+  it('with "Update & check in", brings the whole branch, then checks in the same files, asking nothing', async () => {
+    answerCheckins(created(2));
+    answerSettings();
+    fakeApi.answer('merge.incomingChanges', () => nothingDownloaded);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
+
+    expect(await checkinChanges({ workspacePath: ws, ...sending([change('Assets/New.cs', ['added'])]), comment: 'x', updateFirst: true })).toBe(true);
+
+    expect(dialogs.asked).toEqual([]);
+    expect(fakeApi.methods().slice(0, 3)).toEqual(['merge.incomingChanges', 'workspaces.update', 'pendingChanges.checkin']);
+    expect(shownToasts().map((toast) => toast.title)).toContain('Updated to cs:1');
+    expect(whereTheWindowIs().view).toBe('changes');
+  });
+
+  it('refused by cm, says why and offers to update and check in, never landing on Incoming in silence', async () => {
+    answerCheckins('rejected');
+    answerSettings();
+    fakeApi.answer('merge.incomingChanges', () => nothingDownloaded);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
+
+    expect(await checkinChanges({ workspacePath: ws, ...sending([change('Assets/New.cs', ['added'])]), comment: 'x' })).toBe(false);
+
+    expect(whereTheWindowIs().view).toBe('changes');
+    expect(fakeApi.methods()).not.toContain('workspaces.update');
+    expect(shownToasts()).toEqual([{ kind: 'error', title: 'Update before checking in', detail: 'Nothing has been downloaded from main yet.', action: 'Update & check in' }]);
+
+    const checkedInAgain = new Promise<void>((resolve) =>
+      fakeApi.answer('pendingChanges.checkin', () => {
+        resolve();
+        return created(2);
+      }),
+    );
+    pressToastAction('Update before checking in');
+    await checkedInAgain;
+
+    expect(fakeApi.methods()).toEqual(['pendingChanges.checkin', 'merge.incomingChanges', 'workspaces.update', 'pendingChanges.checkin']);
+  });
+
+  it('checks in nothing when its first update fails', async () => {
+    answerCheckins();
+    fakeApi.answer('merge.incomingChanges', () => nothingDownloaded);
+    fakeApi.answer('workspaces.update', () => {
+      throw new Error('disk full');
+    });
+
+    expect(await checkinChanges({ workspacePath: ws, ...sending([change('Assets/New.cs', ['added'])]), comment: 'x', updateFirst: true })).toBe(false);
+
+    expect(fakeApi.argsOf('pendingChanges.checkin')).toHaveLength(0);
+  });
+});
+
 describe('shelveChanges', () => {
   it('shelves away (and undoes) by default, refreshing the shelves and the workspace', async () => {
     fakeApi.answer('pendingChanges.shelveAndUndo', () => ({ shelveId: 7, count: 2 }));

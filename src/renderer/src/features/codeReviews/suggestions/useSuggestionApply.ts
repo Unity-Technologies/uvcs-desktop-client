@@ -35,7 +35,7 @@ export function useSuggestionApply(workspacePath: string, target: CodeReviewTarg
   // Following the lines into the file is a line diff of the whole file: once per change of what it reads, not per render.
   return useMemo(
     () => suggestionApplyOf(change, { open, workspacePath, workspaceBranch, reviewBranch: reviewBranchOf(target, changesetBranch), behind, commentedText, workspaceFile, pending }),
-    [change, open, workspacePath, readKey(workspaceBranch), target, readKey(changesetBranch), behind?.count, commentedText, file.data, file.isError, pending],
+    [change, open, workspacePath, readKey(workspaceBranch), target, readKey(changesetBranch), behind !== null, commentedText, file.data, file.isError, pending],
   );
 }
 

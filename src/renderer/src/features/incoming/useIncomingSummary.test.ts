@@ -208,6 +208,17 @@ describe('notifyIncoming', () => {
     expect(fakeApi.methods()).toEqual(['settings.get']);
   });
 
+  it('stays quiet about a workspace that has downloaded nothing: it has none of the branch yet', async () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    settings(true);
+    const nothingDownloaded = (headChangeset: number): IncomingSummary => ({ branch: '/main', nothingDownloaded: true, headChangeset });
+
+    await notifyIncoming(ws, nothingDownloaded(40), nothingDownloaded(41));
+    await notifyIncoming(ws, behind(0, 0, 0), nothingDownloaded(1));
+
+    expect(fakeApi.methods()).toEqual([]);
+  });
+
   it('gives up quietly when the newest changeset cannot be read', async () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(false);
     settings(true);

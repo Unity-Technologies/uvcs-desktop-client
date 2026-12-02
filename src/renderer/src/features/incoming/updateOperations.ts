@@ -1,5 +1,5 @@
 import type { FileNotUpdated, UpdateOutcome } from '@shared/domain/filesNotUpdated';
-import type { BranchIncomingChanges, IncomingSummary, PartialIncomingChanges, UpdateResolutions } from '@shared/domain/incoming';
+import type { BranchIncomingChanges, IncomingSummary, NothingDownloaded, PartialIncomingChanges, UpdateResolutions } from '@shared/domain/incoming';
 import { spec } from '@shared/domain/specs';
 import { ApiError, api } from '../../api/client';
 import { navigation } from '../../app/navigation/navigationStore';
@@ -67,6 +67,27 @@ export async function updatePartialToIncoming(workspacePath: string, incoming: P
   if (!updated) return false;
   showUpdatedMoment(workspacePath, { branch: incoming.branch, partial: true, headChangeset: incoming.headChangeset, itemCount });
   await offerFilesNotUpdated(workspacePath, updated.notUpdated, paths !== undefined);
+  return true;
+}
+
+/**
+ * The first update of a workspace that has downloaded nothing (`NothingDownloaded`): it brings the whole branch, up to
+ * the head the check saw, then says so. Resolves to whether it updated.
+ */
+export async function updateToBranchHead(workspacePath: string, nothing: NothingDownloaded, again?: () => unknown): Promise<boolean> {
+  const updated = await runOperation({
+    again,
+    title: 'Updating workspace',
+    workspacePath,
+    kind: 'update',
+    run: (operationId) => api.workspaces.update(workspacePath, operationId),
+    affects: isAffectedByCheckinOrUpdate,
+    success: () => ({ title: `Updated to cs:${nothing.headChangeset}` }),
+    onFailure: explainUpdateConflicts,
+  });
+  if (!updated) return false;
+  showUpdatedMoment(workspacePath, nothing);
+  await offerFilesNotUpdated(workspacePath, updated.notUpdated);
   return true;
 }
 

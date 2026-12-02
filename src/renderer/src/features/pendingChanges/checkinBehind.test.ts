@@ -17,8 +17,11 @@ describe('behindBranch', () => {
     expect(behindBranch(summary(100, ['ana'], '/main/task', true), '/main/task', false)).toEqual({ count: 100, countCapped: true, authors: ['ana'] });
   });
 
-  it('is null for a workspace that has downloaded nothing: it counts no changesets', () => {
-    expect(behindBranch({ branch: '/main/task', nothingDownloaded: true, headChangeset: 40 }, '/main/task', false)).toBeNull();
+  it('is the whole branch, uncounted, for a workspace that has downloaded nothing: checking in updates first', () => {
+    const nothingDownloaded = { branch: '/main/task', nothingDownloaded: true, headChangeset: 40 } as const;
+    expect(behindBranch(nothingDownloaded, '/main/task', false)).toEqual({ wholeBranch: true });
+    expect(behindBranch(nothingDownloaded, '/main/task', true)).toBeNull();
+    expect(behindDescription({ wholeBranch: true })).toBe('Nothing downloaded from this branch yet');
   });
 
   it('is null when up to date, unknown, or about another branch', () => {

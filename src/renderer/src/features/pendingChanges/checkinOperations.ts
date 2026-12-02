@@ -10,7 +10,10 @@ import { isAffectedByCheckinOrUpdate, isAffectedByPendingChangeEdit, isAffectedB
 import { commentLineText } from '../../lib/comments/commentText';
 import { pluralize } from '../../lib/text';
 import { prompt } from '../../ui/dialog/prompt';
-import { updateToIncoming } from '../incoming/updateOperations';
+import { updateToBranchHead, updateToIncoming } from '../incoming/updateOperations';
+import { branchLabel } from '../../lib/branchLabels';
+import { useToastStore } from '../../ui/toast/toastStore';
+import type { NothingDownloaded } from '@shared/domain/incoming';
 import { shelveAway } from '../shelves/shelveOperations';
 import { useCheckinAfterUpdateStore } from './checkinAfterUpdate';
 import { expectedCheckinResult, releasedCheckoutsNote } from './checkinOutcome';
@@ -104,11 +107,7 @@ async function catchUpAndCheckin(options: CheckinOptions, rejection: CheckinReje
   const incoming = await runRead("Couldn't check what came in", () => api.merge.incomingChanges(workspacePath), { place: workspacePlace(workspacePath), again });
   // A partial workspace checks in without catching up (`behindBranch`), and `cm` never asks it to merge first.
   if (!incoming?.branch || 'partial' in incoming) return false;
-  // One that has downloaded nothing has the whole branch to bring first: Incoming offers that update.
-  if ('nothingDownloaded' in incoming) {
-    navigation.goToView('incoming');
-    return false;
-  }
+  if ('nothingDownloaded' in incoming) return downloadAndCheckin(options, incoming, rejection);
   // Someone updated the workspace since the incoming check: nothing to catch up with.
   if (!rejection && incoming.changesets.length === 0) return checkinChanges(options);
 
@@ -127,6 +126,23 @@ async function catchUpAndCheckin(options: CheckinOptions, rejection: CheckinReje
   }
   if (!(await updateToIncoming(workspacePath, incoming, options.again))) return false;
   return checkinChanges(options);
+}
+
+/**
+ * A workspace that has downloaded nothing has the whole branch to bring before it checks in: no changesets or files to
+ * review, since what came in is everything. Known beforehand ("Update & check in"), it updates and checks in; refused
+ * by `cm` instead, a toast says why and offers the same, as the user didn't ask for an update.
+ */
+async function downloadAndCheckin(options: CheckinOptions, nothing: NothingDownloaded, rejection: CheckinRejection | null): Promise<boolean> {
+  const updateAndCheckin = async (): Promise<boolean> => (await updateToBranchHead(options.workspacePath, nothing, options.again)) && checkinChanges(options);
+  if (!rejection) return updateAndCheckin();
+  useToastStore.getState().show({
+    kind: 'error',
+    title: 'Update before checking in',
+    detail: `Nothing has been downloaded from ${branchLabel(nothing.branch)} yet.`,
+    action: { label: 'Update & check in', run: () => void updateAndCheckin() },
+  });
+  return false;
 }
 
 function checkinTitle(count: number): string {
