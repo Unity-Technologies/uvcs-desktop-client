@@ -6,11 +6,12 @@ import type { MenuEntry } from '../../lib/actions';
 import { Arrivals } from '../../lib/arrivals';
 import { focusAs } from '../../lib/focusRing';
 import { MAIN_FOCUS } from '../../lib/mainFocus';
-import { holdBackMenuKeyRelease, isListMenuKey, openContextMenuOf, listRowActionsShown, rowActionsShown, rowShowingSelectionActions, type RowActionsShown } from '../../lib/rowMenu';
+import { holdBackMenuKeyRelease, isListMenuKey, openContextMenuOf, listRowActionsShown, rowActionsShown, rowShowingSelectionActions, selectionForRowActions, type RowActionsShown } from '../../lib/rowMenu';
 import { hotkey } from '../../lib/shortcutRegistry';
 import { isModPressed } from '../../lib/shortcuts';
 import { focusedKeyOf, selectOnArrow, selectOnClick, singleSelection, type SelectionState } from '../../lib/selection';
 import { treeArrowMove } from '../../lib/treeArrowMove';
+import { useRowMenuClosedOffScreen } from '../../lib/useRowMenuClosedOffScreen';
 import { ActionContextMenu } from '../../ui/menu/ActionContextMenu';
 import { RowActionsButton } from '../../ui/menu/RowActionsButton';
 import { RowActionsSlotContext } from '../../ui/menu/RowActionsSlot';
@@ -19,7 +20,7 @@ import { indexChangeRows, perRow } from './changeRowIndex';
 import { candidatesUnderRow, checkStateOver, spaceToggle } from './changeRowChecks';
 import type { ShownChecks } from './checkinSelection';
 import { changeTreeArrowRows, LEVEL_INDENT, rowIndent, rowLevel, treeLevel, type RowLevels } from './changeRowLevels';
-import { menuTargetOf, type ChangeRow } from './changeRows';
+import { menuTargetOf, rowHasMenu, type ChangeRow } from './changeRows';
 import type { PendingLocks } from './locks/pendingLocks';
 import { isReviewKey, toggleReviewedFromKey } from '../review/reviewKey';
 import { groupReviewStatus, partialReviewCount, type ReviewStatus, type ReviewStatusOf } from '../review/reviewStatus';
@@ -148,22 +149,19 @@ export function ChangesList({
   // A row's "…" opens the menu its right click opens: the selection's for a file, what a folder or a header stands for.
   const [actionsMenuFor, setActionsMenuFor] = useState<string | null>(null);
   const actionsRowKey = rowShowingSelectionActions(selection, focused, actionsMenuFor);
-  const hasMenu = (row: ChangeRow): boolean => {
-    const target = menuTargetOf(row);
-    return target.kind !== 'changelist' || hasChangelistMenu(target.changelist);
-  };
   // In the row's line, before its tags and status letter, or a group's count (`RowActionsSlot`): on the selected row, and on hover.
-  const actionsShownOn = (row: ChangeRow): RowActionsShown | null => (hasMenu(row) ? listRowActionsShown(row.key === actionsRowKey) : null);
+  const actionsShownOn = (row: ChangeRow): RowActionsShown | null => (rowHasMenu(row, hasChangelistMenu) ? listRowActionsShown(row.key === actionsRowKey) : null);
   const actionsButton = (row: ChangeRow): ReactNode => (
     <RowActionsButton
       entries={menuEntries}
       open={actionsMenuFor === row.key}
       onOpenChange={(open) => {
         if (open) menuRow.current = row.type === 'file' ? null : row;
-        // A hovered file's "…" acts on that file, as a right click on it does: it is selected first.
-        if (open && row.type === 'file' && !selection.selected.has(row.key)) {
+        // A file's menu acts on the selection; a folder's or a header's on what it holds (`menuTargetOf`).
+        const selected = open && row.type === 'file' ? selectionForRowActions(selection, row.key) : null;
+        if (selected) {
           setFocusedKey(row.key);
-          onSelectionChange(singleSelection(row.key));
+          onSelectionChange(selected);
         }
         setActionsMenuFor(open ? row.key : null);
       }}
@@ -175,6 +173,7 @@ export function ChangesList({
       place="beforeMarks"
     />
   );
+  useRowMenuClosedOffScreen(actionsMenuFor, virtualizer.getVirtualItems().map((item) => rows[item.index]!.key), () => setActionsMenuFor(null));
   const { dragProps, dropProps, listDropProps, isInDropTarget } = useChangelistDrop({ rows, selection, onSelectionChange, selectedChanges, onMoveToChangelist });
 
   const moveSteps = (key: string): number | undefined => {
