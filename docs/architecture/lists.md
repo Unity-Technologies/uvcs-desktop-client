@@ -165,15 +165,18 @@ names, item rows, lists of changed files and file icons. The summary every chang
   - **Tables and lists of files** (`DataTable` with a `contextMenu`, Changes): on hover, and always on the row the
     selection's actions stand on, the focused selected row or the anchor (`rowShowingSelectionActions`,
     `listRowActionsShown`), so it is found after a click. It acts on the whole selection, as the right click and the
-    details panel's "…" do; the "…" of a hovered row that isn't selected selects it first, as a right click on it does.
+    details panel's "…" do; the "…" of a hovered row that isn't selected selects it first, as a right click on it does
+    (`selectionForRowActions`). A list the keyboard moves through keeps it out of the Tab order: its keys open the menu.
   - **Short lists** (Home's workspaces and repositories, the shelves popup, Settings' rules and tools, a changelist's
-    header): on hover, focus, or while its menu is open (`onHover`).
+    header): on hover, focus, or while its menu is open (`onHover`). Outside Changes, Tab reaches it (`focusable`): a
+    Mac keyboard has no menu key, so it's the keyboard's way to the menu there.
 
-  Where it sits (`RowActionsPlace`), so nothing on a row moves and no list keeps empty room for it:
+  Where it sits (`RowActionsPlace`; a table decides it from the columns it shows, `rowActionsPlacementOf`), so nothing
+  on a row moves as the pointer passes and no list keeps empty room for it:
   - **Over the row's end** (`overContent`, the default): the row's content fades under it (`ROW_CONTENT` marks what
     fades, a CSS mask, so it works on any highlight and theme); a focused content's ring moves to the row. Pickers,
-    Home's workspaces, and tables of things (Branches, Changesets, Labels…), whose last cell (a date) usually has room
-    on its right.
+    Home's workspaces, and tables of things (Branches, Changesets, Labels…), whose last cell (a date, an owner) starts
+    at its left and has room on its right.
   - **Over the name's end, left of an item's tags and status letter** (`beforeMarks`, through `RowActionsSlot`, which
     `ItemRow`'s marks and a group header's count hold): every list of files (Changes, a diff's files, Find in files,
     Files while its name column shows alone: `holdsRowActions`, `rowActionsColumnOf`). On hover the name fades under it
@@ -181,7 +184,9 @@ names, item rows, lists of changed files and file icons. The summary every chang
     name giving way, cut in its middle so its end stays readable: the row changes on a click only. The status letter,
     what such a row says, and the tags stay readable and in place.
   - **Last among the row's own buttons** (`inline`), its room kept so they never move: the shelves popup's Apply, a
-    repository's Explore and New workspace, Settings' rules, whose last cell is the tool's name.
+    repository's Explore and New workspace, Settings' rules, whose last cell is the tool's name; and at the end of a
+    table's last cell when that cell holds buttons (Sync's Push and Pull, an `ActionsColumn`) or a value aligned to its
+    end (Files' Size), its content giving way: over them, it would hide a button or a number.
 
   Tried and dropped: a "…" always shown (the shelves popup's; noise on every row); room kept for it on every row
   (Home's; a narrow list lost width for nothing); a row that grew it in (the pickers'; the date slid left); over the
