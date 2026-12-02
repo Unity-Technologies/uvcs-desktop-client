@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { incomingCheckWaits, nothingDownloadedTitle } from './nothingDownloaded';
+import { incomingCheckWaits, nothingDownloadedTitle, summaryWhileChecking } from './nothingDownloaded';
 
 // `cm workspace create` leaves a new workspace on /main at changeset 0; its first update brings the whole branch.
 const NEW_WORKSPACE = { branch: '/main', loadedChangeset: 0 };
@@ -31,5 +31,19 @@ describe('incomingCheckWaits', () => {
 describe('nothingDownloadedTitle', () => {
   it('names the branch by its own name', () => {
     expect(nothingDownloadedTitle('/main/task')).toBe('Nothing downloaded from task yet');
+  });
+});
+
+describe('summaryWhileChecking', () => {
+  const nothingDownloaded = { branch: '/main', nothingDownloaded: true, headChangeset: 432654 } as const;
+  const behind = { branch: '/main', loadedChangeset: 10, headChangeset: 12, changesetCount: 2, countCapped: false, authors: [] };
+
+  it('drops what an earlier check saw of a workspace with nothing downloaded while the check waits: a first update just brought the branch', () => {
+    expect(summaryWhileChecking(nothingDownloaded, true)).toBeUndefined();
+  });
+
+  it('keeps it once the check runs again, and keeps any other summary', () => {
+    expect(summaryWhileChecking(nothingDownloaded, false)).toBe(nothingDownloaded);
+    expect(summaryWhileChecking(behind, true)).toBe(behind);
   });
 });
