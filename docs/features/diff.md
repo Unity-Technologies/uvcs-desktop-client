@@ -210,15 +210,18 @@ reader of the diff needs.
 
 ## A path replaced
 
-A changeset can delete a file and put another item at its path: a file added on a branch, then made a move of the
-older file it replaces so its history follows that one's. `cm diff` prints that path twice, `A` (the new item, no
-base revision) and `D` (the deleted one). Every list of files keys its rows by path, so `mergedDiffEntries` reads the
-two as one entry (`replacedEntry`): changed, from the deleted item's last revision to the new one's, marked
-`DiffEntry.replaced`, since its two sides are different items. Reading only the first, the delete was dropped and the
-file showed as added. Only two items with contents to compare merge so (two files, two folders: `sameKind`); a folder
-replaced by a file, or anything by an xlink, reads as the added item alone. A replaced file offers no "Revert file to
-before this change…" (`canRevertFromDiff`): its older side is another item. Such a fix usually keeps the contents, so the diff reads "No content changes"; a review's
-"How it was applied" shows it as the move it made instead (docs/features/code-reviews.md, "Comments in the code", See in context).
+A changeset can delete an item and put a different one (another item id) at its path: a file added on a branch, then
+made a move of the older file it replaces so its history follows that one's. `cm diff` prints that path twice, `A` (the
+new item, no base revision) and `D` (the deleted one). Different items never share a row: `mergedDiffEntries` keeps two
+entries, the deleted one first, each marked `DiffEntry.replaced`, whatever their kinds. The Deleted group shows the old
+item (its last revision against nothing) and the Added group the new one (nothing against its content). Only a moved and
+changed item (M and C) is one entry, as it is one item.
+
+Rows are keyed by path, so the deleted entry of a replaced path takes another key (`diffEntryKey`, `pathOfDiffEntryKey`).
+A path asked for, as a link or a review's comment names it, finds the item now at it, the added one
+(`entryWithPath`, `entryAt`). The deleted item has no review mark of its own (`diffReviewStatusOf`): marks are kept by
+path and the added item's holds it. A review's "How it was applied" for a file a changeset replaced still shows the move
+that made it continue the older file (docs/features/code-reviews.md, "Comments in the code", See in context).
 
 ## Dates
 
@@ -226,7 +229,7 @@ A diff's list sorts by date (docs/architecture/lists.md, "One sort, chosen") fro
 rest of `cm diff` (`diffCommand`, `--dateformat=o`, the round-trip format `cm find` uses too): no other command, no
 extra cost on the server. `{date}` is when the revision `{revid}` names was made, so only an item the change gave a new
 revision is dated by it (`madeARevision`, `DiffEntry.date`): an added file, a content change, a moved file that changed
-(its content change's), a path replaced (the new item's). A deleted file's revision is its last one, and a pure move's
+(its content change's), a path replaced (the added item's). A deleted file's revision is its last one, and a pure move's
 or a change of permissions alone's is the one it had: all from before the change, so they get no date and go last, as a
 deleted file does in Changes. `cm` prints `0001-01-01T00:00:00.0000000` for a revision it has no details of, read as no
 date too (`revisionDate`).
