@@ -16,7 +16,7 @@ export interface HeaderlessColumn<Row> {
   sortValue?: (row: Row) => string | number;
   /**
    * Its cells are items (`ItemRow`), which place the selected row's "…" before their tags and status letter (`RowActionsSlot`)
-   * while this column shows alone (`rowActionsColumnOf`). Otherwise the "…" sits over the row's right end.
+   * while this column shows alone (`rowActionsPlacementOf`). Otherwise the table keeps a column for the "…" at its end.
    */
   holdsRowActions?: boolean;
 }
