@@ -32,6 +32,15 @@ export function isLoaded(path: string, tree: DownloadTree): boolean {
   return tree.loadedIn.get(parentOf(path))?.includes(path) ?? false;
 }
 
+/**
+ * Whether `path` is a folder the workspace holds anything of, as far as what was read tells: one whose items the rules
+ * must read to complete it, since `cm` won't download a folder it holds part of (`downloadRules`).
+ */
+export function isLoadedFolder(path: string, tree: DownloadTree): boolean {
+  const item = tree.items.get(parentOf(path))?.find((listed) => listed.path === path);
+  return item?.isDirectory === true && isLoaded(path, tree);
+}
+
 /** Whether a folder's children are all known: its repository items and, when it's loaded, which of them are. */
 export function isFolderRead(path: string, tree: DownloadTree): boolean {
   return tree.items.has(path) && (!isLoaded(path, tree) || tree.loadedIn.has(path));

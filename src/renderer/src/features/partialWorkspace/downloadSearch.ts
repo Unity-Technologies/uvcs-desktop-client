@@ -1,6 +1,6 @@
 import { ancestorsOf } from '../files/fileTreeRows';
 import { downloadChangeOf, type DownloadChange } from './downloadTree';
-import { checkStateOf, isFolderRead, isLoaded, type DownloadTree, type DownloadedChoices } from './downloadSelection';
+import { checkStateOf, isFolderRead, isLoaded, isLoadedFolder, type DownloadTree, type DownloadedChoices } from './downloadSelection';
 import type { CheckState } from '../../ui/Checkbox';
 
 const ROOT = '';
@@ -61,10 +61,12 @@ export function downloadSearchRow(
 /**
  * Whether a choice waits for folders above it to be read: the rules walk the tree from its root (`downloadRules`), so
  * a choice in a folder not read yet would make none. Ticking a search's result reads those folders; Apply waits. A
- * folder that couldn't be read waits for nothing: its row says so, and the rules leave out what's below it.
+ * folder that couldn't be read waits for nothing: its row says so, and the rules leave out what's below it. A folder
+ * ticked whole that the workspace holds part of waits for its own items too, which the rules complete one by one; one
+ * removed whole waits for nothing, as one rule removes it.
  */
 export function choicesAwaitReads(tree: DownloadTree, choices: DownloadedChoices, failures: ReadonlyMap<string, string>): boolean {
-  return [...choices.keys()].some((path) =>
-    [ROOT, ...ancestorsOf(path)].some((folder) => !isFolderRead(folder, tree) && !failures.has(folder)),
+  return [...choices].some(([path, ticked]) =>
+    [ROOT, ...ancestorsOf(path), ...(ticked && isLoadedFolder(path, tree) ? [path] : [])].some((folder) => !isFolderRead(folder, tree) && !failures.has(folder)),
   );
 }

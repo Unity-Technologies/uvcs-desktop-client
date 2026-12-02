@@ -106,6 +106,23 @@ describe('choicesAwaitReads', () => {
     expect(downloadRules(read, choices)).toEqual([{ path: 'Assets/Textures/a.png', load: true }]);
   });
 
+  it('waits for the items of a folder ticked whole that the workspace holds part of, which the rules complete', () => {
+    const partly = tree({ '': ['Assets'] }, ['']);
+    const choices = new Map([['Assets', true]]);
+    expect(choicesAwaitReads(partly, choices, noFailures)).toBe(true);
+
+    const read = tree({ '': ['Assets'], Assets: ['Assets/hero.fbx'] }, ['', 'Assets', 'Assets/Textures']);
+    expect(choicesAwaitReads(read, choices, noFailures)).toBe(false);
+    expect(downloadRules(read, choices)).toEqual([{ path: 'Assets/Textures', load: true }]);
+  });
+
+  it('waits for nothing to remove whole a folder the workspace holds', () => {
+    const loaded = tree({ '': ['Assets'] }, ['']);
+    const choices = new Map([['Assets', false]]);
+    expect(choicesAwaitReads(loaded, choices, noFailures)).toBe(false);
+    expect(downloadRules(loaded, choices)).toEqual([{ path: 'Assets', load: false }]);
+  });
+
   it('waits for nothing without choices', () => {
     expect(choicesAwaitReads(tree({}, []), none, noFailures)).toBe(false);
   });

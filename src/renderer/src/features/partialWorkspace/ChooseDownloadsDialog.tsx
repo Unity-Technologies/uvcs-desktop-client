@@ -147,7 +147,7 @@ function ChooseDownloadsDialog({ workspacePath, initialPath, close }: { workspac
           onSelect={(path) => setPicks((current) => ({ ...current, selected: path }))}
           onToggleExpanded={(path) => setPicks((current) => withExpandToggled(current, path))}
           onToggleChecked={(path) => setPicks((current) => withCheckToggled(current, path, tree))}
-          onToggleFound={(path, shown) => setPicks((current) => withFoundToggled(current, path, shown))}
+          onToggleFound={(path, shown) => setPicks((current) => withFoundToggled(current, path, shown, tree))}
           onReveal={(path) => setPicks((current) => withRevealed(current, path))}
         />
       )}
