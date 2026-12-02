@@ -215,7 +215,7 @@ item rows, lists of changed files and file icons. The summary every change respe
   dialog, the Locks view (a lock names no item type, and only files are locked). `ItemRow` lays out the icon, the name
   (cut first, in the middle as every path is: `PathLabel`), extras and, last on the row in one column, `ItemStatusMark`:
   the status letter (`StatusBadge`, the same tones and letters everywhere; its tooltip says what it means there), or a
-  dot for a folder with changes inside. A moved file that changed shows its C before its M (`StatusMark.changedLabel`,
+  dot for a folder with changes inside (private and ignored items don't count: `PendingChangesIndex`). A moved file that changed shows its C before its M (`StatusMark.changedLabel`,
   in a diff's header too), and both filter chips find it (`statusTones`). A moved item's name and its M show the move on
   hover, through the one tooltip (`data-tip-move-from`/`-to`, `PathMoveLines`): the folder both paths share said once
   ("in"), then one line each for where it was ("from") and is ("to"), the paths monospaced and what the move removed and
