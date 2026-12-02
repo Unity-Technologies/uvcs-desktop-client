@@ -33,6 +33,7 @@ export function SuccessHeading({ moment, repositoryName, server }: SuccessHeadin
     <RestingHeading
       icon={<CheckCircle2 size={20} />}
       tone="success"
+      announced
       title={
         <>
           {verb}{' '}

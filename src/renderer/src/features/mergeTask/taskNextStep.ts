@@ -91,7 +91,7 @@ export function conversationToRead(step: TaskNextStep): number | undefined {
 
 /**
  * Which merged check answered (`mergedInto`'s query): the branch, its head and where the head was looked for.
- * `MergeTaskSuggestion` keys the check by it.
+ * `useTaskNextStep` keys the check by it.
  */
 export interface MergedCheck {
   branch: string;
@@ -108,7 +108,7 @@ export function keepsPreviousMergedCheck(previous: MergedCheck | undefined, next
   return previous !== undefined && previous.branch === next.branch && previous.head === next.head;
 }
 
-/** A button of the next step; `MergeTaskSuggestion` runs it. */
+/** A button of the next step; `TaskNextStepButtons` runs it. */
 export type TaskNextStepAction = { label: string; primary: boolean } & (
   | { kind: 'create' | 'open' }
   | { kind: 'readyForReview'; move: MergeRequestMove }

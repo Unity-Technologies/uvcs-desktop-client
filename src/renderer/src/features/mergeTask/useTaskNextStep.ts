@@ -26,7 +26,7 @@ export function useTaskNextStep(workspacePath: string, branchName: string | unde
   const branch = branchRead.data ?? undefined;
   const task = isTaskBranch(branch) ? branch : undefined;
   const changesets = useQuery({
-    queryKey: queryKeys.inWorkspace(workspacePath, 'mergeTaskHasChangesets', branchName, task?.headChangeset),
+    queryKey: queryKeys.inWorkspace(workspacePath, 'mergeTaskHasChangesets', task?.name, task?.headChangeset),
     queryFn: async () => (await api.changesets.list(workspacePlace(workspacePath), { branch: task!.name, limit: 1 })).length > 0,
     enabled: task !== undefined,
     // Keyed by the branch head: the answer only changes when the head moves, so refreshes skip it.

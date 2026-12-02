@@ -32,7 +32,7 @@ export type NextStepAction = { id: 'update' | 'applyShelve' | 'viewShelve' | 'sw
 /** The shortcut that does what a button does, shown in its tooltip so the keyboard is learned along the way. */
 export const NEXT_STEP_SHORTCUTS: Partial<Record<NextStepAction['id'], ShortcutId>> = { update: 'updateWorkspace', switchBranch: 'switchBranch' };
 
-/** What the next step's card says (`NextStepCard` draws it). */
+/** What the next step's row says (`NextStepRow` draws it). */
 export interface NextStepCardView {
   icon: NextStepIcon;
   /** For `request`: the request whose state its glyph draws (`MergeRequestStateIcon`). */

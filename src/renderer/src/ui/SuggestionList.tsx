@@ -9,7 +9,11 @@ export type SuggestionTone = 'accent' | 'neutral' | 'caution' | 'open' | 'merged
 
 /** Suggestions of what to do next, one framed list of rows (`SuggestionRow`). */
 export function SuggestionList({ children }: { children: ReactNode }) {
-  return <div className={styles.list}>{children}</div>;
+  return (
+    <div className={styles.list} role="list">
+      {children}
+    </div>
+  );
 }
 
 interface SuggestionRowProps {
@@ -42,7 +46,7 @@ interface SuggestionRowProps {
  */
 export function SuggestionRow({ icon, tone, title, titleTip, detail, people, shortcut, actions, stacked = false, highlighted = false, onDismiss, dismissLabel = 'Dismiss' }: SuggestionRowProps) {
   return (
-    <div className={styles.frame}>
+    <div className={styles.frame} role="listitem">
       <div className={styles.row} data-tone={tone} data-stacked={stacked} data-highlighted={highlighted}>
         <div className={styles.tile}>{icon}</div>
         <div className={styles.text}>
