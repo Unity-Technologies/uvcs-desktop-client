@@ -126,11 +126,15 @@ describe('keyboardStartsIn', () => {
 
 describe('rowActiveOnFocus', () => {
   it('activates the first row of a tree taking the keyboard with none active, so its focus always shows', () => {
-    expect(rowActiveOnFocus(rows, '')).toBe('Art');
+    expect(rowActiveOnFocus(rows, '', { byPointer: false })).toBe('Art');
+  });
+
+  it('activates nothing when a click gives the tree focus: the row clicked becomes active, and nothing scrolls away from it', () => {
+    expect(rowActiveOnFocus(rows, '', { byPointer: true })).toBeUndefined();
   });
 
   it('keeps the active row, and has nothing to activate in an empty tree', () => {
-    expect(rowActiveOnFocus(rows, 'Code')).toBeUndefined();
-    expect(rowActiveOnFocus([], '')).toBeUndefined();
+    expect(rowActiveOnFocus(rows, 'Code', { byPointer: false })).toBeUndefined();
+    expect(rowActiveOnFocus([], '', { byPointer: false })).toBeUndefined();
   });
 });
