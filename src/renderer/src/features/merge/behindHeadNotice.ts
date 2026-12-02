@@ -1,4 +1,5 @@
 import type { IncomingSummary } from '@shared/domain/incoming';
+import { branchLabel } from '../../lib/branchLabels';
 import { pluralizeAtLeast } from '../../lib/text';
 import { behindBranch } from '../pendingChanges/checkinBehind';
 
@@ -11,6 +12,7 @@ export function behindHeadNotice(summary: IncomingSummary | undefined): string |
   const branch = summary?.branch ?? undefined;
   const behind = behindBranch(summary, branch, false);
   if (!behind || !branch) return null;
-  const how = 'wholeBranch' in behind ? `has nothing downloaded from ${branch} yet` : `is ${pluralizeAtLeast(behind.count, behind.countCapped, 'changeset')} behind ${branch}`;
+  const name = branchLabel(branch);
+  const how = 'wholeBranch' in behind ? `has nothing downloaded from ${name} yet` : `is ${pluralizeAtLeast(behind.count, behind.countCapped, 'changeset')} behind ${name}`;
   return `Your workspace ${how}. Update first to merge into the latest version.`;
 }
