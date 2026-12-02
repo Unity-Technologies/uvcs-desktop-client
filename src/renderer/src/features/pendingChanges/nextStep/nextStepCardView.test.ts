@@ -40,6 +40,16 @@ describe('nextStepCardOf, what the next step card says', () => {
     expect(nextStepCardOf({ kind: 'incoming', incoming: partial })).toMatchObject({ title: '1 change on main', actions: [{ id: 'update' }] });
   });
 
+  it('says nothing was downloaded from the branch yet, without counting its whole history', () => {
+    const nothingDownloaded: Exclude<IncomingSummary, { branch: null }> = { branch: '/main', nothingDownloaded: true, headChangeset: 432654 };
+    expect(nextStepCardOf({ kind: 'incoming', incoming: nothingDownloaded })).toMatchObject({
+      title: 'Nothing downloaded from main yet',
+      detail: 'Update to download its latest files.',
+      people: [],
+      actions: [{ id: 'update', label: 'Update', primary: true }],
+    });
+  });
+
   it('names a shelve by its comment and when it was shelved; applying it keeps it', () => {
     const shelve = { shelve: { id: 8 }, title: 'Half-done login', detail: '2 hours ago · 3 changes' } as MyShelve;
     expect(nextStepCardOf({ kind: 'shelve', shelve })).toMatchObject({

@@ -270,7 +270,9 @@ belong to it and aren't workspace windows: `features/page-windows.md`.
 - A new workspace (the New workspace dialog: `createWorkspaceAndUpdate`) opens as soon as `cm workspace create` makes
   it, then gets the latest files of /main through the workspace's own Update (`updateWorkspace`: `cm update` in a process
   of its own, its progress card, its refreshes). `cm workspace create` already puts it on /main with nothing loaded, so
-  there is no switch. A failed update leaves the workspace created and open, reported as any failed update. Recreating a
+  there is no switch. A failed update leaves the workspace created and open, reported as any failed update. Until it
+  has downloaded something, Incoming counts and lists nothing (docs/features/incoming.md "A workspace with nothing
+  downloaded"). Recreating a
   missing workspace downloads its files the same way; a new repository's workspace isn't updated: it has nothing yet.
   On Windows, where the UVCS tray runs (its file system mounts dynamic workspaces), the dialog offers to make the
   workspace dynamic (`workspaces.canCreateDynamic`, which lists local processes with `tasklist`: never a server, and

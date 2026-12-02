@@ -5,11 +5,11 @@ import type { PendingChangesOnSwitch, SwitchPreflight } from '@shared/domain/swi
 
 vi.mock('../../features/branches/SwitchWithChangesDialog', () => ({ askSwitchWithChanges: vi.fn() }));
 vi.mock('../../features/incoming/useIncomingSummary', () => ({ recheckIncoming: vi.fn() }));
-vi.mock('../../features/incoming/updateOperations', () => ({ explainUpdateConflicts: vi.fn(() => false), offerFilesNotUpdated: vi.fn(), showUpdatedMoment: vi.fn() }));
+vi.mock('../../features/incoming/updateOperations', () => ({ explainUpdateConflicts: vi.fn(() => false), offerFilesNotUpdated: vi.fn(), showUpdatedMoment: vi.fn(), updateToBranchHead: vi.fn(async () => true) }));
 
 import { askSwitchWithChanges } from '../../features/branches/SwitchWithChangesDialog';
 import { incomingChangesFor, incomingChangesKey } from '../../features/incoming/incomingChangesRead';
-import { explainUpdateConflicts, offerFilesNotUpdated, showUpdatedMoment } from '../../features/incoming/updateOperations';
+import { explainUpdateConflicts, offerFilesNotUpdated, showUpdatedMoment, updateToBranchHead } from '../../features/incoming/updateOperations';
 import { recheckIncoming } from '../../features/incoming/useIncomingSummary';
 import { shownToasts } from '../../testing/operationOutcome';
 import { useToastStore } from '../../ui/toast/toastStore';
@@ -181,6 +181,16 @@ describe('updateUnlessUpToDate', () => {
 
     expect(fakeApi.methods()).not.toContain('workspaces.update');
     expect(shownToasts()).toEqual([{ kind: 'info', title: 'Already up to date', detail: 'Your workspace has everything on main.' }]);
+  });
+
+  it('brings the whole branch to a workspace that has downloaded nothing, never saying it is up to date', async () => {
+    const nothingDownloaded: IncomingSummary = { branch: '/main', nothingDownloaded: true, headChangeset: 432654 };
+    vi.mocked(recheckIncoming).mockResolvedValue(nothingDownloaded);
+
+    await updateUnlessUpToDate(ws);
+
+    expect(updateToBranchHead).toHaveBeenCalledWith(ws, nothingDownloaded);
+    expect(shownToasts()).toEqual([]);
   });
 
   it('updates and shows what came when there is something new', async () => {

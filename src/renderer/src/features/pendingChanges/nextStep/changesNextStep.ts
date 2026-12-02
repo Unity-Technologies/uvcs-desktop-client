@@ -3,7 +3,7 @@ import type { WorkspaceSelector } from '@shared/domain/workspace';
 import type { TaskNextStep } from '../../mergeTask/taskNextStep';
 import type { MyShelve } from '../../shelves/myShelves';
 
-/** Something coming in to update to: changesets on the branch, or a partial workspace's items. */
+/** Something coming in to update to: changesets on the branch, a partial workspace's items, or the whole branch. */
 export type IncomingToUpdate = Exclude<IncomingSummary, { branch: null }>;
 
 /**
@@ -52,6 +52,8 @@ export function changesNextStepOf({ selector, task: step, incoming, shelve }: Ch
 
 function hasSomethingIncoming(incoming: IncomingSummary): incoming is IncomingToUpdate {
   if (incoming.branch === null) return false;
+  // A workspace that has downloaded nothing has the whole branch to bring.
+  if ('nothingDownloaded' in incoming) return true;
   return 'partial' in incoming ? incoming.itemCount > 0 : incoming.changesetCount > 0;
 }
 
@@ -63,8 +65,12 @@ export function shownNextStep(step: ChangesNextStep): Exclude<ChangesNextStep, {
   return step.kind === 'reading' || step.kind === 'none' ? undefined : step;
 }
 
-/** What came in, as `changesNextStepOf` takes it: a check that failed holds back nothing ranked below it. */
-export function incomingInputOf(known: IncomingSummary | undefined, checkPending: boolean): IncomingSummary | null | undefined {
+/**
+ * What came in, as `changesNextStepOf` takes it: a check that failed holds back nothing ranked below it, nor does one
+ * that waits while a first update downloads the whole branch (`useIncomingCheckWaits`): it never answers meanwhile.
+ */
+export function incomingInputOf(known: IncomingSummary | undefined, checkPending: boolean, downloading: boolean): IncomingSummary | null | undefined {
+  if (downloading) return null;
   return known ?? (checkPending ? undefined : null);
 }
 

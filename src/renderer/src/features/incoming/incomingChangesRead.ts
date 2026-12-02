@@ -1,4 +1,4 @@
-import type { IncomingChanges, IncomingSummary, PartialBranch, UpdateConflict } from '@shared/domain/incoming';
+import type { BranchIncomingChanges, IncomingChanges, IncomingSummary, NothingDownloaded, PartialBranch, UpdateConflict } from '@shared/domain/incoming';
 import type { PendingChangesSnapshot } from '@shared/domain/pendingChanges';
 import { findUpdateBlockers, findUpdateConflicts, localChangesForUpdateOf } from '@shared/updateCollisions';
 import { api } from '../../api/client';
@@ -26,17 +26,19 @@ export function incomingChangesKey(workspacePath: string, readFor: IncomingChang
 
 /**
  * What the incoming changes are read for from the check's summary; undefined while the check hasn't answered, so they
- * wait for it rather than being read once before and once more under the head it tells.
+ * wait for it rather than being read once before and once more under the head it tells. Undefined too for a workspace
+ * that has downloaded nothing (`NothingDownloaded`): nothing is read, since its first update brings the whole branch.
  */
 export function incomingChangesFor(summary: IncomingSummary | undefined, checkFailed: boolean): IncomingChangesFor | undefined {
   if (!summary) return checkFailed ? 'unchecked' : undefined;
   if (!summary.branch) return 'offBranch';
   if ('partial' in summary) return { branch: summary.branch, partial: true };
+  if ('nothingDownloaded' in summary) return undefined;
   return atHead(summary);
 }
 
 /** What incoming changes just read are for: the key they're kept under, which the check finds once it sees that head. */
-export function incomingChangesReadFor(changes: IncomingChanges): IncomingChangesFor {
+export function incomingChangesReadFor(changes: Exclude<IncomingChanges, NothingDownloaded>): IncomingChangesFor {
   if (!changes.branch) return 'offBranch';
   if ('partial' in changes) return { branch: changes.branch, partial: true };
   return atHead(changes);
@@ -72,8 +74,8 @@ export function incomingChangesQuery(workspacePath: string, readFor: IncomingCha
 }
 
 /** Whether what collides locally is worth checking: something comes in, at a changeset, that changes files. */
-function checksLocalCollisions(changes: IncomingChanges | undefined): boolean {
-  return Boolean(changes?.branch && !('partial' in changes) && changes.files.length > 0);
+function checksLocalCollisions(changes: IncomingChanges | undefined): changes is BranchIncomingChanges {
+  return Boolean(changes?.branch && !('partial' in changes) && !('nothingDownloaded' in changes) && changes.files.length > 0);
 }
 
 /** Something read, and when (`dataUpdatedAt`). */
@@ -90,7 +92,7 @@ interface Read<T> {
  */
 export function withLocalCollisions(incoming: Read<IncomingChanges> | undefined, local: Read<PendingChangesSnapshot> | undefined): IncomingChanges | undefined {
   const changes = incoming?.data;
-  if (!changes || !local || local.readAt < incoming.readAt || !checksLocalCollisions(changes) || 'partial' in changes) return changes;
+  if (!changes || !local || local.readAt < incoming.readAt || !checksLocalCollisions(changes)) return changes;
   const localChanges = localChangesForUpdateOf(local.data);
   const conflicts = findUpdateConflicts(changes.files, localChanges);
   const blockedPaths = findUpdateBlockers(changes.files, localChanges);

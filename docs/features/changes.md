@@ -25,7 +25,8 @@ soft line under it, with its buttons on the right.
 
 - **The next step, one at most, first** (`changesNextStepOf`, its words `nextStepCardOf`). In order:
   1. **New changesets on the branch**, with Update: nothing more checks in until the workspace is updated. Who checked
-     them in shows as faces and names; a partial workspace counts its items.
+     them in shows as faces and names; a partial workspace counts its items, and one that has downloaded nothing says
+     nothing has been downloaded from the branch yet (docs/features/incoming.md "A workspace with nothing downloaded").
   2. **The task's own step** (docs/features/merge.md "The next step, in Changes"): create its merge request, get it
      ready, apply its change requests, merge it, and once merged, where it landed (`FinishedTaskCard`).
   3. **A shelve of the user's made on the very changeset loaded** (`shelveToResume`), with Apply (the shelve stays) and

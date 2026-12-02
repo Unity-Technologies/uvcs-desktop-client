@@ -1,5 +1,5 @@
 import type { Changeset } from '@shared/domain/changeset';
-import type { BranchIncoming, BranchIncomingChanges, IncomingChanges, IncomingSummary, PartialIncomingItem } from '@shared/domain/incoming';
+import type { BranchIncoming, BranchIncomingChanges, IncomingChanges, IncomingSummary, NothingDownloaded, PartialIncomingItem } from '@shared/domain/incoming';
 import { describeProgressBriefly } from '../../app/operations/describeProgress';
 import { ringValue } from '../../app/operations/progressBar';
 import type { RunningOperation } from '../../app/operations/runningOperationsStore';
@@ -22,8 +22,9 @@ export type IncomingChipState =
   | { kind: 'items'; branch: string; count: number; conflictCount: number };
 
 /**
- * What the incoming chip shows next to the branch: nothing when the workspace is up to date or not on a branch,
- * the new changesets (and whether they collide with local changes) otherwise, and the stage of a running update.
+ * What the incoming chip shows next to the branch: nothing when the workspace is up to date, not on a branch or has
+ * downloaded nothing yet (Incoming and the status bar say so: no count of the whole history), the new changesets (and
+ * whether they collide with local changes) otherwise, and the stage of a running update.
  */
 export function incomingChipState(
   summary: IncomingSummary | undefined,
@@ -37,7 +38,7 @@ export function incomingChipState(
     const items = sameHeadItems(summary, changes);
     return { kind: 'items', branch: summary.branch, count: summary.itemCount, conflictCount: items?.filter((item) => item.conflict).length ?? 0 };
   }
-  if (summary.changesetCount === 0) return null;
+  if ('nothingDownloaded' in summary || summary.changesetCount === 0) return null;
 
   const { branch, changesetCount: count, countCapped } = summary;
   const read = sameHeadChanges(summary, changes);
@@ -71,15 +72,19 @@ export function chipLabel(state: CountedChipState): string {
   return conflicts > 0 ? `${incoming}, ${pluralize(conflicts, 'conflict')}` : incoming;
 }
 
-/** The check's summary of a workspace on a branch that loads one changeset; undefined for a partial one or none. */
+/**
+ * The check's summary of a workspace on a branch that loads one changeset; undefined for a partial one, one that has
+ * downloaded nothing, or none.
+ */
 function branchSummary(summary: IncomingSummary | undefined): BranchIncoming | undefined {
-  return summary?.branch && !('partial' in summary) ? summary : undefined;
+  return summary?.branch && !('partial' in summary) && !('nothingDownloaded' in summary) ? summary : undefined;
 }
 
 /** The incoming changes read for the head the check last saw; undefined while none are, or they are for an older head. */
 function sameHeadChanges(summary: IncomingSummary | undefined, changes: IncomingChanges | undefined): BranchIncomingChanges | undefined {
   const checked = branchSummary(summary);
-  return checked && changes?.branch && !('partial' in changes) && changes.headChangeset === checked.headChangeset ? changes : undefined;
+  const read = changes?.branch && !('partial' in changes) && !('nothingDownloaded' in changes) ? changes : undefined;
+  return checked && read && read.headChangeset === checked.headChangeset ? read : undefined;
 }
 
 /** The items a partial workspace's comparison found for the head the check last saw; undefined while none are read. */
@@ -99,6 +104,23 @@ export function chipReadsIncomingChanges(summary: IncomingSummary | undefined, c
   // A partial workspace's check already compared its items with the head: there is nothing more to read.
   if (!checked || checked.changesetCount === 0) return false;
   return !checked.countCapped || cardPinned;
+}
+
+/**
+ * What the card's Update does with the incoming changes read again right before it: keeps them (`read`), then updates
+ * when nothing collides, or leads to Incoming to decide what does. Off a branch or in a partial workspace, it only
+ * keeps them (the card updates a partial one from its own items). A workspace that has downloaded nothing shows no
+ * chip, so nothing is kept or updated: Incoming offers its first update.
+ */
+export type ChipUpdateStep =
+  | { kind: 'nothing' }
+  | { kind: 'keep'; read: Exclude<IncomingChanges, NothingDownloaded> }
+  | { kind: 'review' | 'update'; read: BranchIncomingChanges };
+
+export function chipUpdateStep(fresh: IncomingChanges): ChipUpdateStep {
+  if ('nothingDownloaded' in fresh) return { kind: 'nothing' };
+  if (!fresh.branch || 'partial' in fresh) return { kind: 'keep', read: fresh };
+  return { kind: fresh.conflicts.length + fresh.blockedPaths.length > 0 ? 'review' : 'update', read: fresh };
 }
 
 /** How many changesets, or items in a partial workspace, the incoming card lists before "and N more". */

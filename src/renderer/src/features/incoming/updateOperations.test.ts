@@ -2,10 +2,11 @@ import { commandFailure, fakeApi } from '../../testing/fakeWindow';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { BranchIncomingChanges, PartialIncomingChanges } from '@shared/domain/incoming';
 import type { Changeset } from '@shared/domain/changeset';
+import { useNavigation } from '../../app/navigation/navigationStore';
 import { useRunningOperationsStore } from '../../app/operations/runningOperationsStore';
 import { pressToastAction, shownToasts, watchRefreshes, whereTheWindowIs, type WorkspaceArea } from '../../testing/operationOutcome';
 import { useSuccessMomentStore } from '../pendingChanges/successMoment';
-import { explainUpdateConflicts, shelveBlockedAndUpdate, showUpdatedMoment, updatePartialToIncoming, updateResolvingConflicts, updateToIncoming } from './updateOperations';
+import { explainUpdateConflicts, shelveBlockedAndUpdate, showUpdatedMoment, updatePartialToIncoming, updateResolvingConflicts, updateToBranchHead, updateToIncoming } from './updateOperations';
 
 const ws = '/ws';
 const CONFLICTS = 'The update operation detected conflicts. Please, run the update from the GUI.';
@@ -207,6 +208,57 @@ describe('updatePartialToIncoming', () => {
   });
 });
 
+describe('updateToBranchHead', () => {
+  const nothingDownloaded = { branch: '/main', nothingDownloaded: true, headChangeset: 432654 } as const;
+
+  it('brings the whole branch to a workspace that has downloaded nothing, says the head it reached and refreshes what an update changes', async () => {
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
+    const refreshed = watchRefreshes(ws);
+
+    expect(await updateToBranchHead(ws, nothingDownloaded)).toBe(true);
+
+    expect(shownToasts()).toEqual([{ kind: 'success', title: 'Updated to cs:432654' }]);
+    expect(moment()).toEqual({ verb: 'Updated to', changesetId: 432654 });
+    expect(refreshed()).toEqual(REFRESHED_BY_UPDATE);
+  });
+
+  it('says what to do with files of its own that are also on the branch, leading to Changes: Incoming has nothing to merge', async () => {
+    fakeApi.answer('workspaces.update', () => {
+      throw commandFailure(CONFLICTS);
+    });
+
+    useNavigation.getState().goToView('incoming');
+
+    expect(await updateToBranchHead(ws, nothingDownloaded)).toBe(false);
+
+    expect(shownToasts()).toEqual([
+      { kind: 'error', title: "Couldn't download main", detail: 'Files you added stop the download. Shelve them or undo them, then update.', action: 'Open Changes' },
+    ]);
+    pressToastAction("Couldn't download main");
+    expect(whereTheWindowIs().view).toBe('changes');
+  });
+
+  it('offers no way to Changes when Changes is already on screen', async () => {
+    fakeApi.answer('workspaces.update', () => {
+      throw commandFailure(CONFLICTS);
+    });
+
+    expect(await updateToBranchHead(ws, nothingDownloaded)).toBe(false);
+
+    expect(shownToasts()).toEqual([{ kind: 'error', title: "Couldn't download main", detail: 'Files you added stop the download. Shelve them or undo them, then update.' }]);
+  });
+
+  it('shows no moment when it fails', async () => {
+    fakeApi.answer('workspaces.update', () => {
+      throw new Error('disk full');
+    });
+
+    expect(await updateToBranchHead(ws, nothingDownloaded)).toBe(false);
+
+    expect(moment()).toBeUndefined();
+  });
+});
+
 describe('explainUpdateConflicts', () => {
   it('explains only an update stopped by colliding changes', () => {
     expect(explainUpdateConflicts(new Error(CONFLICTS))).toBe(false);
@@ -273,6 +325,12 @@ describe('showUpdatedMoment', () => {
     showUpdatedMoment(ws, { branch: '/main', partial: true, headChangeset: 7, itemCount: 2 });
 
     expect(moment()).toEqual({ verb: 'Updated to', changesetId: 7, detail: '2 items' });
+  });
+
+  it('tells the head a first update brought, counting none of the history it took to get there', () => {
+    showUpdatedMoment(ws, { branch: '/main', nothingDownloaded: true, headChangeset: 432654 });
+
+    expect(moment()).toEqual({ verb: 'Updated to', changesetId: 432654 });
   });
 
   it('shows nothing when a partial update brought no item', () => {

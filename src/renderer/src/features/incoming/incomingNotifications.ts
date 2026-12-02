@@ -14,6 +14,8 @@ import { incomingNotificationMessage, newChangesetCount } from './incomingNotifi
  */
 export async function notifyIncoming(workspacePath: string, before: IncomingSummary, after: IncomingSummary): Promise<void> {
   if (!after.branch || !before.branch || after.headChangeset <= before.headChangeset || document.hasFocus()) return;
+  // A workspace that has downloaded nothing has none of the branch yet: a changeset more on it is no news.
+  if ('nothingDownloaded' in before || 'nothingDownloaded' in after) return;
   try {
     const settings = await queryClient.fetchQuery({ queryKey: queryKeys.settings, queryFn: () => api.settings.get(), staleTime: Infinity });
     if (!settings.notifyOnIncoming) return;

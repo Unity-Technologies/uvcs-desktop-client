@@ -68,3 +68,13 @@ describe('branchHeadMovedOnServer', () => {
     expect(branchHeadMovedOnServer(summary(3, 5), nothing)).toBe(false);
   });
 });
+
+describe('branchHeadMovedOnServer for a workspace that has downloaded nothing', () => {
+  const nothingDownloaded = (headChangeset: number): IncomingSummary => ({ branch: '/main', nothingDownloaded: true, headChangeset });
+
+  it('tells someone else checked in: the workspace still stands at changeset 0', () => {
+    expect(branchHeadMovedOnServer(nothingDownloaded(40), nothingDownloaded(41))).toBe(true);
+    expect(branchHeadMovedOnServer(summary(0, 0), nothingDownloaded(1))).toBe(true);
+    expect(branchHeadMovedOnServer(nothingDownloaded(40), nothingDownloaded(40))).toBe(false);
+  });
+});
