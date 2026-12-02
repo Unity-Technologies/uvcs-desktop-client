@@ -11,11 +11,14 @@
   white-space: nowrap;
 }
 
-/* Beside a branch's name: smaller. */
+/* Beside a branch's name: smaller. Its line is as tall as the pill: one inherited from around it is centered in the
+   pill too, and when the two heights differ by an odd number of pixels (the top bar's 17px line in a 16px pill) the
+   name sits a pixel low. */
 .pill[data-compact='true'] {
   gap: 3px;
   height: 16px;
   padding: 0 6px;
+  line-height: 16px;
   font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
 }
