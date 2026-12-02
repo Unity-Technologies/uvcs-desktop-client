@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { WORD_MATCHES_SHOWN } from '@shared/domain/explorer';
 import type { DownloadTree } from './downloadSelection';
 import { toggled } from './downloadSelection';
+import { initialPicks, withFoundToggled } from './downloadPicks';
 import { foundTreeOf, foundTreeViewFor } from './foundTree';
 
 const file = (path: string) => ({ path, isDirectory: false });
@@ -143,5 +144,36 @@ describe('foundTreeViewFor', () => {
     expect(foundTreeViewFor(kept, 'unix')).toBe(kept);
     expect(foundTreeViewFor(kept, 'unix tools')).toEqual({ query: 'unix tools', selected: '', collapsed: new Set() });
     expect(foundTreeViewFor(undefined, 'unix')).toEqual({ query: 'unix', selected: '', collapsed: new Set() });
+  });
+});
+
+describe('ticking a row of the tree a search shows', () => {
+  const shownCheck = (rows: ReturnType<typeof foundTreeOf>['rows'], path: string) => rows.find((row) => row.path === path)!.check;
+
+  it('ticks whole a partly loaded folder it shows mixed, never removing it', () => {
+    const partlyLoaded: DownloadTree = {
+      items: new Map([['', [{ path: 'Art', isDirectory: true, iconType: 'directory' }]]]),
+      loadedIn: new Map([
+        ['', ['Art']],
+        ['Art', ['Art/Roadmap.md']],
+      ]),
+    };
+    const found = [file('Art/README.md'), file('Art/Roadmap.md')];
+    const rows = foundTreeOf({ query: 'md', found, tree: partlyLoaded, choices: none, failures: new Map(), collapsed: new Set() }).rows;
+    expect(shownCheck(rows, 'Art')).toBe('mixed');
+
+    const picks = withFoundToggled(initialPicks(), 'Art', partlyLoaded, shownCheck(rows, 'Art'));
+    expect(picks.choices).toEqual(new Map([['Art', true]]));
+  });
+
+  it('ticks whole a folder ticked with one found item unticked below it, as the whole tree does', () => {
+    let picks = withFoundToggled(initialPicks(), 'network', tree, false);
+    const rowsOf = () => foundTreeOf({ query: 'unix', found, tree, choices: picks.choices, failures: new Map(), collapsed: new Set() }).rows;
+    picks = withFoundToggled(picks, 'network/UNIX tools.pdf', tree, shownCheck(rowsOf(), 'network/UNIX tools.pdf'));
+    expect(shownCheck(rowsOf(), 'network')).toBe('mixed');
+
+    picks = withFoundToggled(picks, 'network', tree, shownCheck(rowsOf(), 'network'));
+    expect(picks.choices).toEqual(new Map([['network', true]]));
+    expect(shownCheck(rowsOf(), 'network')).toBe(true);
   });
 });
