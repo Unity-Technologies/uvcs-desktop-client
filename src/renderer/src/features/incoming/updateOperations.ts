@@ -2,7 +2,7 @@ import type { FileNotUpdated, UpdateOutcome } from '@shared/domain/filesNotUpdat
 import type { BranchIncomingChanges, IncomingSummary, NothingDownloaded, PartialIncomingChanges, UpdateResolutions } from '@shared/domain/incoming';
 import { spec } from '@shared/domain/specs';
 import { ApiError, api } from '../../api/client';
-import { navigation } from '../../app/navigation/navigationStore';
+import { navigation, useNavigation } from '../../app/navigation/navigationStore';
 import { runOperation } from '../../app/operations/runOperation';
 import { isAffectedByCheckinOrUpdate } from '../../app/refresh/refreshScopes';
 import { branchLabel } from '../../lib/branchLabels';
@@ -150,9 +150,15 @@ function explainFirstUpdateConflicts(error: unknown, branch: string): boolean {
     kind: 'error',
     title: `Couldn't download ${name}`,
     detail: 'Files you added stop the download. Shelve them or undo them, then update.',
-    action: { label: 'Open Changes', run: () => navigation.goToView('changes') },
+    action: showsChanges() ? undefined : { label: 'Open Changes', run: () => navigation.goToView('changes') },
   });
   return true;
+}
+
+/** Changes is on screen, with no page over it. */
+function showsChanges(): boolean {
+  const { view, pages } = useNavigation.getState();
+  return view === 'changes' && pages.length === 0;
 }
 
 /** An update that stopped at local changes colliding with incoming ones leads to Incoming rather than to an error. */
