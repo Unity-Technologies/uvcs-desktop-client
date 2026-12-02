@@ -50,6 +50,15 @@ export function downloadCards(form: Pick<NewWorkspaceForm, 'partialAllowed'>): O
   ];
 }
 
+/**
+ * What the folded "What to download" line says is chosen, so a folded choice still shows: most people take the whole
+ * branch and never open it; the rest see their choice without opening it again.
+ */
+export function downloadSummary(form: Pick<NewWorkspaceForm, 'partial' | 'dynamic'>): string {
+  if (form.partial) return 'only the folders I pick';
+  return form.dynamic ? 'the whole branch, dynamic' : 'the whole branch';
+}
+
 /** The repository a new workspace works with, as the dialog's Repository field resolves it. */
 export type WorkspaceRepository =
   | { kind: 'existing'; spec: string }

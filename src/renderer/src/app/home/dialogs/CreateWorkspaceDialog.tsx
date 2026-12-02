@@ -4,6 +4,7 @@ import { api } from '../../../api/client';
 import { splitRepositorySpec } from '../../../lib/servers';
 import { Button } from '../../../ui/Button';
 import { Checkbox } from '../../../ui/Checkbox';
+import { DetailsDisclosure } from '../../../ui/DetailsDisclosure';
 import { Dialog } from '../../../ui/dialog/Dialog';
 import { openDialog } from '../../../ui/dialog/dialogStore';
 import { OptionCards } from '../../../ui/OptionCards';
@@ -19,6 +20,7 @@ import { useStartingServer } from './useStartingServer';
 import {
   DYNAMIC_WORKSPACES_URL,
   downloadCards,
+  downloadSummary,
   initialRepositoryName,
   kindForDownloads,
   newWorkspaceFormOf,
@@ -53,6 +55,8 @@ function CreateWorkspaceDialog({ repository: initialRepository, path: initialPat
   const [chosenPath, setChosenPath] = useState(initialPath);
   const [kindChosen, setKindChosen] = useState<WorkspaceKind>('standard');
   const [creating, setCreating] = useState(false);
+  // Folded: most people take the whole branch, and the line says what's chosen (`downloadSummary`).
+  const [downloadsOpen, setDownloadsOpen] = useState(false);
   const { data: dynamicAvailable = false } = useCanCreateDynamicWorkspaces();
   const { data: listed, error } = useRepositories(serverToList(server, initialRepository));
   const repositories = repositoriesToName(initialRepository, listed);
@@ -121,25 +125,31 @@ function CreateWorkspaceDialog({ repository: initialRepository, path: initialPat
         autoFocus={Boolean(initialRepository)}
       />
       <LocationField path={form.path} onChange={setChosenPath} pickerTitle="Choose the workspace folder" pickerFolder={root} />
-      <OptionCards
-        label="What to download"
-        heading
-        cards={downloadCards(form)}
-        value={form.downloads}
-        onChange={(choice) => setKindChosen((current) => kindForDownloads(current, choice))}
-      />
-      {form.offersDynamic && (
-        <div className={styles.choiceRow}>
-          <Checkbox
-            label="Make this workspace dynamic (alpha)"
-            checked={form.dynamic}
-            disabled={form.dynamicDisabled}
-            onChange={(checked) => setKindChosen((current) => toggledKind(current, 'dynamic', checked))}
+      <DetailsDisclosure open={downloadsOpen} onToggle={() => setDownloadsOpen((open) => !open)}>
+        What to download: {downloadSummary(form)}
+      </DetailsDisclosure>
+      {downloadsOpen && (
+        <>
+          <OptionCards
+            label="What to download"
+            cards={downloadCards(form)}
+            value={form.downloads}
+            onChange={(choice) => setKindChosen((current) => kindForDownloads(current, choice))}
           />
-          <Button variant="ghost" size="small" onClick={() => void api.system.openExternal(DYNAMIC_WORKSPACES_URL)}>
-            Learn more
-          </Button>
-        </div>
+          {form.offersDynamic && (
+            <div className={styles.choiceRow}>
+              <Checkbox
+                label="Make this workspace dynamic (alpha)"
+                checked={form.dynamic}
+                disabled={form.dynamicDisabled}
+                onChange={(checked) => setKindChosen((current) => toggledKind(current, 'dynamic', checked))}
+              />
+              <Button variant="ghost" size="small" onClick={() => void api.system.openExternal(DYNAMIC_WORKSPACES_URL)}>
+                Learn more
+              </Button>
+            </div>
+          )}
+        </>
       )}
     </Dialog>
   );

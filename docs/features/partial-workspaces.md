@@ -12,11 +12,12 @@ tell them apart).
 
 ## Creating one
 
-The Create workspace dialog asks "What to download": **The whole branch** (standard, the default) or **Only the folders
-I pick** (partial). Each card says when to choose it (`downloadCards` in `newWorkspaceForm.ts`), since the app has one
+The New workspace dialog asks "What to download": **The whole branch** (standard, the default) or **Only the folders
+I pick** (partial). The choice is folded under a line that names what's chosen (`downloadSummary`), as most people take
+the whole branch and a newcomer's first dialog should ask only which repository and where. Each card says when to choose it (`downloadCards` in `newWorkspaceForm.ts`), since the app has one
 window for both kinds where the official client had a separate app for partial workspaces: the whole branch switches
 and merges freely; picked folders download less and update file by file, but `cm` refuses to merge into a partial
-workspace and switches it only to branches of its repository. The cards show from the start, before a repository is named; picking
+workspace and switches it only to branches of its repository. Opened, the cards show before a repository is named too; picking
 folders is greyed for a new repository, which holds nothing to pick (`partialAllowed`). The kind chosen stays partial
 meanwhile (`kindChosen`): the dialog shows the whole branch, and naming an existing repository brings the folders back
 without the user picking them again. Choosing a card sets the kind
