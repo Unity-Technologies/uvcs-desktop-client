@@ -149,7 +149,8 @@ parsing a command's output or building its arguments.
   private item is checked (`CheckinRequest.addsPrivate`), and a private, added or moved folder alone when everything
   in it is checked: one path for a new project, however many files it holds. An item deleted but still on disk (Keep
   on disk) is listed both deleted and private: it checks in as a delete, never with `--private`, which would delete it
-  and add it back (`isPrivateItem`). A checkout inside a writable xlink
+  and add it back (`isPrivateItem`). Checked in with private items, those are added first (`CheckinRequest.addsFirst`,
+  one `cm add -R`, which a retry repeats harmlessly) and the checkin runs without `--private`. A checkout inside a writable xlink
   checks the xlink out: cm status lists it as a checked-out folder, and given, it took every private item inside the
   xlink. Shelving away gives cm those paths but undoes every change the shelve takes (`ShelveAwayRequest`).
 - **What a check-in needs is checked with it**, in the list as the user clicks, never asked at the end: checking a change
