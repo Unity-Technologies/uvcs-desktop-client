@@ -5,7 +5,7 @@ import { listNames, pluralize, pluralizeAtLeast } from '../../../lib/text';
 import { displayName } from '../../../lib/userName';
 import type { OpenItems } from '../../codeReviews/mergeCard';
 import type { FinishedTask } from '../../mergeTask/finishedTask';
-import { taskNextStepView, type TaskNextStep } from '../../mergeTask/taskNextStep';
+import { taskNextStepView, type TaskNextStep, type TaskNextStepView } from '../../mergeTask/taskNextStep';
 import type { SuggestionTone } from '../../../ui/SuggestionList';
 import type { ChangesNextStep } from './changesNextStep';
 
@@ -39,6 +39,8 @@ export interface NextStepCardView {
   /** The title whole, or more about it, where the card may cut it short. */
   titleTip?: string;
   detail: string;
+  /** A second, quieter way, as a link ending the detail: merging a task without a merge request. */
+  detailLink?: { label: string; tip: string };
   /** Who's behind it, as avatars before the detail: who checked in what came in, the reviewers still to review. */
   people: string[];
   /** Its own buttons; a task's come from `taskNextStepView`. */
@@ -110,7 +112,15 @@ function taskCard(step: Extract<CardNextStep, { kind: 'task' }>['step'], open: O
   const card = { people: [], actions: [], dismissible: false };
   switch (step.kind) {
     case 'create':
-      return { ...card, icon: 'createRequest', tone: 'open', title: `Get ${branchLabel(step.branch.name)} reviewed`, titleTip: step.branch.name, detail: `Open a merge request into ${branchLabel(step.branch.parent)}.` };
+      return {
+        ...card,
+        icon: 'createRequest',
+        tone: 'open',
+        title: `Get ${branchLabel(step.branch.name)} reviewed`,
+        titleTip: step.branch.name,
+        detail: `Open a merge request into ${branchLabel(step.branch.parent)}, or`,
+        detailLink: { label: 'merge without one', tip: `Finish the task without a merge request: merge ${step.branch.name} into ${step.branch.parent}` },
+      };
     case 'mergeTask':
       return { ...card, icon: 'finishTask', tone: 'open', title: `Finish ${branchLabel(step.branch.name)}`, titleTip: step.branch.name, detail: `Merge it into ${branchLabel(step.branch.parent)}.` };
   }
@@ -143,6 +153,11 @@ function sentence(words: string): string {
  */
 export function holdsBack(step: ShownNextStep): boolean {
   return step.kind === 'incoming';
+}
+
+/** The task's buttons on its row: the merge without a request leaves them for the detail's link when the card says it there. */
+export function taskButtonsOnRow(view: TaskNextStepView, card: Pick<NextStepCardView, 'detailLink'>): TaskNextStepView {
+  return card.detailLink ? { ...view, taskMerge: undefined } : view;
 }
 
 /** Several buttons go under the card's words; one sits beside them, keeping the card a single row. */

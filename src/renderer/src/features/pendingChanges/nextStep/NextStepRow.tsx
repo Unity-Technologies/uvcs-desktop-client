@@ -6,7 +6,9 @@ import { GitPullRequestPlus } from '../../../components/GitPullRequestPlus';
 import { displayName } from '../../../lib/userName';
 import { AvatarStack } from '../../../ui/AvatarStack';
 import { Button } from '../../../ui/Button';
+import { DetailsLink } from '../../../ui/DetailsLink';
 import { SuggestionRow } from '../../../ui/SuggestionList';
+import { openTaskMerge } from '../../mergeTask/mergeTaskOperations';
 import { useBranchSwitcher } from '../../branches/branchSwitcherStore';
 import type { OpenItems } from '../../codeReviews/mergeCard';
 import { MergeRequestStateIcon } from '../../codeReviews/MergeRequestStateIcon';
@@ -15,7 +17,7 @@ import { taskNextStepView } from '../../mergeTask/taskNextStep';
 import { TaskNextStepButtons } from '../../mergeTask/TaskNextStepButtons';
 import { applyShelve, showShelveChanges } from '../../shelves/shelveOperations';
 import { hotkey } from '../../../lib/shortcutRegistry';
-import { cardOf, holdsBack, NEXT_STEP_SHORTCUTS, nextStepCardOf, stacksActions, type NextStepAction, type NextStepIcon, type ShownNextStep } from './nextStepCardView';
+import { cardOf, holdsBack, taskButtonsOnRow, NEXT_STEP_SHORTCUTS, nextStepCardOf, stacksActions, type NextStepAction, type NextStepIcon, type ShownNextStep } from './nextStepCardView';
 
 interface NextStepRowProps {
   workspacePath: string;
@@ -55,7 +57,7 @@ export function NextStepRow({ workspacePath, step, task, open, dismissShelve }: 
     if (shown.kind === 'shelve') dismissShelve(shown.shelve.shelve.id);
   };
 
-  const taskView = shown.kind === 'task' ? taskNextStepView(shown.step, { quiet: false, open }) : undefined;
+  const taskView = shown.kind === 'task' ? taskButtonsOnRow(taskNextStepView(shown.step, { quiet: false, open }), view) : undefined;
   const actionCount = taskView ? taskView.actions.length + (taskView.taskMerge ? 1 : 0) : view.actions.length;
 
   return (
@@ -64,7 +66,18 @@ export function NextStepRow({ workspacePath, step, task, open, dismissShelve }: 
       tone={view.tone}
       title={view.title}
       titleTip={view.titleTip}
-      detail={view.detail}
+      detail={
+        view.detailLink && task ? (
+          <>
+            {view.detail}{' '}
+            <span data-tip={view.detailLink.tip}>
+              <DetailsLink onClick={() => openTaskMerge(task)}>{view.detailLink.label}</DetailsLink>
+            </span>
+          </>
+        ) : (
+          view.detail
+        )
+      }
       people={view.people.length > 0 && <AvatarStack size={18} avatars={view.people.map((user) => ({ user, tip: displayName(user) }))} still />}
       stacked={stacksActions(actionCount)}
       highlighted={holdsBack(step)}
