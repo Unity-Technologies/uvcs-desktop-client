@@ -17,7 +17,8 @@ export class PendingChangesIndex {
 
   /** Every pending change, as listed: what a check-in from Files picks from. */
   constructor(readonly changes: PendingChange[]) {
-    this.byPath = new Map(changes.map((change) => [change.path, change]));
+    // The item on disk at each path, not a deleted one whose path it has.
+    this.byPath = new Map(changes.filter((change) => !change.pathTaken).map((change) => [change.path, change]));
     for (const change of changes) {
       const segments = change.path.split('/');
       for (let length = 1; length < segments.length; length++) {
@@ -37,7 +38,7 @@ export class PendingChangesIndex {
 
   /** The changes anywhere below a directory; the workspace root (`''`) holds them all. */
   countInside(directory: string): number {
-    return directory === '' ? this.byPath.size : (this.changesInside.get(directory) ?? 0);
+    return directory === '' ? this.changes.length : (this.changesInside.get(directory) ?? 0);
   }
 }
 

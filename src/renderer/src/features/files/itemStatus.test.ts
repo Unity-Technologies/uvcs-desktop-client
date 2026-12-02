@@ -39,8 +39,8 @@ describe('PendingChangesIndex', () => {
   const index = new PendingChangesIndex([change('src/a.ts'), change('src/ui/b.ts'), change('README.md')]);
 
   it('tells the item on disk at a path, not the deleted item whose path it has, and counts both', () => {
-    const deleted = change({ kinds: ['deleted'], pathTaken: true });
-    const nowPrivate = change({ kinds: ['private'] });
+    const deleted: PendingChange = { ...change('app.ts'), kinds: ['deleted'], pathTaken: true };
+    const nowPrivate: PendingChange = { ...change('app.ts'), kinds: ['private'] };
 
     expect(new PendingChangesIndex([nowPrivate, deleted]).changeAt('app.ts')).toBe(nowPrivate);
     expect(new PendingChangesIndex([deleted, nowPrivate]).countInside('')).toBe(2);
