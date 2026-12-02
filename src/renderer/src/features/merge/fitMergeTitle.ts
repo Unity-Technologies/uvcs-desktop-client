@@ -49,7 +49,11 @@ function trimName(branch: string, width: number, measure: Measure): string {
 /** Characters a cut name keeps at least at each end. */
 const NAME_ENDS = 3;
 
-/** `/main/a/b/task`, `/main/…/b/task`, `/main/…/task`, `…/task`: each one folder shorter, down to the name. */
+/**
+ * `/main/a/b/task`, `/main/…/b/task`, `/main/…/task`, `…/task`: each one folder shorter, down to the name. Whole folders,
+ * not the partial cut every other path gets (`trimFolderToFit`): two branches share the title, and stepping each down a
+ * folder at a time keeps the two balanced.
+ */
 function shorterForms(branch: string): string[] {
   const parts = branch.split('/');
   const name = parts.pop()!;

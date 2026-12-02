@@ -54,7 +54,7 @@ function shrink(parts: PathPart[], { shrinks, floor }: Stage, excess: number, ma
 }
 
 /**
- * Folders lose whole folders from their middle, then their last folder is cut (`trimFolderToFit`); a changed folder
+ * Folders lose folders from their middle, as much of their end kept as fits (`trimFolderToFit`); a changed folder
  * too short for that (one folder, or nothing but `…/` left) and anything else is cut in its middle.
  */
 function cutToFit(part: PathPart, width: number, measure: Measure): string {
