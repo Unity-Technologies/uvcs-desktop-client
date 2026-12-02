@@ -1,11 +1,11 @@
 import { copyFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import type { UpdateConflict, UpdateResolutions, UpdateResult } from '@shared/domain/incoming';
+import type { PartialMergeUpdate, UpdateConflict, UpdateResolutions, UpdateResult } from '@shared/domain/incoming';
 import { spec } from '@shared/domain/specs';
 import type { WorkspaceKind } from '@shared/domain/workspace';
 import { catArgs, catBatchesOf, type CatRead } from '../cm/catBatches';
 import type { CmClient } from '../cm/CmClient';
-import { updateCommand } from '../cm/updateArgs';
+import { partialUpdateCommands, updateCommand, type ProgressingCommand } from '../cm/updateArgs';
 import { waitForNextSecond } from '../files/nextSecond';
 import { withTempDirectory } from '../files/tempFile';
 import { retryWhileBusy } from '../files/whileBusy';
@@ -32,24 +32,41 @@ export async function updateWithMerge(
 ): Promise<UpdateResult> {
   const { conflicts, blockedPaths } = await readChangesetIncomingChanges(cm, workspacePath);
   if (blockedPaths.length > 0) throw new Error(`Check in, shelve or undo your changes to ${blockedPaths.join(', ')} first: the branch deleted or moved them.`);
-  return updateMergingConflicts(cm, workspacePath, kind, conflicts, resolutions, backupsRoot, context);
+  return updateMergingConflicts(cm, workspacePath, [updateCommand(kind)], conflicts, resolutions, backupsRoot, context);
+}
+
+/**
+ * Updates a partial workspace on a branch, merging `conflicts` as `updateWithMerge` does: its incoming items were
+ * compared already (`readPartialIncomingItems`), so they aren't read again. `paths` are the ones `cm partial update`
+ * takes, relative to the workspace; none updates everything it loads.
+ */
+export async function updatePartialWithMerge(
+  cm: CmClient,
+  workspacePath: string,
+  { paths, conflicts, resolutions }: PartialMergeUpdate,
+  backupsRoot: string,
+  context: OperationContext,
+): Promise<UpdateResult> {
+  const commands = paths ? partialUpdateCommands(paths) : [updateCommand('partial')];
+  return updateMergingConflicts(cm, workspacePath, commands, conflicts, resolutions, backupsRoot, context);
 }
 
 /**
  * `updateWithMerge` once what comes in was read, and nothing blocks the update: `conflicts` are the files changed both
- * locally and on the branch.
+ * locally and on the branch, and `commands` update the workspace, one after the other.
  */
 export async function updateMergingConflicts(
   cm: CmClient,
   workspacePath: string,
-  kind: WorkspaceKind,
+  commands: readonly ProgressingCommand[],
   conflicts: UpdateConflict[],
   resolutions: UpdateResolutions,
   backupsRoot: string,
   context: OperationContext,
 ): Promise<UpdateResult> {
-  const { args, readProgress } = updateCommand(kind);
-  const update = (): Promise<string> => cm.execute(args, { cwd: workspacePath, signal: context.signal, onOutputLine: context.progressOf(readProgress) });
+  const update = async (): Promise<void> => {
+    for (const { args, readProgress } of commands) await cm.execute(args, { cwd: workspacePath, signal: context.signal, onOutputLine: context.progressOf(readProgress) });
+  };
 
   if (conflicts.length === 0) {
     await update();

@@ -105,8 +105,8 @@ export interface PartialIncomingItem {
   oldPath?: string;
   isDirectory: boolean;
   /**
-   * Changed locally and on the head. Updating a partial workspace keeps the local version: the head's comes in only
-   * once the local change is checked in, shelved or undone.
+   * Changed locally and on the head. Updating a partial workspace keeps the local version unless Incoming merges it:
+   * otherwise the head's comes in only once the local change is checked in, shelved or undone.
    */
   conflict: boolean;
   /** The revision the workspace has; null for an `added` one. */
@@ -156,6 +156,15 @@ export interface IncomingChangesetsRequest {
  * `destination` keeps the local one, `base` the revision the workspace had loaded.
  */
 export type UpdateResolutions = Record<string, FileConflictResolution>;
+
+/** A partial workspace's update that merges its files changed both locally and on the branch head. */
+export interface PartialMergeUpdate {
+  /** What `cm partial update` takes, relative to the workspace; none updates everything it loads. */
+  paths?: string[];
+  /** The files the update brings that changed locally too: each gets the resolution `resolutions` holds for its path. */
+  conflicts: UpdateConflict[];
+  resolutions: UpdateResolutions;
+}
 
 export interface UpdateResult {
   /** Where the local versions of the conflicting files were saved before updating. */

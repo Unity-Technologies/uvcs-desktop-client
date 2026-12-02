@@ -148,6 +148,33 @@ describe('updatePartialToIncoming', () => {
     expect(moment()).toEqual({ verb: 'Updated to', changesetId: 12, detail: '1 item' });
   });
 
+  it('merges the files it brings that changed on both sides, counts them, and offers the backups of the local versions', async () => {
+    fakeApi.answer('merge.updatePartialResolvingConflicts', () => ({ backupDirectory: '/tmp/backups' }));
+    fakeApi.answer('system.revealInFileManager', () => undefined);
+    const changes = partialIn('Code/Ship.cs', 'Code/Player.cs', 'Art/sky.png');
+    const player = { ...changes.items[1]!, conflict: true };
+    const conflicts = [{ path: 'Code/Player.cs', isBinary: false, baseRevisionId: 1, incomingRevisionId: 2, repository: 'game@local' }];
+    const resolutions = { 'Code/Player.cs': { choice: 'destination' } } as const;
+
+    expect(await updatePartialToIncoming(ws, changes, { paths: ['Code'], brought: [changes.items[0]!, player] }, { conflicts, resolutions })).toBe(true);
+    pressToastAction('Updated 2 items from main');
+
+    expect(fakeApi.argsOf('merge.updatePartialResolvingConflicts')).toEqual([[ws, { paths: ['Code'], conflicts, resolutions }, expect.any(String)]]);
+    expect(fakeApi.argsOf('system.revealInFileManager')).toEqual([['/tmp/backups']]);
+    expect(moment()).toEqual({ verb: 'Updated to', changesetId: 12, detail: '2 items' });
+  });
+
+  it('merges with no path when the selection brings every item', async () => {
+    fakeApi.answer('merge.updatePartialResolvingConflicts', () => ({ backupDirectory: '/tmp/backups' }));
+    const changes = partialIn('Code/Player.cs');
+    const conflicts = [{ path: 'Code/Player.cs', isBinary: false, baseRevisionId: 1, incomingRevisionId: 2, repository: 'game@local' }];
+    const resolutions = { 'Code/Player.cs': { choice: 'destination' } } as const;
+
+    await updatePartialToIncoming(ws, changes, { paths: 'all', brought: changes.items }, { conflicts, resolutions });
+
+    expect(fakeApi.argsOf('merge.updatePartialResolvingConflicts')).toEqual([[ws, { conflicts, resolutions }, expect.any(String)]]);
+  });
+
   it('names no path when the selection brings every item', async () => {
     fakeApi.answer('workspaces.update', () => undefined);
     const changes = partialIn('Code/Ship.cs');

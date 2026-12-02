@@ -19,20 +19,31 @@ import { Button } from '../../ui/Button';
 import { Checkbox } from '../../ui/Checkbox';
 import { EmptyState } from '../../ui/EmptyState';
 import { NoMatches } from '../../ui/NoMatches';
+import { ConflictStatusChip } from '../merge/ConflictStatusChip';
+import { fileConflictStatus, fileConflictTool } from '../merge/mergeStatus';
+import { ResolveRunControl, useRunOffer } from '../merge/mergeTools/ResolveRunControl';
+import { useResolveRun } from '../merge/mergeTools/useResolveRun';
+import { useFileMergers } from '../merge/mergeTools/useMergeTools';
+import { FileConflictPanel } from '../merge/resolve/FileConflictPanel';
+import { useFileConflicts } from '../merge/resolve/useFileConflicts';
 import { IncomingFileDiff } from './IncomingDetail';
 import { IncomingPanes } from './IncomingPanes';
 import { updatePartialToIncoming } from './updateOperations';
 import { firstPartialItemKey, partialItemGroups, partialItemKey, partialSelectionDetail } from './partialIncomingItems';
 import {
-  canUpdateSelection,
   partialGroupCheckState,
   partialItemChecked,
+  partialUpdateButton,
+  partialUpdateMerges,
   partialUpdateMessage,
   partialUpdateSelection,
   withItemsChecked,
+  type PartialMerges,
   type UncheckedItems,
 } from './partialIncomingSelection';
 import { PARTIAL_ITEM_FACTS, PARTIAL_VIEW_OFFER, partialItemAt, partialItemStatus, partialItemTones, partialItemTreeGroups } from './partialIncomingTree';
+import { partialUpdateConflicts } from './partialUpdateConflicts';
+import { UPDATE_LABELS, decidedResolutionsOf, updateConflictFiles } from './updateConflictFiles';
 import barStyles from './UpdateBar.module.css';
 
 interface PartialIncomingSessionProps {
@@ -47,7 +58,8 @@ const pathOf = (item: PartialIncomingItem): string => item.path;
 /**
  * Incoming in a partial workspace: it loads no one changeset, so it lists the items the branch head would change,
  * grouped by what the branch did to them, as every list of changed files does, with each item's diff, and updates to
- * the items checked.
+ * the items checked. A file changed here and on the branch is merged beside the list, as in a workspace on a changeset,
+ * and the update applies the merges it brings.
  */
 export function PartialIncomingSession({ workspacePath, incoming, header }: PartialIncomingSessionProps) {
   const repository = useWorkspaceInfo().data?.repository;
@@ -72,13 +84,32 @@ export function PartialIncomingSession({ workspacePath, incoming, header }: Part
     if (!selection.anchor && first) setSelection(singleSelection(rowKeyOf(first)));
   }, [selection.anchor, items, rowKeyOf]);
 
+  const conflicts = useMemo(() => partialUpdateConflicts(items, repository), [items, repository]);
+  // Resolving the files one by one in a merge tool: the selection follows the file it opens.
+  const showConflict = (path: string): void => {
+    const item = items.find((each) => each.conflict && each.path === path);
+    if (item) setSelection(singleSelection(rowKeyOf(partialItemKey(item))));
+  };
+  const conflictedFiles = useMemo(() => updateConflictFiles(conflicts), [conflicts]);
+  const { states, decide, reset, resolveInTool, openFile } = useFileConflicts(workspacePath, conflictedFiles, UPDATE_LABELS);
+  const { mergerFor } = useFileMergers();
+  const run = useResolveRun({ states, mergerFor, resolveInTool, onOpen: showConflict, onEnd: () => undefined });
+  const runPlans = useRunOffer(states, run);
+  const conflictStates = new Map(states.map((state) => [state.file.key, state]));
+  const selectedConflict = selected ? conflictStates.get(selected.path) : undefined;
+  const shownConflictKey = selected?.conflict ? selectedConflict?.file.key : undefined;
+  // A binary's versions are read only while it shows.
+  useEffect(() => openFile(shownConflictKey), [openFile, shownConflictKey]);
+
   const [unchecked, setUnchecked] = useState<UncheckedItems>(() => new Set());
   const toBring = useMemo(() => partialUpdateSelection(items, unchecked), [items, unchecked]);
+  const merges: PartialMerges = { mergeable: new Set(conflicts.map((conflict) => conflict.path)), resolutions: decidedResolutionsOf(states) };
+  const updateButton = partialUpdateButton(toBring, merges);
   const [updating, setUpdating] = useState(false);
   const update = async () => {
     setUpdating(true);
     try {
-      await updatePartialToIncoming(workspacePath, incoming, toBring);
+      await updatePartialToIncoming(workspacePath, incoming, toBring, partialUpdateMerges(toBring, merges, conflicts));
     } finally {
       setUpdating(false);
     }
@@ -92,6 +123,11 @@ export function PartialIncomingSession({ workspacePath, incoming, header }: Part
       onChange={(checked) => setUnchecked(withItemsChecked(unchecked, held, checked))}
     />
   );
+
+  const conflictMark = (path: string) => {
+    const state = conflictStates.get(path);
+    return state && <ConflictStatusChip status={fileConflictStatus(state)} labels={UPDATE_LABELS} tool={fileConflictTool(state)} compact />;
+  };
 
   const renderItem = (row: PathTreeRow<PartialIncomingItem>, level: number) => {
     if (row.type === 'folder') {
@@ -118,6 +154,7 @@ export function PartialIncomingSession({ workspacePath, incoming, header }: Part
           onChange={(checked) => setUnchecked(withItemsChecked(unchecked, [item], checked))}
         />
         <ItemPathRow path={item.path} itemType={item.isDirectory ? 'directory' : 'file'} nameOnly={row.depth > 0} oldPath={item.oldPath} status={partialItemStatus(item)} />
+        {item.conflict && conflictMark(item.path)}
       </FileTreeCell>
     );
   };
@@ -127,10 +164,11 @@ export function PartialIncomingSession({ workspacePath, incoming, header }: Part
       {header(`${pluralize(items.length, 'item')} from ${branchLabel(incoming.branch)}`)}
       <div className={barStyles.bar}>
         <ArrowDownToLine size={15} className={barStyles.icon} />
-        <span className={barStyles.text}>{partialUpdateMessage(incoming.branch, toBring, unchecked)}</span>
-        {canUpdateSelection(toBring) && (
-          <Button variant="primary" loading={updating} onClick={() => void update()}>
-            Update workspace
+        <span className={barStyles.text}>{partialUpdateMessage(incoming.branch, toBring, unchecked, merges)}</span>
+        {(run.progress || runPlans.length > 0) && <ResolveRunControl states={states} run={run} plans={runPlans} />}
+        {updateButton && (
+          <Button variant="primary" loading={updating} disabled={!updateButton.enabled} onClick={() => void update()}>
+            {updateButton.label}
           </Button>
         )}
       </div>
@@ -152,7 +190,18 @@ export function PartialIncomingSession({ workspacePath, incoming, header }: Part
           />
         }
         detail={
-          detail.kind === 'diff' ? (
+          selected?.conflict && selectedConflict ? (
+            <FileConflictPanel
+              key={selectedConflict.file.key}
+              workspacePath={workspacePath}
+              state={selectedConflict}
+              labels={UPDATE_LABELS}
+              yoursInWorkspace
+              toolActions={{ resolveIn: (key, merger) => void resolveInTool(key, merger), run: run.progress, runOffered: runPlans.length > 0 }}
+              onDecide={(decision) => decide(selectedConflict.file.key, decision)}
+              onStartOver={() => reset(selectedConflict.file.key)}
+            />
+          ) : detail.kind === 'diff' ? (
             <IncomingFileDiff key={detail.entry.path} workspacePath={workspacePath} file={detail.entry} />
           ) : (
             <EmptyState title={detail.title} />

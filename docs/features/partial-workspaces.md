@@ -182,6 +182,7 @@ says to download the whole branch first ("Making a partial workspace standard").
 
 Every update the app runs on a partial workspace is `cm partial update --dontmerge`, chosen by the workspace's kind
 in `updateCommand` (`main/cm/updateArgs.ts`): Incoming's update, the update that merges the user's resolutions
-(`updateWithMerge`) and the one after shelving what blocked it (`shelveBlockedAndUpdate`). It brings what the workspace
+(`updateWithMerge`; in Incoming, with the chosen paths, `updatePartialWithMerge`) and the one after shelving what
+blocked it (`shelveBlockedAndUpdate`). It brings what the workspace
 holds up to date, new items in its folders too, and downloads nothing else. Its progress is read by
 `readPartialUpdateProgress`.
