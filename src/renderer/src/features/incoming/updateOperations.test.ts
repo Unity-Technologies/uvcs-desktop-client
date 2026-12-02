@@ -2,6 +2,7 @@ import { commandFailure, fakeApi } from '../../testing/fakeWindow';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { BranchIncomingChanges, PartialIncomingChanges } from '@shared/domain/incoming';
 import type { Changeset } from '@shared/domain/changeset';
+import { useNavigation } from '../../app/navigation/navigationStore';
 import { useRunningOperationsStore } from '../../app/operations/runningOperationsStore';
 import { pressToastAction, shownToasts, watchRefreshes, whereTheWindowIs, type WorkspaceArea } from '../../testing/operationOutcome';
 import { useSuccessMomentStore } from '../pendingChanges/successMoment';
@@ -226,6 +227,8 @@ describe('updateToBranchHead', () => {
       throw commandFailure(CONFLICTS);
     });
 
+    useNavigation.getState().goToView('incoming');
+
     expect(await updateToBranchHead(ws, nothingDownloaded)).toBe(false);
 
     expect(shownToasts()).toEqual([
@@ -233,6 +236,16 @@ describe('updateToBranchHead', () => {
     ]);
     pressToastAction("Couldn't download main");
     expect(whereTheWindowIs().view).toBe('changes');
+  });
+
+  it('offers no way to Changes when Changes is already on screen', async () => {
+    fakeApi.answer('workspaces.update', () => {
+      throw commandFailure(CONFLICTS);
+    });
+
+    expect(await updateToBranchHead(ws, nothingDownloaded)).toBe(false);
+
+    expect(shownToasts()).toEqual([{ kind: 'error', title: "Couldn't download main", detail: 'Files you added stop the download. Shelve them or undo them, then update.' }]);
   });
 
   it('shows no moment when it fails', async () => {
