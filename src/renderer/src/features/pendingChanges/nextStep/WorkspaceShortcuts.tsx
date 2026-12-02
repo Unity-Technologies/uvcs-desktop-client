@@ -28,7 +28,7 @@ export function WorkspaceShortcuts({ workspace }: { workspace: WorkspaceInfo }) 
         title="Start a new task on its own branch"
         detail={<HowElse menu="Branch" shortcut={hotkey('newBranch')} />}
         actions={
-          <Button size="small" onClick={() => void newBranchFromWorkspace(workspace)} data-tip="New branch" data-tip-shortcut={hotkey('newBranch')}>
+          <Button size="small" icon={<GitBranchPlus size={13} />} onClick={() => void newBranchFromWorkspace(workspace)} data-tip="New branch" data-tip-shortcut={hotkey('newBranch')}>
             New branch…
           </Button>
         }
