@@ -97,7 +97,7 @@ describe('recheckIncoming in a workspace that has downloaded nothing', () => {
   const newWorkspace = () => workspaceOn({ kind: 'branch', name: '/main' }, 0);
   const firstUpdate = { id: 'first-update', workspacePath: ws, kind: 'update', title: 'Updating workspace' } as const;
 
-  afterEach(() => useRunningOperationsStore.getState().finish(firstUpdate.id));
+  afterEach(() => useRunningOperationsStore.setState({ operations: [], rewritesEndedAt: {} }));
 
   it('asks the server nothing while its first update runs: that update brings the whole branch', async () => {
     newWorkspace();
@@ -106,6 +106,18 @@ describe('recheckIncoming in a workspace that has downloaded nothing', () => {
     expect(await recheckIncoming(ws)).toBeUndefined();
 
     expect(fakeApi.methods()).toEqual([]);
+  });
+
+  it('answers what it last saw while it waits, asking nothing: Update still knows the branch is to be downloaded', async () => {
+    const nothingDownloaded: IncomingSummary = { branch: '/main', nothingDownloaded: true, headChangeset: 432654 };
+    newWorkspace();
+    serverAnswers(nothingDownloaded);
+    await recheckIncoming(ws);
+    useRunningOperationsStore.getState().start(firstUpdate);
+
+    expect(await recheckIncoming(ws)).toEqual(nothingDownloaded);
+
+    expect(fakeApi.argsOf('merge.incomingSummary')).toHaveLength(1);
   });
 
   it('asks where it stands once nothing rewrites it, as a failed or stopped first update leaves it', async () => {
