@@ -17,8 +17,8 @@ interface FilterPopoverProps {
 }
 
 /**
- * The popover of a filter that picks from many (branches, people): under its chip, its content rendered only while
- * open. Esc first empties the search typed in it, then closes it.
+ * The popover of a filter or a dialog's field that picks from many (branches, people, repositories): under its chip
+ * or field, its content rendered only while open. Esc first empties the search typed in it, then closes it.
  */
 export function FilterPopover({ trigger, children, width = 300, align, open, onOpenChange, onOpenAutoFocus }: FilterPopoverProps) {
   return (

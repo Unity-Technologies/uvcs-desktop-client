@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { searchTypedOn } from './pickFieldKeys';
+import { opensList, searchAfterKey, searchTypedOn } from './pickFieldKeys';
 
 const typed = (key: string, modifiers: Partial<{ metaKey: boolean; ctrlKey: boolean; altKey: boolean }> = {}) =>
   searchTypedOn({ key, metaKey: false, ctrlKey: false, altKey: false, ...modifiers });
@@ -28,5 +28,31 @@ describe('searchTypedOn', () => {
     expect(typed('a', { metaKey: true })).toBeUndefined();
     expect(typed('a', { ctrlKey: true })).toBeUndefined();
     expect(typed('a', { altKey: true })).toBeUndefined();
+  });
+});
+
+describe('opensList', () => {
+  const key = (name: string, modifiers: Partial<{ metaKey: boolean; ctrlKey: boolean; altKey: boolean }> = {}) =>
+    opensList({ key: name, metaKey: false, ctrlKey: false, altKey: false, ...modifiers });
+
+  it('opens on ↓ and ↑, as a native select does', () => {
+    expect(key('ArrowDown')).toBe(true);
+    expect(key('ArrowUp')).toBe(true);
+  });
+
+  it('leaves other keys and shortcuts alone', () => {
+    expect(key('ArrowLeft')).toBe(false);
+    expect(key('a')).toBe(false);
+    expect(key('ArrowDown', { altKey: true })).toBe(false);
+  });
+});
+
+describe('searchAfterKey', () => {
+  it('starts over with the first key typed on the closed button', () => {
+    expect(searchAfterKey('old', 'g', false)).toBe('g');
+  });
+
+  it('adds each key typed before the list opens', () => {
+    expect(searchAfterKey('g', 'a', true)).toBe('ga');
   });
 });

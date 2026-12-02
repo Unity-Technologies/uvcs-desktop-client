@@ -15,3 +15,16 @@ export function searchTypedOn({ key, metaKey, ctrlKey, altKey }: PickFieldKey): 
   // Named keys (`ArrowDown`, `Enter`, `Dead`) are longer than one character; a space opens it as a click does.
   return [...key].length === 1 && key !== ' ' ? key : undefined;
 }
+
+/** Whether a key opens a picker's closed list as it stands, as ↓ and ↑ open a native select's. */
+export function opensList({ key, metaKey, ctrlKey, altKey }: PickFieldKey): boolean {
+  return !metaKey && !ctrlKey && !altKey && (key === 'ArrowDown' || key === 'ArrowUp');
+}
+
+/**
+ * The search after a character typed on the closed button: it starts over with the first key, and each key typed
+ * before the list opens and takes the focus adds to it, so a name typed fast keeps every letter.
+ */
+export function searchAfterKey(current: string, typed: string, opening: boolean): string {
+  return opening ? current + typed : typed;
+}

@@ -13,7 +13,7 @@ interface PickButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   placeholder?: string;
   /** As wide as its container: a dialog's field. */
   fill?: boolean;
-  /** Fixed by what opened it: shown as a read-only field, with no chevron, and never opening. */
+  /** Fixed by what opened it: shown as a read-only field, with no chevron, and never opening; still focusable, so it's read. */
   readOnly?: boolean;
 }
 
@@ -26,7 +26,8 @@ export const PickButton = forwardRef<HTMLButtonElement, PickButtonProps>(functio
       className={styles.trigger}
       data-fill={fill || undefined}
       data-read-only={readOnly || undefined}
-      disabled={disabled || readOnly}
+      disabled={disabled}
+      aria-disabled={readOnly || undefined}
       {...rest}
     >
       {picked && <PickTileIcon tile={picked.tile} size={TRIGGER_TILE} />}

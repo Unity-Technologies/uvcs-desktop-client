@@ -3,7 +3,7 @@ import { FilterPopover } from '../../ui/FilterPopover';
 import { PickList } from '../../ui/PickList';
 import { FieldFrame, type FieldChrome } from '../../ui/TextField';
 import { PickButton } from './PickButton';
-import { searchTypedOn } from './pickFieldKeys';
+import { opensList, searchAfterKey, searchTypedOn } from './pickFieldKeys';
 import type { PickRow, PickTrigger } from './pickRow';
 import { PICK_ROW_HEIGHT, PickRowView } from './PickRowView';
 
@@ -32,7 +32,8 @@ interface ChoiceFieldProps<Choice> extends FieldChrome {
 /**
  * A dialog's field to pick one of many by name (a server, a repository): a button shaped as the field, showing the
  * choice, that opens a list as wide as it with a search across its top, only the rows in view rendered. Typing on the
- * closed button opens it searching for what was typed (`searchTypedOn`).
+ * closed button opens it searching for what was typed (`searchTypedOn`, `searchAfterKey`); ↓ and ↑ open it as it
+ * stands (`opensList`).
  */
 export function ChoiceField<Choice>(props: ChoiceFieldProps<Choice>) {
   const { label, hint, error, picked, placeholder, rowsFor, rowOf, onPick, rowsLabel, searchPlaceholder, empty, loading, disabled, readOnly, autoFocus } = props;
@@ -61,16 +62,18 @@ export function ChoiceField<Choice>(props: ChoiceFieldProps<Choice>) {
       readOnly={readOnly}
       disabled={disabled}
       autoFocus={autoFocus}
-      aria-haspopup="listbox"
       // The label names the field; this says what's picked too, as a select reads both.
       aria-label={`${label ?? rowsLabel}: ${picked?.label ?? placeholder}`}
       onKeyDown={(event) => {
+        if (open || readOnly) return;
         const typed = searchTypedOn(event);
-        if (typed === undefined || open) return;
+        if (typed === undefined && !opensList(event)) return;
         event.preventDefault();
-        const continuing = opening.current;
-        setSearch((current) => (continuing ? current + typed : typed));
-        opening.current = true;
+        if (typed !== undefined) {
+          const continuing = opening.current;
+          setSearch((current) => searchAfterKey(current, typed, continuing));
+          opening.current = true;
+        }
         setOpen(true);
       }}
     />
