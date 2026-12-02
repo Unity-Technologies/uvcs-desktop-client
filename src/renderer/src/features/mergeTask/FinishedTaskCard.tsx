@@ -39,7 +39,6 @@ export function FinishedTaskCard({ workspacePath, task }: { workspacePath: strin
       titleTip={titleTip}
       detail={detail}
       stacked
-      highlighted
       onDismiss={() => dismiss(task)}
       actions={
         <>

@@ -30,11 +30,6 @@
   text-align: left;
 }
 
-/* The suggestion most likely wanted: a wash of its tone, as the app's banners are washed. */
-.row[data-highlighted='true'] {
-  background: color-mix(in srgb, var(--tone) 6%, transparent);
-}
-
 .row[data-tone='neutral'] {
   --tone: var(--text-secondary);
 }
