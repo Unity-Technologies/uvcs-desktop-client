@@ -4,7 +4,7 @@ import { drawAvatar, drawDot } from './drawAvatar';
 import { drawCollapsedNode } from './drawCollapsedNode';
 import { DIMMED_ALPHA, isChangesetDimmed, STRUCTURE_DIMMED_ALPHA, type DrawContext } from './drawContext';
 import { drawHomeMarker } from './drawHomeMarker';
-import { drawSelectionHalo, drawSelectionRing } from './drawNodeSelection';
+import { changesetSelectionMark, drawSelectionHalo, drawSelectionRing } from './drawNodeSelection';
 import { drawPendingChangeset } from './drawPendingChangeset';
 import { drawNodeCorona, drawNodeGlow } from './drawSearchHit';
 import { BAND_HEIGHT, COLLAPSED_NODE_HALF_WIDTH, columnX, NODE_RADIUS, nodePoint, pendingPoint, rowY } from './geometry';
@@ -122,7 +122,7 @@ function drawNode(draw: DrawContext, node: NodeLayout): void {
   const id = node.changeset.id;
   const hovered = scene.hoveredChangeset === id;
   if (node.collapsed) return drawCollapsedNode(draw, node, hovered);
-  const selected = scene.selectedChangesets.has(id);
+  const mark = changesetSelectionMark(scene, id);
   const radius = radiusFor(draw);
   const ringWidth = hovered ? HOVERED_RING_WIDTH : RING_WIDTH;
   const isHit = search?.changesets.has(id) ?? false;
@@ -145,7 +145,7 @@ function drawNode(draw: DrawContext, node: NodeLayout): void {
   ctx.shadowColor = 'transparent';
 
   if (isHit) drawNodeGlow(draw, x, y, radius, isCurrentHit);
-  if (selected) drawSelectionHalo(draw, x, y, radius);
+  if (mark !== null) drawSelectionHalo(draw, x, y, radius);
 
   ctx.globalAlpha = isChangesetDimmed(scene, node.changeset) ? DIMMED_ALPHA : 1;
   const color = changesetColor(palette, id, node.changeset.branch);
@@ -166,5 +166,5 @@ function drawNode(draw: DrawContext, node: NodeLayout): void {
   ctx.restore();
 
   if (isCurrentHit) drawNodeCorona(draw, x, y, detail.avatars ? radius + ringWidth / 2 : radius);
-  else if (selected) drawSelectionRing(draw, x, y, radius);
+  else if (mark === 'selected') drawSelectionRing(draw, x, y, radius);
 }

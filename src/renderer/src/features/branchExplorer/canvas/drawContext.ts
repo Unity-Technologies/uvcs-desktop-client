@@ -16,7 +16,7 @@ export interface GraphScene {
   size: Size;
   palette: GraphPalette;
   options: GraphViewOptions;
-  /** What leads the selection (`leadOf`): the changeset, the branch or the pending changes. */
+  /** What leads the selection (`leadOf`): the changeset (a label's own), the branch or the pending changes. */
   selectedChangeset: number | null;
   selectedBranch: string | null;
   /** Whether the pending changes are selected. */
@@ -24,6 +24,9 @@ export interface GraphScene {
   /** Every changeset and branch selected, drawn as selected; the lead's included. */
   selectedChangesets: ReadonlySet<number>;
   selectedBranches: ReadonlySet<string>;
+  /** Every label selected, drawn as selected, and the changesets they are on, only marked (`changesetSelectionMark`). */
+  selectedLabels: ReadonlySet<string>;
+  labeledChangesets: ReadonlySet<number>;
   hoveredChangeset: number | null;
   /** The merge link (or merge in progress) under the pointer, lit as when the pointer is on one of its changesets. */
   hoveredMergeLink: MergeLink | PendingMergeLink | null;

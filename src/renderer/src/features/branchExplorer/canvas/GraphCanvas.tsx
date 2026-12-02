@@ -45,6 +45,8 @@ export type GraphHighlights = Pick<
   | 'selectedPending'
   | 'selectedChangesets'
   | 'selectedBranches'
+  | 'selectedLabels'
+  | 'labeledChangesets'
   | 'homeChangeset'
   | 'pendingChangeCount'
   | 'currentBranch'
