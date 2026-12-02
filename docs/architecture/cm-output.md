@@ -295,8 +295,11 @@ by name, and never passes it to `cm`.
   `ServerSettings.homeProject`, `useHomeProject`; a name kept before moves to the GUID once a listing holds it,
   `movedHomeProject`) and
   All workspaces by organization and project (`PlaceFilter`, `placeOf`), from the repository each workspace already
-  names: no command. Display names ("UnityTechnologies" for `unity@unity`) come only from Unity's web API, which the
-  app doesn't call: it shows the organization's name as `cm` takes it.
+  names: no command. Both are one picker (`PickFilter`) whose rows and button one module decides (`pickFilterRows`),
+  every icon on a tile of one size (`IconTile`). In All workspaces a project sits one step in under its organization;
+  with two levels only, tree lines were left out as noise on every row. Display names ("UnityTechnologies" for
+  `unity@unity`) come only from Unity's web API, which the app doesn't call: it shows the organization's name as `cm`
+  takes it.
 - **Deleted repositories**: to a server's administrators, `cm repository list` also prints the deleted repositories
   the server still keeps, each named with `__DELETED__` before its name. They come in that same listing, so showing
   them costs no command: `repositoryListing.ts` sets them apart (`deletedRepositories`), under the name they had,
