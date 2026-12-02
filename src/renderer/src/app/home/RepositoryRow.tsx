@@ -1,4 +1,4 @@
-import { ChevronRight, FolderPlus, MoreHorizontal } from 'lucide-react';
+import { ChevronRight, FolderPlus } from 'lucide-react';
 import type { RepositorySummary } from '@shared/domain/repository';
 import type { WorkspaceSummary } from '@shared/domain/workspace';
 import { RepositoryAvatar } from '../../components/RepositoryAvatar';
@@ -6,9 +6,10 @@ import { ROVING_ITEM } from '../../lib/rovingFocus';
 import { pluralize } from '../../lib/text';
 import { displayName } from '../../lib/userName';
 import { Button } from '../../ui/Button';
+import { rowActionsShown } from '../../lib/rowMenu';
 import { Highlight } from '../../ui/Highlight';
 import { ActionContextMenu } from '../../ui/menu/ActionContextMenu';
-import { ActionDropdownMenu } from '../../ui/menu/ActionDropdownMenu';
+import { RowActionsButton } from '../../ui/menu/RowActionsButton';
 import { exploreRepository } from '../workspace/exploreRepository';
 import { windowAskedBy, workspaceOpener } from '../workspace/workspaceWindowChoice';
 import { DeletedChip } from './DeletedChip';
@@ -44,7 +45,7 @@ export function RepositoryRow({ repository, project, workspaces, expanded, onTog
 
   return (
     <ActionContextMenu entries={menu}>
-      <div className={styles.row} data-deleted={deleted}>
+      <div className={styles.row} data-deleted={deleted} {...rowActionsShown('onHover')}>
         <button className={styles.rowMain} onClick={deleted ? undefined : onToggle} aria-expanded={deleted ? undefined : expanded} {...ROVING_ITEM}>
           <ChevronRight size={14} className={styles.chevron} data-expanded={expanded} data-hidden={deleted} />
           <RepositoryAvatar repository={repository.spec} label={title.name} size={32} className={styles.rowAvatar} />
@@ -94,9 +95,7 @@ export function RepositoryRow({ repository, project, workspaces, expanded, onTog
             </Button>
           </>
         )}
-        <ActionDropdownMenu entries={menu()}>
-          <Button variant="ghost" size="small" className={styles.rowMenu} icon={<MoreHorizontal size={15} />} aria-label="Repository actions" />
-        </ActionDropdownMenu>
+        <RowActionsButton entries={menu} label={`Actions for ${title.name}`} place="inline" />
       </div>
     </ActionContextMenu>
   );

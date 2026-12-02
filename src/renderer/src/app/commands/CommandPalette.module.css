@@ -97,13 +97,23 @@
 }
 
 .item {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
   min-height: 32px;
   padding: 0 6px 0 9px;
   border-radius: var(--radius-md);
   cursor: default;
+}
+
+/* Everything but its "…", which sits over the end of this (`RowActionsButton`). */
+.content {
+  display: flex;
+  flex: 1;
+  align-self: stretch;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .item[data-selected='true'],

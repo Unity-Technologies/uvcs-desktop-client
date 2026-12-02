@@ -5,7 +5,7 @@ import type { Branch } from '@shared/domain/branch';
 import type { Place } from '@shared/domain/place';
 import type { MenuEntry } from '../../lib/actions';
 import { navigationTarget } from '../../lib/listNavigation';
-import { isRowMenuKey, showsRowActions } from '../../lib/rowMenu';
+import { isRowMenuKey, ROW_CONTENT, rowActionsShown, showsRowActions } from '../../lib/rowMenu';
 import { hotkey } from '../../lib/shortcutRegistry';
 import { HighlightQuery } from '../../ui/Highlight';
 import { KeyHints } from '../../ui/KeyHints';
@@ -137,6 +137,7 @@ export function BranchSearchList({ groups, onPick, currentBranch, placeholder = 
                 );
               }
               const menuOpen = row.branch.name === menuFor;
+              const showsActions = !!menu && showsRowActions({ highlighted: row.index === highlighted, menuOpen });
               return (
                 <div
                   key={row.branch.name}
@@ -147,6 +148,7 @@ export function BranchSearchList({ groups, onPick, currentBranch, placeholder = 
                   data-highlighted={row.index === highlighted}
                   data-branch-index={row.index}
                   style={position}
+                  {...rowActionsShown(showsActions ? 'always' : null)}
                   onMouseEnter={() => setHighlighted(row.index)}
                   onContextMenu={
                     menu &&
@@ -163,9 +165,11 @@ export function BranchSearchList({ groups, onPick, currentBranch, placeholder = 
                     badge={reviews && <BranchReviewChip place={reviews.place} leave={reviews.leave} branchId={row.branch.id} />}
                     tabIndex={-1}
                     onClick={() => onPick(row.branch)}
+                    {...ROW_CONTENT}
                   />
-                  {menu && showsRowActions({ highlighted: row.index === highlighted, menuOpen }) && (
+                  {menu && showsActions && (
                     <RowActionsButton
+                      shortcut={hotkey('rowActions')}
                       entries={() => menu(row.branch)}
                       open={menuOpen}
                       onOpenChange={(open) => setMenuFor(open ? row.branch.name : null)}

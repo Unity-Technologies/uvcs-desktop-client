@@ -247,9 +247,11 @@
 /* Rows */
 
 .row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  --row-actions-inset: var(--space-2);
   padding-right: var(--space-2);
   border-radius: var(--radius-md);
 }
@@ -350,14 +352,12 @@
   opacity: 0.55;
 }
 
-.rowMenu,
 .rowCreate {
   opacity: 0;
 }
 
-.row:hover :is(.rowMenu, .rowCreate),
-.row:focus-within :is(.rowMenu, .rowCreate),
-.rowMenu[data-state='open'] {
+.row:hover .rowCreate,
+.row:focus-within .rowCreate {
   opacity: 1;
 }
 

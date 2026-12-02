@@ -3,7 +3,7 @@ import { MissingChip } from '../../components/MissingChip';
 import { RepositoryAvatar } from '../../components/RepositoryAvatar';
 import { shownWorkspaceKind } from '../../components/workspaceKindWords';
 import { navigationTarget } from '../../lib/listNavigation';
-import { isRowMenuKey, showsRowActions } from '../../lib/rowMenu';
+import { isRowMenuKey, ROW_CONTENT, rowActionsShown, showsRowActions } from '../../lib/rowMenu';
 import { hotkey } from '../../lib/shortcutRegistry';
 import { Highlight, HighlightQuery } from '../../ui/Highlight';
 import { KeyHints } from '../../ui/KeyHints';
@@ -68,6 +68,7 @@ export function WorkspaceSwitcherRows({ currentPath, onChoose }: { currentPath: 
   const row = (entry: WorkspaceEntry, index: number) => {
     const { workspace, missing } = entry;
     const menuOpen = workspace.path === menuFor;
+    const showsActions = showsRowActions({ highlighted: index === highlighted, menuOpen });
     return (
       <div
         key={workspace.guid}
@@ -77,6 +78,7 @@ export function WorkspaceSwitcherRows({ currentPath, onChoose }: { currentPath: 
         className={styles.row}
         data-highlighted={index === highlighted}
         onMouseEnter={() => setHighlightedPath(workspace.path)}
+        {...rowActionsShown(showsActions ? 'always' : null)}
         onContextMenu={(event) => {
           event.preventDefault();
           setHighlightedPath(workspace.path);
@@ -88,6 +90,7 @@ export function WorkspaceSwitcherRows({ currentPath, onChoose }: { currentPath: 
           tabIndex={-1}
           className={styles.item}
           data-missing={missing}
+          {...ROW_CONTENT}
           onClick={(event) => onChoose(workspace.path, windowAskedBy(event, { missing }))}
         >
           <RepositoryAvatar repository={entry.repository ?? entry.repositoryName} label={workspace.name} size={24} workspaceKind={shownWorkspaceKind(entry.kind, missing)} className={styles.avatar} />
@@ -101,8 +104,9 @@ export function WorkspaceSwitcherRows({ currentPath, onChoose }: { currentPath: 
           </span>
           {missing ? <MissingChip /> : <WorkspaceSwitcherChips entry={entry} sameRepository={!!entry.repository && entry.repository === currentRepository} />}
         </button>
-        {showsRowActions({ highlighted: index === highlighted, menuOpen }) && (
+        {showsActions && (
           <RowActionsButton
+            shortcut={hotkey('rowActions')}
             entries={() => (missing ? missingWorkspaceMenu(workspace, (path) => onChoose(path, 'here')) : workspaceMenu(workspace, onChoose))}
             open={menuOpen}
             onOpenChange={(open) => setMenuFor(open ? workspace.path : null)}

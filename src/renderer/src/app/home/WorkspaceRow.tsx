@@ -1,4 +1,3 @@
-import { MoreHorizontal } from 'lucide-react';
 import type { WorkspaceKind, WorkspaceSelector, WorkspaceSummary } from '@shared/domain/workspace';
 import { MissingChip } from '../../components/MissingChip';
 import { RepositoryAvatar } from '../../components/RepositoryAvatar';
@@ -7,10 +6,10 @@ import { ServerChip } from '../../components/ServerChip';
 import { WorkspaceKindChip } from '../../components/WorkspaceKindChip';
 import { shownWorkspaceKind } from '../../components/workspaceKindWords';
 import { splitRepositorySpec } from '../../lib/servers';
-import { Button } from '../../ui/Button';
+import { ROW_CONTENT, rowActionsShown } from '../../lib/rowMenu';
 import { Highlight } from '../../ui/Highlight';
 import { ActionContextMenu } from '../../ui/menu/ActionContextMenu';
-import { ActionDropdownMenu } from '../../ui/menu/ActionDropdownMenu';
+import { RowActionsButton } from '../../ui/menu/RowActionsButton';
 import { windowAskedBy, workspaceOpener } from '../workspace/workspaceWindowChoice';
 import { missingWorkspaceMenu, workspaceMenu } from './homeMenus';
 import styles from './Home.module.css';
@@ -39,8 +38,8 @@ export function WorkspaceRow({ workspace, repository, repositoryName: knownName,
 
   return (
     <ActionContextMenu entries={menu}>
-      <div className={styles.row} data-compact={compact} data-missing={missing}>
-        <button className={styles.rowMain} data-workspace-row onClick={(event) => openIn(workspace.path, windowAskedBy(event, { missing }))}>
+      <div className={styles.row} data-compact={compact} data-missing={missing} {...rowActionsShown('onHover')}>
+        <button className={styles.rowMain} data-workspace-row {...ROW_CONTENT} onClick={(event) => openIn(workspace.path, windowAskedBy(event, { missing }))}>
           <RepositoryAvatar repository={repository ?? knownName} label={workspace.name} size={compact ? 24 : 32} workspaceKind={shownWorkspaceKind(kind, missing)} className={styles.rowAvatar} />
           <span className={styles.rowText}>
             <span className={styles.rowTitle}>
@@ -62,9 +61,7 @@ export function WorkspaceRow({ workspace, repository, repositoryName: knownName,
           {!compact && !missing && selector && <SelectorChip selector={selector} className={styles.rowChip} />}
           {!compact && !missing && repository && <ServerChip repository={repository} className={styles.rowChip} />}
         </button>
-        <ActionDropdownMenu entries={menu()}>
-          <Button variant="ghost" size="small" className={styles.rowMenu} icon={<MoreHorizontal size={15} />} aria-label="Workspace actions" />
-        </ActionDropdownMenu>
+        <RowActionsButton entries={menu} label={`Actions for ${workspace.name}`} />
       </div>
     </ActionContextMenu>
   );

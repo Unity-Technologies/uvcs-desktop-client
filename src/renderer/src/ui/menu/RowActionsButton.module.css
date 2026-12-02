@@ -1,4 +1,10 @@
+/* The "…" sits over the row's end, the row being the positioned box (`position: relative`, or a virtual list's
+   `absolute`), and the content fades under it (`ROW_CONTENT`): nothing moves, and a narrow list keeps every pixel for
+   what it lists. */
 .actions {
+  position: absolute;
+  top: 50%;
+  right: var(--row-actions-inset, var(--space-1));
   display: flex;
   flex: none;
   align-items: center;
@@ -10,10 +16,64 @@
   border-radius: var(--radius-sm);
   background: none;
   color: var(--text-tertiary);
+  transform: translateY(-50%);
+}
+
+/* Among the row's own buttons, in their line, its room kept (`inline`); in a slot, over the name (`beforeMarks`). */
+.inline {
+  position: static;
+  transform: none;
 }
 
 .actions:hover,
 .actions[data-state='open'] {
   background: var(--bg-active);
   color: var(--text-primary);
+}
+
+/* A row whose "…" shows on hover (`rowActionsShown('onHover')`) hides it otherwise, but while the keyboard is in the row
+   or its menu is open. */
+[data-row-actions='onHover']:not(:hover, :focus-within, :has(.actions[data-state='open'])) .actions {
+  opacity: 0;
+}
+
+/* What lies under the "…" fades out rather than being painted over: it works on any row's highlight, translucent ones
+   included, in both themes. `--row-actions-room` is how far from the content's end it is hidden. */
+[data-row-actions='always'] [data-row-content],
+[data-row-actions='onHover']:is(:hover, :focus-within, :has(.actions[data-state='open'])) [data-row-content] {
+  mask-image: linear-gradient(to left, transparent var(--row-actions-room, 26px), #000 calc(var(--row-actions-room, 26px) + 16px));
+}
+
+/* A focused content would lose the end of its ring under the fade: the row draws the ring instead. */
+[data-row-actions]:has(> [data-row-content]:focus-visible) {
+  box-shadow: var(--focus-ring-visible);
+}
+
+[data-row-actions] > [data-row-content]:focus-visible {
+  box-shadow: none;
+}
+
+/* An item's slot (`RowActionsSlot`) sits just left of the box holding it (an item's tags and status, a group's count),
+   which is its positioned box: on hover, the "…" lies over the end of the name and takes no room, so nothing moves as
+   the pointer passes. */
+.slot {
+  position: absolute;
+  top: 0;
+  right: 100%;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  padding-right: 2px;
+}
+
+/* The name a hovered row's "…" lies over fades under it (`ROW_NAME`), only while it shows. */
+[data-row-actions='onHover']:is(:hover, :focus-within, :has(.actions[data-state='open'])) [data-row-name]:has(~ * .slot) {
+  mask-image: linear-gradient(to left, transparent 26px, #000 42px);
+}
+
+/* On the selected row it takes its room in the line instead, before the tags: the row changes on a click, never as the
+   pointer passes, and the name, cut in its middle, keeps its end readable. */
+[data-row-actions='always'] .slot {
+  position: static;
+  padding-right: 0;
 }
