@@ -221,6 +221,20 @@ describe('updateToBranchHead', () => {
     expect(refreshed()).toEqual(REFRESHED_BY_UPDATE);
   });
 
+  it('says what to do with files of its own that are also on the branch, leading to Changes: Incoming has nothing to merge', async () => {
+    fakeApi.answer('workspaces.update', () => {
+      throw commandFailure(CONFLICTS);
+    });
+
+    expect(await updateToBranchHead(ws, nothingDownloaded)).toBe(false);
+
+    expect(shownToasts()).toEqual([
+      { kind: 'error', title: "Couldn't download main", detail: 'Some files you added are also on main. Shelve them or undo them, then update.', action: 'Open Changes' },
+    ]);
+    pressToastAction("Couldn't download main");
+    expect(whereTheWindowIs().view).toBe('changes');
+  });
+
   it('shows no moment when it fails', async () => {
     fakeApi.answer('workspaces.update', () => {
       throw new Error('disk full');
