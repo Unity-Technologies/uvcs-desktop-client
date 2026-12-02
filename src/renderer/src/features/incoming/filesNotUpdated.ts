@@ -9,6 +9,14 @@ export interface NotUpdatedRow {
   /** The tag's tooltip: what happened, in full. */
   tip: string;
   checked: boolean;
+  selected: boolean;
+}
+
+/** The selected file in full: what happened to it, in `cm`'s words, and what to do about it. */
+export interface NotUpdatedDetail {
+  path: string;
+  happened: string;
+  next: string;
 }
 
 /** A button the dialog shows only when it applies to some file, enabled when it applies to a checked one. */
@@ -19,6 +27,8 @@ export interface NotUpdatedView {
   title: string;
   intro: string;
   rows: NotUpdatedRow[];
+  /** The selected file, or the first one; null with none. */
+  detail: NotUpdatedDetail | null;
   /** The checkbox above the rows: every row checked, none, or some. */
   allChecked: CheckState;
   /** Updating the checked files again brings them once nothing holds them: not those changed here, skipped again. */
@@ -33,21 +43,35 @@ export interface NotUpdatedView {
 
 const TAGS: Record<NotUpdatedReason, string> = { inUse: 'In use', changedHere: 'Changed here', other: 'Not written' };
 
-export function notUpdatedViewOf(files: readonly FileNotUpdated[], checked: ReadonlySet<string>): NotUpdatedView {
+const NEXT: Record<NotUpdatedReason, string> = {
+  inUse: 'Close the program that has it open, then try again.',
+  changedHere: 'Merge the new version in Incoming, or discard your changes to take it.',
+  other: 'Fix this, then try again.',
+};
+
+export function notUpdatedViewOf(files: readonly FileNotUpdated[], checked: ReadonlySet<string>, selectedPath?: string): NotUpdatedView {
   const one = files.length === 1;
+  const selected = files.find((file) => file.path === selectedPath) ?? files[0];
   const reasons = new Set(files.map((file) => file.reason));
   const checkedFiles = checkedFilesOf(files, checked);
   const canRetry = [...reasons].some((reason) => reason !== 'changedHere');
   return {
     title: `${pluralize(files.length, 'file')} ${one ? 'wasn’t' : 'weren’t'} updated`,
     intro: introOf(reasons, one),
-    rows: files.map((file) => ({ path: file.path, tag: TAGS[file.reason], tip: tipOf(file), checked: checked.has(file.path) })),
+    rows: files.map((file) => ({ path: file.path, tag: TAGS[file.reason], tip: tipOf(file), checked: checked.has(file.path), selected: file === selected })),
+    detail: selected ? { path: selected.path, happened: selected.message, next: NEXT[selected.reason] } : null,
     allChecked: checkedFiles.length === 0 ? false : checkedFiles.length === files.length ? true : 'mixed',
     retry: actionOf(canRetry, checkedFiles.some((file) => file.reason !== 'changedHere')),
     discard: actionOf(reasons.has('changedHere'), checkedFiles.some((file) => file.reason === 'changedHere')),
     offersIncoming: reasons.has('changedHere'),
     primary: canRetry ? 'retry' : 'incoming',
   };
+}
+
+/** The file `step` rows away from the selected one, staying at the list's ends. */
+export function pathAfter(files: readonly FileNotUpdated[], selectedPath: string, step: 1 | -1): string {
+  const index = files.findIndex((file) => file.path === selectedPath);
+  return files[Math.min(Math.max(index + step, 0), files.length - 1)]?.path ?? selectedPath;
 }
 
 /** The checked files, in the list's order. */

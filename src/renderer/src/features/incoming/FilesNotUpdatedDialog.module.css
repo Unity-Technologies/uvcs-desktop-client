@@ -4,8 +4,21 @@
   line-height: 1.5;
 }
 
+.panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+/* A narrow window stacks the details under the list. */
+@media (max-width: 720px) {
+  .panes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .files {
-  max-height: 280px;
+  height: 280px;
   margin: 0;
   padding: var(--space-1) 0;
   overflow-y: auto;
@@ -28,4 +41,46 @@
 .row {
   flex: 1;
   min-width: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: none;
+  cursor: default;
+}
+
+.row:focus-visible {
+  outline: var(--focus-outline);
+}
+
+.selected {
+  background: var(--bg-selected);
+}
+
+.detail {
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  overflow-y: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.detail p {
+  margin: 0 0 var(--space-2);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.detailPath {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.happened {
+  color: var(--text-primary);
+}
+
+.next {
+  color: var(--text-secondary);
 }
