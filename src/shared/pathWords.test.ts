@@ -9,6 +9,16 @@ describe('pathMatchesWords', () => {
     expect(matches('books/UNIX.Network.Programming.Nov.pdf', 'unx')).toBe(false);
   });
 
+  it('keeps only the names that hold "Nutsh", never names with its letters scattered', () => {
+    const books = [
+      'algorithms/Algorithms in a Nutshell.pdf',
+      'cloud/DevelopingCloudApplicationswithWindowsAzureStorage.pdf',
+      'dotnet/c#_in_depth_fourth_edition_MEAP/CSharp_in_Depth_Fourth_Edition.epub',
+      'dotnet/functional_programming_in_c#',
+    ];
+    expect(books.filter((path) => matches(path, 'Nutsh'))).toEqual(['algorithms/Algorithms in a Nutshell.pdf']);
+  });
+
   it('matches each word as a substring, in any order and case', () => {
     expect(matches('books/UNIX.Network.Programming.pdf', 'network unix')).toBe(true);
     expect(matches('books/UNIX.Network.Programming.pdf', 'PROGRAM')).toBe(true);

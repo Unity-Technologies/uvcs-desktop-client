@@ -54,6 +54,21 @@ describe("finding a repository's files", () => {
     expect(await service.findRepositoryPaths(GAME, 12, 'nuths', 'search-2', 'words')).toEqual([{ path: 'Nuths.md', isDirectory: false }]);
   });
 
+  it('finds by words only the items that hold them, where the best-ranked search finds letters scattered too', async () => {
+    const books = formatOutput(
+      ['dir', '/'],
+      ['dir', '/algorithms'],
+      ['txt', '/algorithms/Algorithms in a Nutshell.pdf'],
+      ['dir', '/cloud'],
+      ['txt', '/cloud/DevelopingCloudApplicationswithWindowsAzureStorage.pdf'],
+      ['dir', '/dotnet'],
+      ['txt', '/dotnet/CSharp_in_Depth_Fourth_Edition.epub'],
+    );
+    const { service } = await explorer(books);
+
+    expect(await service.findRepositoryPaths(GAME, 12, 'Nutsh', 'search-1', 'words')).toEqual([{ path: 'algorithms/Algorithms in a Nutshell.pdf', isDirectory: false }]);
+  });
+
   it('keeps one more match by words than the chooser shows, so it can say there are more', async () => {
     const many = Array.from({ length: WORD_MATCHES_SHOWN + 50 }, (_, index) => ['txt', `/Docs/note${index}.md`]);
     const { service } = await explorer(formatOutput(['dir', '/'], ['dir', '/Docs'], ...many));

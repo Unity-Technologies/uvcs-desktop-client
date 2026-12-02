@@ -44,6 +44,12 @@ describe('foundTreeOf', () => {
     ]);
   });
 
+  it('shows only what was found and the folders above it, never their other items', () => {
+    const books: DownloadTree = { items: new Map([['', [{ path: 'algorithms', isDirectory: true, iconType: 'directory' }, { path: 'cloud', isDirectory: true, iconType: 'directory' }]]]), loadedIn: new Map([['', []]]) };
+    const rows = foundTreeOf({ found: [file('algorithms/Algorithms in a Nutshell.pdf')], tree: books, choices: none, failures: new Map(), collapsed: new Set() }).rows;
+    expect(rows.map((row) => row.path)).toEqual(['algorithms', 'algorithms/Algorithms in a Nutshell.pdf']);
+  });
+
   it('hides what is below a folder the user closed', () => {
     expect(shape(foundTreeOf({ found, tree, choices: none, failures: new Map(), collapsed: new Set(['network']) }).rows)).toEqual([
       'Art v',
