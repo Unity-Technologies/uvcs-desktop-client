@@ -3,14 +3,16 @@ import { drawRectCorona, drawRectGlow } from './drawSearchHit';
 import { textWidth } from './fitText';
 import { columnX } from './geometry';
 import { labelInks } from './graphPalette';
-import { LABEL_HEIGHT, labelChips, labelWidth } from './labelPlacement';
+import { drawLabelSelectionBorder, drawLabelSelectionHalo } from './drawNodeSelection';
+import { isChipSelected, LABEL_HEIGHT, labelChips, labelWidth } from './labelPlacement';
 
 const CHIP_RADIUS = 4;
 
 /**
  * Label chips above the labeled changesets that are on screen: an opaque base (lines never show through the name),
- * the label tint and a thin border. While searching, labels without a hit fade their ink; hits glow, and so does a
- * chip counting a hit among the labels that didn't fit.
+ * the label tint and a thin border. A selected label (or a chip counting it) wears the selection: a soft halo and an
+ * accent border. While searching, labels without a hit fade their ink; hits glow, and so does a chip counting a hit
+ * among the labels that didn't fit.
  */
 export function drawLabels(draw: DrawContext): void {
   const { ctx, pen, scene, visible } = draw;
@@ -27,7 +29,9 @@ export function drawLabels(draw: DrawContext): void {
     if (!layout.labelsByChangeset.has(node.changeset.id)) continue;
 
     const x = columnX(node.column);
-    for (const { label, more, text, top } of labelChips(layout, node)) {
+    for (const chip of labelChips(layout, node)) {
+      const { label, more, text, top } = chip;
+      const selected = isChipSelected(chip, scene.selectedLabels);
       const names = [label, ...more].map(({ name }) => name);
       const width = labelWidth(textWidth(ctx, text));
       const left = x - width / 2;
@@ -35,6 +39,7 @@ export function drawLabels(draw: DrawContext): void {
       const active = search?.active;
       const current = hit && active?.kind === 'label' && names.includes(active.name);
       if (hit) drawRectGlow(draw, left, top, width, LABEL_HEIGHT, CHIP_RADIUS, current);
+      if (selected) drawLabelSelectionHalo(draw, left, top, width, LABEL_HEIGHT, CHIP_RADIUS);
 
       const ink = search && !hit ? GHOST_ALPHA : 1;
       const colors = labelInks(palette, names);
@@ -52,6 +57,7 @@ export function drawLabels(draw: DrawContext): void {
       ctx.globalAlpha = ink;
       ctx.fillStyle = colors.text;
       pen.fillText(text, x, top + LABEL_HEIGHT / 2 + 0.5);
+      if (selected) drawLabelSelectionBorder(draw, left, top, width, LABEL_HEIGHT, CHIP_RADIUS);
       if (current) drawRectCorona(draw, left, top, width, LABEL_HEIGHT, CHIP_RADIUS);
     }
   }

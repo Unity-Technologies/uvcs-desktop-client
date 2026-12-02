@@ -134,6 +134,8 @@ function drawFar({ layout, focus, lane }: ReturnType<typeof farHistory>, search:
     selectedPending: false,
     selectedChangesets: new Set([focus.changeset.id]),
     selectedBranches: new Set([lane.branch.name]),
+    selectedLabels: new Set(),
+    labeledChangesets: new Set(),
     hoveredChangeset: focus.changeset.id,
     hoveredBranch: lane.branch.name,
     hoveredReview: null,
@@ -221,6 +223,8 @@ function drawSample(options: Partial<GraphViewOptions> = {}, selection: Partial<
     selectedPending: false,
     selectedChangesets: new Set(),
     selectedBranches: new Set(),
+    selectedLabels: new Set(),
+    labeledChangesets: new Set(),
     hoveredChangeset: null,
     hoveredBranch: null,
     hoveredReview: null,
@@ -310,5 +314,12 @@ describe('drawGraph draws a selection the same however many things it holds', ()
     const one = inksOfSelection({ selectedChangeset: 2, selectedChangesets: new Set([2]) });
     expect(one).toEqual([SELECTION_RING, SELECTION_SOFT].sort());
     expect(inksOfSelection({ selectedChangeset: 3, selectedChangesets: new Set([2, 3]) })).toEqual(one);
+  });
+
+  it('draws a selected label in the selection color, as it draws a changeset', () => {
+    // 6 is labeled v1 in the sample history; leading, either lights up the merge into 6 alike.
+    const changeset = inksOfSelection({ selectedChangeset: 6, selectedChangesets: new Set([6]) });
+    expect(changeset).toEqual(expect.arrayContaining([SELECTION_RING, SELECTION_SOFT]));
+    expect(inksOfSelection({ selectedChangeset: 6, selectedLabels: new Set(['v1']), labeledChangesets: new Set([6]) })).toEqual(changeset);
   });
 });

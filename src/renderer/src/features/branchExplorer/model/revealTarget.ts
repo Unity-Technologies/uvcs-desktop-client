@@ -12,8 +12,8 @@ export type RevealTarget =
   | { kind: 'branch'; name: string; date?: string }
   | { kind: 'label'; name: string; changeset: number; date?: string };
 
-/** Where a target is in the graph: labels land on their changeset. */
-export type RevealHit = { kind: 'changeset'; id: number } | { kind: 'branch'; name: string };
+/** What a target is in the graph, once found there. */
+export type RevealHit = { kind: 'changeset'; id: number } | { kind: 'branch'; name: string } | { kind: 'label'; name: string; changeset: number };
 
 export function resolveReveal(target: RevealTarget, layout: GraphLayout): RevealHit | null {
   switch (target.kind) {
@@ -22,7 +22,7 @@ export function resolveReveal(target: RevealTarget, layout: GraphLayout): Reveal
     case 'branch':
       return layout.lanesByBranch.has(target.name) ? { kind: 'branch', name: target.name } : null;
     case 'label':
-      return layout.labelsByChangeset.get(target.changeset)?.some((label) => label.name === target.name) ? { kind: 'changeset', id: target.changeset } : null;
+      return layout.labelsByChangeset.get(target.changeset)?.some((label) => label.name === target.name) ? { kind: 'label', name: target.name, changeset: target.changeset } : null;
   }
 }
 

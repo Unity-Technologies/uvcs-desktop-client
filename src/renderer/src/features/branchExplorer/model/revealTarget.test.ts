@@ -13,7 +13,7 @@ describe('resolveReveal', () => {
   it('finds changesets, branches and labels', () => {
     expect(resolveReveal({ kind: 'changeset', id: 4 }, layout)).toEqual({ kind: 'changeset', id: 4 });
     expect(resolveReveal({ kind: 'branch', name: '/main/a' }, layout)).toEqual({ kind: 'branch', name: '/main/a' });
-    expect(resolveReveal({ kind: 'label', name: 'v1', changeset: 6 }, layout)).toEqual({ kind: 'changeset', id: 6 });
+    expect(resolveReveal({ kind: 'label', name: 'v1', changeset: 6 }, layout)).toEqual({ kind: 'label', name: 'v1', changeset: 6 });
   });
 
   it('misses what the layout does not have', () => {
