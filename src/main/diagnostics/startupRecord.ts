@@ -168,9 +168,14 @@ function timedSteps(facts: StartupFacts): TimedStep[] {
 
 /** How long the first screen took, or where the start-up ended and why. */
 function headline(facts: StartupFacts, steps: TimedStep[]): string {
+  const { page } = facts;
   const shownAt = firstScreenShownAt(facts);
-  if (facts.ending === 'shown' && shownAt !== undefined && facts.page) {
-    return `Start-up took ${whole(shownAt)} ms: ${SHOWN_WORDS[facts.page.firstScreen]}`;
+  if (facts.ending === 'shown' && shownAt !== undefined && page) {
+    return `Start-up took ${whole(shownAt)} ms: ${SHOWN_WORDS[page.firstScreen]}`;
+  }
+  const read = page?.steps.firstScreenRead;
+  if (facts.ending === 'shown' && page && read !== undefined) {
+    return `Start-up read the first screen's data in ${whole(page.timeOrigin + read - facts.processStart)} ms; the window painted no frame after it (hidden or covered)`;
   }
   const last = steps.at(-1);
   const lastStep = last ? `its last step was ${last.label}, at ${whole(last.at)} ms` : 'no step was reached';
