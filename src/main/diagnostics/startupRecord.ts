@@ -1,3 +1,4 @@
+import type { CompileCacheState } from './compileCacheState';
 import type { ProcessStart } from './processStart';
 import { PAGE_STARTUP_STEPS, type FirstScreen, type PageStartupReport, type PageStartupStep } from '@shared/domain/startup';
 
@@ -68,11 +69,11 @@ export interface StartupFacts {
 }
 
 /**
- * What is read about the launch and the machine once the first screen showed: whether Node's compile cache held the
- * app from an earlier launch, whether the app is the installed one, and the machine's lines (`machineText`).
+ * What is read about the launch and the machine once the first screen showed: what Node's compile cache held
+ * (`compileCacheStateOf`), whether the app is the installed one, and the machine's lines (`machineText`).
  */
 export interface StartupContext {
-  compileCache: 'found' | 'none' | 'off';
+  compileCache: CompileCacheState;
   packaged: boolean;
   machine: string[];
 }
@@ -118,8 +119,9 @@ const LAUNCH_WORDS: Record<LaunchKind, string> = {
   homeScreen: 'on the home screen',
 };
 
-const COMPILE_CACHE_WORDS: Record<StartupContext['compileCache'], string> = {
-  found: 'warm (compile cache from an earlier launch)',
+const COMPILE_CACHE_WORDS: Record<CompileCacheState, string> = {
+  fresh: 'warm (compile cache from an earlier launch of this version)',
+  stale: 'cold (compile cache only from another version)',
   none: 'cold (no compile cache yet)',
   off: 'no compile cache',
 };
