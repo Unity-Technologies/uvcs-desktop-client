@@ -43,6 +43,11 @@ describe('ListFilter', () => {
     expect(shownBy('owner checkin')).toEqual([]);
   });
 
+  it('finds each word in one of the texts, never across two', () => {
+    expect(shownBy('scm1042cli')).toEqual([]);
+    expect(shownBy('scm1042 cli')).toEqual(['/main/scm1042']);
+  });
+
   it('finds Unicode as it is lower-cased', () => {
     expect(shownBy('straße')).toEqual(['/main/Straße']);
     expect(shownBy('i̇stanbul')).toEqual(['/main/Straße']);
