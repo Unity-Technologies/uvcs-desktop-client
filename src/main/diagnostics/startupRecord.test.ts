@@ -95,9 +95,9 @@ describe('startupRecordText', () => {
 
   it('says the first screen showed a failed read when the page took a failed answer', () => {
     const earlyCalls = [{ method: 'pendingChanges.list', subject: '/Users/ana/game', started: at(68), settled: at(500), failed: true, taken: at(442) }];
-    expect(startupRecordText(facts({ earlyCalls }), CONTEXT).split('\n')[1]).toBe("First screen's data: the workspace showed a read that failed at 512 ms");
+    expect(startupRecordText(facts({ earlyCalls }), CONTEXT).split('\n')[1]).toBe("First screen's data: a read failed; the workspace showed its error at 512 ms");
     const home = { timeOrigin: PAGE_ORIGIN, firstScreen: 'home' as const, steps: { firstContentfulPaint: 90, firstScreenPainted: 100 } };
-    expect(startupRecordText(facts({ page: home, earlyCalls }), CONTEXT).split('\n')[1]).toBe("First screen's data: the home screen showed a read that failed at 400 ms");
+    expect(startupRecordText(facts({ page: home, earlyCalls }), CONTEXT).split('\n')[1]).toBe("First screen's data: a read failed; the home screen showed its error at 400 ms");
   });
 
   it('ignores a failed answer the page never took, as it read that screen again', () => {
@@ -115,6 +115,10 @@ describe('startupRecordText', () => {
       'Start-up took 561 ms: the workspace showed · reopening a workspace',
       "First screen's data: the workspace showed its changes at 1154 ms",
     ]);
+    const paintedAfterShown = facts({ page: { timeOrigin: PAGE_ORIGIN, firstScreen: 'workspace', steps: { firstContentfulPaint: 300, firstScreenPainted: 320 } } });
+    expect(startupRecordText(paintedAfterShown, CONTEXT).split('\n')[0]).toBe('Start-up took 600 ms: the workspace showed · reopening a workspace');
+    const firstPaintOnly = facts({ page: { timeOrigin: PAGE_ORIGIN, firstScreen: 'workspace', steps: { firstPaint: 250, firstScreenPainted: 320 } } });
+    expect(startupRecordText(firstPaintOnly, CONTEXT).split('\n')[0]).toBe('Start-up took 550 ms: the workspace showed · reopening a workspace');
     const slowCm = facts({ shellStarts: [{ directory: '/Users/ana/game', started: at(67), answered: at(900), failed: false }] });
     expect(startupRecordText(slowCm, CONTEXT).split('\n')[0]).toBe('Start-up took 470 ms: the workspace showed · reopening a workspace');
   });
@@ -211,7 +215,7 @@ describe('startupRecordText', () => {
     expect(startupRecordText(facts({ page }), CONTEXT).split('\n')[1]).toBe("First screen's data: not shown when the record was written, at 600 ms");
   });
 
-  it("tells a start-up whose window never showed as not finished", () => {
+  it('tells a start-up whose window never showed as not finished', () => {
     const { windowShown: _shown, ...mainSteps } = facts().mainSteps;
     const page = { timeOrigin: PAGE_ORIGIN, firstScreen: 'workspace' as const, steps: { firstRender: 140 } };
     expect(startupRecordText(facts({ mainSteps, page }), CONTEXT).split('\n').slice(0, 2)).toEqual([
