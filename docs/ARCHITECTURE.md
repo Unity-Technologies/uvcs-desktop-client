@@ -38,6 +38,7 @@ Each feature area's own rules live in `docs/features/`:
 | `features/files-history-annotate.md`    | Files, Browse repository, Go to file, cut and paste, history, annotate         |
 | `features/branch-explorer.md`           | The graph's canvas, keeping the place, the pending changeset, the branch switcher |
 | `features/updates.md`                   | The About dialog, reporting an issue, how the app updates (unsigned macOS too), What's New, releases, the app icon and CI |
+| `features/deleted-items.md`             | Deleted items: what `cm find removed` lists and can't (no sort, no item type), paths by place, the cap, restoring a deletion from the changeset before it |
 | `features/changes.md`                   | Changes: Search matches, pairing a deleted item and a new one by hand as a move |
 | `features/locks.md`                     | Lock rules: where they are edited, and why not in the app                      |
 | `features/permissions.md`               | Permissions: the ACL model, `cm showacl`/`cm acl` quirks, the dialog, where it's reachable |
