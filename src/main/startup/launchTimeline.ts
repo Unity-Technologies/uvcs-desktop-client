@@ -7,6 +7,7 @@ import { app, type BrowserWindow } from 'electron';
 import type { CmClient } from '../cm/CmClient';
 import { appLog } from '../diagnostics/appLog';
 import { machineText } from '../diagnostics/machineText';
+import { processStartOf } from '../diagnostics/processStart';
 import { startupRecordText, type StartupContext, type StartupFacts } from '../diagnostics/startupRecord';
 import { StartupTimeline } from './StartupTimeline';
 
@@ -15,10 +16,11 @@ const now = (): number => performance.timeOrigin + performance.now();
 /**
  * This launch's start-up, written to the log file once the first screen showed (docs/architecture/main-process.md
  * "Start-up"). Times run from when the OS created the process (`process.getCreationTime`), which comes before
- * Electron and Node start; Node's own start (`performance.timeOrigin`) is its first step.
+ * Electron and Node start, where the OS tells it precisely; Node's own start (`performance.timeOrigin`) is its first
+ * step, and where it isn't, what they run from (`processStartOf`).
  */
 export const launchTimeline = new StartupTimeline({
-  processStart: process.getCreationTime() ?? performance.timeOrigin,
+  processStart: processStartOf({ platform: process.platform, creationTime: process.getCreationTime(), nodeStart: performance.timeOrigin }),
   now,
   schedule: (callback, ms) => {
     const timer = setTimeout(callback, ms);

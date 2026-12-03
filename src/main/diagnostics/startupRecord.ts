@@ -1,3 +1,4 @@
+import type { ProcessStart } from './processStart';
 import { PAGE_STARTUP_STEPS, type FirstScreen, type PageStartupReport, type PageStartupStep } from '@shared/domain/startup';
 
 /** The main process's start-up steps, in the order they come (docs/architecture/main-process.md "Start-up"). */
@@ -47,8 +48,8 @@ export type StartupEnding = 'shown' | 'timedOut' | 'windowClosed';
 
 /** What the start-up record tells, as `StartupTimeline` gathered it; every time in milliseconds since the Unix epoch. */
 export interface StartupFacts {
-  /** When the OS created the process (`process.getCreationTime`): every step is shown as the time after it. */
-  processStart: number;
+  /** What every step's time counts from (`processStartOf`): when the OS created the process, or when Node started. */
+  processStart: ProcessStart;
   launch: LaunchKind;
   /** The settings were opened for the first time, and the official client's imported (`importLegacySettings`). */
   firstRun: boolean;
@@ -94,6 +95,11 @@ const PAGE_STEP_LABELS: Record<PageStartupStep, string> = {
 
 const PAGE_LOAD_STARTED = 'page load started';
 
+const STEPS_HEADING: Record<ProcessStart['from'], string> = {
+  process: 'Steps, in ms after the process started:',
+  node: "Steps, in ms after Node.js started (this OS doesn't say precisely when the process started):",
+};
+
 const SHOWN_WORDS: Record<FirstScreen, string> = {
   workspace: 'the workspace showed its changes',
   repository: 'the repository showed',
@@ -136,7 +142,7 @@ export function startupRecordText(facts: StartupFacts, context: StartupContext):
   const steps = timedSteps(facts);
   return [
     `${headline(facts, steps)} · ${LAUNCH_WORDS[facts.launch]}`,
-    'Steps, in ms after the process started:',
+    STEPS_HEADING[facts.processStart.from],
     ...steps.map((step) => `${column(step.at)}  ${step.label}`),
     ...cmLines(facts),
     launchLine(facts, context),
@@ -146,11 +152,12 @@ export function startupRecordText(facts: StartupFacts, context: StartupContext):
 
 /** Every step reached, main's and the page's, in the order they came, as times after the process started. */
 function timedSteps(facts: StartupFacts): TimedStep[] {
-  const since = (time: number): number => time - facts.processStart;
+  const since = (time: number): number => time - facts.processStart.at;
   const steps: TimedStep[] = [];
   for (const step of MAIN_STARTUP_STEPS) {
     const time = facts.mainSteps[step];
-    if (time === undefined) continue;
+    // Counted from Node's start, its own step is 0.
+    if (time === undefined || (step === 'nodeStarted' && facts.processStart.from === 'node')) continue;
     const firstRun = step === 'settingsOpened' && facts.firstRun ? " (first run: imported the official client's settings)" : '';
     steps.push({ label: MAIN_STEP_LABELS[step] + firstRun, at: since(time) });
   }
@@ -175,11 +182,11 @@ function headline(facts: StartupFacts, steps: TimedStep[]): string {
   }
   const read = page?.steps.firstScreenRead;
   if (facts.ending === 'shown' && page && read !== undefined) {
-    return `Start-up read the first screen's data in ${whole(page.timeOrigin + read - facts.processStart)} ms; the window painted no frame after it (hidden or covered)`;
+    return `Start-up read the first screen's data in ${whole(page.timeOrigin + read - facts.processStart.at)} ms; the window painted no frame after it (hidden or covered)`;
   }
   const last = steps.at(-1);
   const lastStep = last ? `its last step was ${last.label}, at ${whole(last.at)} ms` : 'no step was reached';
-  const endedAt = whole(facts.endedAt - facts.processStart);
+  const endedAt = whole(facts.endedAt - facts.processStart.at);
   if (facts.ending === 'timedOut') return `Start-up didn't finish within ${endedAt} ms: ${lastStep}`;
   if (facts.ending === 'windowClosed') return `Start-up ended at ${endedAt} ms as the window closed: ${lastStep}`;
   return `Start-up ended at ${endedAt} ms without its first screen's data: ${lastStep}`;
@@ -193,12 +200,12 @@ function firstScreenShownAt({ page, processStart }: StartupFacts): number | unde
   if (!page) return undefined;
   const { steps } = page;
   const shown = page.firstScreen === 'cmSetup' ? (steps.firstContentfulPaint ?? steps.firstPaint) : steps.firstScreenPainted;
-  return shown === undefined ? undefined : page.timeOrigin + shown - processStart;
+  return shown === undefined ? undefined : page.timeOrigin + shown - processStart.at;
 }
 
 /** The reads started ahead of the window and the `cm shell`s started meanwhile, in the order they started. */
 function cmLines(facts: StartupFacts): string[] {
-  const since = (time: number | undefined, width?: number): string => column(time === undefined ? undefined : time - facts.processStart, width);
+  const since = (time: number | undefined, width?: number): string => column(time === undefined ? undefined : time - facts.processStart.at, width);
   const span = (start: number, end: number | undefined): string => `${since(start)} → ${since(end, END_WIDTH)}`;
   const lines = [
     ...facts.earlyCalls.map((call) => ({ started: call.started, line: `${span(call.started, call.settled)}  ${earlyCallWords(call, since)}` })),

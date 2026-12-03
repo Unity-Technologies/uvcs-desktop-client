@@ -1,6 +1,7 @@
 import type { PageStartupReport } from '@shared/domain/startup';
 import type { ShellStarting } from '../cm/CmShellPool';
 import type { EarlyCallTiming, LaunchKind, MainStartupStep, ShellStartTiming, StartupEnding, StartupFacts } from '../diagnostics/startupRecord';
+import type { ProcessStart } from '../diagnostics/processStart';
 import type { EarlyCallWatch } from '../ipc/EarlyCalls';
 
 /**
@@ -14,8 +15,8 @@ export const STARTUP_RECORD_WAIT_MS = 60_000;
 type Schedule = (callback: () => void, ms: number) => () => void;
 
 export interface StartupTimelineOptions {
-  /** When the OS created the process, in milliseconds since the Unix epoch. */
-  processStart: number;
+  /** What every step's time counts from (`processStartOf`). */
+  processStart: ProcessStart;
   /** The time now, in milliseconds since the Unix epoch, at the precision of `performance.now()`. */
   now: () => number;
   schedule: Schedule;

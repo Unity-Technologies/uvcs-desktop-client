@@ -14,7 +14,7 @@ function timeline() {
   let timeOut = (): void => undefined;
   let waitMs = 0;
   const startup = new StartupTimeline({
-    processStart: START,
+    processStart: { at: START, from: 'process' },
     now: () => clock,
     schedule: (callback, ms) => {
       timeOut = callback;
@@ -49,7 +49,7 @@ describe('StartupTimeline', () => {
 
     expect(written).toEqual([
       {
-        processStart: START,
+        processStart: { at: START, from: 'process' },
         launch: 'lastWorkspace',
         firstRun: true,
         mainSteps: { appCodeStarted: START + 48, settingsOpened: START + 52, windowCreated: START + 185 },
