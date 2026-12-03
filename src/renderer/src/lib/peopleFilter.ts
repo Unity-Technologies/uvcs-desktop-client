@@ -48,6 +48,14 @@ export function matchesPeople(pick: PeoplePick, me: string | undefined, owner: s
   return pick.mine && (me === undefined || owner === me);
 }
 
+/**
+ * A list's people filter, for `useListFilter`'s `alsoMatches`: the rows by the people picked (`matchesPeople`), each
+ * owned by `ownerOf(row)`; none while it shows everyone's, so a blank filter keeps the very list.
+ */
+export function peopleRowFilter<T>(pick: PeoplePick, me: string | undefined, ownerOf: (row: T) => string): ((row: T) => boolean) | undefined {
+  return isEveryone(pick) ? undefined : (row) => matchesPeople(pick, me, ownerOf(row));
+}
+
 /** The names a pick keeps, for lists that only mark rows (the Branch Explorer fades the others'); null for everyone. */
 export function pickedNames(pick: PeoplePick, me: string | undefined): ReadonlySet<string> | null {
   if (isEveryone(pick)) return null;
