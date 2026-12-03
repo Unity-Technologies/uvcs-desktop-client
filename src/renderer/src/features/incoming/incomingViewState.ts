@@ -34,10 +34,22 @@ export function incomingViewState(
   if (check.downloading) return { kind: 'downloading' };
   if (check.summary && 'nothingDownloaded' in check.summary) return { kind: 'nothingDownloaded', branch: check.summary.branch };
   if (!incoming) return pending || !failed ? { kind: 'reading' } : { kind: 'failed' };
+  if (readBeforeWorkspaceMoved(incoming, check.summary)) return { kind: 'reading' };
   if (!incoming.branch) return { kind: 'notOnBranch' };
   if ('nothingDownloaded' in incoming) return { kind: 'nothingDownloaded', branch: incoming.branch };
   if ('partial' in incoming) return incoming.items.length === 0 ? { kind: 'upToDate' } : { kind: 'partial', incoming };
   return incoming.changesetCount === 0 ? { kind: 'upToDate' } : { kind: 'incoming', incoming };
+}
+
+/**
+ * The incoming changes shown are a read from before the workspace moved (an update, a switch): `useIncomingChanges`
+ * keeps the last read on screen while the next one runs, and that one still lists what the update brought. A head
+ * that moved keeps it: the workspace is where it was, and the list only grows.
+ */
+function readBeforeWorkspaceMoved(incoming: IncomingChanges, summary: IncomingSummary | undefined): boolean {
+  if (!incoming.branch || 'partial' in incoming || 'nothingDownloaded' in incoming) return false;
+  if (!summary?.branch || 'partial' in summary || 'nothingDownloaded' in summary) return false;
+  return incoming.branch !== summary.branch || incoming.loadedChangeset !== summary.loadedChangeset;
 }
 
 /** The diffs Incoming can show, for an expanded diff to end once there are none (`collapsesWithHost`): up to date, say. */
