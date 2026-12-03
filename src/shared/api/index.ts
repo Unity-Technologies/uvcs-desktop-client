@@ -8,6 +8,7 @@ import type { CmRuntimeApi } from './cmRuntime';
 import type { ChangesetsApi } from './changesets';
 import type { CodeReviewsApi } from './codeReviews';
 import type { ContentApi } from './content';
+import type { DeletedItemsApi } from './deletedItems';
 import type { DiffApi } from './diff';
 import type { ExplorerApi } from './explorer';
 import type { DownloadsApi } from './downloads';
@@ -50,6 +51,7 @@ export interface UvcsApi {
   cmRuntime: CmRuntimeApi;
   codeReviews: CodeReviewsApi;
   content: ContentApi;
+  deletedItems: DeletedItemsApi;
   diff: DiffApi;
   downloads: DownloadsApi;
   explorer: ExplorerApi;
