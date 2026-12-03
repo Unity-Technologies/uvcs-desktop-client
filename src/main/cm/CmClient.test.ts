@@ -18,7 +18,6 @@ import { formatOutput } from './testing/cmOutput';
 import { MAX_QUICK_WRITE_PATHS } from './longCommands';
 import type { CmProcessOptions } from './runCmProcess';
 import { SHELL_ARGS } from './shellCommandLine';
-import { XmlElementReader } from './XmlElementReader';
 import { LineReader } from './LineReader';
 
 const CM_PATH = join('opt', 'plasticscm', 'cm');
@@ -443,16 +442,6 @@ describe('CmClient output', () => {
 
     await expect(cm.queryLines(['listusers', 'local', '--onlyusers'], (line) => line)).resolves.toEqual(['ana@corp.com']);
     expect(processes[0]?.args).toEqual(SHELL_ARGS);
-  });
-
-  it('reads the elements of an XML list as they arrive, into what its caller builds of each', async () => {
-    const history = '<RevisionHistoriesResult><RevisionHistories><RevisionHistory><Revisions><Revision><ChangesetNumber>3</ChangesetNumber></Revision><Revision><ChangesetNumber>7</ChangesetNumber></Revision></Revisions></RevisionHistory></RevisionHistories></RevisionHistoriesResult>';
-    const { cm, shellReadings } = fakeClient({ answer: () => ({ output: history, exitCode: 0 }) });
-
-    const changesets = await cm.queryXmlElements(['history', 'a.cs', '--xml'], 'Revision', (revision) => revision.ChangesetNumber, { cwd: WORKSPACE });
-
-    expect(changesets).toEqual(['3', '7']);
-    expect(shellReadings).toEqual([{ stream: expect.any(XmlElementReader) }]);
   });
 });
 
@@ -944,7 +933,6 @@ describe('CmClient options that stick to a cm shell', () => {
 
     await expect(cm.query(['showowner', 'a.cs', option], { cwd: WORKSPACE })).rejects.toThrow(option.split('=')[0]!.toLowerCase());
     await expect(cm.queryRecords(['find', 'branch', '--format={name}', option], (fields) => fields, { cwd: WORKSPACE })).rejects.toThrow(option.split('=')[0]!.toLowerCase());
-    await expect(cm.queryXmlElements(['history', 'a.cs', '--xml', option], 'Revision', (element) => element, { cwd: WORKSPACE })).rejects.toThrow(option.split('=')[0]!.toLowerCase());
     await expect(cm.queryLines(['listusers', 'acme@cloud', option], (line) => line, { cwd: WORKSPACE })).rejects.toThrow(option.split('=')[0]!.toLowerCase());
 
     expect([...shellCommands, ...processes]).toEqual([]);

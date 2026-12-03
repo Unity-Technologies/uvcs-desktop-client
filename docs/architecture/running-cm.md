@@ -44,9 +44,8 @@ command in a few ms:
   through `-commentsfile`. The shell reads `exit` after the command, so an operation never asks a question.
 - A pooled command may take two minutes, a workspace write half an hour (a few paths can still be a whole tree).
 - `queryRecords()` and `executeRecords()` run a command that prints `--format` records as `query()` and
-  `execute()` do, routing included, and read each record as it arrives (cm-output.md "Records are read as they arrive"); `queryXmlElements()`
-  reads an XML list element by element the same way (`cm history`), and `queryLines()` a list of one item a line
-  (`cm listusers`).
+  `execute()` do, routing included, and read each record as it arrives (cm-output.md "Records are read as they arrive"); `queryLines()`
+  reads a list of one item a line the same way (`cm listusers`).
 - No output is held as one string unless it is a small answer (cm-output.md "No list is one string"): a list is read as
   it arrives with no size limit but one on the item still arriving (`MAX_ITEM_BYTES`), an answer stops past
   `MAX_TEXT_OUTPUT_LENGTH` (4 MB) with a `CmError` (`CmOutputTooLargeError`; a session starts a new process), and an

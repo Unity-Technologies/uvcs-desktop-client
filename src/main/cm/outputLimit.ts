@@ -39,8 +39,8 @@ export class CmOutputTooLargeError extends Error {
 }
 
 /**
- * The most bytes a list's item still arriving may take (`RecordReader`, `LineReader`, `XmlElementReader`): far past any
- * real record, line or element, so only an output that never ends one reaches it. `cm` asking which system to sign in
+ * The most bytes a list's item still arriving may take (`RecordReader`, `LineReader`): far past any real
+ * record or line, so only an output that never ends one reaches it. `cm` asking which system to sign in
  * with, its input closed, asks again and again, without a line break, until stopped: kept whole, that filled the main
  * process's memory within minutes.
  */

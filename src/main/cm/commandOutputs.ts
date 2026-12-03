@@ -5,8 +5,8 @@
  * weighs, twice.
  *
  * - `list`: rows that grow with the repository or the workspace (branches, a tree, a diff, pending changes, an item's
- *   history, an organization's members). Read as they arrive (`queryRecords`, `executeRecords`, `queryXmlElements`,
- *   `queryLines`); `query` and `execute` refuse it.
+ *   history, an organization's members). Read as they arrive (`queryRecords`, `executeRecords`, `queryLines`); `query`
+ *   and `execute` refuse it.
  * - `answer`: one small object (the user, a workspace's header, an xlink's rules), read whole as text, and stopped
  *   past `MAX_TEXT_OUTPUT_LENGTH`.
  * - `operation`: a write, which may print a line per item it touched (an undo of 100,000 files). Its output only
