@@ -13,20 +13,25 @@ names, item rows, lists of changed files and file icons. The summary every chang
   but its filter doesn't look at is never marked.
   - **Every list filters through one engine** (`useListFilter`, `lib/listFilter/`), whatever its size: ten rows or a
     million, typing never waits for the list. Each row's texts (its `textsOf`, what the row shows) are lower-cased once
-    per list (`FilterTexts`), ahead of time while the window is idle, or by the first pass as it goes; the field shows
-    each key at once and the list follows (`useDeferredValue`); a query that only adds to the last one looks only at
-    the rows that one found (`narrows`); and a pass that doesn't fit in a slice (`SLICE_MS`) goes on a slice at a time
-    between frames, the list keeping the rows it showed until the new ones are ready. The list's other filters
-    (people, statuses, kinds) go in as `alsoMatches`, `undefined` while they pick everything, so a blank query keeps the
-    very list; `textsOf` and `alsoMatches` stay the same between renders (a module-level function, `useMemo`), or every
-    row is worked out again. `HighlightQuery` marks `shownQuery`, the query the rows shown were filtered by. A view's
-    module exports its `textsOf` and `alsoMatches`, which its tests check through `filteredNow`. Nothing else matches
-    a list's words (`listsFilterThroughOneEngine.test.ts`); searches that rank and cap their results (the palette, Go to
-    file, the Branch Explorer's search, the comment editor's suggestions) keep their own indexes. Measured on a
-    folder's history of 209,440 revisions: a keystroke froze the window 95–140 ms filtering every row's texts anew;
-    through the engine it takes 9–15 ms. A debounce was rejected: it delays every list, ten rows too, and only starts
-    the same freeze later; so was a worker: a million rows filter in about 17 ms a pass once their texts are built,
-    which slices handle, without a second copy of every list.
+    per list, by the first pass that needs them (`FilterTexts`), so a list nobody filters keeps no second copy; the
+    field shows each key at once and the list follows (`useDeferredValue`); a query that only adds to the last one
+    looks only at the rows that one found (`narrows`); and a pass that doesn't fit in a slice (`SLICE_MS`) goes on a
+    slice at a time between frames, the list keeping the rows it showed until the new ones are ready, and a list read
+    again showing unfiltered until then, never the rows of the list before (`shownWhileFiltering`). The list's other
+    filters (people, statuses, kinds) go in as `alsoMatches`, `undefined` while they pick everything, so a blank query
+    keeps the very list. `rows`, `textsOf` and `alsoMatches` stay the same between renders (a module-level constant or
+    function, `useMemo`, never an inline `?? []`), or every row is worked out again: the console warns when a list's
+    filter is made again render after render for the same rows (`RebuildWatch`). `HighlightQuery` and the empty
+    states follow `shownQuery`, the query the rows shown were filtered by; a list in sections that one field filters
+    (Home's recent workspaces and the rest) filters in one pass (`useSectionedListFilter`). A view's module exports its
+    `textsOf` and `alsoMatches`, which its tests check through `filteredNow`. Nothing else matches a list's words row
+    by row (`listsFilterThroughOneEngine.test.ts`); the exceptions rank or cap what they find, each named in the test
+    with why (the palette, the comment editor's suggestions, the paths a server search found). Measured on a folder's
+    history of 209,440 revisions in a production build, typing a key every 60 ms and timing each key to the next frame
+    drawn: 95–140 ms frozen per key before, filtering every row's texts anew; 10–25 ms through the engine, with no task
+    over 50 ms. A debounce was rejected: it delays every list, ten rows too, and only starts the same freeze later; so
+    was a worker: every list would cross to it, copied, as it changes, while a million rows filter in about 17 ms a
+    pass once their texts are built, which slices already keep off the typing.
   - **The palette's branches and labels** are found by name (fuzzily) and by the words of their name and description,
     the list filter's rule over texts lower-cased once per list (`createWordFilterIndex`), from the every-branch and
     every-label lists it reads anyway (their `cm find` already prints the comment): no command of its own. Each

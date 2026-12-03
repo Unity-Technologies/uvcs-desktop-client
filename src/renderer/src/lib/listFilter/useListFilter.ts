@@ -1,29 +1,27 @@
 import { useDeferredValue, useEffect, useMemo, useReducer, useRef } from 'react';
 import { ListFilter, type FilterRun } from './listFilter';
 import type { TextsOf } from './filterTexts';
-import { SLICE_MS, stopAfter, stopOnceEveryFewRows } from './slices';
+import { RebuildWatch } from './rebuildWatch';
+import { shownWhileFiltering, type Shown } from './shownWhileFiltering';
+import { SLICE_MS, stopAfter } from './slices';
 
 export interface ListFilterResult<T> {
   /** The rows to show, in the list's order: the list itself while nothing filters it. */
   shown: readonly T[];
-  /** The query `shown` was filtered by, for `HighlightQuery`: it lags the field while a big list is filtered. */
+  /** The query `shown` was filtered by, for `HighlightQuery` and the empty states: it lags the field while a big list is filtered. */
   shownQuery: string;
-}
-
-interface Shown<T> {
-  rows: readonly T[];
-  query: string;
 }
 
 /**
  * Filters a list as its filter field is typed in, the one way every list filters (docs/architecture/lists.md
  * "Filters"): from ten rows to a million, typing never waits for the list. The field shows each key at once, and the
  * list follows (`useDeferredValue`); a list too big to filter within a slice (`SLICE_MS`) is filtered a slice at a
- * time between frames, showing the rows it had until the new ones are ready. Each row's text is lower-cased once per
- * list (`ListFilter`), ahead of time while the window is idle.
+ * time between frames, showing the rows it had until the new ones are ready (`shownWhileFiltering`). Each row's text
+ * is lower-cased once per list, by the first pass that needs it (`ListFilter`).
  *
- * `textsOf` and `alsoMatches` are kept between renders (a module-level function, or `useCallback`): a new `textsOf`
- * works every row's text out again, and a new `alsoMatches` looks at every row again.
+ * `rows`, `textsOf` and `alsoMatches` are kept between renders (a module-level constant or function, `useMemo`,
+ * `useCallback`): a new one works every row's text out again, or looks at every row again. The console warns when
+ * they aren't (`RebuildWatch`).
  */
 export function useListFilter<T>(rows: readonly T[], textsOf: TextsOf<T>, query: string, alsoMatches?: (row: T) => boolean): ListFilterResult<T> {
   const filter = useMemo(() => new ListFilter(rows, textsOf), [rows, textsOf]);
@@ -36,15 +34,13 @@ export function useListFilter<T>(rows: readonly T[], textsOf: TextsOf<T>, query:
   }, [filter, wanted, alsoMatches]);
   const [, showFinished] = useReducer((renders: number) => renders + 1, 0);
   useEffect(() => (run.done ? undefined : finishInSlices(run, showFinished)), [run]);
-  useEffect(() => buildTextsWhenIdle(filter), [filter]);
+  useWarnWhenRebuiltEveryRender(filter);
 
   const lastShown = useRef<Shown<T> | undefined>(undefined);
-  const now = run.done ? { rows: run.shown(), query: wanted } : undefined;
+  const shown = shownWhileFiltering(run, filter, wanted, lastShown.current);
   useEffect(() => {
-    if (now) lastShown.current = now;
+    lastShown.current = shown;
   });
-  // While a big list is being filtered: what it showed, or, the first time, the list unfiltered.
-  const shown = now ?? lastShown.current ?? { rows, query: '' };
   return { shown: shown.rows, shownQuery: shown.query };
 }
 
@@ -59,10 +55,15 @@ function finishInSlices<T>(run: FilterRun<T>, onDone: () => void): () => void {
   return () => channel.port1.close();
 }
 
-/** Lower-cases every row's text while the window has nothing else to do, so the first keystroke rarely waits. */
-function buildTextsWhenIdle<T>(filter: ListFilter<T>): () => void {
-  let handle = requestIdleCallback(function buildSome(deadline) {
-    if (!filter.texts.buildSome(stopOnceEveryFewRows(() => deadline.timeRemaining() <= 0))) handle = requestIdleCallback(buildSome);
+/** Warns in the console when every render makes `filter` again for the same rows (`RebuildWatch`). */
+function useWarnWhenRebuiltEveryRender<T>(filter: ListFilter<T>): void {
+  const watch = useRef<{ filter: ListFilter<T>; rebuilds: RebuildWatch<T> } | undefined>(undefined);
+  useEffect(() => {
+    const last = watch.current;
+    const rebuilds = last?.rebuilds ?? new RebuildWatch<T>();
+    watch.current = { filter, rebuilds };
+    if (rebuilds.committed(filter.rows, last !== undefined && last.filter !== filter)) {
+      console.warn('[list filter] A list filter is made again on every render: keep its rows, textsOf and alsoMatches the same between renders (useMemo, useCallback).');
+    }
   });
-  return () => cancelIdleCallback(handle);
 }

@@ -37,7 +37,7 @@ interface PickFilterProps<Choice> {
 export function PickFilter<Choice>({ trigger, name, rowsLabel, all, choices, textsOf, shownOf, rowOf, placeholder, empty, onPick }: PickFilterProps<Choice>) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const { shown: found } = useListFilter(choices, textsOf, search);
+  const { shown: found, shownQuery } = useListFilter(choices, textsOf, search);
   const shown = useMemo(() => (shownOf ? shownOf(choices, found) : found), [shownOf, choices, found]);
   const choose = (choice: Choice | null): void => {
     setOpen(false);
@@ -57,6 +57,7 @@ export function PickFilter<Choice>({ trigger, name, rowsLabel, all, choices, tex
         items={shown}
         itemKey={(choice) => rowOf(choice).key}
         search={search}
+        shownQuery={shownQuery}
         onSearchChange={setSearch}
         placeholder={placeholder}
         label={rowsLabel}

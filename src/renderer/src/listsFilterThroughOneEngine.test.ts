@@ -3,8 +3,11 @@ import { relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { filesUnder, isAppSource } from '@shared/testing/filesUnder';
 
-/** What tells whether a row holds a filter's words: a list that calls these filters every row on every keystroke. */
-const WORD_MATCHERS = new Set(['matchesAllWords', 'holdsEveryWord', 'filterHaystack']);
+/**
+ * What tells whether a row holds a filter's words (`lib/matchesAllWords`, `@shared/pathWords`): a list that calls these
+ * itself looks at every row on every keystroke.
+ */
+const WORD_MATCHERS = new Set(['matchesAllWords', 'holdsEveryWord', 'filterHaystack', 'wordMatchQuality', 'pathMatchesWords']);
 
 /**
  * Where matching the words directly is right, and why. Every list filters through `useListFilter` instead
@@ -14,15 +17,17 @@ const MATCHING_ALLOWED: Record<string, string> = {
   'lib/listFilter/': 'the engine itself',
   'lib/wordFilterIndex.ts': "the palette's index of branches and labels: it ranks and caps what it finds",
   'lib/candidateRanking.ts': "the comment editor's suggestions: an index that ranks and caps what it finds",
-  'app/commands/': 'the palette: a search that ranks and caps its results, never a list shown whole',
+  'app/commands/paletteGroups.ts': 'the palette: a search that ranks and caps its results, never a list shown whole',
+  'app/commands/objectResults.ts': "the palette's results: ranked by how well they match, and capped",
+  'features/partialWorkspace/foundTree.ts': 'the paths a server search found, capped (`WORD_MATCHES_SHOWN`), held to the words typed now',
 };
 
-/** The names a source imports from `lib/matchesAllWords`. */
+/** The word matchers a source imports, from wherever (a relative path, `@shared/`, `@renderer/`). */
 function wordMatchersImported(source: string): string[] {
-  return [...source.matchAll(/import\s*\{([^}]*)\}\s*from\s*'[./]*(?:lib\/)?matchesAllWords'/g)].flatMap(([, names]) =>
+  return [...source.matchAll(/import\s*\{([^}]*)\}\s*from\s*'[^']+'/g)].flatMap(([, names]) =>
     names!
       .split(',')
-      .map((name) => name.trim().replace(/^type\s+/, ''))
+      .map((name) => name.trim().replace(/^type\s+/, '').replace(/\s+as\s+\w+$/, ''))
       .filter((name) => WORD_MATCHERS.has(name)),
   );
 }
@@ -44,5 +49,7 @@ describe('list filters', () => {
     expect(wordMatchersImported("import { matchesAllWords, queryWords } from '../../lib/matchesAllWords';")).toEqual(['matchesAllWords']);
     expect(wordMatchersImported("import {\n  holdsEveryWord,\n} from './matchesAllWords';")).toEqual(['holdsEveryWord']);
     expect(wordMatchersImported("import { queryWords } from '../matchesAllWords';")).toEqual([]);
+    expect(wordMatchersImported("import { pathMatchesWords } from '@shared/pathWords';")).toEqual(['pathMatchesWords']);
+    expect(wordMatchersImported("import { holdsEveryWord as holds } from '@renderer/lib/matchesAllWords';")).toEqual(['holdsEveryWord']);
   });
 });
