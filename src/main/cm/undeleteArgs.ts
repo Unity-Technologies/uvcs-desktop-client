@@ -11,7 +11,28 @@ import { workspaceFileOf } from '../files/workspacePaths';
  * restore path. So only an item of the workspace's own repository is restored, never one under an xlink, and only
  * outside xlinks: restored to a path under one, the id would be looked up in the xlinked repository (not checked:
  * docs/features/diff.md "Restoring deleted items").
+ *
+ * A deletion listed alone (`ItemDeletion`) goes as its item in the parent of the changeset that deleted it
+ * (`parentOf`): the deleting changeset itself holds no revision of it ("The selected changeset doesn't contain a
+ * revision for the item").
  */
-export function undeleteArgs(workspacePath: string, restore: DeletedItemRestore, platform: NodeJS.Platform = process.platform): string[] {
-  return ['undelete', `revid:${restore.revision.revisionId}`, workspaceFileOf(workspacePath, restore.path, platform)];
+export function undeleteArgs(
+  workspacePath: string,
+  restore: DeletedItemRestore,
+  parentOf: ReadonlyMap<number, number> = new Map(),
+  platform: NodeJS.Platform = process.platform,
+): string[] {
+  return ['undelete', undeleteSpec(restore, parentOf), workspaceFileOf(workspacePath, restore.path, platform)];
+}
+
+function undeleteSpec({ revision }: DeletedItemRestore, parentOf: ReadonlyMap<number, number>): string {
+  if ('revisionId' in revision) return `revid:${revision.revisionId}`;
+  const parent = parentOf.get(revision.deletedIn);
+  if (parent === undefined || parent < 0) throw new Error(`The changeset before cs:${revision.deletedIn} wasn't read.`);
+  return `itemid:${revision.itemId}#cs:${parent}`;
+}
+
+/** The changesets whose parents the restores need (`ItemDeletion`s'), each once. */
+export function deletingChangesetsOf(restores: readonly DeletedItemRestore[]): number[] {
+  return [...new Set(restores.flatMap(({ revision }) => ('deletedIn' in revision ? [revision.deletedIn] : [])))];
 }
