@@ -6,14 +6,16 @@ import type { Label } from '@shared/domain/label';
 import { compactFilter } from '../../lib/compactFilter';
 import { EVERYONE, MINE } from '../../lib/peopleFilter';
 import { isFiltering, rememberedFilters } from '../../lib/viewFilters';
+import { filteredNow } from '../../testing/filteredNow';
 import {
   ALL_BRANCHES,
   branchOf,
   branchScopeIn,
   type BranchScope,
   CHANGESET_SESSION_FILTERS,
-  changesetChoices,
+  changesetChoices as choicesOf,
   changesetChoicesEmptyText,
+  changesetRowTexts,
   changesetsCap,
   CLEARED_CHANGESET_FILTERS,
   CURRENT_BRANCH,
@@ -221,6 +223,9 @@ describe('changesetChoices', () => {
   const recent = [changeset(50, 'Fix the menu'), changeset(42, 'Add the menu\nWith its icons', '/main/ui'), changeset(41, 'Ship 42 levels')];
   /** More than the three read: the read stopped at its limit, so older changesets exist. */
   const NOT_REACHED = 10;
+  /** What the picker offers, its search filtering the changesets read as the picker's list filter does. */
+  const changesetChoices = (read: readonly Changeset[] | undefined, limit: number | undefined, exclude: number | undefined, search: string) =>
+    choicesOf(filteredNow(read ?? [], changesetRowTexts, { query: search }), read, limit, exclude, search);
   const choices = (search: string, read: readonly Changeset[] = recent, limit = NOT_REACHED) => changesetChoices(read, limit, 50, search);
   const ids = (search: string) => choices(search).map((choice) => choice.id);
 
