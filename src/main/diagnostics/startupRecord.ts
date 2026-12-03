@@ -103,7 +103,8 @@ const PAGE_LOAD_STARTED = 'page load started';
 
 const STEPS_HEADING: Record<ProcessStart['from'], string> = {
   process: 'Steps, in ms after the process started:',
-  node: "Steps, in ms after Node.js started (this OS doesn't say precisely when the process started):",
+  nodeOnLinux: 'Steps, in ms after Node.js started (Linux tells when the process started only to the second):',
+  nodeWithoutProcessStart: 'Steps, in ms after Node.js started (the OS gave no usable time for when the process started):',
 };
 
 const SHOWN_WORDS: Record<FirstScreen, string> = {
@@ -164,7 +165,7 @@ function timedSteps(facts: StartupFacts): TimedStep[] {
   for (const step of MAIN_STARTUP_STEPS) {
     const time = facts.mainSteps[step];
     // Counted from Node's start, its own step is 0.
-    if (time === undefined || (step === 'nodeStarted' && facts.processStart.from === 'node')) continue;
+    if (time === undefined || (step === 'nodeStarted' && facts.processStart.from !== 'process')) continue;
     const firstRun = step === 'settingsOpened' && facts.firstRun ? " (first run: imported the official client's settings)" : '';
     steps.push({ label: MAIN_STEP_LABELS[step] + firstRun, at: since(time) });
   }
