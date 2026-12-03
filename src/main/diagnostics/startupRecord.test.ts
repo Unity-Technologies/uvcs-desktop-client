@@ -13,6 +13,7 @@ function facts(parts: Partial<StartupFacts> = {}): StartupFacts {
   return {
     processStart: { at: START, from: 'process' },
     launch: 'lastWorkspace',
+    readAheadFailed: false,
     firstRun: false,
     mainSteps: {
       nodeStarted: at(30),
@@ -91,6 +92,12 @@ describe('startupRecordText', () => {
     expect(startupRecordText(facts(), { ...CONTEXT, compileCache: 'stale' })).toContain('Launch: cold (compile cache only from another version) · packaged');
   });
 
+  it('says when reading the first screen ahead failed', () => {
+    expect(startupRecordText(facts({ readAheadFailed: true }), CONTEXT).split('\n')[0]).toBe(
+      'Start-up took 512 ms: the workspace showed its changes · reopening a workspace (reading it ahead failed)',
+    );
+  });
+
   it('names the first run, a cold start and a build run from the repository', () => {
     const text = startupRecordText(facts({ firstRun: true }), { ...CONTEXT, compileCache: 'none', packaged: false });
     expect(text).toContain('      52  settings opened (first run: imported the official client\'s settings)');
@@ -162,10 +169,11 @@ describe('startupRecordText', () => {
 });
 
 describe('launchKindOf', () => {
-  it('tells the setup screen, a folder named at launch, the last workspace and the home screen apart', () => {
-    expect(launchKindOf({ cmReady: false, namesAFolder: true, readAheadWorkspace: undefined })).toBe('cmSetup');
-    expect(launchKindOf({ cmReady: true, namesAFolder: true, readAheadWorkspace: undefined })).toBe('namedFolder');
-    expect(launchKindOf({ cmReady: true, namesAFolder: false, readAheadWorkspace: '/Users/ana/game' })).toBe('lastWorkspace');
-    expect(launchKindOf({ cmReady: true, namesAFolder: false, readAheadWorkspace: undefined })).toBe('homeScreen');
+  it('tells the setup screen, a folder named at launch, a workspace reopened and none apart, by what was read ahead or tried to be', () => {
+    expect(launchKindOf({ cmReady: false, namesAFolder: true, readAhead: null })).toBe('cmSetup');
+    expect(launchKindOf({ cmReady: true, namesAFolder: true, readAhead: null })).toBe('namedFolder');
+    expect(launchKindOf({ cmReady: true, namesAFolder: false, readAhead: { workspacePath: '/Users/ana/game' } })).toBe('lastWorkspace');
+    expect(launchKindOf({ cmReady: true, namesAFolder: false, readAhead: { workspacePath: '/Users/ana/game', failed: true } })).toBe('lastWorkspace');
+    expect(launchKindOf({ cmReady: true, namesAFolder: false, readAhead: { workspacePath: undefined } })).toBe('homeScreen');
   });
 });
