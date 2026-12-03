@@ -158,15 +158,16 @@ interface TimedStep {
 /**
  * The launch's start-up record (docs/architecture/main-process.md "The start-up record"): how long the app took to load
  * (`loadedAt`), or where a start-up that never got there ended; when the first screen's data showed, apart, since that
- * time is the repository's (`cm status` on a large workspace) more than the app's; every step of the main process and the page in the order
+ * time is `cm`'s (a large workspace's status) more than the app's; every step of the main process and the page in the order
  * they came, the `cm` reads started ahead of the window and its `cm shell`s, then the launch and the machine. Times are
  * milliseconds after the OS created the process.
  */
 export function startupRecordText(facts: StartupFacts, context: StartupContext): string {
   const steps = timedSteps(facts);
-  const data = dataLine(facts);
+  const loaded = facts.ending === 'shown' ? loadedAt(facts) : undefined;
+  const data = loaded ? dataLine(facts) : undefined;
   return [
-    `${headline(facts, steps)} · ${LAUNCH_WORDS[facts.launch]}${facts.readAheadFailed ? ' (reading it ahead failed)' : ''}`,
+    `${headline(facts, steps, loaded)} · ${LAUNCH_WORDS[facts.launch]}${facts.readAheadFailed ? ' (reading it ahead failed)' : ''}`,
     ...(data ? [data] : []),
     STEPS_HEADING[facts.processStart.from],
     ...steps.map((step) => `${column(step.at)}  ${step.label}`),
@@ -200,14 +201,14 @@ function timedSteps(facts: StartupFacts): TimedStep[] {
 }
 
 /** How long the app took to load (`loadedAt`), or where the start-up ended and why. */
-function headline(facts: StartupFacts, steps: TimedStep[]): string {
-  const loaded = facts.ending === 'shown' ? loadedAt(facts) : undefined;
+function headline(facts: StartupFacts, steps: TimedStep[], loaded: { at: number; words: string } | undefined): string {
   if (loaded) return `Start-up took ${whole(loaded.at)} ms: ${loaded.words}`;
   const last = steps.at(-1);
   const lastStep = last ? `its last step was ${last.label}, at ${whole(last.at)} ms` : 'no step was reached';
   const endedAt = whole(facts.endedAt - facts.processStart.at);
   if (facts.ending === 'timedOut') return `Start-up didn't finish within ${endedAt} ms: ${lastStep}`;
   if (facts.ending === 'windowClosed') return `Start-up ended at ${endedAt} ms as the window closed: ${lastStep}`;
+  // The page reports after its window's `ready-to-show`, which comes before `show`: true when the record was decided.
   return `Start-up ended at ${endedAt} ms without its window showing: ${lastStep}`;
 }
 
@@ -227,16 +228,16 @@ function loadedAt({ page, mainSteps, processStart }: StartupFacts): { at: number
 /**
  * When the first screen's data showed: the workspace's changes or the home screen's workspaces, which wait for `cm`'s
  * answers (a large workspace's status takes seconds). None for a screen timed by its first paint, which reads nothing
- * of its own first, nor for a start-up that never showed its window.
+ * of its own first. Told only once the app loaded (`loadedAt`).
  */
 function dataLine(facts: StartupFacts): string | undefined {
   const { page, processStart } = facts;
-  if (!page || TIMED_BY_FIRST_PAINT.includes(page.firstScreen) || !loadedAt(facts)) return undefined;
+  if (!page || TIMED_BY_FIRST_PAINT.includes(page.firstScreen)) return undefined;
   const since = (time: number): number => whole(page.timeOrigin + time - processStart.at);
   const { firstScreenPainted, firstScreenRead } = page.steps;
   if (firstScreenPainted !== undefined) {
-    const showed = tookAFailedRead(facts) ? `${SCREEN_NAMES[page.firstScreen]} showed a read that failed` : DATA_SHOWN_WORDS[page.firstScreen];
-    return `First screen's data: ${showed} at ${since(firstScreenPainted)} ms`;
+    if (tookAFailedRead(facts)) return `First screen's data: a read failed; ${SCREEN_NAMES[page.firstScreen]} showed its error at ${since(firstScreenPainted)} ms`;
+    return `First screen's data: ${DATA_SHOWN_WORDS[page.firstScreen]} at ${since(firstScreenPainted)} ms`;
   }
   if (firstScreenRead !== undefined) return `First screen's data: read at ${since(firstScreenRead)} ms; the window painted no frame after it (hidden or covered)`;
   return `First screen's data: not shown when the record was written, at ${whole(facts.endedAt - processStart.at)} ms`;
