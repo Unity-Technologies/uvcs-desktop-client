@@ -68,6 +68,12 @@ module beside it, and the `.tsx` only maps the result to JSX (CLAUDE.md "Tests a
   A page opened from a list starts from the row that list already read, so it shows at once: a shelve
   (`cachedShelve`), a code review (`listedReview`, as `initialData` as fresh as that list, never from a list an
   operation marked stale).
+- **A read kept on screen is for its old key**: a query with `placeholderData` (`keepPreviousData`, `(previous) =>
+  previous`) hands its readers the answer for the key it just left while the new one is read; after an update or a
+  switch that is what the workspace held before. Whatever combines it with another read first checks that it was read
+  for the same thing, every part of the key that can move (the branch, the loaded changeset and the head:
+  `changesReadForCheck`; the merged check: `keepsPreviousMergedCheck`; a review's changesets: `ownBranchChangesets`),
+  and a test hands it a read from before the move: one part alike (the head alone) is not the same read.
 - **Refresh**: views refresh themselves when something changes, never on a timer except the incoming check (the app's
   own update check runs hourly too, against GitHub, never the server: features/updates.md).
   - `main/watch/WorkspaceWatcher` watches an open workspace, each platform its own way and never opening what changed
