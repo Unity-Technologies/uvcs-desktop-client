@@ -63,12 +63,12 @@ describe('one sign-in state per server', () => {
   it('confirms the first sign-in failure with one check, then runs no command to that server however many reads follow', async () => {
     const { ran, read, told } = await app();
 
-    expect(await read(['fileinfo', 'a.cs', '--xml'])).toBeInstanceOf(CmSignInError);
-    expect(ran).toEqual(['fileinfo a.cs --xml', 'checkconnection acme@cloud']);
+    expect(await read(['showowner', 'a.cs'])).toBeInstanceOf(CmSignInError);
+    expect(ran).toEqual(['showowner a.cs', 'checkconnection acme@cloud']);
     expect(told).toEqual([[{ server: 'acme@cloud', state: 'needsSignIn', problem: expect.objectContaining({ kind: 'sessionEnded' }) }]]);
 
     ran.length = 0;
-    const reads = await Promise.all(Array.from({ length: 10 }, (_, i) => read(['fileinfo', `${i}.cs`, '--xml'])));
+    const reads = await Promise.all(Array.from({ length: 10 }, (_, i) => read(['showowner', `${i}.cs`])));
 
     expect(reads.every((error) => error instanceof CmSignInError)).toBe(true);
     expect(ran).toEqual([]);
@@ -76,13 +76,13 @@ describe('one sign-in state per server', () => {
 
   it("still runs local commands, and another server's", async () => {
     const { ran, read } = await app();
-    await read(['fileinfo', 'a.cs', '--xml']);
+    await read(['showowner', 'a.cs']);
     ran.length = 0;
 
     await read(['status', '--header', '--machinereadable', '--compact']);
-    await read(['fileinfo', 'a.cs@game@build:8087', '--xml'], { cwd: join(tmpdir(), 'elsewhere') });
+    await read(['showowner', 'a.cs@game@build:8087'], { cwd: join(tmpdir(), 'elsewhere') });
 
-    expect(ran).toEqual(['status --header --machinereadable --compact', 'fileinfo a.cs@game@build:8087 --xml']);
+    expect(ran).toEqual(['status --header --machinereadable --compact', 'showowner a.cs@game@build:8087']);
   });
 
   it("finds the server of a workspace whose header can't be read for a sign-in, with one local read: the window opening it shows the sign-in", async () => {
@@ -97,14 +97,14 @@ describe('one sign-in state per server', () => {
 
   it('runs the reads again once a check finds the server signed in, and restarts the shells once', async () => {
     const { ran, read, signedIn, signIns, told } = await app();
-    await read(['fileinfo', 'a.cs', '--xml']);
+    await read(['showowner', 'a.cs']);
     signedIn.add('acme@cloud');
     ran.length = 0;
 
     await signIns.sessionChecks.whenStale('acme@cloud');
-    expect(await read(['fileinfo', 'a.cs', '--xml'])).toBe('Test connection executed successfully\n');
+    expect(await read(['showowner', 'a.cs'])).toBe('Test connection executed successfully\n');
 
-    expect(ran).toEqual(['checkconnection acme@cloud', '(shells restarted: its workspace)', 'fileinfo a.cs --xml']);
+    expect(ran).toEqual(['checkconnection acme@cloud', '(shells restarted: its workspace)', 'showowner a.cs']);
     expect(told.at(-1)).toEqual([]);
   });
 });

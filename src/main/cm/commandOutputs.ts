@@ -30,9 +30,9 @@ const COMMAND_OUTPUTS: Readonly<Record<string, KindOf>> = {
   // One name a line, read as they arrive (`queryLines`): an organization's every member when unfiltered.
   listusers: 'list',
   ls: 'list',
-  // `--format` prints a record per item asked, read as they arrive whether one (`ITEM_DETAILS`) or every file a search
-  // reads (`removedItemsArgs`). The app asks no other output: `--xml` fails on a control character (cm-output.md).
-  fileinfo: (args) => (args.some((arg) => arg.startsWith('--format')) ? 'list' : 'answer'),
+  // A record per item asked, read as they arrive whether one (`ITEM_DETAILS`) or every file a search reads
+  // (`removedItemsArgs`). Never `--xml`, which fails on a control character (cm-output.md).
+  fileinfo: 'list',
   // `--header` prints the header alone; without it, every pending change.
   status: (args) => (args.includes('--header') ? 'answer' : 'list'),
   // The machine-readable preview lists what the merge would do; `--merge` merges (its lines read as they arrive), and a

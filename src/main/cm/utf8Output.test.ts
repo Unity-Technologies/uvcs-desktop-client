@@ -22,6 +22,7 @@ describe('withUtf8Output', () => {
   it('leaves commands whose output it does not change, and an encoding already asked for', () => {
     expect(withUtf8Output(['status', '--machinereadable'])).toEqual(['status', '--machinereadable']);
     expect(withUtf8Output(['diff', 'cs:3', '--format={path}'])).toEqual(['diff', 'cs:3', '--format={path}']);
+    expect(withUtf8Output(['fileinfo', '/wk/a.cs', '--format={ServerPath}'])).toEqual(['fileinfo', '/wk/a.cs', '--format={ServerPath}']);
     expect(withUtf8Output(['find', 'branch', '--xml', '--encoding=utf-16'])).toEqual(['find', 'branch', '--xml', '--encoding=utf-16']);
   });
 });
