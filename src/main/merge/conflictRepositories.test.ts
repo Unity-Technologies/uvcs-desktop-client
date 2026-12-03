@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { FileConflict } from '@shared/domain/merge';
-import { mergePlanOf, type PrintedMergePlan } from '../cm/mergeOutput';
+import type { PrintedMergePlan } from '../cm/mergeOutput';
 import { cmFails, fakeCmClient, optionValue } from '../cm/testing/fakeCmClient';
-import { folderListing, recordsIn, recordsOutput, statusHeader } from '../cm/testing/cmOutput';
+import { recordsIn, recordsOutput, statusHeader } from '../cm/testing/cmOutput';
 import { readTreeItem, TREE_ITEM_FORMAT, TREE_ITEMS } from '../cm/treeItems';
 
 const treeItemsIn = (output: string) => recordsIn(output, readTreeItem);
@@ -46,8 +46,8 @@ describe('destinationTree', () => {
 });
 
 describe('conflictListingArgs', () => {
-  it('lists the conflicting files, and the folders holding directory conflicts, in the tree the merge goes into', () => {
-    expect(conflictListingArgs([XLINKED, OWN], 'cs:278648')).toEqual(['ls', XLINKED, OWN, '--tree=cs:278648', TREE_ITEM_FORMAT]);
+  it('lists the conflicting files in the tree the merge goes into', () => {
+    expect(conflictListingArgs(plan([XLINKED, OWN]), 'cs:278648')).toEqual(['ls', XLINKED, OWN, '--tree=cs:278648', TREE_ITEM_FORMAT]);
   });
 });
 
@@ -89,13 +89,13 @@ describe('withConflictRepositories after a directory decision', () => {
     const moved = plan([MOVED, TEXTURE]);
     moved.fileConflicts[1] = { ...moved.fileConflicts[1]!, itemId: 420530 };
 
-    const completedPlan = await withConflictRepositories(cm, '/work', { kind: 'merge', sourceSpec: 'br:/main/task1008583' }, moved, undefined, { fileConflicts: [completed], directoryConflicts: [] });
+    const completedPlan = await withConflictRepositories(cm, '/work', { kind: 'merge', sourceSpec: 'br:/main/task1008583' }, moved, undefined, [completed]);
 
     expect(completedPlan.fileConflicts).toEqual([
       { ...completed, path: MOVED },
       expect.objectContaining({ path: TEXTURE, destinationRevisionId: 31259610, destinationIsBinary: true }),
     ]);
-    expect(lines()).toEqual([conflictListingArgs([moved.fileConflicts[1]!.path], 'cs:278648').join(' ')]);
+    expect(lines()).toEqual([conflictListingArgs({ ...moved, fileConflicts: [moved.fileConflicts[1]!] }, 'cs:278648').join(' ')]);
   });
 
   // Moved by the destination into a folder added on both sides, a file changed on both is revealed where the source
@@ -119,7 +119,7 @@ describe('withConflictRepositories after a directory decision', () => {
       },
     });
 
-    const completedPlan = await withConflictRepositories(cm, '/work', { kind: 'merge', sourceSpec: 'br:/main/task1008583' }, revealedPlan(), undefined, { fileConflicts: [completed], directoryConflicts: [] });
+    const completedPlan = await withConflictRepositories(cm, '/work', { kind: 'merge', sourceSpec: 'br:/main/task1008583' }, revealedPlan(), undefined, [completed]);
 
     // The repository and type its listing in the source's tree tells, under an xlink too; no destination revision.
     const [enemy, texture, moved] = completedPlan.fileConflicts;
@@ -149,7 +149,7 @@ describe('withConflictRepositories after a directory decision', () => {
     const twoRevealed = revealedPlan();
     twoRevealed.fileConflicts.push({ ...twoRevealed.fileConflicts[0]!, path: PLAYER, itemId: 425961 });
 
-    const completedPlan = await withConflictRepositories(cm, '/work', { kind: 'merge', sourceSpec: 'br:/main/task1008583' }, twoRevealed, undefined, { fileConflicts: [completed], directoryConflicts: [] });
+    const completedPlan = await withConflictRepositories(cm, '/work', { kind: 'merge', sourceSpec: 'br:/main/task1008583' }, twoRevealed, undefined, [completed]);
 
     expect(completedPlan.fileConflicts.filter((conflict) => conflict.destinationRevisionId === undefined).map((conflict) => conflict.path)).toEqual([ENEMY, PLAYER]);
   });
@@ -157,7 +157,7 @@ describe('withConflictRepositories after a directory decision', () => {
   it("fails as cm does when a revealed file conflict's path is in neither tree", async () => {
     const { cm } = fakeCmClient({ ls: ({ args }) => (args.includes(ENEMY) ? notInTree(ENEMY) : textureInDestination) });
 
-    await expect(withConflictRepositories(cm, '/work', { kind: 'merge', sourceSpec: 'br:/main/task1008583' }, revealedPlan(), undefined, { fileConflicts: [completed], directoryConflicts: [] })).rejects.toThrow(
+    await expect(withConflictRepositories(cm, '/work', { kind: 'merge', sourceSpec: 'br:/main/task1008583' }, revealedPlan(), undefined, [completed])).rejects.toThrow(
       "Can't resolve the selector",
     );
   });
@@ -165,7 +165,7 @@ describe('withConflictRepositories after a directory decision', () => {
   it('fails as cm does when the listing fails otherwise after a decision, guessing nothing', async () => {
     const { cm, lines } = fakeCmClient({ ls: cmFails('The server is unreachable.') });
 
-    await expect(withConflictRepositories(cm, '/work', { kind: 'merge', sourceSpec: 'br:/main/task1008583' }, revealedPlan(), undefined, { fileConflicts: [completed], directoryConflicts: [] })).rejects.toThrow(
+    await expect(withConflictRepositories(cm, '/work', { kind: 'merge', sourceSpec: 'br:/main/task1008583' }, revealedPlan(), undefined, [completed])).rejects.toThrow(
       'The server is unreachable.',
     );
     expect(lines()).toHaveLength(1);
@@ -174,7 +174,7 @@ describe('withConflictRepositories after a directory decision', () => {
   it('fails at once when cm names no path among the conflicts as not in the tree', async () => {
     const { cm, lines } = fakeCmClient({ ls: notInTree('/01project/Other.cs') });
 
-    await expect(withConflictRepositories(cm, '/work', { kind: 'merge', sourceSpec: 'br:/main/task1008583' }, revealedPlan(), undefined, { fileConflicts: [completed], directoryConflicts: [] })).rejects.toThrow(
+    await expect(withConflictRepositories(cm, '/work', { kind: 'merge', sourceSpec: 'br:/main/task1008583' }, revealedPlan(), undefined, [completed])).rejects.toThrow(
       "Can't resolve the selector",
     );
     expect(lines()).toHaveLength(1);
@@ -189,7 +189,7 @@ describe('withConflictRepositories after a directory decision', () => {
   it('lists nothing when every file conflict was completed before', async () => {
     const { cm, commands } = fakeCmClient();
 
-    await withConflictRepositories(cm, '/work', { kind: 'merge', sourceSpec: 'br:/main/task1008583' }, plan([MOVED]), undefined, { fileConflicts: [completed], directoryConflicts: [] });
+    await withConflictRepositories(cm, '/work', { kind: 'merge', sourceSpec: 'br:/main/task1008583' }, plan([MOVED]), undefined, [completed]);
 
     expect(commands).toEqual([]);
   });
@@ -224,43 +224,5 @@ describe('withConflictRepositories when cm printed no contributors', () => {
     const { cm } = fakeCmClient({ 'status --header --xml': statusHeader('7', { type: 'Shelve', changeset: -7 }) });
 
     await expect(withConflictRepositories(cm, '/work', { kind: 'merge', sourceSpec: 'cs:5' }, { ...plan([OWN]), contributors: undefined })).rejects.toThrow('on a shelve');
-  });
-});
-
-describe('withConflictRepositories with directory conflicts', () => {
-  // Inside the writable xlink /01project/engine, a file one side deleted while the other changed it.
-  const LEGACY = '/01project/engine/Runtime/Legacy.cs';
-  const inEngine = mergePlanOf([
-    ['DIR_CONFLICT', 'RM_CHG', 'Delete/Change conflict', 'Deleted.', `Deleted ${LEGACY}`, `Modified ${LEGACY}`, '19', 'False', 'RM', LEGACY, 'CHG', LEGACY],
-  ]).directoryConflicts;
-  const withDirectories = (paths: string[]): PrintedMergePlan => ({ ...plan(paths), directoryConflicts: inEngine });
-
-  it('lists the folder holding each one in the same cm ls as the conflicting files, which names its repository', async () => {
-    const { cm, lines } = fakeCmClient({ ls: LISTING + folderListing('engine@acme@cloud', '/01project/engine/Runtime') });
-
-    const completed = await withConflictRepositories(cm, '/work', { kind: 'merge', sourceSpec: 'br:/main/task1008583' }, withDirectories([OWN]));
-
-    expect(lines()).toEqual([conflictListingArgs([OWN, '/01project/engine/Runtime'], 'cs:278648').join(' ')]);
-    expect(completed.directoryConflicts[0]!.repository).toBe('engine@acme@cloud');
-    expect(completed.fileConflicts[0]!.repository).toBe('acme@acme@cloud');
-  });
-
-  it("lists the folders alone when no file conflicts, and leaves the repository unknown for a folder the destination's tree doesn't hold", async () => {
-    const { cm, lines } = fakeCmClient({ ls: cmFails("Can't resolve the selector for the item /01project/engine/Runtime") });
-
-    const completed = await withConflictRepositories(cm, '/work', { kind: 'merge', sourceSpec: 'br:/main/task1008583' }, withDirectories([]));
-
-    expect(lines()).toEqual([conflictListingArgs(['/01project/engine/Runtime'], 'cs:278648').join(' ')]);
-    expect(completed.directoryConflicts[0]!.repository).toBeUndefined();
-  });
-
-  it('lists nothing for a directory conflict known before a decision', async () => {
-    const { cm, commands } = fakeCmClient();
-    const known = [{ ...inEngine[0]!, repository: 'engine@acme@cloud' }];
-
-    const completed = await withConflictRepositories(cm, '/work', { kind: 'merge', sourceSpec: 'br:/main/task1008583' }, withDirectories([]), undefined, { fileConflicts: [], directoryConflicts: known });
-
-    expect(commands).toEqual([]);
-    expect(completed.directoryConflicts[0]!.repository).toBe('engine@acme@cloud');
   });
 });

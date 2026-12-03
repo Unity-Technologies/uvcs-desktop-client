@@ -1,13 +1,14 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { directoryConflictIdentity } from '@shared/domain/directoryConflictIdentity';
-import type { DecidedMerge, DirectoryConflictResolution, DirectoryDecision, MergeOperation, MergePlan } from '@shared/domain/merge';
+import type { DecidedMerge, DirectoryConflictResolution, DirectoryDecision, FileConflict, MergeOperation, MergePlan } from '@shared/domain/merge';
 import type { CmClient } from '../cm/CmClient';
 import { readFields } from '../cm/formatRecords';
 import { mergePlanOf, type PrintedMergePlan } from '../cm/mergeOutput';
 import { createTempDirectory, removeTempDirectory } from '../files/tempFile';
 import type { WorkspaceCopies } from '../files/WorkspaceCopies';
-import { withConflictRepositories, type KnownConflicts } from './conflictRepositories';
+import { withConflictRepositories } from './conflictRepositories';
+import { withKnownXlinkChangesets } from './knownXlinkChangesets';
 import { mergePlanArgs } from './mergeArgs';
 import { assertDecisionValid } from './mergeRules';
 import { copyMergeState, mergeStateArgs, mergeStateFilesIn, type MergeStateFiles } from './mergeStateFiles';
@@ -18,12 +19,12 @@ const REMEMBERED_PREVIEWS = 4;
 
 /**
  * What a merge goes on from once directory decisions were applied (`runMerge`): the state `cm` kept after them, and the
- * conflicts as the merge listed them before any decision, which the decisions may have moved to a path the
+ * file conflicts as the merge listed them before any decision, which the decisions may have moved to a path the
  * destination's tree doesn't hold but never changed (`withConflictRepositories`' `known`).
  */
 export interface AppliedDirectoryDecisions {
   state: MergeStateFiles;
-  known: KnownConflicts;
+  known: readonly FileConflict[];
 }
 
 /** A decision `cm` applied: the state it kept after it (and those before) in its own folder, and the plan it printed then. */
@@ -110,7 +111,7 @@ export class DirectoryDecisions {
     if (merge.merge !== mergeKey(workspacePath, request)) return Promise.reject(new Error('These directory decisions were made for another merge. Review the merge again.'));
     const running = merge.queue.then(() => {
       const state = merge.applied.at(-1)?.state;
-      return work(state && merge.initial && { state, known: merge.initial });
+      return work(state && merge.initial && { state, known: merge.initial.fileConflicts });
     });
     merge.queue = running.catch(() => undefined);
     return running;
@@ -149,8 +150,9 @@ export class DirectoryDecisions {
     const initial = await this.initialOf(merge, workspacePath, request);
     const last = applied.at(-1);
     if (!last) return { plan: initial, decisions: [] };
+    const plan = await withConflictRepositories(this.cm, workspacePath, request, last.plan, this.copies, initial.fileConflicts);
     return {
-      plan: await withConflictRepositories(this.cm, workspacePath, request, last.plan, this.copies, initial),
+      plan: { ...plan, directoryConflicts: withKnownXlinkChangesets(plan.directoryConflicts, initial.directoryConflicts) },
       decisions: applied.map((one) => one.decision),
     };
   }

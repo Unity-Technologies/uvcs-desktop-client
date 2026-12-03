@@ -133,11 +133,6 @@ export interface DirectoryConflict {
   isDirectory: boolean;
   source: ConflictSide;
   destination: ConflictSide;
-  /**
-   * The repository holding the item in conflict, `name@server`: the merged one, or an xlinked one for an item under a
-   * writable xlink, where deciding it changes that repository. Unset when the destination's tree has no folder for it.
-   */
-  repository?: string;
 }
 
 export type MergePlanStatus =

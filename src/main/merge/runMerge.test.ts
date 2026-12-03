@@ -246,7 +246,7 @@ describe('runMerge into the workspace', () => {
 
     await runMerge(cm, workspacePath, FROM_TASK, { directoryDecisionsId: 'page-1', files: { '/src/a.txt': { choice: 'destination' } } }, recordingContext().context, {
       state: decided,
-      known: { fileConflicts: [], directoryConflicts: [] },
+      known: [],
     });
 
     const merges = commands.filter((command) => command.args[0] === 'merge');
@@ -265,7 +265,7 @@ describe('runMerge into the workspace', () => {
 
     await runMerge(cm, workspacePath, FROM_TASK, { directoryDecisionsId: 'page-1', files: { '/moved/a.txt': { choice: 'destination' } } }, recordingContext().context, {
       state: await decidedState('DIV_MV src'),
-      known: { fileConflicts: [before], directoryConflicts: [] },
+      known: [before],
     });
 
     expect(commands.filter((command) => command.args[0] === 'ls')).toEqual([]);
@@ -287,7 +287,7 @@ describe('runMerge into the workspace', () => {
 
     await runMerge(cm, workspacePath, FROM_TASK, { directoryDecisionsId: 'page-1', files: { '/src/game/Enemy.cs': { choice: 'source' } } }, recordingContext().context, {
       state: await decidedState('EVIL src'),
-      known: { fileConflicts: [], directoryConflicts: [] },
+      known: [],
     });
 
     expect(lines()).toContain(`cat itemid:41#cs:3@eco@local --file=${join(workspacePath, 'src', 'game', 'Enemy.cs')}`);

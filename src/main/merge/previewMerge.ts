@@ -1,10 +1,10 @@
-import type { MergeOperation, MergePlan } from '@shared/domain/merge';
+import type { FileConflict, MergeOperation, MergePlan } from '@shared/domain/merge';
 import type { CmClient } from '../cm/CmClient';
 import { CmError, SILENT_FAILURE_MESSAGE } from '../cm/CmError';
 import { readFields } from '../cm/formatRecords';
 import { mergePlanOf, type PrintedMergePlan } from '../cm/mergeOutput';
 import type { WorkspaceCopies } from '../files/WorkspaceCopies';
-import { withConflictRepositories, type KnownConflicts } from './conflictRepositories';
+import { withConflictRepositories } from './conflictRepositories';
 import { hasPendingChanges } from './hasPendingChanges';
 import { mergePlanArgs, mergeSourceArgs } from './mergeArgs';
 import { mergeStateArgs, type MergeStateFiles } from './mergeStateFiles';
@@ -16,8 +16,8 @@ interface PreviewOptions {
   copies?: Pick<WorkspaceCopies, 'remember'>;
   /** The merge after the directory decisions `cm` keeps in these files (`DirectoryDecisions`), instead of before any. */
   state?: MergeStateFiles;
-  /** The conflicts as listed before those decisions, which they may have moved (`withConflictRepositories`). */
-  known?: KnownConflicts;
+  /** The file conflicts as listed before those decisions, which they may have moved (`withConflictRepositories`). */
+  known?: readonly FileConflict[];
 }
 
 /** Asks `cm` what a merge would do. Nothing in the workspace changes. */

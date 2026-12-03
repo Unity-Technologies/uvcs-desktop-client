@@ -1,4 +1,3 @@
-import { directoryConflictIdentity } from '@shared/domain/directoryConflictIdentity';
 import type { FileConflict, MergeOperation, MergePlan } from '@shared/domain/merge';
 import type { WorkspaceSelector } from '@shared/domain/workspace';
 import { spec } from '@shared/domain/specs';
@@ -8,25 +7,18 @@ import { notInTreePaths } from '../cm/missingItem';
 import { readTreeItem, TREE_ITEM_FORMAT, type ListedTreeItem } from '../cm/treeItems';
 import { readWorkspaceLoad } from '../cm/workspaceStatus';
 import { revisionFilesOf, type WorkspaceCopies } from '../files/WorkspaceCopies';
-import { conflictFolderOf, readConflictListing, withDirectoryRepositories, type ConflictListing } from './directoryConflictRepositories';
 
 type PrintedFileConflict = PrintedMergePlan['fileConflicts'][number];
-
-/** The conflicts of a merge as completed before any directory decision (`withConflictRepositories`' `known`). */
-export type KnownConflicts = Pick<MergePlan, 'fileConflicts' | 'directoryConflicts'>;
 
 /**
  * The plan with the repository of each conflicting file, and its revision in the destination. `cm merge` prints a file
  * under a writable xlink with the xlinked repository's item id and changesets, never the repository, and
  * `itemid:27#cs:12` reads the merged one's item 27, another file. One `cm ls` of the conflicting files in the
- * destination's tree reads each one's (it crosses xlinks), and only when some conflict. The destination's
+ * destination's tree reads each one's (it crosses xlinks), and only when some file conflicts. The destination's
  * revisions it lists are remembered with their hashes (`copies`): the workspace's disk serves each one its file has. Its
- * type tells a binary (`destinationIsBinary`) with no byte read. The same `cm ls` lists the folders holding directory
- * conflicts, which tell the repository each one is in (`withDirectoryRepositories`); a folder the destination's tree
- * doesn't hold leaves it unknown.
+ * type tells a binary (`destinationIsBinary`) with no byte read.
  *
- * `known`: the conflicts this merge completed already, before a directory decision (`DirectoryDecisions`): directory
- * conflicts are taken as they were, by their identity. The
+ * `known`: file conflicts this merge completed already, before a directory decision (`DirectoryDecisions`). The
  * decision may have moved them to a path the destination's tree doesn't hold (a folder moved apart on both sides, kept
  * where the source put it), but they are the same items with the same revisions: they're taken as they were, at their
  * new path, and only the others are listed. A decision can also reveal a file conflict `cm` held back under it, at a
@@ -40,50 +32,31 @@ export async function withConflictRepositories(
   request: MergeOperation,
   plan: PrintedMergePlan,
   copies?: Pick<WorkspaceCopies, 'remember'>,
-  known?: KnownConflicts,
+  known?: readonly FileConflict[],
 ): Promise<MergePlan> {
-  const knownByItem = new Map((known?.fileConflicts ?? []).map((conflict) => [sameItemKey(conflict), conflict]));
-  const knownDirectories = new Map((known?.directoryConflicts ?? []).map((conflict) => [directoryConflictIdentity(conflict), conflict]));
+  const knownByItem = new Map((known ?? []).map((conflict) => [sameItemKey(conflict), conflict]));
   const unknown = plan.fileConflicts.filter((conflict) => !knownByItem.has(sameItemKey(conflict)));
-  const folders = [
-    ...new Set(plan.directoryConflicts.filter((conflict) => !knownDirectories.has(directoryConflictIdentity(conflict))).map(conflictFolderOf)),
-  ];
-  const completed = (listing: readonly ConflictListing[], revealed: readonly FileConflict[] = []): MergePlan => {
-    const items = listing.flatMap((record) => (record.kind === 'item' ? [record.item] : []));
-    const folderRepositories = new Map(listing.flatMap((record) => (record.kind === 'folder' ? [[record.path, record.repository] as const] : [])));
-    const withFiles = withRepositories(plan, items, new Map([...knownByItem, ...revealed.map((conflict) => [sameItemKey(conflict), conflict] as const)]));
-    return { ...withFiles, directoryConflicts: withDirectoryRepositories(plan.directoryConflicts, folderRepositories, knownDirectories) };
-  };
-  if (unknown.length === 0 && folders.length === 0) return completed([]);
+  if (unknown.length === 0) return withRepositories(plan, [], knownByItem);
   const tree = destinationTree(request, plan) ?? (await loadedTree(cm, workspacePath));
-  const list = (conflicts: PrintedFileConflict[], inFolders: string[], inTree: string): Promise<ConflictListing[]> =>
-    conflicts.length === 0 && inFolders.length === 0
-      ? Promise.resolve([])
-      : cm.queryRecords(conflictListingArgs([...conflicts.map((conflict) => conflict.path), ...inFolders], inTree), readConflictListing, { cwd: workspacePath });
+  const list = (conflicts: PrintedFileConflict[], inTree: string): Promise<ListedTreeItem[]> =>
+    conflicts.length === 0 ? Promise.resolve([]) : cm.queryRecords(conflictListingArgs({ ...plan, fileConflicts: conflicts }, inTree), readTreeItem, { cwd: workspacePath });
 
-  let listing: ConflictListing[];
+  let listed: ListedTreeItem[];
   let revealed: FileConflict[] = [];
   try {
-    listing = await list(unknown, folders, tree);
+    listed = await list(unknown, tree);
   } catch (error) {
     const missing = new Set(notInTreePaths(error));
     const elsewhere = unknown.filter((conflict) => missing.has(conflict.path));
-    const missingFolders = folders.filter((folder) => missing.has(folder));
     const source = sourceTree(plan);
-    // A folder the destination's tree doesn't hold leaves its conflicts' repository unknown. A file is looked for in
-    // the source's tree only after a decision, and only for the paths `cm` names: any other failure is the listing's own.
-    if (elsewhere.length === 0 && missingFolders.length === 0) throw error;
-    if (elsewhere.length > 0 && (known === undefined || source === null)) throw error;
-    const [inDestination, inSource] = await Promise.all([
-      list(unknown.filter((conflict) => !missing.has(conflict.path)), folders.filter((folder) => !missing.has(folder)), tree),
-      elsewhere.length > 0 ? cm.queryRecords(conflictListingArgs(elsewhere.map((conflict) => conflict.path), source!), readTreeItem, { cwd: workspacePath }) : [],
-    ]);
-    listing = inDestination;
+    // Only after a decision, and only for the paths of conflicts `cm` names: any other failure is the listing's own.
+    if (known === undefined || source === null || elsewhere.length === 0) throw error;
+    const [inDestination, inSource] = await Promise.all([list(unknown.filter((conflict) => !missing.has(conflict.path)), tree), list(elsewhere, source)]);
+    listed = inDestination;
     revealed = revealedInSource(elsewhere, inSource);
   }
-  const conflictPaths = new Set(unknown.map((conflict) => conflict.path.replace(/^\//, '')));
-  copies?.remember(workspacePath, revisionFilesOf(listing.flatMap((record) => (record.kind === 'item' && conflictPaths.has(record.item.path) ? [record.item] : []))));
-  return completed(listing, revealed);
+  copies?.remember(workspacePath, revisionFilesOf(listed));
+  return withRepositories(plan, listed, new Map([...knownByItem, ...revealed.map((conflict) => [sameItemKey(conflict), conflict] as const)]));
 }
 
 /** The tree the merge comes from: its source contributor, unless a shelve, whose tree can't be listed. */
@@ -144,9 +117,9 @@ export function noLoadedTreeMessage(selector: WorkspaceSelector): string {
     : "A partial workspace can't take a merge. Update it, or merge in a standard workspace.";
 }
 
-/** `cm ls` in `tree` of the conflicting files, and of the folders holding directory conflicts (`conflictFolderOf`). */
-export function conflictListingArgs(paths: readonly string[], tree: string): string[] {
-  return ['ls', ...paths, `--tree=${tree}`, TREE_ITEM_FORMAT];
+/** `cm ls` of the conflicting files in `tree`. */
+export function conflictListingArgs(plan: PrintedMergePlan, tree: string): string[] {
+  return ['ls', ...plan.fileConflicts.map((conflict) => conflict.path), `--tree=${tree}`, TREE_ITEM_FORMAT];
 }
 
 /**

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MergeOperation, MergeResolutions, MergeResult } from '@shared/domain/merge';
-import { change, changedStatus, changesetsFound, diffRecord, folderListing, mergePreviewOutput, pendingStatus, statusHeader } from '../cm/testing/cmOutput';
+import { change, changedStatus, changesetsFound, diffRecord, mergePreviewOutput, pendingStatus, statusHeader } from '../cm/testing/cmOutput';
 import { fakeCmClient, optionValue } from '../cm/testing/fakeCmClient';
 import { runMerge } from '../merge/runMerge';
 import type { LeftChangesFinder } from '../workspace/leftChanges';
@@ -27,22 +27,17 @@ function merge(cm = fakeCmClient().cm) {
 }
 
 const ADDED_TWICE = ['DIR_CONFLICT', 'EVIL', 'Evil twin conflict', 'Two items, one name.', 'Added /shared', 'Added /shared', '30', 'True', 'ADD', '/shared', 'ADD', '/shared'];
-const CONTRIBUTORS = [
-  ['CONTRIBUTOR', 'SRC', '3', 'cs:3@game@local', '/main/task1'],
-  ['CONTRIBUTOR', 'DST', '5', 'cs:5@game@local', '/main'],
-];
 
 /** A `cm` whose merge has a folder added on both sides until it's decided, kept in the state files as `cm` does. */
 function decidingCm() {
   return fakeCmClient({
     status: changedStatus(),
     'merge br:/main/task1': async ({ args }) => {
-      if (!args.includes('--resolveconflict')) return mergePreviewOutput(...CONTRIBUTORS, ADDED_TWICE);
+      if (!args.includes('--resolveconflict')) return mergePreviewOutput(ADDED_TWICE);
       await writeFile(optionValue(args, '--mergeresultfile=')!, 'merge result');
       await writeFile(optionValue(args, '--solvedconflictsfile=')!, 'EVIL src');
-      return mergePreviewOutput(...CONTRIBUTORS);
+      return mergePreviewOutput();
     },
-    ls: folderListing('game@local', '/'),
   });
 }
 

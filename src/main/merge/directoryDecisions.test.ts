@@ -4,7 +4,7 @@ import { dirname } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { DirectoryConflict, DirectoryConflictResolution, DirectoryDecision, MergeOperation } from '@shared/domain/merge';
 import { mergePlanOf } from '../cm/mergeOutput';
-import { changedStatus, folderListing, mergePreviewOutput, treeListing } from '../cm/testing/cmOutput';
+import { changedStatus, mergePreviewOutput, treeListing } from '../cm/testing/cmOutput';
 import { cmFails, fakeCmClient, optionValue, type CmFailure, type FakeCmCommand } from '../cm/testing/fakeCmClient';
 import { DirectoryDecisions } from './directoryDecisions';
 import type { MergeStateFiles } from './mergeStateFiles';
@@ -24,8 +24,7 @@ const MOVED_APART = ['DIR_CONFLICT', 'DIV_MV', 'Divergent move conflict', 'Moved
 const ADDED_TWICE = ['DIR_CONFLICT', 'EVIL', 'Evil twin conflict', 'Two items, one name.', 'Added /shared', 'Added /shared', '30', 'True', 'ADD', '/shared', 'ADD', '/shared'];
 const playerConflictAt = (folder: string): string[] => ['FILE_CONFLICT', `/${folder}/Player.cs`, '1', '2', '4', '19'];
 
-// As the page gets them: in the merged repository, which the folder holding them names (`withDirectoryRepositories`).
-const [movedApart, addedTwice] = mergePlanOf([MOVED_APART, ADDED_TWICE]).directoryConflicts.map((conflict) => ({ ...conflict, repository: 'game@local' })) as [DirectoryConflict, DirectoryConflict];
+const [movedApart, addedTwice] = mergePlanOf([MOVED_APART, ADDED_TWICE]).directoryConflicts as [DirectoryConflict, DirectoryConflict];
 const decision = (conflict: DirectoryConflict, resolution: DirectoryConflictResolution): DirectoryDecision => ({ conflict, resolution });
 
 /**
@@ -64,13 +63,7 @@ function decidingCm() {
   return fakeCmClient({
     status: changedStatus(),
     'merge br:/main/feature': merge,
-    ls: ({ args }) => {
-      const paths = args.slice(1, -2);
-      const missing = paths.find((path) => path !== '/core/Player.cs' && path !== '/');
-      if (missing) return cmFails(`Can't resolve the selector for the item ${missing}`);
-      const files = paths.filter((path) => path !== '/').map((path) => path.slice(1));
-      return treeListing('game@local', ...files) + folderListing('game@local', ...paths.filter((path) => path === '/'));
-    },
+    ls: ({ args }) => (args.includes('/core/Player.cs') && args.length === 4 ? treeListing('game@local', 'core/Player.cs') : cmFails(`Can't resolve the selector for the item ${args[1]}`)),
   });
 }
 
@@ -204,10 +197,7 @@ describe('DirectoryDecisions', () => {
     const enemy = ['FILE_CONFLICT', '/src/game/Enemy.cs', '1', '2', '4', '41'];
     const { cm } = fakeCmClient({
       'merge br:/main/feature': ({ args }) => mergePreviewOutput(...CONTRIBUTORS, ...(args.includes('--resolveconflict') ? [enemy] : [ADDED_TWICE])),
-      ls: ({ args }) => {
-        if (optionValue(args, '--tree=') !== 'cs:5') return treeListing('game@local', 'src/game/Enemy.cs');
-        return args.includes('/src/game/Enemy.cs') ? cmFails("Can't resolve the selector for the item /src/game/Enemy.cs") : folderListing('game@local', '/');
-      },
+      ls: ({ args }) => (optionValue(args, '--tree=') === 'cs:5' ? cmFails("Can't resolve the selector for the item /src/game/Enemy.cs") : treeListing('game@local', 'src/game/Enemy.cs')),
     });
     const decisions = new DirectoryDecisions(cm);
 
@@ -299,7 +289,7 @@ describe('DirectoryDecisions', () => {
     const decided = await decisions.runOn('page-1', WORKSPACE, FROM_FEATURE, async (applied) => applied);
 
     expect(await readFile(decided!.state.solved, 'utf8')).toBe('DIV_MV src\n');
-    expect(decided!.known.fileConflicts).toEqual([expect.objectContaining({ path: '/core/Player.cs', destinationRevisionId: 40 })]);
+    expect(decided!.known).toEqual([expect.objectContaining({ path: '/core/Player.cs', destinationRevisionId: 40 })]);
     expect(await decisions.runOn(undefined, WORKSPACE, FROM_FEATURE, async (applied) => applied)).toBeUndefined();
     expect(await decisions.runOn('page-2', WORKSPACE, FROM_FEATURE, async (applied) => applied)).toBeUndefined();
   });

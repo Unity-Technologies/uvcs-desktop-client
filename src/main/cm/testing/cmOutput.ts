@@ -224,12 +224,7 @@ export function treeListing(repository: string, ...paths: string[]): string {
   );
 }
 
-/** `cm ls <folders> --tree=… --format=TREE_ITEM_FORMAT`: each folder's own `.` entry, in `repository`, by its server path. */
-export function folderListing(repository: string, ...folders: string[]): string {
-  return recordsOutput(TREE_ITEMS, ...folders.map((folder) => ({ name: '.', wkpath: folder, type: 'dir', changeset: 3, repspec: `rep:${repository}`, revid: 41, itemid: 2 })));
-}
-
-type AclOutputCategory ='Allowed' | 'Denied' | 'Override Allowed' | 'Override Denied';
+type AclOutputCategory = 'Allowed' | 'Denied' | 'Override Allowed' | 'Override Denied';
 
 /** One list of `cm showacl --extended`: its creator's spec, its entries by member (each category's names as cm prints them), its parents. */
 export interface AclOutputLevel {
