@@ -92,6 +92,18 @@ describe('startupRecordText', () => {
     expect(startupRecordText(facts(), { ...CONTEXT, compileCache: 'stale' })).toContain('Launch: cold (compile cache only from another version) · packaged');
   });
 
+  it('says the first screen showed with a failed read when the page took a failed answer', () => {
+    const earlyCalls = [{ method: 'pendingChanges.list', subject: '/Users/ana/game', started: at(68), settled: at(500), failed: true, taken: at(442) }];
+    expect(startupRecordText(facts({ earlyCalls }), CONTEXT).split('\n')[0]).toBe('Start-up took 512 ms: the workspace showed, but a read for it failed · reopening a workspace');
+    const home = { timeOrigin: PAGE_ORIGIN, firstScreen: 'home' as const, steps: { firstScreenPainted: 100 } };
+    expect(startupRecordText(facts({ page: home, earlyCalls }), CONTEXT).split('\n')[0]).toBe('Start-up took 400 ms: the home screen showed, but a read for it failed · reopening a workspace');
+  });
+
+  it('ignores a failed answer the page never took, as it read that screen again', () => {
+    const earlyCalls = [{ method: 'workspaces.info', subject: '/Users/ana/last', started: at(68), settled: at(90), failed: true, expired: true }];
+    expect(startupRecordText(facts({ earlyCalls }), CONTEXT).split('\n')[0]).toBe('Start-up took 512 ms: the workspace showed its changes · reopening a workspace');
+  });
+
   it('says when reading the first screen ahead failed', () => {
     expect(startupRecordText(facts({ readAheadFailed: true }), CONTEXT).split('\n')[0]).toBe(
       'Start-up took 512 ms: the workspace showed its changes · reopening a workspace (reading it ahead failed)',
