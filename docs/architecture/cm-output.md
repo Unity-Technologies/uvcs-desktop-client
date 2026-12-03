@@ -12,10 +12,10 @@ parsing a command's output or building its arguments.
   - a **list** (anything that grows with the repository, the workspace or the server: finds, `cm ls`, diffs,
     annotations, histories, pending changes, lock, profile, workspace and repository lists, the merge preview, an
     organization's members) is read as it arrives, `queryRecords`/`executeRecords` for `--format` records,
-    `queryXmlElements` for an XML list (`XmlElementReader`), `queryLines` for one item a line with no `--format`
+    `queryLines` for one item a line with no `--format`
     (`LineReader`: `cm listusers`; `cm` writes errors to stderr, and a shell's `CommandResult` line is left out), and
     never stopped for its size. Only the item still arriving is kept, so one that never ends would be kept whole: past
-    `MAX_ITEM_BYTES` (16 MB, far past any real record, line or element) the reader fails the command with a `CmError`
+    `MAX_ITEM_BYTES` (16 MB, far past any real record or line) the reader fails the command with a `CmError`
     (`CmItemTooLargeError`). `cm` asking which system to sign in with, its input closed, asks again and again without
     a line break, which a process stops sooner (ARCHITECTURE.md "No external tool opens by itself": `RepeatedPromptWatch`);
   - an **answer** (one small object: `whoami`, a workspace's header, an item's details) is read whole by
@@ -32,7 +32,9 @@ parsing a command's output or building its arguments.
   before it runs once. No code parses a whole output as records: `RecordReader` is the one way records are read, and a
   test reads an output string through it (`recordsIn`).
 - **Records, not XML.** A command that has `--format` is read as records: a `RecordLayout` names the fields it prints
-  (`layoutFormat`, `recordFormat`: control-character separators, no ambiguity with paths or comments) and
+  (`layoutFormat`, `recordFormat`: the control characters 0x1F and 0x1E as separators. Names and paths never hold
+  them; comments may hold control characters, but none of 209,437 history records of a large repository held these
+  two, and one would split its record in two) and
   `layoutReader` reads each by name. Values arrive as printed with CRLF turned into LF (`RecordReader`); a layout trims the free text it shows (comments, titles, attribute
   values), as XML parsing did, and leaves the rest as printed: names, paths, and the Branch Explorer's, annotate's and
   diff's records, where whitespace matters. Only `cm diff` quotes some values (`unquoted`). Each layout is declared
@@ -85,10 +87,14 @@ parsing a command's output or building its arguments.
   header (`readStatusHeader`, the switcher's `readWorkspaceGlance`) can't: `--compact` prints the legacy text, and
   `--cset` drops the `<WkConfigName>` the selector is read from, so each costs that round trip.
 - **XML remains** only where `--format` can't say it: the `cm status` header (`parseWorkspaceStatus`: a local read,
-  under a KB) and `cm fileinfo` of one item or two (`parseItemDetails`, `removedItemSpec`), answers that stay small;
-  and `cm history`, whose `--format` has no revision type, which tells text from binary from a directory, and a
-  revision from a move or a removal (`itemHistoryArgs`: about 600 bytes a revision), read element by element as it
-  arrives (`queryXmlElements`, `HISTORY_RECORD`). XML goes through `parseXml`.
+  under a KB) and `cm fileinfo` of one item or two (`parseItemDetails`, `removedItemSpec`), answers that stay small.
+  XML goes through `parseXml`.
+- **`cm history` is read as records** (`HISTORY_RECORDS`), never `--xml`: its XML writer fails on the first comment
+  holding a control character ("'␐', hexadecimal value 0x10, is an invalid character"), which old repositories have,
+  and the whole history fails with it. A move or a removal is the record with no `{datastatus}` and no `{itemid}`,
+  whose `{branch}` says what it did; `--format` has no revision type, which the `cm find revision` the history runs
+  anyway for revision ids prints (`itemRevisionsArgs`: `{type}`, `txt`, `bin` or `dir`). About 250 bytes a revision
+  (a repository's root folder with 209,437 records: 51 MB).
 - **The merge preview streams too**: `cm merge --machinereadable` ends its records with `--endlineseparator`
   (`MERGE_PREVIEW_RECORD_ARGS`), as `cm status` and `cm lock list` do, and in that mode prints nothing else.
 - Never parse human-readable output when a machine format exists.
@@ -227,8 +233,8 @@ A Unity Cloud organization's server has two names: the one people use, which `cm
 same repository, but as text they compare unequal, so the app never shows the id form, never compares it with a spec
 by name, and never passes it to `cm`.
 
-- **Where the id form comes from**: `cm status --xml` (its header's `<Server>` and `<WkConfigName>`), `cm history
-  --xml` (each revision's `<Server>`; both are `cm` printing what it stores, a leak to fix in `cm`, which older
+- **Where the id form comes from**: `cm status --xml` (its header's `<Server>` and `<WkConfigName>`), `cm history`
+  (each record's `{server}`; both are `cm` printing what it stores, a leak to fix in `cm`, which older
   versions keep), and the workspace's `.plastic/plastic.selector`, which keeps it by design (the app doesn't read
   it). Everything else the app reads names it: the machine-readable status header, `cm wi`, `--format` outputs, `cm ls`, `cm fileinfo`, `cm diff`,
   `cm find`, `cm repository list`.

@@ -26,7 +26,6 @@ import { refuseStickyShellOptions } from './stickyShellOptions';
 import { LineReader, type ReadLine } from './LineReader';
 import { isShellResultLine, shellCommandResult } from './shellResultLine';
 import { withUtf8Output } from './utf8Output';
-import { XmlElementReader, type ReadElement } from './XmlElementReader';
 
 export interface CmRunOptions {
   /** Working directory; `cm` resolves the workspace and repository from it. */
@@ -238,17 +237,6 @@ export class CmClient {
   /** Runs a long or cancellable command that prints `--format` records in its own process, reading them as `queryRecords` does. */
   executeRecords<T>(args: string[], readRecord: ReadRecord<T>, options: CmRecordsOptions = {}): Promise<T[]> {
     return this.runStreamed(args, new RecordReader(readRecord), { ...this.placed(options), operation: true }, () => false);
-  }
-
-  /**
-   * Runs a quick command whose list only `--xml` prints (`cm history`), where `query` would, and reads each element
-   * named `element` as it arrives (`XmlElementReader`) into what `readElement` builds of it, as `queryRecords` reads
-   * records.
-   */
-  async queryXmlElements<T>(args: string[], element: string, readElement: ReadElement<T>, options: CmRecordsOptions = {}): Promise<T[]> {
-    refuseStickyShellOptions(args);
-    const placed = this.placed(options);
-    return this.runStreamed(args, new XmlElementReader(element, readElement), placed, () => this.runsInPooledShell(args, placed));
   }
 
   /**

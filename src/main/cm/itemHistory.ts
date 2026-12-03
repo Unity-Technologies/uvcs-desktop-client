@@ -4,9 +4,8 @@ import type { RevisionRef } from '@shared/domain/revision';
 import { repositorySpec, spec } from '@shared/domain/specs';
 import type { RevisionFile } from '../files/WorkspaceCopies';
 import { toAbsolutePath } from '../files/workspacePaths';
-import { recordFormat, type ReadRecord } from './formatRecords';
+import { integerValue, layoutFormat, recordFormat, type ReadRecord, type RecordLayout } from './formatRecords';
 import { isOrganizationIdServer } from './organizationIds';
-import { integer, text, type XmlNode } from './parseXml';
 import { onLinksThemselves } from './symlinkArgs';
 
 const ITEM_TYPES: Record<string, ItemType> = { txt: 'file', bin: 'binaryFile', dir: 'directory' };
@@ -23,31 +22,71 @@ export function itemHistoryTarget(item: HistoryItem): string {
   return 'revision' in item ? `rev:${spec.revision(item.revision)}` : toAbsolutePath(item.workspacePath, item.path);
 }
 
-/**
- * The item's revisions, moves and removals. XML, not records: `cm history --format` has no revision type, which
- * tells a revision's kind (text, binary, directory) and a revision from a move or a removal. Each `HISTORY_RECORD`
- * element is read as it arrives (`queryXmlElements`): a file changed in thousands of changesets prints MBs.
- */
-export function itemHistoryArgs(target: string): string[] {
-  return onLinksThemselves('history', target, '--moveddeleted', '--xml');
+/** What `itemHistoryArgs` prints of each record. */
+const HISTORY_FIELDS = ['changesetid', 'date:o', 'branch', 'owner', 'comment', 'repository', 'server', 'path', 'itemid', 'size', 'datastatus'] as const;
+
+type HistoryField = (typeof HISTORY_FIELDS)[number];
+
+/** One record of the history: a revision, or a move or removal (`isRevision` false). */
+export interface HistoryRecord {
+  isRevision: boolean;
+  changesetId: number;
+  date: string;
+  /** A revision's branch; what a move or removal did, in `cm`'s words ("Moved from /a to /b", "Removed /a"). */
+  branch: string;
+  owner: string;
+  comment: string;
+  repository: string;
+  server: string;
+  /** The item's path or spec as `cm history` was given it. */
+  path: string;
+  /** -1 for a move or removal. */
+  itemId: number;
+  size: number;
 }
 
-/** The element of `cm history --xml` each record is: a move or removal is one without a revision type, whose branch field says what it did. */
-export const HISTORY_RECORD = 'Revision';
+export const HISTORY_RECORDS: RecordLayout<HistoryRecord, HistoryField> = {
+  fields: HISTORY_FIELDS,
+  read: (value) => ({
+    isRevision: value('datastatus') !== '',
+    changesetId: integerValue(value('changesetid')),
+    date: value('date:o'),
+    branch: value('branch'),
+    owner: value('owner'),
+    comment: value('comment'),
+    repository: value('repository'),
+    server: value('server'),
+    path: value('path'),
+    itemId: integerValue(value('itemid')),
+    size: Math.max(0, integerValue(value('size'))),
+  }),
+};
 
 /**
- * `cm history` has neither revision ids nor parents: one `cm find revision` of the item it names adds both. Null for a
- * history without revisions.
+ * `cm history --moveddeleted --format`: the item's revisions, moves and removals, each a record read as it arrives
+ * (`queryRecords`): a file changed in thousands of changesets prints MBs. Not `--xml`, whose writer fails on the
+ * first comment holding a control character ("'␐', hexadecimal value 0x10, is an invalid character"), which some
+ * comments of old repositories do. A move or a removal is the record without `{datastatus}` (and without `{itemid}`),
+ * whose `{branch}` says what it did; `--format` has no revision type, which `itemRevisionsArgs` reads instead.
+ * `{date:o}`: an ISO 8601 date with its offset.
  */
-export function itemRevisionsArgs(records: readonly XmlNode[]): string[] | null {
-  const revision = records.find((record) => text(record.ItemId) !== '');
+export function itemHistoryArgs(target: string): string[] {
+  return onLinksThemselves('history', target, '--moveddeleted', layoutFormat(HISTORY_RECORDS));
+}
+
+/**
+ * `cm history` has neither revision ids, parents nor revision types: one `cm find revision` of the item it names adds
+ * them. Null for a history without revisions.
+ */
+export function itemRevisionsArgs(records: readonly HistoryRecord[]): string[] | null {
+  const revision = records.find((record) => record.itemId >= 0);
   if (!revision) return null;
-  const repository = repositorySpec(text(revision.Repository), text(revision.Server));
+  const repository = repositorySpec(revision.repository, revision.server);
   return [
     'find',
     'revision',
-    `where itemid = ${integer(revision.ItemId)} on repository '${repository}'`,
-    `--format=${recordFormat(['changeset', 'id', 'parent'])}`,
+    `where itemid = ${revision.itemId} on repository '${repository}'`,
+    `--format=${recordFormat(['changeset', 'id', 'parent', 'type'])}`,
     '--nototal',
   ];
 }
@@ -85,66 +124,59 @@ export function loadedRevisionOf(item: WorkspaceItem | undefined, path: string):
 }
 
 /**
- * The records with a Unity organization's server by name. `cm history --xml` prints it by its id
+ * The records with a Unity organization's server by name. `cm history` prints it by its id
  * (ARCHITECTURE.md "Unity organizations"); the item's `repository`, which every record is of, names it: the
  * workspace's `cm ls` of the item, or the revision the history starts from. Without it the id stays.
  */
-export function withServerOf(records: XmlNode[], repository: string | undefined): XmlNode[] {
+export function withServerOf(records: HistoryRecord[], repository: string | undefined): HistoryRecord[] {
   if (repository === undefined) return records;
   const server = repository.slice(repository.indexOf('@') + 1);
-  return records.map((record) => (isOrganizationIdServer(text(record.Server)) ? { ...record, Server: server } : record));
+  return records.map((record) => (isOrganizationIdServer(record.server) ? { ...record, server } : record));
 }
 
-/** A revision `itemRevisionsArgs` found: its changeset, its id and its parent's. */
-export interface FoundRevisionIds {
+/** A revision `itemRevisionsArgs` found: its changeset, its id, its parent's, and its type (`txt`, `bin`, `dir`). */
+export interface FoundRevision {
   changeset: number;
   id: number;
   parent: number;
+  type: string;
 }
 
 /** One record of `itemRevisionsArgs`. */
-export const readFoundRevisionIds: ReadRecord<FoundRevisionIds> = ([changeset, id, parent]) => ({ changeset: Number(changeset), id: Number(id), parent: Number(parent) });
+export const readFoundRevision: ReadRecord<FoundRevision> = ([changeset, id, parent, type = '']) => ({ changeset: Number(changeset), id: Number(id), parent: Number(parent), type });
 
 /** Combines the history's records with the revisions `itemRevisionsArgs` found, each list newest first. */
-export function itemHistoryOf(records: readonly XmlNode[], revisions: readonly FoundRevisionIds[], workspaceRevisionId?: number): ItemHistory {
-  const revisionsByChangeset = new Map(revisions.map(({ changeset, id, parent }) => [changeset, { id, parent }]));
+export function itemHistoryOf(records: readonly HistoryRecord[], revisions: readonly FoundRevision[], workspaceRevisionId?: number): ItemHistory {
+  const revisionsByChangeset = new Map(revisions.map((revision) => [revision.changeset, revision]));
   const newestFirst = <T extends { changesetId: number }>(a: T, b: T): number => b.changesetId - a.changesetId;
 
   return {
     revisions: records
-      .filter((record) => text(record.RevisionType) !== '')
-      .map((record) => toRevision(record, revisionsByChangeset.get(integer(record.ChangesetNumber))))
+      .filter((record) => record.isRevision)
+      .map((record) => toRevision(record, revisionsByChangeset.get(record.changesetId)))
       .sort(newestFirst),
     pathChanges: records
-      .filter((record) => text(record.RevisionType) === '')
-      .map(
-        (record): ItemPathChange => ({
-          changesetId: integer(record.ChangesetNumber),
-          owner: text(record.Owner),
-          date: text(record.CreationDate),
-          description: text(record.Branch),
-        }),
-      )
+      .filter((record) => !record.isRevision)
+      .map((record): ItemPathChange => ({ changesetId: record.changesetId, owner: record.owner, date: record.date, description: record.branch }))
       .sort(newestFirst),
     ...(workspaceRevisionId !== undefined && { workspaceRevisionId }),
   };
 }
 
-function toRevision(record: XmlNode, ids: { id: number; parent: number } | undefined): ItemRevision {
-  const revisionId = ids?.id ?? -1;
-  const name = text(record.Repository);
-  const repository = name && repositorySpec(name, text(record.Server));
+function toRevision(record: HistoryRecord, found: FoundRevision | undefined): ItemRevision {
+  const revisionId = found?.id ?? -1;
+  const repository = record.repository && repositorySpec(record.repository, record.server);
   return {
     revisionId,
-    parentRevisionId: ids?.parent ?? -1,
-    changesetId: integer(record.ChangesetNumber),
-    branch: text(record.Branch),
-    owner: text(record.Owner),
-    date: text(record.CreationDate),
-    comment: text(record.Comment),
-    itemType: ITEM_TYPES[text(record.RevisionType)] ?? 'file',
-    size: integer(record.Size, 0),
+    parentRevisionId: found?.parent ?? -1,
+    changesetId: record.changesetId,
+    branch: record.branch,
+    owner: record.owner,
+    date: record.date,
+    comment: record.comment,
+    itemType: ITEM_TYPES[found?.type ?? ''] ?? 'file',
+    size: record.size,
     repository,
-    idSpec: revisionId >= 0 && repository ? spec.revision({ revisionId, repository }) : text(record.RevisionSpec),
+    idSpec: revisionId >= 0 && repository ? spec.revision({ revisionId, repository }) : `${record.path}#cs:${record.changesetId}`,
   };
 }

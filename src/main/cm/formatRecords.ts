@@ -1,7 +1,10 @@
 import { CmItemTooLargeError, MAX_ITEM_BYTES } from './outputLimit';
 import type { StreamReader } from './outputReading';
 
-/** Control characters, which never appear in names, paths or comments: records split without ambiguity. */
+/**
+ * Control characters, which names and paths never hold. A comment may hold control characters (some old ones do), but
+ * these two are unseen in real comments: one would split its record (docs/architecture/cm-output.md "Records, not XML").
+ */
 export const FIELD_SEPARATOR = '\u001f';
 export const RECORD_SEPARATOR = '\u001e';
 

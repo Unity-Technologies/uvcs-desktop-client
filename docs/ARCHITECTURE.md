@@ -63,7 +63,7 @@ Each feature area's own rules live in `docs/features/`:
    commands, reads and small writes alike, in a pooled `cm shell` (a process costs 100–150 ms before the command runs);
    `execute()` for long, streamed or cancellable work, in a process of its own. A workspace write that may run long
    (`runsLong`) takes a process through `query()` too. A list is read as it arrives (`queryRecords`, `executeRecords`,
-   `queryXmlElements`, `queryLines`), never held as one string. No quick command carries an option a `cm shell` keeps
+   `queryLines`), never held as one string. No quick command carries an option a `cm shell` keeps
    for its whole session (`STICKY_SHELL_OPTIONS`).
 5. Every command is logged and pushed to the window whose call ran it (`commandLogged`), and written to the log file.
 
@@ -145,7 +145,7 @@ Each rule in full, with the quirks of each command: architecture/cm-output.md "P
   item by item), an answer (read whole, refused past 4 MB) or an operation (its start and end kept, never stopped for its size).
   `query` and `execute` refuse a list, in `CmClient` and `fakeCmClient` alike.
 - **Records, not XML**: a command that has `--format` is read as records, through a `RecordLayout` and `RecordReader`.
-  XML remains only where `--format` can't say it (the `cm status` header, `cm fileinfo`, `cm history`). Never parse
+  XML remains only where `--format` can't say it (the `cm status` header, `cm fileinfo`). Never parse
   human-readable output when a machine format exists.
 - **Text**: UTF-8 on every OS, CRLF turned into LF before any parser sees it. On Windows a process that prints text
   runs as a `cm shell` of its own (`printsInConsoleCodePage`); on macOS local paths go to `cm` decomposed
