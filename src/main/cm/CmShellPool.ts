@@ -118,8 +118,10 @@ export class CmShellPool {
     while (directory.sessions.length + created.length < SESSIONS_PER_DIRECTORY) created.push(this.createSession(cwd));
     directory.sessions.push(...created);
     for (const session of directory.sessions) {
+      // Told before it starts, as starting its process can take a while (on Windows above all).
+      const told = created.includes(session) ? this.tellStarting(cwd) : undefined;
       const started = session.start();
-      if (created.includes(session)) this.sessionStarting?.({ cwd, answered: started.then(() => session.isReady) });
+      void started.then(() => told?.(session.isReady));
       // A session answering its first command is free for the commands waiting, and may leave the directory idle.
       void started.then(() => {
         if (this.directories.get(cwd) !== directory) return disposeWhenIdle(session);
@@ -128,6 +130,14 @@ export class CmShellPool {
       });
     }
     this.letGoWhenIdle(cwd, directory);
+  }
+
+  /** Tells `sessionStarting` of a session about to start; returns what is told whether it answered its first command. */
+  private tellStarting(cwd: string): ((answered: boolean) => void) | undefined {
+    if (!this.sessionStarting) return undefined;
+    let tell = (_answered: boolean): void => undefined;
+    this.sessionStarting({ cwd, answered: new Promise((resolve) => (tell = resolve)) });
+    return tell;
   }
 
   /** Lets a workspace's sessions go once the commands already asked for are done; a later command starts new ones. */
