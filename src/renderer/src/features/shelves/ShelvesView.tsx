@@ -79,8 +79,8 @@ export function ShelvesView() {
         loading={isPending}
         error={error}
         errorTitle="Couldn't load shelves"
-        filtering={isFiltering(filters)}
-        noMatches={<NoMatches icon={<Archive size={22} />} noun="shelves" hint={isOnlyMine(people) && !search.trim() ? 'You have no shelves.' : undefined} onClear={filters.clear} />}
+        filtering={isFiltering({ ...filters, text: shownQuery })}
+        noMatches={<NoMatches icon={<Archive size={22} />} noun="shelves" hint={isOnlyMine(people) && !shownQuery.trim() ? 'You have no shelves.' : undefined} onClear={filters.clear} />}
         emptyState={<EmptyState icon={<Archive size={22} />} title="No shelves" description="Shelve pending changes from the Changes view to save them without checking in." />}
         query={shownQuery}
         rows={visible}
