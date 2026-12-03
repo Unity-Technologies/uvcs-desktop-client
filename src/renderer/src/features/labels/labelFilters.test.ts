@@ -1,8 +1,8 @@
 import '../../testing/fakeWindow';
 import { describe, expect, it } from 'vitest';
 import { compactFilter } from '../../lib/compactFilter';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
 import { EVERYONE, MINE } from '../../lib/peopleFilter';
+import { filteredNow } from '../../testing/filteredNow';
 import { labelChoices, labelFilterTexts, labelsQuery } from './labelFilters';
 import { useLabelsViewStore } from './labelsViewStore';
 
@@ -20,7 +20,7 @@ describe('what Labels asks the server for', () => {
 
 describe('the labels filter', () => {
   const label = { name: 'v1.2', comment: 'Spring release', branch: '/main/release', owner: 'ana.diaz@unity3d.com' };
-  const matches = (search: string) => matchesWordFilter(labelFilterTexts(label), search);
+  const matches = (search: string) => filteredNow([label], labelFilterTexts, { query: search }).length === 1;
 
   it('looks through the name, comment, branch and creator as shown or stored', () => {
     expect(['v1.2', 'spring', 'main/release', 'Ana Diaz', 'ana.diaz@unity3d'].every(matches)).toBe(true);
