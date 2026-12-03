@@ -9,6 +9,17 @@ export const IDLE_DIRECTORY_MS = 10 * 60_000;
 type Session = Pick<CmShellSession, 'pendingCount' | 'isReady' | 'start' | 'run' | 'dispose'>;
 type CreateSession = (cwd: string) => Session;
 
+/**
+ * A session starting in `cwd`, and whether it answered its first command (`CmShellSession.start`; about a second): what
+ * the start-up record times (`CmClient.onShellStarting`).
+ */
+export interface ShellStarting {
+  cwd: string;
+  answered: Promise<boolean>;
+}
+
+export type ShellStartingListener = (starting: ShellStarting) => void;
+
 interface Waiting {
   args: string[];
   reading?: OutputReading;
@@ -41,6 +52,7 @@ export class CmShellPool {
   constructor(
     cmPath: string,
     private readonly createSession: CreateSession = (cwd) => new CmShellSession(cmPath, cwd),
+    private readonly sessionStarting?: ShellStartingListener,
   ) {}
 
   /** Runs `cm <args>` in a session of the directory, its output read as `reading` says (`CmShellSession.run`). */
@@ -93,10 +105,14 @@ export class CmShellPool {
   /** Starts the sessions for a directory so the first queries there don't pay the startup cost. */
   warmUp(cwd: string): void {
     const directory = this.directory(cwd);
-    while (directory.sessions.length < SESSIONS_PER_DIRECTORY) directory.sessions.push(this.createSession(cwd));
+    const created: Session[] = [];
+    while (directory.sessions.length + created.length < SESSIONS_PER_DIRECTORY) created.push(this.createSession(cwd));
+    directory.sessions.push(...created);
     for (const session of directory.sessions) {
+      const started = session.start();
+      if (created.includes(session)) this.sessionStarting?.({ cwd, answered: started.then(() => session.isReady) });
       // A session answering its first command is free for the commands waiting, and may leave the directory idle.
-      void session.start().then(() => {
+      void started.then(() => {
         if (this.directories.get(cwd) !== directory) return disposeWhenIdle(session);
         this.dispatch(cwd, directory);
         this.letGoWhenIdle(cwd, directory);
