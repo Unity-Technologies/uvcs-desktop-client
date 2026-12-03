@@ -1,8 +1,12 @@
 import { toPhrase } from '@shared/fuzzyScore';
+import { queryWordsOf } from '@shared/pathWords';
 
-/** The words of a filter's query, lower case, in the order typed: what a row must hold and `Highlight` marks. */
+/**
+ * The words of a filter's query, lower case, in the order typed: what a row must hold and `Highlight` marks. The one
+ * splitter a search of paths shares (`queryWordsOf`), so what is marked is what matched.
+ */
 export function queryWords(query: string): string[] {
-  return query.toLowerCase().split(/\s+/).filter(Boolean);
+  return queryWordsOf(query);
 }
 
 /** True when every word of the query appears somewhere in the text, in any order and case. For free text like comments. */

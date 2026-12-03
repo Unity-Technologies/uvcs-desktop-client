@@ -276,6 +276,8 @@ belong to it and aren't workspace windows: `features/page-windows.md`.
   has downloaded something, Incoming counts and lists nothing (docs/features/incoming.md "A workspace with nothing
   downloaded"). Recreating a
   missing workspace downloads its files the same way; a new repository's workspace isn't updated: it has nothing yet.
+  A partial one opens only once the folders picked in the dialog are downloaded (`createPartialWorkspace`;
+  docs/features/partial-workspaces.md "Creating one").
   On Windows, where the UVCS tray runs (its file system mounts dynamic workspaces), the dialog offers to make the
   workspace dynamic (`workspaces.canCreateDynamic`, which lists local processes with `tasklist`: never a server, and
   never `cm`'s own files; `newWorkspaceFormOf`'s `offersDynamic`). A dynamic one is created with `cm workspace create
@@ -369,8 +371,9 @@ platform watches; each platform's way is one `TreeWatch` implementation, chosen 
 
 ## Start-up
 
-What a launch does, in order (measure it with `scripts/perf/startup.mjs`; `--timeline` shows what waits for what; a
-user's own launches are in their log file, "The start-up record" below):
+What a launch does, in order (measure it with `scripts/perf/startup.mjs`, on each OS: its header says how on Windows and
+Linux; `--timeline` shows what waits for what; a user's own launches are in their log file, "The start-up record"
+below):
 
 1. The main process's entry (`main/boot.ts`, package.json's `main`) turns Node's compile cache on, in the user data
    folder, in a folder of the running version's own (`compile-cache/<key>`, `compileCacheFolder`), then loads the

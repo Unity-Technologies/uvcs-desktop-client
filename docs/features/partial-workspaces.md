@@ -8,7 +8,8 @@ becomes partial and a partial one standard again, how the user chooses what it d
 
 Sandboxes: `scripts/sandboxes/partial-operations.sh` (a partial workspace to update, switch and check in) and
 `workspace-kinds.sh` (a standard, a partial and, on Windows, a dynamic workspace of one repository: the chips that
-tell them apart).
+tell them apart), and `folder-picker.sh` (more folders and files than the chooser shows at once, with names a search
+finds in many folders, to pick from in New workspace and Choose what to download).
 
 ## Creating one
 
@@ -22,24 +23,55 @@ folders is greyed for a new repository, which holds nothing to pick (`partialAll
 meanwhile (`kindChosen`): the dialog shows the whole branch, and naming an existing repository brings the folders back
 without the user picking them again. Choosing a card sets the kind
 (`kindForDownloads`); picking folders greys the dynamic checkbox (`dynamicDisabled`, ticked with `toggledKind`), since
-a dynamic workspace has the whole branch. The request carries the kind
-(`CreateWorkspaceRequest.kind`).
+a dynamic workspace has the whole branch.
+
+With the folders chosen, for an existing repository (`picksFolders`), the primary button reads **Next: pick folders**
+(`firstPageButton`) and moves the same dialog to a second page: the tree of /main, where `cm workspace create` puts
+every new workspace, with **Back**, **Cancel** and **Create workspace**. Nothing is created until that last click, so
+Cancel or Back leaves nothing on disk or on the server. Back returns to the first page as it was, and going forward
+again keeps what was ticked and open (`FolderPicks`, `picksFor`), unless another repository was named meanwhile. The
+page keeps the first page's height (`pickPageHeight`), so the dialog doesn't jump. Its tree starts with nothing ticked,
+since a new workspace holds nothing (`pickTreeOf`); Create workspace waits until something is (`canCreatePicked`).
+Under the tree, how much is picked (`pickSummary`) and one toggle: **Select all**, which becomes **Clear** once anything
+is ticked (`bulkPick`). A repository that holds nothing yet has nothing to pick, and the page says to go back for the
+whole branch (`EMPTY_REPOSITORY_NOTE`). The page is the same chooser as Choose what to download (`DownloadPicker`,
+"Choosing what to download"), Download pills included: each pick shows what Create workspace downloads, a folder
+ticked whole on its own row only, and Remove never shows. Its decisions are in `pickFolders.ts`.
+
+The page reads the tree with no workspace, as a repository explored without one does (ARCHITECTURE.md "Places"): one
+`cm ls /<folder> --tree=br:/main@<repository>` per folder as it opens (`useNewWorkspaceFolders`, `useFolderListings`,
+`repositoryListingQuery`), run outside every workspace. Opening the page costs one command, the root's. Its search
+reads the branch's head (`cm find branch`) only once something is typed, then lists the tree as every repository search
+does, and shows what it found as Choose what to download does ("Choosing what to download").
 
 The choice can change later both ways: a standard workspace becomes partial by choosing what it downloads ("Making a
 standard workspace partial"), and a partial one standard again by downloading the whole branch ("Making a partial
 workspace standard").
 
-`workspaces.create` makes the workspace, then runs `cm partial update --silent` in it (`EMPTY_PARTIAL_UPDATE_ARGS`),
-through `execute()` since it changes the workspace's files. An update of no paths downloads nothing but marks the
-workspace partial, so it opens empty. If that update fails, the workspace is deleted (`markPartial`, `discardNew`), and
-its folder if `create` made it: left behind, it would be a standard workspace with nothing downloaded whose name and
-folder stop the user creating it again. Rejected alternatives:
+Create workspace runs `workspaces.createPartial` as one operation with its progress card and Cancel
+(`createPartialWorkspace`): `cm workspace create`, in a pooled shell, then one `cm partial configure +/<path> …
+--silent` in the new workspace, through `execute()` since it downloads (`partialConfigureArgs`, every rule a download).
+The first `cm partial configure` of a regular workspace makes it partial, so no other command marks it. Then the
+workspace list is read, as after any create: three commands in all. The dialog stays open meanwhile, its button
+waiting, and the workspace opens only once its files are there. Its Cancel and Esc are off while it creates
+(`canClose`), as closing it wouldn't stop the create; the progress card's Cancel stops the download, and the workspace
+is deleted. `createPartial` refuses a request with nothing to download before running anything, and one stopped while
+`cm workspace create` runs deletes the workspace without downloading. What each primary button does is decided in
+`newWorkspaceStep`.
+
+If the download fails or is stopped, the workspace is deleted, and its folder if `createPartial` made it
+(`discardNew`): left behind, it would be a standard workspace with nothing downloaded (`cm` refuses the whole configure
+and leaves it as created) whose name and folder stop the user creating it again. The operation's toast says why, and
+the dialog stays on the folder page with everything as it was, to try again. A standard workspace's failed update, by
+contrast, leaves it created and open: it has the whole branch to fetch again with Update, while a partial one's
+choice would be lost. Rejected alternatives:
 
 - **A plain `cm update`** after creating it: it downloads everything and the workspace is standard.
+- **`cm partial update --silent`** with no paths to mark it partial, then the picks: a command more, and the workspace
+  opened empty, asking what to download in another dialog that left an empty partial workspace when cancelled.
 - **`cm partial configure -/`** to mark it partial: `cm` refuses it on an empty repository.
-
-Once it opens, the app asks what to download (`openChooseDownloads`, from `createWorkspaceAndUpdate`) instead of
-updating it.
+- **Opening the workspace first** and downloading in its window, as a standard workspace updates: a failed download
+  would have to delete the workspace the window shows.
 
 ## Choosing what to download
 
@@ -84,25 +116,73 @@ Its decisions are pure and tested:
 - `downloadTreeReads.ts`: what the folder reads give the tree (`downloadTreeReads`: the listings, what's loaded, the
   folders that failed to read) and when Apply can run (`canApply`).
 
-An xlink is downloaded whole, like a file: its own repository's folders aren't chosen here.
+An xlink is downloaded whole, like a file: its own repository's folders aren't chosen here. The tree's listing for
+the search (`cm ls -R`) walks into xlinks and lists each as a folder; its `{name}` tells it apart (`parseXlinkName`,
+`FoundPath.xlink`), and a match below an xlink shows as the xlink itself, once (`WordMatchedPaths`), ticked whole.
+
+The tree and its search are `DownloadPicker` (with `DownloadTreeView`), which the New workspace dialog's folder page
+shares; what the user did there (open folders, the row selected, what's ticked) is one value, `DownloadPicks`, changed
+by the pure steps in `downloadPicks.ts`.
 
 Items draw as Files draws them (`ItemIcon`, `iconTypeOf`). A search above the tree finds a file or folder anywhere in
-it, as Files' and Browse repository's search does (`useRepositoryFileSearch`, `repositoryFileSearchView`): it lists the
-whole tree only once the user types (`listsTreeNow`), since most choose by opening folders and that listing is the server's heaviest
-read. It searches what the tree shows, and its notes name it so (`downloadSearchOf`): the tree's changeset or, on a
-branch, the branch's head, named by the branch. A pick opens the folders above it and selects it in the tree (`revealedDownload`).
+it (`useRepositoryFileSearch` with `matching: 'words'`, `explorer.findRepositoryPaths`): it lists the whole tree only
+once the user types (`listsTreeNow`), since most choose by opening folders and that listing is the server's heaviest
+read. It searches what the tree shows (`downloadSearchOf`): the tree's changeset or, on a branch, the branch's head.
 
-Each result has its checkbox and pill too, so a file found can be chosen without leaving the search
-(`downloadSearch.ts`). Its checkbox shows once whether it's loaded is known (`isLoadKnown`, `downloadSearchRow`): the
-folders above the results have their loaded items read (`foldersAboveResults`, local), kept for as long as the dialog
-is open so typing on doesn't read them again. Ticking a result opens the folders above it in the tree, as a pick does,
-so they're read: the rules walk the tree from its root and would leave out a choice in a folder not read yet, so Apply
-waits for them (`choicesAwaitReads`, `canApply`). The repository's listings are read only on a tick, never for what a
-search merely shows. A result below a folder that couldn't be read says so in place of its checkbox, and Apply doesn't
-wait for that folder. The checkboxes take clicks only: the search field keeps the keyboard, where Space is part of a
-name, so Enter shows the item in the tree, where Space ticks it.
+It matches as every list filter does (docs/architecture/lists.md "Filters"): every word typed is a whole substring, in
+any order and case, of the item's name or the names of the folders above it, and at least one word is in its own name
+(`pathMatchesWords`, in `shared/` as the main process matches: `WordMatchedPaths`). So "network unix" finds
+`network/UNIX tools.pdf`, "network" finds the folder and not everything in it, and letters scattered along a path
+("Nutsh" in `DevelopingCloudApplications…`) never match. Go to file keeps its own ranking of the best few
+(`BestPaths`): there one file is wanted, here every match is. The matches come in the tree's order, the first
+`WORD_MATCHES_SHOWN` (200) of them and one more to say there are more (`CAPPED_NOTE`, under the tree).
 
-The tree, the results and the message standing in for them share one height (`ChooseDownloadsDialog.module.css`), so
+While searching, the tree shows only what it found and the folders above each match, open, the words marked in the
+names (`foundTreeOf`, `HighlightQuery`), built from the paths alone, so it reads nothing more from the server. Each
+row ticks as in the whole tree: a folder ticked means all it holds, and a folder the whole tree hasn't read shows mixed
+when something below it is ticked the other way (`checkWithChoicesBelow`), or when an item found below it shows
+otherwise, as a loaded folder does where the workspace holds only part of it (`stateOf`). A click acts on what the row
+shows (`withFoundToggled`, `toggledFrom`): a folder shown mixed is ticked whole, never removed. Ticking opens the
+folders above the item in the whole tree, which shows it there once the search is cleared. The rules walk the tree from
+its root and would leave out a choice in a folder not read yet, and complete one by one a folder ticked whole that the
+workspace holds part of, as `cm` won't download a folder it holds anything of: so the folders every choice needs are
+read, open or not, however it was made (`foldersChoicesNeed`: the folders above each choice and such a folder, one
+`cm ls` each, found as the reads come), and Apply waits for them (`choicesAwaitReads`, `canApply`). A row's checkbox shows once whether it's loaded is
+known (`isLoadKnown`, `downloadSearchRow`): the folders above the matches have their loaded items read
+(`foldersAboveResults`, local), kept while the dialog is open so typing on doesn't read them again. A match below a
+folder that couldn't be read says so, and Apply doesn't wait for that folder. The tree a search shows keeps its own
+selection and closed folders for as long as the query stays the same (`foundTreeViewFor`).
+
+The whole tree stays as it was behind it, its folders open and its row selected: Esc, the field's ×, or Enter on a row
+go back to it. Esc and × empty the search and leave the keyboard in the field, so typing searches again and ↓ goes into
+the tree; Enter shows that row in the whole tree, selected, with the folders above it open, the keyboard on it. What's ticked is one set for
+both, so the count under the tree is the same in either. Where the keyboard starts is decided once, as the chooser
+opens (`keyboardStartsIn`): in the search field when it shows, else in the tree, so the dialog's Cancel never holds it
+and Space can't close the dialog; opened on an item from Files' menu, in the tree on that item. The search waits for
+the branch's head on a branch, and a field that shows later never takes the keyboard. From there it moves between the
+field and the tree below it, the whole one or the one a search shows (`downloadPickerKeys.ts`):
+
+- in the search field, every key types, Space too, as names hold spaces ("Continuous Delivery"), and no row is active,
+  so only the field looks focused; Enter does nothing; ↓ (or Tab) goes into the tree, onto its first row unless one
+  is active, which shows the tree's focus;
+- in either tree, ↑ and ↓ move, Space ticks or unticks the active row, → and ← open and close folders, ↑ on the first
+  row goes back to the field with no row active, and typing a letter goes back to the field with that letter added;
+- in the tree a search shows, Enter shows the active row in the whole tree, and Esc goes back to the search field,
+  empty, the whole tree showing as it was left.
+
+The keys of the tree a search shows are told under it (`FOUND_KEY_HINTS`), as Enter and Esc don't do there what they
+do in the whole tree.
+
+In either tree the active row's highlight alone shows where the keyboard is, by the product owner's choice: no ring
+around the tree or the row (a table's focused row has one). The keyboard never reaches a tree with no row active: it
+activates its first as it takes the keyboard, unless a click gave it focus, which makes the row clicked active
+(`rowActiveOnFocus`).
+
+Showing what a search found as a flat list of paths, as Go to file does, was tried first and dropped: it lost where
+the user was, its fuzzy ranking matched letters scattered along a path, and the tree shows the matches with no more
+reads, as each path names the folders above it.
+
+The tree, the results and the message standing in for them share one height (the dialog's `frame`), so
 the dialog keeps its size whatever it shows. A workspace on a shelve has no search, as it has no tree.
 
 ## Applying

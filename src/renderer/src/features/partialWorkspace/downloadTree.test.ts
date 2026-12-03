@@ -117,6 +117,29 @@ describe('downloadRows', () => {
     ]);
   });
 
+  it('tags only the folder a whole download or removal starts at, not every item it holds', () => {
+    const rows = downloadRows(nothingLoaded, new Map([['Assets', true]]), new Set(['Assets', 'Assets/Textures']), new Map());
+    expect(rows.map((row) => [row.path, row.marker])).toEqual([
+      ['Assets', 'Download'],
+      ['Assets/Textures', undefined],
+      ['Assets/Textures/a.png', undefined],
+      ['Assets/hero.fbx', undefined],
+      ['Lib', undefined],
+      ['readme.md', undefined],
+    ]);
+  });
+
+  it('tags a folder removed whole once, on its own row', () => {
+    const loaded = downloadTreeOf(listings, new Map([['', ['Assets']], ['Assets', ['Assets/Textures', 'Assets/hero.fbx']], ['Assets/Textures', ['Assets/Textures/a.png']]]));
+    const rows = downloadRows(loaded, new Map([['Assets', false]]), new Set(['Assets', 'Assets/Textures']), new Map());
+    expect(rows.filter((row) => row.marker).map((row) => [row.path, row.marker])).toEqual([['Assets', 'Remove']]);
+  });
+
+  it('tags each item ticked on its own in a folder partly picked', () => {
+    const rows = downloadRows(nothingLoaded, new Map([['Assets/hero.fbx', true]]), new Set(['Assets']), new Map());
+    expect(rows.filter((row) => row.marker).map((row) => [row.path, row.marker])).toEqual([['Assets/hero.fbx', 'Download']]);
+  });
+
   it('gives each row the icon Files draws for it', () => {
     const rows = downloadRows(nothingLoaded, new Map(), new Set(['Assets']), new Map());
     expect(rows.map((row) => row.iconType)).toEqual(['directory', 'directory', 'binaryFile', 'xlink', 'file']);

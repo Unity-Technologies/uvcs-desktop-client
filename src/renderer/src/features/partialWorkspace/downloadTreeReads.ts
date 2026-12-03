@@ -44,6 +44,11 @@ export function downloadTreeReads({
   return { listings: dataByFolder(listings), loadedIn: dataByFolder(loaded), failures };
 }
 
+/** Why the tree's root couldn't be read, which stands in for the whole tree; undefined while it could. */
+export function rootFailure(failures: ReadonlyMap<string, string>): string | undefined {
+  return failures.get(ROOT);
+}
+
 /**
  * Apply runs only when the choices change something, not while it's already running, and not while a choice waits
  * for the folders above it to be read (`choicesAwaitReads`), when the rules would leave it out.
