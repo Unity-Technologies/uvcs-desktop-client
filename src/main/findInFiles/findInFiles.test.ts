@@ -102,6 +102,16 @@ describe('findInFiles', () => {
     expect(askedWhenSent).toEqual([READS_PER_BATCH * 2, READS_PER_BATCH * 3, READS_PER_BATCH * 3]);
   });
 
+  it('reads as many versions per batch as it is given, asking the next batch before it searches one', async () => {
+    const entries = Array.from({ length: 5 }, (_, i) => ({ ...changed(`f${i}.cs`, -1, i + 1), status: 'added' as const }));
+    const { fake, read } = readers(Object.fromEntries(entries.map((_, i) => [i + 1, 'speed'])));
+    const askedWhenSent: number[] = [];
+
+    await findInFiles(WORKSPACE, request(entries), fake, { ...ENGINE, readsPerBatch: 2, signal: new AbortController().signal, onFound: () => void askedWhenSent.push(read.length) });
+
+    expect(askedWhenSent).toEqual([4, 5, 5]);
+  });
+
   it("keeps a file's two versions in one batch, to tell its lines in both once", async () => {
     // Half a batch and one file more: the last file's versions would straddle two batches.
     const files = READS_PER_BATCH / 2 + 1;

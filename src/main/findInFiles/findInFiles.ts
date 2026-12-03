@@ -32,6 +32,8 @@ export interface FindInFilesRun {
   onFound: (found: FileMatches[], progress: FindInFilesProgress) => void;
   /** The most lines kept: `MAX_FOUND_LINES`, a few in a test. */
   maxLines?: number;
+  /** The versions read per batch: `READS_PER_BATCH`, a few in a test, which then crosses batches with a few files. */
+  readsPerBatch?: number;
   /** Who it reads for: the window's page or Changes, which hold what it downloads for their next searches. */
   holder: WindowHolder;
   /** Where each file is matched: a worker thread (`WorkerLineMatcher`), the process in tests. */
@@ -73,7 +75,7 @@ async function searchVersions<V extends SearchedVersion>(search: VersionsSearch<
   await search.prepare();
   // Stopped while the workspace was asked: no batch is downloaded for it.
   if (run.signal.aborted) return ended(true);
-  const batches = batchesOf(plan);
+  const batches = batchesOf(plan, run.readsPerBatch ?? READS_PER_BATCH);
   let next: Promise<VersionBytes>[] | null = search.readBatch(batches[0]!.flat());
   for (let i = 0; i < batches.length; i++) {
     if (run.signal.aborted) return ended(true);
@@ -117,10 +119,10 @@ async function searchVersions<V extends SearchedVersion>(search: VersionsSearch<
 }
 
 /**
- * The plan in batches of about `READS_PER_BATCH` versions, a file's versions always in the same batch, grouped: its
+ * The plan in batches of about `readsPerBatch` versions, a file's versions always in the same batch, grouped: its
  * matches are told once both are read (`lineMatches`).
  */
-function batchesOf<V extends SearchedVersion>(plan: readonly V[]): V[][][] {
+function batchesOf<V extends SearchedVersion>(plan: readonly V[], readsPerBatch: number): V[][][] {
   const batches: V[][][] = [];
   let batch: V[][] = [];
   let reads = 0;
@@ -131,7 +133,7 @@ function batchesOf<V extends SearchedVersion>(plan: readonly V[]): V[][][] {
       reads++;
       continue;
     }
-    if (reads >= READS_PER_BATCH) {
+    if (reads >= readsPerBatch) {
       batches.push(batch);
       batch = [];
       reads = 0;

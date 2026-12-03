@@ -1,17 +1,21 @@
 import type { FindInFilesApi } from '@shared/api/findInFiles';
-import { findInFiles } from '../findInFiles/findInFiles';
+import { findInFiles, type FindInFilesRun } from '../findInFiles/findInFiles';
 import { RemovedRevisions } from '../findInFiles/removedRevisions';
 import { currentCaller } from '../ipc/caller';
 import { sendEventsToCaller } from '../ipc/sendEvent';
 import type { ServiceContext } from './ServiceContext';
 
-export function createFindInFilesService({
-  cm,
-  revisionDownloads,
-  workspaceCopies,
-  windowDownloads,
-  lineMatcher,
-}: Pick<ServiceContext, 'cm' | 'revisionDownloads' | 'workspaceCopies' | 'windowDownloads' | 'lineMatcher'>): FindInFilesApi {
+/** `readsPerBatch`: `READS_PER_BATCH`, a few in a test, which then crosses batches with a few downloads. */
+export function createFindInFilesService(
+  {
+    cm,
+    revisionDownloads,
+    workspaceCopies,
+    windowDownloads,
+    lineMatcher,
+  }: Pick<ServiceContext, 'cm' | 'revisionDownloads' | 'workspaceCopies' | 'windowDownloads' | 'lineMatcher'>,
+  { readsPerBatch }: Pick<FindInFilesRun, 'readsPerBatch'> = {},
+): FindInFilesApi {
   const removed = new RemovedRevisions(cm, (workspacePath) => workspaceCopies.generationOf(workspacePath));
   const readers = { downloads: revisionDownloads, copies: workspaceCopies, removed };
   /** The searches running, by id: stopped by `stop`, or as their window goes. */
@@ -31,6 +35,7 @@ export function createFindInFilesService({
           holder: windowDownloads.holderOf(scope),
           matcher: lineMatcher,
           maxKeptBytes: revisionDownloads.maxKeptBytes,
+          readsPerBatch,
           signal: stop.signal,
           onFound: (found, progress) => sendToCaller('filesFound', { searchId, found, progress }),
         });
