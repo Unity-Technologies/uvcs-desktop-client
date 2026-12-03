@@ -61,9 +61,9 @@ export function movedHomeProject(kept: string | undefined, projects: readonly Un
   return project?.guid;
 }
 
-/** The repositories of `project`, or all of them for none. */
-export function repositoriesInProject(repositories: readonly RepositorySummary[], project: string | null): RepositorySummary[] {
-  return project === null ? [...repositories] : repositories.filter((repository) => repository.project === project);
+/** The repositories' project filter, for `useListFilter`: the repositories of `project`; none for all projects. */
+export function projectFilter(project: string | null): ((repository: RepositorySummary) => boolean) | undefined {
+  return project === null ? undefined : (repository) => repository.project === project;
 }
 
 /**

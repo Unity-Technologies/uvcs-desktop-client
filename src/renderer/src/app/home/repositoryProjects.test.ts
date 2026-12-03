@@ -3,7 +3,8 @@ import type { RepositorySummary } from '@shared/domain/repository';
 import { parseProjectGuid } from '@shared/domain/stableIds';
 import { projectGuidFor } from '@shared/testing/stableIdsFor';
 import { filteredNow } from '../../testing/filteredNow';
-import { homeProjectKept, homeProjectOfLink, matchingProjects, movedHomeProject, noRepositoriesState, projectChoices, projectTexts, repositoriesInProject, repositoryLabels, shownProject } from './repositoryProjects';
+import { repositoryTexts } from './repositoryListRows';
+import { homeProjectKept, homeProjectOfLink, matchingProjects, movedHomeProject, noRepositoriesState, projectChoices, projectFilter, projectTexts, repositoryLabels, shownProject } from './repositoryProjects';
 
 const SERVER = 'racing@unity';
 
@@ -108,7 +109,10 @@ describe('movedHomeProject', () => {
   });
 });
 
-describe('repositoriesInProject', () => {
+describe('projectFilter', () => {
+  const repositoriesInProject = (repositories: readonly RepositorySummary[], project: string | null) =>
+    filteredNow(repositories, repositoryTexts, { query: '', alsoMatches: projectFilter(project) });
+
   it("keeps the project's repositories only, in their order", () => {
     expect(repositoriesInProject(REPOSITORIES, 'Racing')).toEqual([ART, GAME]);
     expect(repositoriesInProject(REPOSITORIES, 'Archived')).toEqual([]);
@@ -116,6 +120,7 @@ describe('repositoriesInProject', () => {
 
   it('keeps every repository for all projects, those in none too', () => {
     expect(repositoriesInProject(REPOSITORIES, null)).toEqual(REPOSITORIES);
+    expect(projectFilter(null)).toBeUndefined();
   });
 });
 

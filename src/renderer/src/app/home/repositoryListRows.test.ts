@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { RepositorySummary } from '@shared/domain/repository';
 import type { WorkspaceSummary } from '@shared/domain/workspace';
 import { countCalls } from '@shared/testing/countCalls';
-import { matchingRepositories, movesBetweenRows, repositoryListRows, repositoryRowIndex, repositoryRowKey, repositoryRowKeyTarget, workspaceKindsByPath, workspacesByRepository, type RepositoryListRow } from './repositoryListRows';
+import { filteredNow } from '../../testing/filteredNow';
+import { movesBetweenRows, repositoryListRows, repositoryRowIndex, repositoryRowKey, repositoryRowKeyTarget, repositoryTexts, workspaceKindsByPath, workspacesByRepository, type RepositoryListRow } from './repositoryListRows';
 
 const repository = (name: string): RepositorySummary => ({ id: name, name, server: 'local', owner: 'ana', spec: `${name}@local` });
 const workspace = (name: string): WorkspaceSummary => ({ name, path: `/work/${name}`, guid: name });
@@ -41,8 +42,9 @@ describe('workspaceKindsByPath', () => {
   });
 });
 
-describe('matchingRepositories', () => {
+describe("the repositories' filter", () => {
   const repositories = [game, repository('game-art'), tools];
+  const matchingRepositories = (shown: readonly RepositorySummary[], filter: string) => filteredNow(shown, repositoryTexts, { query: filter });
 
   it('keeps those whose name holds every word typed, in any order and case', () => {
     expect(matchingRepositories(repositories, 'ART Game').map((each) => each.name)).toEqual(['game-art']);
