@@ -265,8 +265,9 @@ if (isTheRunningApp()) {
   // `cm` doesn't need Electron ready: the first screen's commands run while it gets there. Not while the app's own `cm`
   // still has to be set up: the window shows the setup first, and reads its screen once it's done.
   const namesAFolder = launchNamesAFolder();
-  const readAhead = cmRuntime.isReady() ? readFirstScreenAhead({ cm, windows, early, settings }, namesAFolder) : null;
-  launchTimeline.launched(launchKindOf({ cmReady: cmRuntime.isReady(), namesAFolder, readAheadWorkspace: readAhead?.workspacePath }));
+  const cmReady = cmRuntime.isReady();
+  const readAhead = cmReady ? readFirstScreenAhead({ cm, windows, early, settings }, namesAFolder) : null;
+  launchTimeline.launched(launchKindOf({ cmReady, namesAFolder, readAheadWorkspace: readAhead?.workspacePath }));
   void app.whenReady().then(() => start(launched, readAhead, links));
 } else {
   app.quit();
