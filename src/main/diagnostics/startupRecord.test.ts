@@ -48,7 +48,7 @@ describe('startupRecordText', () => {
   it('says how long the first screen took to show its data, then every step in order, in ms after the process started', () => {
     expect(startupRecordText(facts(), CONTEXT)).toBe(
       [
-        'Start-up took 512 ms: the workspace showed its changes · reopening the last workspace',
+        'Start-up took 512 ms: the workspace showed its changes · reopening a workspace',
         'Steps, in ms after the process started:',
         '      30  Node.js started',
         '      48  app code started',
@@ -79,7 +79,7 @@ describe('startupRecordText', () => {
 
   it("counts from Node's start where the process's own start isn't precise, and says so", () => {
     const text = startupRecordText(facts({ processStart: { at: at(30), from: 'node' } }), CONTEXT).split('\n');
-    expect(text[0]).toBe('Start-up took 482 ms: the workspace showed its changes · reopening the last workspace');
+    expect(text[0]).toBe('Start-up took 482 ms: the workspace showed its changes · reopening a workspace');
     expect(text[1]).toBe("Steps, in ms after Node.js started (this OS doesn't say precisely when the process started):");
     expect(text[2]).toBe('      18  app code started');
   });
@@ -118,7 +118,12 @@ describe('startupRecordText', () => {
 
   it('says the home screen showed its workspaces', () => {
     const text = startupRecordText(facts({ launch: 'homeScreen', page: { timeOrigin: PAGE_ORIGIN, firstScreen: 'home', steps: { firstScreenPainted: 100 } } }), CONTEXT);
-    expect(text.split('\n')[0]).toBe('Start-up took 400 ms: the home screen showed its workspaces · on the home screen');
+    expect(text.split('\n')[0]).toBe('Start-up took 400 ms: the home screen showed its workspaces · reading the home screen ahead');
+  });
+
+  it("says a repository's window showed, as one reopened at launch can be the first to show its screen", () => {
+    const text = startupRecordText(facts({ launch: 'homeScreen', page: { timeOrigin: PAGE_ORIGIN, firstScreen: 'repository', steps: { firstScreenPainted: 100 } } }), CONTEXT);
+    expect(text.split('\n')[0]).toBe("Start-up took 400 ms: the repository's window showed · reading the home screen ahead");
   });
 
   it('times the setup screen by its first contentful paint, as it reads nothing', () => {
@@ -131,24 +136,24 @@ describe('startupRecordText', () => {
   it('says where a start-up that never showed its first screen ended, and why', () => {
     const steps = { nodeStarted: at(30), appCodeStarted: at(48), appReady: at(140), windowCreated: at(185) };
     expect(startupRecordText(facts({ mainSteps: steps, page: null, ending: 'timedOut', endedAt: at(60_000) }), CONTEXT).split('\n')[0]).toBe(
-      'Start-up didn\'t finish within 60000 ms: its last step was window created, at 185 ms · reopening the last workspace',
+      'Start-up didn\'t finish within 60000 ms: its last step was window created, at 185 ms · reopening a workspace',
     );
     expect(startupRecordText(facts({ mainSteps: steps, page: null, ending: 'windowClosed', endedAt: at(900) }), CONTEXT).split('\n')[0]).toBe(
-      'Start-up ended at 900 ms as the window closed: its last step was window created, at 185 ms · reopening the last workspace',
+      'Start-up ended at 900 ms as the window closed: its last step was window created, at 185 ms · reopening a workspace',
     );
   });
 
   it('says when the data was read when the window painted no frame after it, as a hidden or covered window paints none', () => {
     const page = { timeOrigin: PAGE_ORIGIN, firstScreen: 'workspace' as const, steps: { firstRender: 140, firstScreenRead: 200 } };
     expect(startupRecordText(facts({ page }), CONTEXT).split('\n')[0]).toBe(
-      'Start-up read the first screen\'s data in 500 ms; the window painted no frame after it (hidden or covered) · reopening the last workspace',
+      'Start-up read the first screen\'s data in 500 ms; the window painted no frame after it (hidden or covered) · reopening a workspace',
     );
   });
 
   it('tells a page that reported no first screen painted as not finished', () => {
     const page = { timeOrigin: PAGE_ORIGIN, firstScreen: 'workspace' as const, steps: { firstRender: 140 } };
     expect(startupRecordText(facts({ page }), CONTEXT).split('\n')[0]).toBe(
-      'Start-up ended at 600 ms without its first screen\'s data: its last step was window shown, at 470 ms · reopening the last workspace',
+      'Start-up ended at 600 ms without its first screen\'s data: its last step was window shown, at 470 ms · reopening a workspace',
     );
   });
 });

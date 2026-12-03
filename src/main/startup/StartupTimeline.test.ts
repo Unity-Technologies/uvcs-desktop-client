@@ -44,7 +44,7 @@ describe('StartupTimeline', () => {
     startup.settingsOpened(true);
     startup.launched('lastWorkspace');
     at(185);
-    startup.firstWindow(FIRST_WINDOW);
+    startup.launchWindow(FIRST_WINDOW);
     startup.mark('windowCreated');
     at(190);
     startup.mark('windowCreated');
@@ -70,7 +70,7 @@ describe('StartupTimeline', () => {
 
   it("times each call read ahead and each cm shell, by when their answers come, and what the page did with the call's", async () => {
     const { startup, written, at } = timeline();
-    startup.firstWindow(FIRST_WINDOW);
+    startup.launchWindow(FIRST_WINDOW);
     at(66);
     const version = call('system.cmVersion', []);
     const info = call('workspaces.info', ['/wk']);
@@ -101,7 +101,7 @@ describe('StartupTimeline', () => {
 
   it('times a call from before it ran, as starting its cm command can take a while', () => {
     const { startup, written, at } = timeline();
-    startup.firstWindow(FIRST_WINDOW);
+    startup.launchWindow(FIRST_WINDOW);
     at(66);
     const answered = startup.starting(call('workspaces.list', []));
     at(150);
@@ -114,7 +114,7 @@ describe('StartupTimeline', () => {
 
   it('tells apart two reads of one method by their arguments, as a folder opened from Finder reads its workspace after the last one', () => {
     const { startup, written, at } = timeline();
-    startup.firstWindow(FIRST_WINDOW);
+    startup.launchWindow(FIRST_WINDOW);
     const last = call('workspaces.info', ['/last']);
     const named = call('workspaces.info', ['/named']);
     startup.starting(last)(Promise.resolve({}));
@@ -130,21 +130,31 @@ describe('StartupTimeline', () => {
     ]);
   });
 
-  it('takes the report of the first window only: a later window, or a page window, starts no record', () => {
+  it('takes the first report of the windows opened at launch, as the windows reopened show their screens in any order', () => {
     const { startup, written } = timeline();
-    startup.firstWindow(FIRST_WINDOW);
-    startup.firstWindow(8);
+    const repositoryReport: PageStartupReport = { ...REPORT, firstScreen: 'repository' };
+    startup.launchWindow(FIRST_WINDOW);
+    startup.launchWindow(8);
 
-    startup.pageReported(8, REPORT);
-    expect(written).toEqual([]);
+    startup.pageReported(8, repositoryReport);
     startup.pageReported(FIRST_WINDOW, REPORT);
-    startup.pageReported(FIRST_WINDOW, REPORT);
+
     expect(written).toHaveLength(1);
+    expect(written[0]!.page).toEqual(repositoryReport);
+  });
+
+  it("ignores a report from a window that didn't open at launch", () => {
+    const { startup, written } = timeline();
+    startup.launchWindow(FIRST_WINDOW);
+
+    startup.pageReported(9, REPORT);
+
+    expect(written).toEqual([]);
   });
 
   it('writes what it got when nothing more comes within its wait, once, and nothing after', () => {
     const { startup, written, at, timeOut, waitMs } = timeline();
-    startup.firstWindow(FIRST_WINDOW);
+    startup.launchWindow(FIRST_WINDOW);
     at(STARTUP_RECORD_WAIT_MS);
 
     timeOut();
@@ -156,11 +166,13 @@ describe('StartupTimeline', () => {
     expect(written[0]).toMatchObject({ ending: 'timedOut', endedAt: START + STARTUP_RECORD_WAIT_MS, page: null, mainSteps: {} });
   });
 
-  it('writes what it got as soon as the first window closes before its page reported', () => {
+  it('writes what it got as soon as every window opened at launch closed before any page reported', () => {
     const { startup, written, at, timeOut } = timeline();
-    startup.firstWindow(FIRST_WINDOW);
+    startup.launchWindow(FIRST_WINDOW);
+    startup.launchWindow(8);
     at(900);
 
+    startup.windowClosed(9);
     startup.windowClosed(8);
     expect(written).toEqual([]);
     startup.windowClosed(FIRST_WINDOW);
@@ -174,7 +186,7 @@ describe('StartupTimeline', () => {
     const { startup } = timeline();
     const finished: string[] = [];
     startup.onFinished(() => finished.push('finished'));
-    startup.firstWindow(FIRST_WINDOW);
+    startup.launchWindow(FIRST_WINDOW);
 
     startup.pageReported(FIRST_WINDOW, REPORT);
 
