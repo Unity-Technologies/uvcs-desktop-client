@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { repositoryPlace, workspacePlace } from '@shared/domain/place';
-import { recordsOutput } from '../cm/testing/cmOutput';
+import { formatOutput, recordsOutput } from '../cm/testing/cmOutput';
 import { TREE_ITEM_FORMAT, TREE_ITEMS } from '../cm/treeItems';
 import { cmFails, fakeCmClient } from '../cm/testing/fakeCmClient';
 import { fakeCat, PURGED } from '../cm/testing/fakeCat';
@@ -40,6 +40,18 @@ describe('saveContent of the loaded revision', () => {
     const { cm, lines } = fakeCm(false);
     await saveContent(cm, workspacePlace(workspace), { kind: 'workspaceBase', path: 'docs/readme.md' }, join(workspace, 'out'));
     expect(lines()).toEqual([`fileinfo ${join(workspace, 'docs')} ${join(workspace, 'docs', 'readme.md')} --xml`, `cat serverpath:/docs/readme.md#cs:3@game@local --file=${join(workspace, 'out')}`]);
+  });
+
+  it("finds a file gone from disk in a folder whose name holds a control character, which cm can't print as XML", async () => {
+    const { cm, lines } = fakeCmClient({
+      fileinfo: ({ args }) =>
+        args.includes('--xml')
+          ? cmFails("Error: There was an error generating the XML document. '\u0010', hexadecimal value 0x10, is an invalid character.")
+          : formatOutput(['/odd\u0010docs', '/odd\u0010docs', 'False', 'game@local', 4, 'dir'], ['/odd\u0010docs/readme.md', '/odd\u0010docs/readme.md', 'False', '', 3, 'txt']),
+      cat: ({ args }) => (args[1]!.startsWith('serverpath:') ? '' : cmFails('The specified revision was not found')),
+    });
+    await saveContent(cm, workspacePlace(workspace), { kind: 'workspaceBase', path: 'odd\u0010docs/readme.md' }, join(workspace, 'out'));
+    expect(lines().at(-1)).toBe(`cat serverpath:/odd\u0010docs/readme.md#cs:3@game@local --file=${join(workspace, 'out')}`);
   });
 
   it('still reads by its path a file gone from disk that its folder does not tell', async () => {

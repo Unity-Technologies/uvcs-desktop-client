@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { repositoryPlace, workspacePlace } from '@shared/domain/place';
-import { recordsOutput, statusHeader } from '../cm/testing/cmOutput';
-import { fakeCmClient, type CmAnswer } from '../cm/testing/fakeCmClient';
+import { formatOutput, recordsOutput, statusHeader } from '../cm/testing/cmOutput';
+import { cmFails, fakeCmClient, type CmAnswer } from '../cm/testing/fakeCmClient';
 import { TREE_ITEM_FORMAT, TREE_ITEMS } from '../cm/treeItems';
 import { contentHashOf } from '../files/WorkspaceCopies';
 import { cmHeaderReaders, WorkspaceHeaders } from '../workspace/WorkspaceHeaders';
@@ -107,6 +107,17 @@ describe('browsing the workspace', () => {
 
     expect(await service.details(WORKSPACE, 'src/a.cs')).toMatchObject({ serverPath: '/src/a.cs', loadedChangeset: 2, repository: 'game@local' });
     expect(commands[0]?.args).toEqual(['fileinfo', join(WORKSPACE, 'src', 'a.cs'), '--xml', '--symlink']);
+  });
+
+  it("reads the details of an item whose path and owner hold a control character, which cm can't print as XML", async () => {
+    const { service } = explorer({
+      fileinfo: ({ args }) =>
+        args.includes('--xml')
+          ? cmFails("Error: There was an error generating the XML document. '\u0010', hexadecimal value 0x10, is an invalid character.")
+          : formatOutput(['/src/odd\u0010name.cs', 'controlled', 2, 'ana\u0010', 'abc=', 'game@local', '', '', '']),
+    });
+
+    expect(await service.details(WORKSPACE, 'src/odd\u0010name.cs')).toMatchObject({ serverPath: '/src/odd\u0010name.cs', owner: 'ana\u0010', loadedChangeset: 2 });
   });
 });
 
