@@ -61,6 +61,7 @@ export const LINK_VIEWS = [
   'labels',
   'shelves',
   'attributes',
+  'deleted-items',
   'merge-requests',
   'code-reviews',
   'locks',

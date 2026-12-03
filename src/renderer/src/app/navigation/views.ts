@@ -11,6 +11,7 @@ export const VIEW_IDS = [
   'labels',
   'shelves',
   'attributes',
+  'deletedItems',
   'codeReviews',
   'locks',
   'sync',

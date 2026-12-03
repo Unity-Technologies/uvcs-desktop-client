@@ -14,7 +14,7 @@ const { version: PINNED_CM_VERSION } = require('../../../cm-version.json');
 /** A command `cm` itself refuses, as it would the real one: it fails, but the fake knew what to answer. */
 class CmRefusal extends Error {}
 
-/** What `cm find <object>` searches. */
+/** What `cm find <object>` searches: its records, or those of the query asked (`removed` prints paths by where it runs). */
 const FINDABLE = {
   attribute: repository.ATTRIBUTES,
   attributetype: repository.ATTRIBUTE_TYPES,
@@ -23,6 +23,7 @@ const FINDABLE = {
   changeset: repository.CHANGESETS,
   label: repository.LABELS,
   merge: repository.MERGES,
+  removed: (query) => repository.deletedItems(/on repository/.test(query)),
   review: repository.REVIEWS,
   revision: REVISIONS_FOUND,
   shelve: repository.SHELVES,
@@ -188,9 +189,10 @@ function showAcl([spec, option]) {
 
 /** `cm find <object> <query> --format=…`: the objects the query's comparisons keep (`where.cjs`). */
 function find([object, ...args]) {
-  const records = FINDABLE[object.toLowerCase()];
-  if (!records) throw new Error(`The fake cm can't find ${object} objects`);
-  return formatted(args, matching(records, args.filter((arg) => !arg.startsWith('--')).join(' ')));
+  const findable = FINDABLE[object.toLowerCase()];
+  if (!findable) throw new Error(`The fake cm can't find ${object} objects`);
+  const query = args.filter((arg) => !arg.startsWith('--')).join(' ');
+  return formatted(args, matching(typeof findable === 'function' ? findable(query) : findable, query));
 }
 
 /**

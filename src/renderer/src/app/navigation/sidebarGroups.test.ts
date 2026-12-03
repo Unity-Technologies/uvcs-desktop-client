@@ -13,7 +13,7 @@ describe('sidebarGroups', () => {
   it('groups Files alone as the Repository of a repository explored without a workspace', () => {
     expect(shown(repositoryPlace('game@local'))).toEqual([
       ['Repository', ['files']],
-      ['History', ['branchExplorer', 'changesets', 'branches', 'labels', 'shelves', 'attributes']],
+      ['History', ['branchExplorer', 'changesets', 'branches', 'labels', 'shelves', 'attributes', 'deletedItems']],
       ['Collaborate', ['codeReviews', 'locks']],
     ]);
   });
