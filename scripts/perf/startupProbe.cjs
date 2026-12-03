@@ -2,8 +2,8 @@
 // code), before the app's own code. It records when the main process reaches each start-up step, every process it
 // starts (`cm` and its `cm shell`s) and every API call the page makes, and has the page mark its own steps
 // (`startupMarks.cjs`); and writes them to UVCS_STARTUP_PROBE_OUT when `startup.mjs` asks, through the page
-// (`startupMarks.saveProbe()`), before it ends the app: on Windows that ends it at once, with no quit to write on. Times are milliseconds since the Unix epoch, like the page's
-// `performance.timeOrigin + performance.now()`.
+// (`startupMarks.saveProbe()`), before it ends the app: on Windows that ends it at once, with no quit to write on.
+// Times are milliseconds since the Unix epoch, like the page's `performance.timeOrigin + performance.now()`.
 // UVCS_STARTUP_AS_INSTALLED=1 makes the app believe it is installed (`app.isPackaged`), so its first window reopens
 // the last workspace used (`openFirst`), as the installed app does.
 const childProcess = require('node:child_process');
