@@ -1,7 +1,7 @@
-import { useCallback } from 'react';
+import { useMemo } from 'react';
 import type { RepositorySummary } from '@shared/domain/repository';
 import { ChoiceField } from '../../../components/pick/ChoiceField';
-import { repositoryChoices, repositoryRow, repositoryTrigger, type RepositoryChoice } from '../../../components/repositoryChoices';
+import { repositoryChoiceTexts, repositoryPick, repositoryRow, repositoryTrigger, type RepositoryChoice } from '../../../components/repositoryChoices';
 import { ServerPicker } from '../../../components/ServerPicker';
 import styles from './HomeDialogs.module.css';
 import type { NamedRepository, NewWorkspaceForm } from './newWorkspaceForm';
@@ -28,10 +28,10 @@ function noteText(note: NewWorkspaceForm['repositoryNote']): string | undefined 
 
 /**
  * A server, then a repository: one of the server's, found by typing, or a new one, which the list's last row offers
- * for a name no repository has (`repositoryChoices`).
+ * for a name no repository has (`repositoryPick`).
  */
 export function RepositoryNamePicker({ server, onServerChange, name, onNameChange, listed, fixed, error, form }: RepositoryNamePickerProps) {
-  const rowsFor = useCallback((search: string) => repositoryChoices(listed, search, { offersNew: true }), [listed]);
+  const pick = useMemo(() => repositoryPick(listed, { offersNew: true }), [listed]);
   const readOnly = Boolean(fixed) || form.repositoryLocked;
 
   return (
@@ -41,7 +41,9 @@ export function RepositoryNamePicker({ server, onServerChange, name, onNameChang
         label="Repository"
         picked={repositoryTrigger(name, fixed ? [fixed] : listed)}
         placeholder="Choose a repository"
-        rowsFor={rowsFor}
+        choices={pick.choices}
+        textsOf={repositoryChoiceTexts}
+        arrange={pick.arrange}
         rowOf={(choice) => repositoryRow(choice, name)}
         onPick={(choice) => onNameChange(choice.kind === 'new' ? choice.name : choice.repository.name)}
         rowsLabel="Repositories"

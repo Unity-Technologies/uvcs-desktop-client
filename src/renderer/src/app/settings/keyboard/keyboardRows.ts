@@ -1,6 +1,6 @@
 import { canonicalKey, defaultKeysTakenFrom, isChanged, isCustomizable, type CustomShortcuts, type KeyChoice, type Keymap } from '@shared/shortcuts/keymap';
 import { SHORTCUT_AREAS, SHORTCUTS, type FixedReason, type ShortcutArea, type ShortcutDefinition, type ShortcutId } from '@shared/shortcuts/shortcutRegistry';
-import { matchesWordFilter } from '../../../lib/matchesAllWords';
+import type { FilterRequest } from '../../../lib/listFilter/listFilter';
 import { formatShortcut, pressedShortcut, type PressedKey } from '../../../lib/shortcuts';
 
 /** A shortcut a person may change: its keys are a button that records new ones. */
@@ -28,6 +28,18 @@ export interface FixedRow {
 
 export type KeyboardRow = ChangeableRow | FixedRow;
 
+/** What any list of shortcuts shows of one, which its find looks through. */
+export interface ShortcutRow {
+  label: string;
+  keys: readonly string[];
+}
+
+/** A shortcut's row with the area it's listed under: what Settings ▸ Keyboard and the shortcuts sheet find through. */
+export interface ListedShortcut<R extends ShortcutRow> {
+  area: ShortcutArea;
+  row: R;
+}
+
 /** What the rows are filtered by: words of their names, areas or keys, or a key pressed (Find by keys). */
 export type KeyboardFilter = { by: 'words'; text: string } | { by: 'key'; key: string | null };
 
@@ -40,16 +52,14 @@ const WHY_FIXED: Readonly<Record<FixedReason | 'views', string>> = {
 
 /**
  * Settings ▸ Keyboard's rows, area by area in the registry's order, the views' keys under Go to: every shortcut with
- * keys on this OS (or a person's, removed), those the filter keeps, so every key the app shows is here. Areas left
- * with none are left out.
+ * keys on this OS (or a person's, removed), so every key the app shows is here. Its find keeps some
+ * (`shortcutFindRequest`), shown by area (`byArea`).
  */
 export function keyboardRows(
   keymap: Keymap,
   custom: CustomShortcuts,
   views: readonly { id: string; label: string; shortcut: string }[],
-  filter: KeyboardFilter,
-  mac: boolean,
-): [ShortcutArea, KeyboardRow[]][] {
+): ListedShortcut<KeyboardRow>[] {
   const rows = new Map<ShortcutArea, KeyboardRow[]>(SHORTCUT_AREAS.map((area) => [area, []]));
   rows.set(
     'Go to',
@@ -63,19 +73,42 @@ export function keyboardRows(
       rows.get(shortcut.area)!.push({ kind: 'fixed', rowKey: id, label: shortcut.label, keys: keymap[id], why: WHY_FIXED[shortcut.fixed ?? 'shared'] });
     }
   }
-  return [...rows]
-    .map(([area, areaRows]): [ShortcutArea, KeyboardRow[]] => [area, areaRows.filter((row) => matchesFilter(row.label, area, row.keys, filter, mac))])
-    .filter(([, areaRows]) => areaRows.length > 0);
+  return listedByArea(rows);
+}
+
+/** The rows of each area as one list, area by area in order. */
+export function listedByArea<R extends ShortcutRow>(rows: ReadonlyMap<ShortcutArea, readonly R[]>): ListedShortcut<R>[] {
+  return [...rows].flatMap(([area, areaRows]) => areaRows.map((row) => ({ area, row })));
 }
 
 /**
- * Whether a shortcut is one the filter keeps: one of its keys is the key pressed, or the words are in its name, its
- * area or its keys as the screen writes them (⇧⌘W). Settings ▸ Keyboard's and the shortcuts sheet's.
+ * What finding shortcuts by words looks through: a shortcut's name, its area and its keys as the screen writes them
+ * (⇧⌘W). Settings ▸ Keyboard's and the shortcuts sheet's.
  */
-export function matchesFilter(label: string, area: string, keys: readonly string[], filter: KeyboardFilter, mac: boolean): boolean {
-  if (filter.by === 'key') return filter.key === null || keys.some((key) => canonicalKey(key) === canonicalKey(filter.key!));
-  const keyTexts = keys.map((key) => formatShortcut(key, mac).join(''));
-  return matchesWordFilter([label, area, ...keyTexts], filter.text);
+export function shortcutFilterTexts({ area, row }: ListedShortcut<ShortcutRow>, mac: boolean): string[] {
+  return [row.label, area, ...row.keys.map((key) => formatShortcut(key, mac).join(''))];
+}
+
+/**
+ * The find, for `useListFilter`: the words typed (`shortcutFilterTexts`), or, finding by keys, the shortcuts one of
+ * whose keys is the key pressed; every shortcut while none is pressed yet.
+ */
+export function shortcutFindRequest(filter: KeyboardFilter): FilterRequest<ListedShortcut<ShortcutRow>> {
+  if (filter.by === 'words') return { query: filter.text };
+  const pressed = filter.key;
+  if (pressed === null) return { query: '' };
+  return { query: '', alsoMatches: ({ row }) => row.keys.some((key) => canonicalKey(key) === canonicalKey(pressed)) };
+}
+
+/** The shortcuts found, area by area in the order listed; areas left with none are left out. */
+export function byArea<R extends ShortcutRow>(found: readonly ListedShortcut<R>[]): [ShortcutArea, R[]][] {
+  const areas = new Map<ShortcutArea, R[]>();
+  for (const { area, row } of found) {
+    const areaRows = areas.get(area);
+    if (areaRows) areaRows.push(row);
+    else areas.set(area, [row]);
+  }
+  return [...areas];
 }
 
 /** What a row says after a key is pressed for it, and whether it waits for a "Use it here". */

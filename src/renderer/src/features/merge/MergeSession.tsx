@@ -226,7 +226,7 @@ export function MergeSession({ workspacePath, request, initialPlan, task, onComp
           folding={folding}
           typeOf={typeOf}
           labels={labels}
-          query={filter.query}
+          query={filter.shownQuery}
           filterBar={filter.bar}
           noMatches={hidesAll && <NoMatches noun="files" onClear={filter.clear} />}
           selection={selection}

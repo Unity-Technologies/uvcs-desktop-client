@@ -1,4 +1,5 @@
 import { CommentLine } from '../../components/comments/CommentLine';
+import type { Changeset } from '@shared/domain/changeset';
 import type { Place } from '@shared/domain/place';
 import type { QueryFilter } from '@shared/domain/query';
 import { useQuery } from '@tanstack/react-query';
@@ -7,14 +8,17 @@ import { useMemo, useState } from 'react';
 import { usePlace } from '../../app/workspace/useWorkspace';
 import { branchLabel } from '../../lib/branchLabels';
 import { typedChangesetNumber } from '../../lib/changesetNumber';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { Dialog } from '../../ui/dialog/Dialog';
 import { askDialog } from '../../ui/dialog/dialogStore';
 import { Highlight } from '../../ui/Highlight';
 import { PickList } from '../../ui/PickList';
-import { changesetChoices, changesetChoicesEmptyText, type ChangesetChoice } from './changesetFilters';
+import { changesetChoices, changesetChoicesEmptyText, changesetRowTexts, type ChangesetChoice } from './changesetFilters';
 import { RECENT_CHANGESETS, recentChangesetsQuery } from './recentChangesets';
 import { changesetsQuery } from './useChangesets';
 import styles from './ChangesetPickerDialog.module.css';
+
+const NO_CHANGESETS: readonly Changeset[] = [];
 
 interface PickChangesetOptions {
   title: string;
@@ -41,7 +45,8 @@ function ChangesetPickerDialog({ title, exclude, place, among, finish }: PickCha
   const [search, setSearch] = useState('');
   // A filter's changesets aren't the newest: they rule out no number typed.
   const readLimit = among ? undefined : RECENT_CHANGESETS;
-  const choices = useMemo(() => changesetChoices(recent, readLimit, exclude, search), [recent, readLimit, exclude, search]);
+  const { shown, shownQuery } = useListFilter(recent ?? NO_CHANGESETS, changesetRowTexts, search);
+  const choices = useMemo(() => changesetChoices(shown, recent, readLimit, exclude, shownQuery), [shown, recent, readLimit, exclude, shownQuery]);
   // A number typed is picked without the list: only an empty or text search waits for it.
   const waiting = !recent && !error && typedChangesetNumber(search) === undefined;
 
@@ -51,6 +56,7 @@ function ChangesetPickerDialog({ title, exclude, place, among, finish }: PickCha
         items={choices}
         itemKey={(choice) => String(choice.id)}
         search={search}
+        shownQuery={shownQuery}
         onSearchChange={setSearch}
         placeholder="Find a changeset or type its number"
         label="Changesets"

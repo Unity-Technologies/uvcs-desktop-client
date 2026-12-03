@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchesAllWords, matchesWordFilter, queryWords, wordMatchQuality } from './matchesAllWords';
+import { matchesAllWords, queryWords, wordMatchQuality } from './matchesAllWords';
 
 describe('queryWords', () => {
   it('splits a query at any run of spaces, lower case, dropping the blanks at its ends', () => {
@@ -39,16 +39,3 @@ describe('wordMatchQuality', () => {
   });
 });
 
-describe('matchesWordFilter', () => {
-  it('finds each word in one of the texts, never across two', () => {
-    expect(matchesWordFilter(['Fix login', 'Jane Doe'], 'jane login')).toBe(true);
-    expect(matchesWordFilter(['Fix login', 'Jane Doe'], 'login jane doe')).toBe(true);
-    expect(matchesWordFilter(['Fix login', 'Jane Doe'], 'loginjane')).toBe(false);
-    expect(matchesWordFilter(['Fix login', 'Jane Doe'], 'logout')).toBe(false);
-  });
-
-  it('keeps every row for a blank query', () => {
-    expect(matchesWordFilter(['anything'], '  ')).toBe(true);
-    expect(matchesWordFilter([], '')).toBe(true);
-  });
-});

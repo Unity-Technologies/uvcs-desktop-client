@@ -50,23 +50,17 @@ describe('buildFileTreeRows', () => {
     expect(rows.find((row) => row.item.path === 'src/lib')?.isLoading).toBe(true);
   });
 
-  it('keeps the directories of matching items when filtering', () => {
-    const rows = buildFileTreeRows({ childrenByDirectory: tree, expanded: new Set(['src']), filter: 'A.T' });
-    expect(rows.map((row) => row.item.path)).toEqual(['src', 'src/a.ts']);
-  });
-
-  it('needs every word of the filter in one name', () => {
-    expect(buildFileTreeRows({ childrenByDirectory: tree, expanded: new Set(['src']), filter: 'ts a.' }).map((row) => row.item.path)).toEqual(['src', 'src/a.ts']);
-    expect(buildFileTreeRows({ childrenByDirectory: tree, expanded: new Set(['src']), filter: 'src a.ts' })).toEqual([]);
-  });
-
-  it('puts everything under the workspace root when there is one, filtered or not', () => {
+  it('puts everything under the workspace root when there is one', () => {
     const root = { item: item('', 'directory'), expanded: true };
-    const rows = buildFileTreeRows({ childrenByDirectory: tree, expanded: new Set(['src']), filter: 'a.ts', root });
+    const rows = buildFileTreeRows({ childrenByDirectory: tree, expanded: new Set(['src']), root });
     expect(rows.map((row) => [row.item.path, row.depth])).toEqual([
       ['', 0],
+      ['Assets', 1],
       ['src', 1],
+      ['src/lib', 2],
       ['src/a.ts', 2],
+      ['src/b.ts', 2],
+      ['readme.md', 1],
     ]);
   });
 
@@ -88,20 +82,6 @@ describe('big trees', () => {
     const privately = (entry: TreeItem): TreeItem => ({ ...entry, isPrivate: true });
     const listing = [privately(item('notes.txt')), item('b.ts'), privately(item('build', 'directory')), item('Assets', 'directory'), item('lib', 'xlink'), item('a.ts')];
     expect(sortItems(listing).map((entry) => entry.name)).toEqual(['Assets', 'lib', 'build', 'a.ts', 'b.ts', 'notes.txt']);
-  });
-
-  it('filters a deep tree reading each folder once, not once per folder above it', () => {
-    const depth = 30;
-    const chain = Array.from({ length: depth }, (_, level) => Array.from({ length: level + 1 }, (_, index) => `d${index}`).join('/'));
-    const listings = new Map<string, TreeItem[]>([['', [item(chain[0]!, 'directory')]]]);
-    chain.forEach((directory, level) => listings.set(directory, [...(chain[level + 1] ? [item(chain[level + 1]!, 'directory')] : []), item(`${directory}/${level === depth - 1 ? 'target' : 'other'}.ts`)]));
-    let reads = 0;
-    const counted = new Map(listings);
-    counted.get = (key) => (reads++, listings.get(key));
-
-    const rows = buildFileTreeRows({ childrenByDirectory: counted, expanded: new Set(chain), filter: 'target' });
-    expect(rows).toHaveLength(depth + 1);
-    expect(reads).toBeLessThanOrEqual(4 * (depth + 1));
   });
 });
 

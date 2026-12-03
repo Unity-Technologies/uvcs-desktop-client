@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { usePlaceServer } from '../../../app/workspace/useWorkspace';
 import { PersonRow } from '../../../components/people/PersonRow';
-import { matchesWordFilter } from '../../../lib/matchesAllWords';
+import { useListFilter } from '../../../lib/listFilter/useListFilter';
 import { useDebouncedValue } from '../../../lib/useDebouncedValue';
 import { FilterChecklist } from '../../../ui/FilterChecklist';
 import { reviewerFilterTexts, reviewerGroups } from '../reviewerGroups';
@@ -32,19 +32,21 @@ export function ReviewerPicker({ pick, onPickChange }: ReviewerPickerProps) {
   const groups = useServerMembers(server, 'group', typed);
   const groupSet = useMemo(() => reviewerGroups(groups.names), [groups.names]);
   const offered = useMemo(() => pickOffered(pick, { users: users.names, groups: groups.names }), [pick, users.names, groups.names]);
-  const rows = useMemo(() => offered.filter((name) => matchesWordFilter(reviewerFilterTexts(name, groupSet), search)), [offered, groupSet, search]);
+  const textsOf = useMemo(() => (name: string) => reviewerFilterTexts(name, groupSet), [groupSet]);
+  const { shown: rows, shownQuery } = useListFilter(offered, textsOf, search);
 
   return (
     <FilterChecklist
       rows={rows}
       search={search}
+      shownQuery={shownQuery}
       onSearchChange={setSearch}
       placeholder="Find a user or group"
       label="Reviewers"
       isChecked={(name) => isPicked(pick, name)}
       onToggle={(name) => onPickChange(togglePicked(pick, { name, kind: pickedKind(pick, name, groupSet) }))}
       renderRow={(name) => (pickedKind(pick, name, groupSet) === 'group' ? <GroupRow group={name} /> : <PersonRow user={name} />)}
-      empty={pickerEmptyText({ listFailed: users.listFailed || groups.listFailed, loading: users.loading || groups.loading, search })}
+      empty={pickerEmptyText({ listFailed: users.listFailed || groups.listFailed, loading: users.loading || groups.loading, search: shownQuery })}
       footer={pickerFooter(users, groups)}
     />
   );

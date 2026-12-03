@@ -2,9 +2,10 @@ import '../../testing/fakeWindow';
 import { describe, expect, it } from 'vitest';
 import type { Branch } from '@shared/domain/branch';
 import { compactFilter } from '../../lib/compactFilter';
-import { EVERYONE, MINE, matchesPeople } from '../../lib/peopleFilter';
+import { EVERYONE, MINE, peopleRowFilter } from '../../lib/peopleFilter';
+import { filteredNow } from '../../testing/filteredNow';
 import { isFiltering } from '../../lib/viewFilters';
-import { branchesQuery, filterBranches } from './branchFilters';
+import { branchesQuery, branchFilterTexts } from './branchFilters';
 import { useBranchesViewStore } from './branchesViewStore';
 
 const today = new Date(2026, 8, 25);
@@ -44,12 +45,11 @@ describe('what Branches asks the server for', () => {
   });
 });
 
-describe('filterBranches', () => {
+describe("the Branches view's filter", () => {
   const branches = [branch('/main/login', 'ana.diaz', 'New sign-in form'), branch('/main/shop', 'bob'), branch('/main/login-fix', 'bob')];
-  const everyone = () => true;
+  const names = (query: string, alsoMatches?: (branch: Branch) => boolean) => filteredNow(branches, branchFilterTexts, { query, alsoMatches }).map((shown) => shown.name);
 
   it('keeps the branches whose name, comment or creator (as shown or stored) has every word, in any order', () => {
-    const names = (search: string) => filterBranches(branches, search, everyone).map((shown) => shown.name);
     expect(names('login')).toEqual(['/main/login', '/main/login-fix']);
     expect(names('form sign-in')).toEqual(['/main/login']);
     expect(names('Ana Diaz')).toEqual(['/main/login']);
@@ -58,8 +58,8 @@ describe('filterBranches', () => {
   });
 
   it("narrows to the people picked at once, before the server's answer for them comes", () => {
-    const picked = (owner: string) => matchesPeople({ mine: false, others: ['bob'] }, 'ana.diaz', owner);
-    expect(filterBranches(branches, '', picked).map((shown) => shown.name)).toEqual(['/main/shop', '/main/login-fix']);
+    const byBob = peopleRowFilter({ mine: false, others: ['bob'] }, 'ana.diaz', (shown: Branch) => shown.owner);
+    expect(names('', byBob)).toEqual(['/main/shop', '/main/login-fix']);
   });
 });
 

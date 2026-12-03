@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { attributeEditorFor, attributesSectionOf, hasAttributesToShow, attributeTone, attributeValueKind, chipHover, chipText, defaultValuesIn, outgrowsQuickField, suggestedValues, valueCounts } from './attributeValues';
+import { filteredNow } from '../../testing/filteredNow';
+import {
+  attributeEditorFor,
+  attributesSectionOf,
+  hasAttributesToShow,
+  attributeTone,
+  attributeValueKind,
+  chipHover,
+  chipText,
+  defaultValuesIn,
+  offeredSuggestions,
+  outgrowsQuickField,
+  suggestedValues,
+  suggestionTexts,
+  valueCounts,
+} from './attributeValues';
 
 describe('attributeValueKind', () => {
   it('shows short enumerable values as pills', () => {
@@ -103,6 +118,25 @@ describe('defaultValuesIn', () => {
 describe('suggestedValues', () => {
   it('puts the defaults first, then the most used short values, once each', () => {
     expect(suggestedValues(['open'], ['READY', 'FAILED', 'READY', 'open', 'line one\nline two', ' READY '])).toEqual(['open', 'READY', 'FAILED']);
+  });
+});
+
+describe('the suggestions offered', () => {
+  const suggestions = ['open', 'READY', 'Ready for QA'];
+  const offered = (typed: string, draft = typed) => offeredSuggestions(filteredNow(suggestions, suggestionTexts, { query: typed }), draft);
+
+  it('offers every suggestion until something is typed', () => {
+    expect(offered('', 'open')).toEqual(['READY', 'Ready for QA']);
+    expect(offered('')).toEqual(suggestions);
+  });
+
+  it('keeps the suggestions holding every word typed, in any case', () => {
+    expect(offered('ready qa')).toEqual(['Ready for QA']);
+    expect(offered('READY')).toEqual(['Ready for QA']);
+  });
+
+  it('leaves out the value the draft already holds', () => {
+    expect(offered('open ')).toEqual([]);
   });
 });
 

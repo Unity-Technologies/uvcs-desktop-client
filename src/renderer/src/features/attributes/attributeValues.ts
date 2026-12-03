@@ -122,6 +122,17 @@ export function suggestedValues(defaults: string[], used: string[]): string[] {
   return [...new Set([...defaults, ...valueCounts(used).map(({ value }) => value)])].slice(0, MAX_SUGGESTIONS);
 }
 
+/** What the quick field's search looks through in a suggestion (`suggestedValues`): the value itself. */
+export function suggestionTexts(suggestion: string): readonly string[] {
+  return [suggestion];
+}
+
+/** The suggestions shown under the quick field: those the words typed left (`matching`), but the draft itself. */
+export function offeredSuggestions(matching: readonly string[], draft: string): readonly string[] {
+  const value = draft.trim();
+  return matching.filter((suggestion) => suggestion !== value);
+}
+
 /**
  * Whether an object's attributes section has anything to show (`attributesSectionOf`): values still to read, any value,
  * or any attribute type to add. A server with no attribute types and an object with none shows nothing.

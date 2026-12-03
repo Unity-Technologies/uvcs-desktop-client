@@ -1,6 +1,5 @@
 import type { ChangeKind, ItemType, PendingChange } from '@shared/domain/pendingChanges';
 import { comparePaths } from '@shared/pathOrder';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
 import { extensionOf, fileNameOf } from '../../lib/text';
 
 /**
@@ -109,9 +108,9 @@ export function isDetectedMove({ kinds, oldPath }: Pick<PendingChange, 'kinds' |
   return oldPath !== undefined && kinds.includes('locallyMoved') && kinds.every((kind) => kind === 'locallyMoved' || kind === 'changed');
 }
 
-/** The candidates the dialog's search leaves: each word typed in the path (`matchesWordFilter`), as the list marks them. */
-export function searchedCandidates(candidates: readonly MatchCandidate[], search: string): readonly MatchCandidate[] {
-  return search.trim() ? candidates.filter((candidate) => matchesWordFilter([candidate.path], search)) : candidates;
+/** What the dialog's search looks through in a candidate: its path, as the list marks it. */
+export function candidateTexts(candidate: MatchCandidate): readonly string[] {
+  return [candidate.path];
 }
 
 /** The move a pick records: from the deleted item to the new one, whichever side the change is. */

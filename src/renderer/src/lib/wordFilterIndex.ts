@@ -2,7 +2,7 @@ import { filterHaystack, holdsEveryWord, queryWords } from './matchesAllWords';
 
 export interface WordFilterIndex {
   /**
-   * The rows holding every word of `query` (`matchesWordFilter`'s rule), up to `limit`, leaving out those `isShown`
+   * The rows holding every word of `query` (`ListFilter`'s rule), up to `limit`, leaving out those `isShown`
    * already: first those holding the words together as typed, then the rest, each in the order the rows came, from
    * the whole list (one look at each row). A blank query finds none.
    */
@@ -10,7 +10,7 @@ export interface WordFilterIndex {
 }
 
 /**
- * A list filter (`matchesWordFilter`) over many rows that answers every keystroke: each row's texts (what it shows,
+ * A list filter (`ListFilter`) over many rows that answers every keystroke: each row's texts (what it shows,
  * e.g. a branch's name and description) are joined and lower-cased once, here, instead of on every query.
  */
 export function createWordFilterIndex(rows: readonly (readonly string[])[]): WordFilterIndex {

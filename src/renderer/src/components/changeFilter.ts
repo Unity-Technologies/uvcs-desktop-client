@@ -1,9 +1,9 @@
-import { matchesWordFilter } from '../lib/matchesAllWords';
+import type { TextsOf } from '../lib/listFilter/filterTexts';
 import { pluralize } from '../lib/text';
 import type { StatusTone } from './StatusBadge';
 
-export interface ChangeFilter {
-  query: string;
+/** The chips a list of changes is filtered by, beside its words. */
+export interface ChangeChips {
   /** Empty means every status. */
   tones: ReadonlySet<StatusTone>;
   /** Only the items the list's flag marks (`ListFlag`: a review's files with comments). */
@@ -72,15 +72,21 @@ export function changeFilterPlaceholder(count: number | undefined): string {
   return count === undefined ? 'Filter files' : `Filter ${pluralize(count, 'file')}`;
 }
 
-/**
- * Whether a change shows: its path holds every word typed, one of its statuses is chosen, if any is, and it's flagged
- * (`flagged`), while only the flagged ones show.
- */
-export function matchesChangeFilter(path: string, statuses: readonly StatusTone[], { query, tones, onlyFlagged = false }: ChangeFilter, flagged = false): boolean {
-  return (!onlyFlagged || flagged) && (tones.size === 0 || statuses.some((status) => tones.has(status))) && matchesWordFilter([path], query);
+/** What the filter's words are looked for in a change: its path. */
+export function changeTextsOf<T>(pathOf: (item: T) => string): TextsOf<T> {
+  return (item) => [pathOf(item)];
 }
 
-/** Whether the filter lets every change through: the list then stays the very same array. */
-export function filtersNothing({ query, tones, onlyFlagged = false }: ChangeFilter): boolean {
-  return query.trim() === '' && tones.size === 0 && !onlyFlagged;
+/**
+ * The chips' filter, for `useListFilter`'s `alsoMatches`: a change shows when one of its statuses (`tonesOf`) is
+ * chosen, if any is, and when it's flagged (`isFlagged`), while only the flagged ones show. None while no chip is on,
+ * so the words alone filter, and nothing to filter by keeps the very list.
+ */
+export function changeChipsFilter<T>(
+  { tones, onlyFlagged = false }: ChangeChips,
+  tonesOf: (item: T) => readonly StatusTone[],
+  isFlagged: ((item: T) => boolean) | undefined,
+): ((item: T) => boolean) | undefined {
+  if (tones.size === 0 && !onlyFlagged) return undefined;
+  return (item) => (!onlyFlagged || (isFlagged?.(item) ?? false)) && (tones.size === 0 || tonesOf(item).some((tone) => tones.has(tone)));
 }

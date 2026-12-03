@@ -1,7 +1,6 @@
 import type { RepositorySummary } from '@shared/domain/repository';
 import { repositoryLabels } from '../app/home/repositoryProjects';
 import { repositoryNamed } from '../app/home/workspaceNaming';
-import { matchesWordFilter } from '../lib/matchesAllWords';
 import { displayName } from '../lib/userName';
 import type { PickRow, PickTrigger } from './pick/pickRow';
 
@@ -15,21 +14,35 @@ interface RepositoryChoiceOptions {
   exclude?: string;
 }
 
-/**
- * The repositories whose name or project holds every word of `search` (deleted ones aren't offered), the one named
- * exactly so first, as Enter picks the first row; then, when the picker creates and no repository has the name typed,
- * a row to create it. Creating one is a row of its own the user picks, never a name left in a field, so a slip can't
- * create a repository on a shared server. Nothing until the server's repositories are read (`undefined`): a name
- * can't be told new before then.
- */
-export function repositoryChoices(repositories: readonly RepositorySummary[] | undefined, search: string, { offersNew, exclude }: RepositoryChoiceOptions): RepositoryChoice[] {
-  if (!repositories) return [];
-  const offered = repositories.filter((repository) => !repository.deleted && repository.spec !== exclude);
-  const name = search.trim();
-  const matching = offered.filter((repository) => matchesWordFilter([repository.name, repository.project ?? ''], search));
-  const named = matching.filter((repository) => isNamed(repository, name));
-  const existing = [...named, ...matching.filter((repository) => !named.includes(repository))].map((repository): RepositoryChoice => ({ kind: 'existing', repository }));
-  return offersNew && name && !repositoryNamed(name, offered) ? [...existing, { kind: 'new', name }] : existing;
+/** A repository picker's choices and how it lists those its search leaves (`ChoiceField`'s `choices` and `arrange`). */
+export interface RepositoryPick {
+  /** The server's repositories but the deleted ones and the one excluded; none until they're read. */
+  choices: readonly RepositoryChoice[];
+  /**
+   * The rows for the choices `search` left (`matching`, found by `repositoryChoiceTexts`): the one named exactly so
+   * first, as Enter picks the first row; then, when the picker creates and no repository has the name typed, a row to
+   * create it. Creating one is a row of its own the user picks, never a name left in a field, so a slip can't create a
+   * repository on a shared server. No such row until the server's repositories are read: a name can't be told new
+   * before then.
+   */
+  arrange: (matching: readonly RepositoryChoice[], search: string) => RepositoryChoice[];
+}
+
+export function repositoryPick(repositories: readonly RepositorySummary[] | undefined, { offersNew, exclude }: RepositoryChoiceOptions): RepositoryPick {
+  const offered = (repositories ?? []).filter((repository) => !repository.deleted && repository.spec !== exclude);
+  const choices = offered.map((repository): RepositoryChoice => ({ kind: 'existing', repository }));
+  const arrange = (matching: readonly RepositoryChoice[], search: string): RepositoryChoice[] => {
+    const name = search.trim();
+    const named = matching.filter((choice) => choice.kind === 'existing' && isNamed(choice.repository, name));
+    const existing = [...named, ...matching.filter((choice) => !named.includes(choice))];
+    return repositories && offersNew && name && !repositoryNamed(name, offered) ? [...existing, { kind: 'new', name }] : existing;
+  };
+  return { choices, arrange };
+}
+
+/** What a repository picker's search looks through: a repository's name and project. */
+export function repositoryChoiceTexts(choice: RepositoryChoice): readonly string[] {
+  return choice.kind === 'existing' ? [choice.repository.name, choice.repository.project ?? ''] : [choice.name];
 }
 
 /** Whether `name` is the repository's whole name, or its own within its project, whatever the case. */

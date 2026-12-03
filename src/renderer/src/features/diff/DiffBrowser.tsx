@@ -236,7 +236,7 @@ export function DiffBrowser({ target, entries: diffEntries, initialPath, initial
           tree={tree}
           toggleCollapsed={toggleCollapsed}
           folding={folding}
-          query={filter.query}
+          query={filter.shownQuery}
           filterBar={filter.bar}
           selection={selection}
           onSelectionChange={setSelection}
