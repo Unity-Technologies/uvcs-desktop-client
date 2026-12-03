@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { filesUnder, isAppSource } from '@shared/testing/filesUnder';
 
 /** What tells whether a row holds a filter's words: a list that calls these filters every row on every keystroke. */
-const WORD_MATCHERS = new Set(['matchesWordFilter', 'matchesAllWords', 'holdsEveryWord', 'filterHaystack']);
+const WORD_MATCHERS = new Set(['matchesAllWords', 'holdsEveryWord', 'filterHaystack']);
 
 /**
  * Where matching the words directly is right, and why. Every list filters through `useListFilter` instead
@@ -41,7 +41,7 @@ describe('list filters', () => {
   });
 
   it('read the imports they check', () => {
-    expect(wordMatchersImported("import { matchesWordFilter, queryWords } from '../../lib/matchesAllWords';")).toEqual(['matchesWordFilter']);
+    expect(wordMatchersImported("import { matchesAllWords, queryWords } from '../../lib/matchesAllWords';")).toEqual(['matchesAllWords']);
     expect(wordMatchersImported("import {\n  holdsEveryWord,\n} from './matchesAllWords';")).toEqual(['holdsEveryWord']);
     expect(wordMatchersImported("import { queryWords } from '../matchesAllWords';")).toEqual([]);
   });

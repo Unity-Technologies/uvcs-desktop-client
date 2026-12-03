@@ -5,7 +5,7 @@ names, item rows, lists of changed files and file icons. The summary every chang
 "Renderer".
 
 - **Filters**: every list's filter marks what made a row match, by the same rule. A filter field takes each word typed
-  in any order, each found in one of the texts the row shows (`matchesWordFilter`; users by the name shown and as
+  in any order, each found in one of the texts the row shows (`ListFilter`; users by the name shown and as
   stored, `userFilterTexts`), and `HighlightQuery` marks those words in each cell; a path cut to fit finds them in the
   whole path first (`PathLabel`, `positionsInTrimmed`). Words are found in the lower-cased text and marked where they
   are in the text itself (`lowerCasedText`): a letter may grow when lower-cased (a Turkish İ), moving what follows.

@@ -28,9 +28,9 @@ interface FinishedRun<T> {
 
 /**
  * The filter of one list: every list filters through one, whatever its size (docs/architecture/lists.md "Filters").
- * A row matches when every word of the query is in one of the texts it shows (`matchesWordFilter`'s rule) and the
- * list's other filters keep it. Each row's text is lower-cased once (`FilterTexts`), and a query that only adds to the
- * last one finished looks only at the rows that one found.
+ * A row matches when every word of the query is in one of the texts it shows and the list's other filters keep it.
+ * Each row's text is lower-cased once (`FilterTexts`), and a query that only adds to the last one finished looks only
+ * at the rows that one found.
  */
 export class ListFilter<T> {
   readonly texts: FilterTexts<T>;
