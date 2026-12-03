@@ -15,8 +15,7 @@ import { PeopleFilter } from '../../components/people/PeopleFilter';
 import { usePeopleSeen } from '../../components/people/usePeopleSeen';
 import { ViewRefreshButton } from '../../components/ViewRefreshButton';
 import { longerRangeHint } from '../../lib/longerRangeHint';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
-import { matchesPeople, PICKING_PAUSE_MS } from '../../lib/peopleFilter';
+import { PICKING_PAUSE_MS } from '../../lib/peopleFilter';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { isFiltering } from '../../lib/viewFilters';
 import { UserLabel } from '../../ui/Avatar';
@@ -33,7 +32,7 @@ import { ViewHeader } from '../../ui/ViewHeader';
 import { openChangesetDiff } from '../changesets/changesetOperations';
 import { restoreDeletedItems } from '../diff/restoreDeleted';
 import { DeletedItemDetails } from './DeletedItemDetails';
-import { deletedItemFilterTexts, deletedItemsQuery, deletionsShown, moreDeletionsNote } from './deletedItemFilters';
+import { deletedItemsQuery, deletionsShown, moreDeletionsNote, visibleDeletions } from './deletedItemFilters';
 import { deletedItemMenu } from './deletedItemMenu';
 import { deletedItemPairs, deletedItemRestores } from './deletedItemRestores';
 import { useDeletedItemsViewStore } from './deletedItemsViewStore';
@@ -112,10 +111,7 @@ export function DeletedItemsView() {
   const offered = usePeopleSeen('deletedItems', read, ownerOf);
   const pairs = useMemo(() => deletedItemPairs(deletions), [deletions]);
   const columns = useMemo(() => columnsOf(pairs.metaOf), [pairs]);
-  const visible = useMemo(
-    () => pairs.shown.filter((item) => matchesPeople(people, me, item.owner) && matchesWordFilter(deletedItemFilterTexts(item), search)),
-    [pairs, people, me, search],
-  );
+  const visible = useMemo(() => visibleDeletions(pairs.shown, { people, me, text: search }), [pairs, people, me, search]);
   const selected = visible.filter((item) => selection.selected.has(deletionKey(item)));
   const focused = visible.find((item) => deletionKey(item) === selection.anchor);
   const restores = deletedItemRestores(selected, pairs.metaOf);

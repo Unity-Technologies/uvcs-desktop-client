@@ -2,7 +2,8 @@ import type { DeletedItem } from '@shared/domain/deletedItem';
 import type { QueryFilter } from '@shared/domain/query';
 import { dateBoundsOf, type DateRange } from '../../lib/dateRange';
 import { formatCount } from '../../lib/text';
-import { pickedOwners, type PeoplePick } from '../../lib/peopleFilter';
+import { matchesWordFilter } from '../../lib/matchesAllWords';
+import { matchesPeople, pickedOwners, type PeoplePick } from '../../lib/peopleFilter';
 import { userFilterTexts } from '../../lib/userName';
 
 /**
@@ -33,4 +34,15 @@ export function moreDeletionsNote(): string {
 /** What a deletion's row shows, which its filter looks through: the path, the branch, the changeset and who deleted it. */
 export function deletedItemFilterTexts(item: DeletedItem): string[] {
   return [item.path, item.branch, String(item.changesetId), ...userFilterTexts(item.owner)];
+}
+
+/** The rows the people picked and the text keep, in their order. */
+export function visibleDeletions(rows: readonly DeletedItem[], { people, me, text }: { people: PeoplePick; me: string | undefined; text: string }): DeletedItem[] {
+  return rows.filter((item) => matchesPeople(people, me, item.owner) && matchesWordFilter(deletedItemFilterTexts(item), text));
+}
+
+/** Where a deletion was, as its details show it: its name, its folder and its path in the repository, from the root. */
+export function deletedItemPlace(path: string): { name: string; folder: string; serverPath: string } {
+  const nameStart = path.lastIndexOf('/') + 1;
+  return { name: path.slice(nameStart), folder: `/${path.slice(0, nameStart)}`, serverPath: `/${path}` };
 }

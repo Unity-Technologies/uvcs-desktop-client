@@ -9,21 +9,21 @@ import { DetailsPanel } from '../../ui/DetailsPanel';
 import { DetailsSection } from '../../ui/DetailsSection';
 import { PropertyList } from '../../ui/PropertyList';
 import { restoreDeletedItems } from '../diff/restoreDeleted';
+import { deletedItemPlace } from './deletedItemFilters';
 import { deletedItemRestores, restoreLabel } from './deletedItemRestores';
 
 /** The deletion, with a Restore button where the place has a workspace to restore it into. */
 export function DeletedItemDetails({ place, item, meta, menu }: { place: Place; item: DeletedItem; meta: DeletedItem | undefined; menu: MenuEntry[] }) {
   const workspacePath = workspacePathOf(place);
   const restores = deletedItemRestores([item], () => meta);
-  const nameStart = item.path.lastIndexOf('/') + 1;
-  const serverPath = `/${item.path}`;
+  const { name, folder, serverPath } = deletedItemPlace(item.path);
 
   return (
     <DetailsPanel
       icon={<Trash2 />}
       kind="Deleted item"
-      context={`/${item.path.slice(0, nameStart)}`}
-      heading={<DetailsHeading name={item.path.slice(nameStart)} />}
+      context={folder}
+      heading={<DetailsHeading name={name} />}
       author={{ user: item.owner, date: item.date }}
       primaryAction={
         workspacePath !== null && (

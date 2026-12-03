@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { DeletedItem } from '@shared/domain/deletedItem';
 import { matchesWordFilter } from '../../lib/matchesAllWords';
 import { EVERYONE } from '../../lib/peopleFilter';
-import { DELETED_ITEMS_LIMIT, deletedItemFilterTexts, deletedItemsQuery, deletionsShown, moreDeletionsNote } from './deletedItemFilters';
+import { DELETED_ITEMS_LIMIT, deletedItemFilterTexts, deletedItemPlace, deletedItemsQuery, deletionsShown, moreDeletionsNote, visibleDeletions } from './deletedItemFilters';
 
 const today = new Date(2026, 11, 3);
 const enemy: DeletedItem = { id: 99, itemId: 87, path: 'src/Enemy.cs', changesetId: 42, branch: '/main/task', owner: 'ana.diaz@unity3d.com', date: '', repository: 'game@local' };
@@ -45,5 +45,27 @@ describe('the deleted items filter', () => {
   it('looks through the path, branch, changeset and who deleted it', () => {
     expect(['enemy', 'src/Enemy', 'main/task', '42', 'Ana Diaz', 'ana.diaz@unity3d'].every(matches)).toBe(true);
     expect(matches('player')).toBe(false);
+  });
+});
+
+describe('visibleDeletions', () => {
+  const mine = { ...enemy, id: 1, owner: 'me@unity3d.com' };
+  const zoes = { ...enemy, id: 2, path: 'docs', owner: 'zoe@unity3d.com' };
+
+  it('keeps the rows of the people picked that hold every word typed, in their order', () => {
+    const rows = [mine, zoes, enemy];
+
+    expect(visibleDeletions(rows, { people: EVERYONE, me: 'me@unity3d.com', text: '' })).toEqual(rows);
+    expect(visibleDeletions(rows, { people: { mine: true, others: [] }, me: 'me@unity3d.com', text: '' })).toEqual([mine]);
+    expect(visibleDeletions(rows, { people: EVERYONE, me: 'me@unity3d.com', text: 'docs zoe' })).toEqual([zoes]);
+    expect(visibleDeletions(rows, { people: { mine: true, others: [] }, me: 'me@unity3d.com', text: 'docs' })).toEqual([]);
+  });
+});
+
+describe('deletedItemPlace', () => {
+  it('splits a path into its name and folder, both from the root', () => {
+    expect(deletedItemPlace('README.md')).toEqual({ name: 'README.md', folder: '/', serverPath: '/README.md' });
+    expect(deletedItemPlace('src/game/Enemy.cs')).toEqual({ name: 'Enemy.cs', folder: '/src/game/', serverPath: '/src/game/Enemy.cs' });
+    expect(deletedItemPlace('v1.2/notes.d')).toEqual({ name: 'notes.d', folder: '/v1.2/', serverPath: '/v1.2/notes.d' });
   });
 });
