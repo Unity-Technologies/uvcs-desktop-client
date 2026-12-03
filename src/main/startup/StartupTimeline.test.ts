@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest';
+import type { PageStartupReport } from '@shared/domain/startup';
+import type { StartupFacts } from '../diagnostics/startupRecord';
+import { STARTUP_RECORD_WAIT_MS, StartupTimeline } from './StartupTimeline';
+
+const START = 1_780_000_000_000;
+const FIRST_WINDOW = 7;
+const REPORT: PageStartupReport = { timeOrigin: START + 300, firstScreen: 'workspace', steps: { firstScreenPainted: 212 } };
+
+/** A timeline on a clock the test moves (`at`), its bounded wait run by hand (`timeOut`), and the facts it wrote. */
+function timeline() {
+  let clock = START;
+  const written: StartupFacts[] = [];
+  let timeOut = (): void => undefined;
+  let waitMs = 0;
+  const startup = new StartupTimeline({
+    processStart: START,
+    now: () => clock,
+    schedule: (callback, ms) => {
+      timeOut = callback;
+      waitMs = ms;
+      return () => (timeOut = () => undefined);
+    },
+    write: (facts) => void written.push(facts),
+  });
+  return { startup, written, at: (ms: number) => void (clock = START + ms), timeOut: () => timeOut(), waitMs: () => waitMs };
+}
+
+/** Lets the answers' `then`s run. */
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+describe('StartupTimeline', () => {
+  it("keeps the first time of each step and writes the record once the first window's page reports", () => {
+    const { startup, written, at } = timeline();
+    at(48);
+    startup.mark('appCodeStarted');
+    at(52);
+    startup.settingsOpened(true);
+    startup.launched('lastWorkspace');
+    at(185);
+    startup.firstWindow(FIRST_WINDOW);
+    startup.mark('windowCreated');
+    at(190);
+    startup.mark('windowCreated');
+    expect(written).toEqual([]);
+
+    at(600);
+    startup.pageReported(FIRST_WINDOW, REPORT);
+
+    expect(written).toEqual([
+      {
+        processStart: START,
+        launch: 'lastWorkspace',
+        firstRun: true,
+        mainSteps: { appCodeStarted: START + 48, settingsOpened: START + 52, windowCreated: START + 185 },
+        page: REPORT,
+        earlyCalls: [],
+        shellStarts: [],
+        ending: 'shown',
+        endedAt: START + 600,
+      },
+    ]);
+  });
+
+  it("times each call read ahead and each cm shell, by when their answers come, and what the page did with the call's", async () => {
+    const { startup, written, at } = timeline();
+    startup.firstWindow(FIRST_WINDOW);
+    at(66);
+    startup.started('system.cmVersion', Promise.resolve('11.0'));
+    startup.started('workspaces.info', Promise.reject(new Error('Not a workspace')));
+    startup.started('pendingChanges.list', new Promise(() => undefined));
+    startup.shellStarting({ cwd: '/wk', answered: Promise.resolve(true) });
+    startup.shellStarting({ cwd: '/wk', answered: Promise.resolve(false) });
+    at(160);
+    await settle();
+    at(440);
+    startup.taken('system.cmVersion');
+    startup.expired('workspaces.info');
+
+    startup.pageReported(FIRST_WINDOW, REPORT);
+
+    expect(written[0]!.earlyCalls).toEqual([
+      { method: 'system.cmVersion', started: START + 66, settled: START + 160, failed: false, taken: START + 440 },
+      { method: 'workspaces.info', started: START + 66, settled: START + 160, failed: true, expired: true },
+      { method: 'pendingChanges.list', started: START + 66, failed: false },
+    ]);
+    expect(written[0]!.shellStarts).toEqual([
+      { directory: '/wk', started: START + 66, answered: START + 160, failed: false },
+      { directory: '/wk', started: START + 66, answered: START + 160, failed: true },
+    ]);
+  });
+
+  it('takes the report of the first window only: a later window, or a page window, starts no record', () => {
+    const { startup, written } = timeline();
+    startup.firstWindow(FIRST_WINDOW);
+    startup.firstWindow(8);
+
+    startup.pageReported(8, REPORT);
+    expect(written).toEqual([]);
+    startup.pageReported(FIRST_WINDOW, REPORT);
+    startup.pageReported(FIRST_WINDOW, REPORT);
+    expect(written).toHaveLength(1);
+  });
+
+  it('writes what it got when nothing more comes within its wait, once, and nothing after', () => {
+    const { startup, written, at, timeOut, waitMs } = timeline();
+    startup.firstWindow(FIRST_WINDOW);
+    at(STARTUP_RECORD_WAIT_MS);
+
+    timeOut();
+    startup.pageReported(FIRST_WINDOW, REPORT);
+    startup.mark('windowShown');
+
+    expect(waitMs()).toBe(STARTUP_RECORD_WAIT_MS);
+    expect(written).toHaveLength(1);
+    expect(written[0]).toMatchObject({ ending: 'timedOut', endedAt: START + STARTUP_RECORD_WAIT_MS, page: null, mainSteps: {} });
+  });
+
+  it('writes what it got as soon as the first window closes before its page reported', () => {
+    const { startup, written, at, timeOut } = timeline();
+    startup.firstWindow(FIRST_WINDOW);
+    at(900);
+
+    startup.windowClosed(8);
+    expect(written).toEqual([]);
+    startup.windowClosed(FIRST_WINDOW);
+    timeOut();
+
+    expect(written).toHaveLength(1);
+    expect(written[0]).toMatchObject({ ending: 'windowClosed', endedAt: START + 900 });
+  });
+
+  it('tells when it finished, so what feeds it can stop', () => {
+    const { startup } = timeline();
+    const finished: string[] = [];
+    startup.onFinished(() => finished.push('finished'));
+    startup.firstWindow(FIRST_WINDOW);
+
+    startup.pageReported(FIRST_WINDOW, REPORT);
+
+    expect(finished).toEqual(['finished']);
+  });
+});
