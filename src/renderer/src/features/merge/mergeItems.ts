@@ -1,5 +1,6 @@
 import { directoryConflictIdentity } from '@shared/domain/directoryConflictIdentity';
 import type { DirectoryConflict, DirectoryConflictResolution, DirectoryDecision, MergeChange, MergePlan } from '@shared/domain/merge';
+import { repositoryKey, repositorySpecParts } from '@shared/domain/repository';
 import { comparePaths } from '@shared/pathOrder';
 import { ownTone, statusTones } from '../../components/changeFilter';
 import { viewOfferFor } from '../../components/fileListViewMenuModel';
@@ -16,7 +17,8 @@ import type { ConflictedFile, FileConflictState } from './resolve/useFileConflic
  * decisions alone, and change only with them: where a conflict stands is the `MergeProgress`.
  */
 export type MergeItem = { key: string; path: string } & (
-  | { kind: 'directoryConflict'; conflict: DirectoryConflict }
+  /** `xlinkedRepository`: the repository of a conflict inside a writable xlink, which deciding it changes. */
+  | { kind: 'directoryConflict'; conflict: DirectoryConflict; xlinkedRepository?: string }
   | { kind: 'fileConflict'; file: ConflictedFile }
   | { kind: 'change'; change: MergeChange }
 );
@@ -59,11 +61,15 @@ export function fileStateOf(item: Extract<MergeItem, { kind: 'fileConflict' }>, 
   return state;
 }
 
-/** The merge page's groups: the directory conflicts, the file conflicts, and what applies cleanly. */
-export type MergeGroup = 'directoryConflicts' | 'fileConflicts' | 'changes';
+/**
+ * The merge page's groups: the directory conflicts, those inside each writable xlink (one group per repository), the
+ * file conflicts, and what applies cleanly.
+ */
+export type MergeGroup = 'directoryConflicts' | 'xlinkedDirectoryConflicts' | 'fileConflicts' | 'changes';
 
 export const MERGE_GROUP_TIPS: Record<MergeGroup, string> = {
   directoryConflicts: 'Moved, deleted or added on both sides in ways that clash',
+  xlinkedDirectoryConflicts: 'Inside a writable xlink: deciding them changes its repository',
   fileConflicts: 'Changed on both sides',
   changes: 'Changed on one side only',
 };
@@ -72,21 +78,35 @@ export const MERGE_GROUP_TIPS: Record<MergeGroup, string> = {
  * Conflicts first (directory ones, then files), then everything that merges cleanly, but a folder added or deleted
  * with what it holds: its items say it already, as in a diff (`changesListed`); a moved one stays. The
  * directory conflicts decided are no longer in the plan, `cm` dropping each it applies (`DirectoryDecisions` fails a
- * decision it still lists), and stay listed from the decisions.
+ * decision it still lists), and stay listed from the decisions. A directory conflict in another repository than the
+ * place's (`placeRepository`, unknown at first) is inside a writable xlink.
  */
-export function buildMergeItems(plan: MergePlan, decisions: readonly DirectoryDecision[], conflictedFiles: readonly ConflictedFile[]): MergeItem[] {
+export function buildMergeItems(
+  plan: MergePlan,
+  decisions: readonly DirectoryDecision[],
+  conflictedFiles: readonly ConflictedFile[],
+  placeRepository?: string,
+): MergeItem[] {
   return [
-    ...[...decisions.map((decision) => decision.conflict), ...plan.directoryConflicts].map(
-      (conflict): MergeItem => ({
+    ...[...decisions.map((decision) => decision.conflict), ...plan.directoryConflicts].map((conflict): MergeItem => {
+      const xlinkedRepository = xlinkedRepositoryOf(conflict, placeRepository);
+      return {
         kind: 'directoryConflict',
         key: `directory:${directoryConflictIdentity(conflict)}`,
         path: withoutRoot(conflict.destination.path),
         conflict,
-      }),
-    ),
+        ...(xlinkedRepository && { xlinkedRepository }),
+      };
+    }),
     ...conflictedFiles.map((file): MergeItem => ({ kind: 'fileConflict', key: `file:${file.key}`, path: withoutRoot(file.path), file })),
     ...changesListed(plan.changes),
   ];
+}
+
+/** The conflict's repository when it isn't the place's: an xlinked one, inside a writable xlink. */
+function xlinkedRepositoryOf(conflict: DirectoryConflict, placeRepository: string | undefined): string | undefined {
+  const { repository } = conflict;
+  return repository && placeRepository && repositoryKey(repository) !== repositoryKey(placeRepository) ? repository : undefined;
 }
 
 /** The merge's changes as items, but a folder added or deleted with what it holds; a moved one, or one whose Unity `.meta` changed alike and rides on its row (`hasMetaAlike`), stays. */
@@ -142,15 +162,24 @@ export function mergeItemsActedOn(rows: readonly GroupedTreeRow<MergeItem, Merge
 }
 
 /**
- * The directory conflicts, then the file conflicts, then the changes that apply cleanly, each in path order as every
- * list of changed files; empty ones left out. Directory conflicts come first: each one decided can move, remove or
- * add file conflicts.
+ * The directory conflicts, then those inside each writable xlink, by repository, then the file conflicts, then the
+ * changes that apply cleanly, each in path order as every list of changed files; empty ones left out. Directory
+ * conflicts come first: each one decided can move, remove or add file conflicts.
  */
 export function mergeItemGroups(items: MergeItem[]): TreeGroup<MergeItem, MergeGroup>[] {
   const byPath = (a: MergeItem, b: MergeItem): number => comparePaths(a.path, b.path);
   const ofKind = (kind: MergeItem['kind']): MergeItem[] => items.filter((item) => item.kind === kind).sort(byPath);
+  const xlinkedOf = (item: MergeItem): string | undefined => (item.kind === 'directoryConflict' ? item.xlinkedRepository : undefined);
+  const directoryConflicts = ofKind('directoryConflict');
+  const xlinkedRepositories = [...new Set(directoryConflicts.flatMap((item) => xlinkedOf(item) ?? []))].sort(comparePaths);
   const groups: TreeGroup<MergeItem, MergeGroup>[] = [
-    { key: 'group:directoryConflicts', label: 'Directory conflicts', group: 'directoryConflicts', sorted: ofKind('directoryConflict') },
+    { key: 'group:directoryConflicts', label: 'Directory conflicts', group: 'directoryConflicts', sorted: directoryConflicts.filter((item) => !xlinkedOf(item)) },
+    ...xlinkedRepositories.map((repository) => ({
+      key: `group:xlinkedDirectoryConflicts:${repository}`,
+      label: `Directory conflicts in ${repositorySpecParts(repository)?.name ?? repository}`,
+      group: 'xlinkedDirectoryConflicts' as const,
+      sorted: directoryConflicts.filter((item) => xlinkedOf(item) === repository),
+    })),
     { key: 'group:fileConflicts', label: 'File conflicts', group: 'fileConflicts', sorted: ofKind('fileConflict') },
     { key: 'group:changes', label: 'Changes to apply', group: 'changes', sorted: ofKind('change') },
   ];

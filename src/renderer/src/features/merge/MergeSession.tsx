@@ -1,7 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { MergeOperation, MergePlan } from '@shared/domain/merge';
 import { Folder } from 'lucide-react';
-import { useWorkspaceInfoOf } from '../../app/workspace/useWorkspace';
+import { usePlaceRepository, useWorkspaceInfoOf } from '../../app/workspace/useWorkspace';
 import { folderListScope } from '../../components/collapsedFoldersStore';
 import { MetaDiffButton } from '../../components/MetaDiffButton';
 import { useChangeFilter } from '../../components/useChangeFilter';
@@ -92,7 +92,8 @@ export function MergeSession({ workspacePath, request, initialPlan, task, onComp
   const workspaceKind = useWorkspaceInfoOf(workspacePath).data?.kind;
   // Thousands of items, from the plan and the directory decisions alone: sorted and laid out once, not again for every
   // version loaded or file decided, which change only the progress the rows read.
-  const items = useMemo(() => buildMergeItems(plan, directory.decisions, conflictedFiles), [plan, directory.decisions, conflictedFiles]);
+  const placeRepository = usePlaceRepository();
+  const items = useMemo(() => buildMergeItems(plan, directory.decisions, conflictedFiles, placeRepository), [plan, directory.decisions, conflictedFiles, placeRepository]);
   // The list shows each Unity `.meta` change with its asset's; the progress and the merge itself count every item.
   const pairs = useMemo(() => pairMergeMetas(items), [items]);
   const listed = useMemo(() => inListOrder(pairs.shown), [pairs.shown]);

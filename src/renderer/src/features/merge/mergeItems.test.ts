@@ -43,6 +43,35 @@ describe('merge items', () => {
     ]);
   });
 
+  it('groups the directory conflicts inside each writable xlink apart, by repository, after the others', () => {
+    const at = (path: string, repository: string): DirectoryConflict => ({ ...twin, source: { ...side, path }, destination: { ...side, path }, repository });
+    const conflicts = [
+      at('/Packages/Engine/Runtime/Legacy.cs', 'engine@local'),
+      at('/Packages/Shaders', 'game@local'),
+      at('/Packages/Audio/Mixer.cs', 'audio@local'),
+      at('/Packages/Engine/Fonts', 'engine@local'),
+    ];
+
+    const groups = mergeItemGroups(buildMergeItems({ ...plan, changes: [], directoryConflicts: conflicts }, [], [], 'game@local'));
+
+    expect(groups.map((group) => [group.key, group.label, group.group, group.sorted.map((item) => item.path)])).toEqual([
+      ['group:directoryConflicts', 'Directory conflicts', 'directoryConflicts', ['Packages/Shaders']],
+      ['group:xlinkedDirectoryConflicts:audio@local', 'Directory conflicts in audio', 'xlinkedDirectoryConflicts', ['Packages/Audio/Mixer.cs']],
+      ['group:xlinkedDirectoryConflicts:engine@local', 'Directory conflicts in engine', 'xlinkedDirectoryConflicts', ['Packages/Engine/Fonts', 'Packages/Engine/Runtime/Legacy.cs']],
+    ]);
+  });
+
+  it("keeps every directory conflict in one group while the place's repository is unknown, or the conflict's", () => {
+    const xlinked = { ...twin, repository: 'engine@local' };
+    expect(mergeItemGroups(buildMergeItems({ ...plan, changes: [], directoryConflicts: [xlinked] }, [], [])).map((group) => group.key)).toEqual(['group:directoryConflicts']);
+    expect(mergeItemGroups(buildMergeItems({ ...plan, changes: [] }, [], [], 'game@local')).map((group) => group.key)).toEqual(['group:directoryConflicts']);
+  });
+
+  it("finds the place's own repository however its server is written", () => {
+    const own = { ...twin, repository: 'Game@SSL://build.acme.com:8088' };
+    expect(mergeItemGroups(buildMergeItems({ ...plan, changes: [], directoryConflicts: [own] }, [], [], 'game@build.acme.com:8088')).map((group) => group.key)).toEqual(['group:directoryConflicts']);
+  });
+
   it("leaves out a folder added or deleted along with the items under it, which say it already, but keeps a moved one", () => {
     const changes: MergePlan['changes'] = [
       { kind: 'added', path: '/src/ui/widgets' },
