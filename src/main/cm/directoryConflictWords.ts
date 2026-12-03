@@ -8,9 +8,9 @@ interface ConflictWords {
 /**
  * What each kind of directory conflict is called and why it needs the user, in plain words: `cm` names them in its own
  * jargon ("Evil twin conflict", "Change/Delete conflict"). Neither side is named: which one is "yours" depends on the
- * merge, and the choices below the title say what each side did. An xlink conflict keeps `cm`'s words.
+ * merge, and the choices below the title say what each side did.
  */
-const WORDS: Partial<Record<DirectoryConflictType, ConflictWords>> = {
+const WORDS: Record<DirectoryConflictType, ConflictWords> = {
   evilTwin: { title: 'Added on both sides with the same name', explanation: 'Each side added a different item here. Keep one, or both under different names.' },
   movedEvilTwin: { title: 'Moved to the same place on both sides', explanation: 'Each side moved a different item here. Keep one, or both under different names.' },
   changeDelete: { title: 'Changed on one side, deleted on the other', explanation: 'Keep the changed item, or delete it.' },
@@ -22,9 +22,10 @@ const WORDS: Partial<Record<DirectoryConflictType, ConflictWords>> = {
   loadedTwice: { title: 'In two places at once', explanation: 'The merge would put the same item in two places. Pick which one stays.' },
   addMove: { title: 'Added where the other side moved an item', explanation: 'Keep one, or both under different names.' },
   moveAdd: { title: 'Moved where the other side added an item', explanation: 'Keep one, or both under different names.' },
+  xlink: { title: 'Xlink changed on both sides', explanation: 'Each side points it to a different changeset. Pick the one it keeps.' },
 };
 
-/** The plain words for a directory conflict, or `cm`'s own where there are none. */
-export function directoryConflictWords(type: DirectoryConflictType, cmTitle: string, cmExplanation: string): ConflictWords {
-  return WORDS[type] ?? { title: cmTitle, explanation: cmExplanation };
+/** The plain words for a directory conflict. */
+export function directoryConflictWords(type: DirectoryConflictType): ConflictWords {
+  return WORDS[type];
 }
