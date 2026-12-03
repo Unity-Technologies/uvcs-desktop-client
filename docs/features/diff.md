@@ -1085,7 +1085,7 @@ docs/features/code-reviews.md "Comments in the code"):
 - `EntryFlagContext`: what a place flags among a `DiffBrowser`'s files (`EntryFlag`): an icon by the status letter of
   each flagged file's row (`ItemMark`, after the review mark, its words in the tooltip), and, where the place names
   one (`filterLabel`), a chip after the status chips showing only those files (`useChangeFilter`'s `flag`,
-  `matchesChangeFilter`'s `onlyFlagged`): a review's files with comments, "Commented".
+  `changeChipsFilter`): a review's files with comments, "Commented".
 - A `DiffBrowser` in a dialog (See in context's) names nothing for Copy link or a new window (`publishes={false}`: the
   page behind keeps its file and lines named) and offers no Expand Diff (`DiffBrowserLayout`'s `expandable={false}`:
   the window isn't the dialog's to lay out).
