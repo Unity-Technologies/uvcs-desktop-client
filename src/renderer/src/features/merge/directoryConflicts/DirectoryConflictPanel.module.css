@@ -60,15 +60,16 @@
   color: var(--text-secondary);
 }
 
+/* Whole, wrapping where it must: the choice is made by what it says. */
 .sideDescription {
-  flex: none;
-  max-width: 60%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.sideDescription[data-path='true'] {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  user-select: text;
 }
 
 .options {
@@ -126,7 +127,8 @@
 
 .optionDetail {
   display: flex;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: 2px var(--space-3);
   min-width: 0;
   color: var(--text-tertiary);
   font-size: var(--text-sm);
