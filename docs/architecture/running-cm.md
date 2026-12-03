@@ -139,9 +139,9 @@ and many people use the same server. Every `cm` command other than local reads (
   (`showMoreStep`), and a failed page says so once. Counts past what was read show as "200+". Those pages and the card's
   read are keyed by the head and left out of the automatic refreshes (new changesets, check-ins, updates, switches,
   focus: `isIncomingChangesetPage`, `staleTime: Infinity`): a new head is a new key. Refresh reads the newest page
-  again; the older pages stay until the head moves. Once the incoming changes are in for what the check saw (its branch,
-  loaded changeset and head: the read from before an update, still shown meanwhile, never counts), the chip, the
-  sidebar, the status bar, the check-in note, the merge page and the success moment count with them, exactly once
+  again; the older pages stay until the head moves. Once the incoming changes are in for the branch, loaded changeset and
+  head the check saw (a read from before an update, still on screen until the next one, never counts; Incoming shows
+  it as reading, `incomingViewState`), the chip, the sidebar, the status bar, the check-in note, the merge page and the success moment count with them, exactly once
   Incoming read every older page for that head (`knownIncomingSummary`, never lower): one count per screen.
 - **Focus**: the incoming check if older than 20 s, and the server views on screen once stale (30 s by default). Lists
   that hardly change by themselves and are heavy to read use `SLOW_CHANGING_QUERY` (every branch, every label, attribute

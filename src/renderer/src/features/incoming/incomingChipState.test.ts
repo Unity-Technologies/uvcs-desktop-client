@@ -134,7 +134,16 @@ describe('knownIncomingSummary', () => {
     const beforeUpdate = changes(0);
     const afterUpdate: BranchIncoming = { ...summary(0), loadedChangeset: beforeUpdate.headChangeset, headChangeset: beforeUpdate.headChangeset };
     expect(knownIncomingSummary(afterUpdate, beforeUpdate)).toBe(afterUpdate);
-    expect(incomingChipState(afterUpdate, beforeUpdate, undefined)).toBeNull();
+    expect(incomingChipState(knownIncomingSummary(afterUpdate, beforeUpdate), beforeUpdate, undefined)).toBeNull();
+  });
+
+  it('counts with the check once the workspace loaded a changeset short of the head the incoming changes were read for', () => {
+    const partway: BranchIncoming = { ...summary(1), loadedChangeset: 12, headChangeset: 13 };
+    expect(knownIncomingSummary(partway, changes(0))).toBe(partway);
+  });
+
+  it('counts with the check when the incoming changes were read for another branch', () => {
+    expect(knownIncomingSummary(summary(3), { ...changes(0), branch: '/main/task', changesetCount: 5 })).toEqual(summary(3));
   });
 });
 
