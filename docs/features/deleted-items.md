@@ -38,10 +38,12 @@ copies paths.
   `ItemDeletion`, and `cm undelete` takes `itemid:<item>#cs:<parent>` (`undeleteArgs`): the item as the parent of
   that changeset held it, a folder with everything it held. A deletion that is the first changeset of a branch has
   the changeset the branch started from as its parent, which holds the item too.
-- **One read for the parents.** Main reads the parents of every deleting changeset restored at once, after its
-  checks and before the first `cm undelete` (`restoreDeletedItems`, `deletionParentsArgs`): one
-  `cm find changeset where ignorehidden = 'true' and changesetid >= <first> and changesetid <= <last>`, a bounded
-  range, as `cm` has no `in (…)` and ids are never ORed. `ignorehidden` keeps a hidden branch's changesets in.
+- **The parents, read together.** Main reads the parents of every deleting changeset restored at once, after its
+  checks and before the first `cm undelete` (`restoreDeletedItems`, `deletionParentsReads`):
+  `cm find changeset where ignorehidden = 'true' and changesetid >= <first> and changesetid <= <last>`, one range per
+  cluster of changesets no more than `PARENTS_RANGE_GAP` (200) apart, as `cm` has no `in (…)` and ids are never ORed.
+  Deletions far apart cost a read each, never every changeset between them. `ignorehidden` keeps a hidden branch's
+  changesets in.
 - **One restore per path.** A path selected more than once comes back as its newest deletion left it
   (`deletedItemRestores`): a second restore to the same place would be refused.
 - Where the item comes back, what `cm` refuses and how many are restored without asking work as in a diff (diff.md

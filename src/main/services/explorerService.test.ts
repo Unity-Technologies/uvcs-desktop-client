@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { repositoryPlace, workspacePlace } from '@shared/domain/place';
-import { deletionParentsArgs, FOUND_CHANGESET_PARENTS } from '../cm/deletionParents';
+import { deletionParentsReads, FOUND_CHANGESET_PARENTS } from '../cm/deletionParents';
 import { recordsOutput, statusHeader } from '../cm/testing/cmOutput';
 import { fakeCmClient, type CmAnswer } from '../cm/testing/fakeCmClient';
 import { TREE_ITEM_FORMAT, TREE_ITEMS } from '../cm/treeItems';
@@ -182,7 +182,7 @@ describe('changing the workspace', () => {
 
     expect(commands.map(({ via, args }) => ({ via, args }))).toEqual([
       { via: 'query', args: ['status', '--header', '--xml'] },
-      { via: 'query', args: deletionParentsArgs([14, 12]) },
+      { via: 'query', args: deletionParentsReads([14, 12])[0] },
       { via: 'query', args: ['undelete', 'itemid:87#cs:13', join(workspace, 'src', 'Enemy.cs')] },
       { via: 'query', args: ['undelete', 'itemid:48#cs:9', join(workspace, 'docs')] },
     ]);

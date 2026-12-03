@@ -10,7 +10,7 @@ import { workspaceFileOf } from './workspacePaths';
 interface ItemRestorer {
   /** Runs a `cm` command in the workspace. */
   cm: (args: string[]) => Promise<unknown>;
-  /** The parents of these changesets, in one read (`deletionParentsArgs`). */
+  /** The parents of these changesets, read together (`deletionParentsReads`). */
   parentsOf: (changesets: readonly number[]) => Promise<ReadonlyMap<number, number>>;
   exists?: (path: string) => Promise<boolean>;
 }

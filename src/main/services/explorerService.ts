@@ -5,7 +5,7 @@ import { WORD_MATCHES_SHOWN, type DeletedItemRestore, type ItemMove, type PathMa
 import type { Place, RepositoryPlace } from '@shared/domain/place';
 import { repositorySpec, treePointSpec } from '@shared/domain/specs';
 import { cmPlace } from '../cm/cmPlace';
-import { deletionParentsArgs, FOUND_CHANGESET_PARENTS } from '../cm/deletionParents';
+import { deletionParentsReads, FOUND_CHANGESET_PARENTS } from '../cm/deletionParents';
 import { layoutReader } from '../cm/formatRecords';
 import { parseItemDetails } from '../cm/itemDetailsXml';
 import { onLinksThemselves } from '../cm/symlinkArgs';
@@ -70,8 +70,10 @@ export function createExplorerService({ cm, operations, workspaceCopies, headers
   function restoreDeleted(workspacePath: string, restores: DeletedItemRestore[], operationId: string) {
     const restorer = {
       cm: (args: string[]) => cm.query(args, inWorkspace(workspacePath)),
-      parentsOf: async (changesets: readonly number[]) =>
-        new Map(await cm.queryRecords(deletionParentsArgs(changesets), layoutReader(FOUND_CHANGESET_PARENTS), inWorkspace(workspacePath))),
+      parentsOf: async (changesets: readonly number[]) => {
+        const reads = deletionParentsReads(changesets).map((args) => cm.queryRecords(args, layoutReader(FOUND_CHANGESET_PARENTS), inWorkspace(workspacePath)));
+        return new Map((await Promise.all(reads)).flat());
+      },
     };
     return operations.run(operationId, async (context) => {
       // The workspace's repository, from the header its window's info reads too (a local read, shared while fresh).
