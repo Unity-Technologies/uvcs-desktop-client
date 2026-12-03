@@ -431,28 +431,40 @@ shells answer only after about a second).
 
 Every launch writes one record of its start-up to the log file, so a slow start on a machine nobody can reach is
 read from that user's log. A developer reads it from its first line: how long the first screen took to show its data
-(the workspace's changes, the home screen's workspaces, the setup screen), or where a start-up that never got there
-ended and why. Then every step in the order it came, in ms after the OS created the process
-(`process.getCreationTime`): the main process's (Node.js started, the app's code started, the settings opened and
-whether this was the first run, the main module evaluated, Electron ready, the window created, ready to show, shown)
-and the page's (its load started, its scripts ran, its first render, the theme applied, its first paint and first
-contentful paint, its first screen's data read, and the frame painted after it). Then the `cm` reads started ahead
-of the window, each with when it started and ended and when the page asked for it (an answer that came after the page
-asked is time the page waited) or that it expired untaken, and the `cm shell`s started meanwhile, until each answered
-its first command (each takes about a second, longer where `cm` starts slowly). Last, the launch (warm when Node's
-compile cache held the app from an earlier launch, the first run, packaged or not) and the machine (`machineText`:
-the processor, memory and uptime, the graphics features drawn in software or off, which makes every frame cost the
-CPU, an x64 build translated on Arm, and on Linux the session's display variables and the sandbox that packages it).
-The command lines and their times are the command-log records around it.
+(the workspace's changes, the home screen's workspaces, a repository's window, the setup screen), or where a start-up
+that never got there ended and why.
 
-How it costs the start-up nothing: each step only reads the clock (`StartupTimeline.mark`, `markPageStartup`); the
-page sends its steps in one call, `system.reportPageStartup`, once its first screen painted its data and the page is
-idle (`reportPageStartupOnceShown`); the machine is read only then, and the record goes through the log's
-asynchronous write (`launchTimeline`, `startupRecordText`). It runs no `cm` command. Only the first window's report
-counts; a start-up that never reports (the window closed first, a page stuck) writes what it got when the window
-closes or `STARTUP_RECORD_WAIT_MS` after the app's code started. A window hidden or covered paints no frame: its record
-says when the data was read and that no frame followed. Records still waiting as the app quits are lost ("The log
-file"), so a window closed at once on Windows or Linux, which quits the app, may leave none.
+Then every step in the order it came. The main process's: Node.js started, the app's code started, the settings opened
+(and whether this is the first run, the one that imports the official client's settings), the main module evaluated,
+Electron ready, the window created, ready to show, shown. The page's: its load started, its own code started (its
+bundle loaded and parsed: `pageStartupMarks`, imported first), its first render (the theme applies in it), its first
+paint and first contentful paint, its first screen's data read, and the frame painted after it. Times are in ms after
+the OS created the process (`process.getCreationTime`) on macOS and Windows, which tell it to the microsecond. Linux
+tells it only to the second, which would shift every step by up to one, so there the record counts from Node's start
+and says so (`processStartOf`); so it does where the OS gave a time that can't be right.
+
+Then the `cm` reads for the first screen made before its page asked (`EarlyCalls`), each with what it read (the
+workspace), when it started (before its command started a process) and ended, and when the page asked for it (an
+answer that came after the page asked is time the page waited) or that it expired untaken; and the `cm shell`s started
+meanwhile, from before their process started until each answered its first command (about a second, longer where `cm`
+starts slowly). Last, the launch and the machine. A launch is warm when Node's compile cache holds an entry written
+after the running version was installed or built (`compileCacheStateOf`): Node writes the cache only when the app
+quits normally, so after launches that were killed it's cold, and the first launch after an update is cold too. Then
+the first run, packaged or not; and the machine (`machineText`): the processor (counted where the OS names no model, as
+on Arm Linux), the architecture, memory and uptime, the graphics features drawn in software or off, which makes every
+frame cost the CPU, an x64 build translated on Arm, and on Linux the session's display variables and the sandbox that
+packages it. The command lines and their times are the command-log records around it.
+
+How it costs the start-up nothing: each step only reads the clock (`StartupTimeline.mark`, `markPageStartup`); a page
+sends its steps in one call, `system.reportPageStartup`, once its first screen painted its data and the page is idle
+(`reportPageStartupOnceShown`); the machine is read only then, and the record goes through the log's asynchronous write
+(`launchTimeline`, `startupRecordText`). It runs no `cm` command. A launch may reopen several windows, a repository's
+too, in any order, so the first report of the windows opened at launch counts (`launchWindow`), and a page window
+(none opens before the launch's windows: links wait for them) sends none. A start-up that never reports (its windows
+closed first, a page stuck) writes what it got when the last of them closes or `STARTUP_RECORD_WAIT_MS` after the
+app's code started. A window hidden or covered paints no frame: its record says when the data was read and that no
+frame followed. Records still waiting as the app quits are lost ("The log file"), so a window closed at once on
+Windows or Linux, which quits the app, may leave none.
 
 Tried and dropped, so they aren't proposed again:
 - Showing the window as it is created (`show: true`): an empty frame shows 150 ms sooner, but `show()` then holds the

@@ -275,10 +275,10 @@ threads".
 
 ## The log file
 
-Main keeps one log file for bug reports (`uvcs-desktop.log`, `appLog`): the launch and where its start-up's time went,
-every command, errors nothing caught. Secrets are hidden (`textForLog`), it never leaves the device by itself, and there are no crash dumps. A new
-record is an event a bug report needs (`DiagnosticWriter.write`), never one per item, frame or keystroke. Details:
-architecture/main-process.md "The log file".
+Main keeps one log file for bug reports (`uvcs-desktop.log`, `appLog`): the launch and where its start-up's time
+went, every command, errors nothing caught. Secrets are hidden (`textForLog`), it never leaves the device by itself,
+and there are no crash dumps. A new record is an event a bug report needs (`DiagnosticWriter.write`), never one per
+item, frame or keystroke. Details: architecture/main-process.md "The log file".
 
 ## Own config
 
@@ -456,9 +456,9 @@ that started it, until it finishes. Details: architecture/main-process.md "Windo
 The first frame is the window's final screen, themed, its data asked for before the first render; the first `cm`
 reads start as the main module loads, before Electron is ready (`readFirstScreenAhead`). Only the app's own `cm` not
 set up yet gates the first screen, and nothing waits for a server (a repository window reopened at launch lists its
-server once as it reopens, which nothing waits for: "Settings survive renames"). Measure with `scripts/perf/startup.mjs`;
-each launch also writes its own steps to the log file, at no cost to them (`launchTimeline`). The
-steps in order, and what was tried and dropped: architecture/main-process.md "Start-up".
+server once as it reopens, which nothing waits for: "Settings survive renames"). Measure with
+`scripts/perf/startup.mjs`; each launch also writes its own steps to the log file, at no cost to them
+(`launchTimeline`). The steps in order, and what was tried and dropped: architecture/main-process.md "Start-up".
 
 ## Renderer
 
