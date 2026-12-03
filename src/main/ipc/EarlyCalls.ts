@@ -23,6 +23,12 @@ interface EarlyAnswer {
   answer: Promise<unknown>;
 }
 
+export interface EarlyCallsOptions {
+  /** Runs an answer's expiry later; tests run it by hand. */
+  schedule?: Schedule;
+  watch?: EarlyCallWatch;
+}
+
 const unrefTimeout: Schedule = (drop, ms) => void setTimeout(drop, ms).unref();
 
 /**
@@ -35,11 +41,16 @@ export class EarlyCalls {
   private readonly answers = new Map<string, EarlyAnswer>();
   private expiring = false;
 
+  private readonly schedule: Schedule;
+  private readonly watch: EarlyCallWatch | undefined;
+
   constructor(
     private readonly methods: Map<string, ApiMethod>,
-    private readonly schedule: Schedule = unrefTimeout,
-    private readonly watch?: EarlyCallWatch,
-  ) {}
+    { schedule = unrefTimeout, watch }: EarlyCallsOptions = {},
+  ) {
+    this.schedule = schedule;
+    this.watch = watch;
+  }
 
   /** Calls `method` (`<area>.<method>`) now, for a page to take its answer. */
   start(method: string, args: unknown[]): void {

@@ -71,7 +71,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 let pool: CmShellPool;
 beforeEach(() => {
   FakeSession.created = [];
-  pool = new CmShellPool('cm', (cwd) => new FakeSession(cwd));
+  pool = new CmShellPool('cm', { createSession: (cwd) => new FakeSession(cwd) });
 });
 afterEach(() => {
   pool.disposeAll();
@@ -142,7 +142,7 @@ describe('CmShellPool', () => {
 
   it('tells each session it starts, and whether it answered its first command, once: the start-up record times them', async () => {
     const starting: { cwd: string; answered: Promise<boolean> }[] = [];
-    pool = new CmShellPool('cm', (cwd) => new FakeSession(cwd), (session) => starting.push(session));
+    pool = new CmShellPool('cm', { createSession: (cwd) => new FakeSession(cwd), sessionStarting: (session) => starting.push(session) });
 
     pool.warmUp('/wk');
     pool.warmUp('/wk');

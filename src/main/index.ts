@@ -227,7 +227,7 @@ const api = createServices({
   startup: launchTimeline,
 });
 // The start-up record times each call read ahead, and whether the page took its answer.
-const early = new EarlyCalls(apiMethods(api), undefined, launchTimeline);
+const early = new EarlyCalls(apiMethods(api), { watch: launchTimeline });
 
 function start(launched: Promise<void>, readAhead: FirstScreenRead, links: LinkRequests): void {
   if (!app.isPackaged) app.dock?.setIcon(DEVELOPMENT_DOCK_ICON);

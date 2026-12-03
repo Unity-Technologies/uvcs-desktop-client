@@ -20,6 +20,13 @@ export interface ShellStarting {
 
 export type ShellStartingListener = (starting: ShellStarting) => void;
 
+export interface CmShellPoolOptions {
+  /** Makes a session; tests pass fakes. */
+  createSession?: CreateSession;
+  /** Hears of each session the pool starts. */
+  sessionStarting?: ShellStartingListener;
+}
+
 interface Waiting {
   args: string[];
   reading?: OutputReading;
@@ -49,11 +56,13 @@ export class CmShellPool {
    */
   private readonly shown = new Map<string, NodeJS.Timeout | null>();
 
-  constructor(
-    cmPath: string,
-    private readonly createSession: CreateSession = (cwd) => new CmShellSession(cmPath, cwd),
-    private readonly sessionStarting?: ShellStartingListener,
-  ) {}
+  private readonly createSession: CreateSession;
+  private readonly sessionStarting: ShellStartingListener | undefined;
+
+  constructor(cmPath: string, { createSession = (cwd) => new CmShellSession(cmPath, cwd), sessionStarting }: CmShellPoolOptions = {}) {
+    this.createSession = createSession;
+    this.sessionStarting = sessionStarting;
+  }
 
   /** Runs `cm <args>` in a session of the directory, its output read as `reading` says (`CmShellSession.run`). */
   run(cwd: string, args: string[], reading?: OutputReading): Promise<CmResult> {

@@ -75,7 +75,7 @@ export interface CmRunners {
   createShellPool: (cmPath: string, sessionStarting: ShellStartingListener) => ShellPool;
 }
 
-const CM_RUNNERS: CmRunners = { runProcess: runCmProcess, createShellPool: (cmPath, sessionStarting) => new CmShellPool(cmPath, undefined, sessionStarting) };
+const CM_RUNNERS: CmRunners = { runProcess: runCmProcess, createShellPool: (cmPath, sessionStarting) => new CmShellPool(cmPath, { sessionStarting }) };
 /** Long enough for a slow machine's first window to watch its workspace; a page that never does stops counting after. */
 export const OPENING_SHOW_MS = 30_000;
 

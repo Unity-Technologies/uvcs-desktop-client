@@ -15,7 +15,7 @@ function earlyCalls(methods: Record<string, ApiMethod>) {
     taken: (method) => void told.push(`taken ${method}`),
     expired: (method) => void told.push(`expired ${method}`),
   };
-  const early = new EarlyCalls(new Map(Object.entries(methods)), (drop, ms) => void drops.push({ drop, ms }), watch);
+  const early = new EarlyCalls(new Map(Object.entries(methods)), { schedule: (drop, ms) => void drops.push({ drop, ms }), watch });
   return { early, drops, told, answers };
 }
 

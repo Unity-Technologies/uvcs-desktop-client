@@ -159,7 +159,7 @@ describe('CmClient routing', () => {
       dispose: async () => undefined,
     });
     const runProcess = async () => ({ output: '', exitCode: 0 });
-    const cm = new CmClient(() => CM_PATH, OUTSIDE_WORKSPACES, 'linux', { runProcess, createShellPool: (cmPath) => new CmShellPool(cmPath, session) });
+    const cm = new CmClient(() => CM_PATH, OUTSIDE_WORKSPACES, 'linux', { runProcess, createShellPool: (cmPath) => new CmShellPool(cmPath, { createSession: session }) });
 
     cm.showWhileOpening(WORKSPACE);
     await cm.query(['whoami'], { anyDirectory: true });
