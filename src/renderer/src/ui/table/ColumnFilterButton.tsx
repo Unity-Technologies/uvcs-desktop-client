@@ -1,11 +1,11 @@
 import { ChevronDown, ListFilter } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { pluralize } from '../../lib/text';
 import { FilterChecklist } from '../FilterChecklist';
 import { FilterPopover } from '../FilterPopover';
 import { Highlight } from '../Highlight';
-import { columnFilterLabel } from './columnFilters';
+import { columnFilterLabel, columnFilterTexts } from './columnFilters';
 import styles from './DataTable.module.css';
 
 interface ColumnFilterButtonProps {
@@ -49,13 +49,14 @@ function ColumnFilterList({ header, options, checked, onChange }: ColumnFilterBu
   const [search, setSearch] = useState('');
   // As the list opened: checking a value doesn't move the others.
   const offered = useMemo(options, []);
-  const rows = useMemo(() => offered.filter((value) => matchesWordFilter([columnFilterLabel(value)], search)), [offered, search]);
+  const { shown: rows, shownQuery } = useListFilter(offered, columnFilterTexts, search);
   const toggle = (value: string): void => onChange(checked.includes(value) ? checked.filter((other) => other !== value) : [...checked, value]);
 
   return (
     <FilterChecklist
       rows={rows}
       search={search}
+      shownQuery={shownQuery}
       onSearchChange={setSearch}
       placeholder="Find"
       label={header}
@@ -74,7 +75,7 @@ function ColumnFilterList({ header, options, checked, onChange }: ColumnFilterBu
           </>
         ) : undefined
       }
-      empty={<>Nothing matches “{search.trim()}”</>}
+      empty={<>Nothing matches “{shownQuery.trim()}”</>}
     />
   );
 }

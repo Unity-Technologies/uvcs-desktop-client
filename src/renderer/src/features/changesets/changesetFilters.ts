@@ -7,7 +7,6 @@ import { EVERYONE, isEveryone, pickedOwners, type PeoplePick } from '../../lib/p
 import type { TextsOf } from '../../lib/listFilter/filterTexts';
 import { longerRangeHint } from '../../lib/longerRangeHint';
 import { typedChangesetNumber } from '../../lib/changesetNumber';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
 import { dateBoundsOf, isPickedDays, type DateRange } from '../../lib/dateRange';
 import { firstLine, formatCount } from '../../lib/text';
 import { userFilterTexts } from '../../lib/userName';
@@ -148,18 +147,23 @@ export interface ChangesetChoice {
 }
 
 /**
- * The changesets a changeset picker offers for `search`, leaving out `exclude` (the one being compared): the newest
- * read (`recent`, at most `readLimit` of them; undefined while unread or when the read failed) whose row matches it,
- * and first the one whose number was typed (`1234`, `cs:1234`), so any changeset is reachable without listing them all.
- * `readLimit` undefined: those read are some of the repository's, not its newest (a branch's), and rule out no number.
+ * The changesets a changeset picker offers for `search`, leaving out `exclude` (the one being compared): those of the
+ * newest read (`recent`, at most `readLimit` of them; undefined while unread or when the read failed) whose row the
+ * search left (`matching`, found by `changesetRowTexts`), and first the one whose number was typed (`1234`,
+ * `cs:1234`), so any changeset is reachable without listing them all. `readLimit` undefined: those read are some of
+ * the repository's, not its newest (a branch's), and rule out no number.
  */
-export function changesetChoices(recent: readonly Changeset[] | undefined, readLimit: number | undefined, exclude: number | undefined, search: string): ChangesetChoice[] {
+export function changesetChoices(
+  matching: readonly Changeset[],
+  recent: readonly Changeset[] | undefined,
+  readLimit: number | undefined,
+  exclude: number | undefined,
+  search: string,
+): ChangesetChoice[] {
   const typed = typedChangesetNumber(search);
-  const matching = (recent ?? [])
-    .filter((changeset) => changeset.id !== exclude && changeset.id !== typed && matchesWordFilter(changesetRowTexts(changeset), search))
-    .map((changeset) => ({ id: changeset.id, changeset }));
-  if (typed === undefined || typed === exclude) return matching;
-  return [typedChoice(typed, recent, readLimit), ...matching];
+  const others = matching.filter((changeset) => changeset.id !== exclude && changeset.id !== typed).map((changeset) => ({ id: changeset.id, changeset }));
+  if (typed === undefined || typed === exclude) return others;
+  return [typedChoice(typed, recent, readLimit), ...others];
 }
 
 /**
@@ -172,8 +176,8 @@ export function changesetChoicesEmptyText(error: Error | null, listed: 'newest' 
   return listed === 'newest' ? 'No changesets found. Type a number to pick an older one.' : 'No changesets found. Type a number to pick any other.';
 }
 
-/** What a picker's row shows: the number, the comment's first line, the branch's own name. */
-function changesetRowTexts(changeset: Changeset): string[] {
+/** What a changeset picker's row shows, which its search looks through: the number, the comment's first line, the branch's own name. */
+export function changesetRowTexts(changeset: Changeset): readonly string[] {
   return [String(changeset.id), firstLine(changeset.comment), shortBranchName(changeset.branch)];
 }
 

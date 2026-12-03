@@ -181,7 +181,7 @@ export function PartialIncomingSession({ workspacePath, incoming, header }: Part
             folding={folding}
             renderItem={renderItem}
             groupBefore={(group, held) => checkboxFor(itemsIn(held), `Bring every item in ${group.title}`)}
-            query={filter.query}
+            query={filter.shownQuery}
             filterBar={filter.bar}
             selection={selection}
             onSelectionChange={setSelection}

@@ -24,7 +24,7 @@ export const DEFAULT_CHANGELIST_LABEL = 'Default changelist';
 
 interface LayoutInput {
   /** The changes, in `sortChanges` order: filtering a sorted list keeps it in order, so it isn't sorted again here. */
-  sorted: PendingChange[];
+  sorted: readonly PendingChange[];
   changelists: Changelist[];
   layout: FileListLayout;
   grouping: ChangesGrouping;
@@ -53,8 +53,8 @@ export function layoutChangeRows({ sorted, changelists, layout, grouping, groupB
 }
 
 /** The groups of the list: its changelists, each with its status groups when asked for; or the status groups alone. */
-function changeGroupsOf(sorted: PendingChange[], changelists: Changelist[], grouping: ChangesGrouping, groupByStatus: boolean): TreeGroup<PendingChange, ChangeGroup>[] {
-  const byStatus = (changes: PendingChange[], scope: string) => statusGroupsOf<PendingChange, ChangeGroup>({ sorted: changes, toneOf: changeTone, scope, groupOf: (tone) => ({ kind: 'status', tone }) });
+function changeGroupsOf(sorted: readonly PendingChange[], changelists: Changelist[], grouping: ChangesGrouping, groupByStatus: boolean): TreeGroup<PendingChange, ChangeGroup>[] {
+  const byStatus = (changes: readonly PendingChange[], scope: string) => statusGroupsOf<PendingChange, ChangeGroup>({ sorted: changes, toneOf: changeTone, scope, groupOf: (tone) => ({ kind: 'status', tone }) });
   if (grouping === 'none') return byStatus(sorted, 'all');
   return groupByChangelist(sorted, changelists).map(({ key, label, changelist, changes }) => ({
     key,
@@ -130,7 +130,7 @@ export function changelistOfGroup(group: ChangeGroup): Changelist | undefined {
 }
 
 
-function groupByChangelist(changes: PendingChange[], changelists: Changelist[]): Group[] {
+function groupByChangelist(changes: readonly PendingChange[], changelists: Changelist[]): Group[] {
   const defaultGroup: Group = {
     key: 'changelist:',
     label: DEFAULT_CHANGELIST_LABEL,

@@ -126,7 +126,7 @@ export function PendingChangesPanes({ workspacePath, workspace, snapshot, nothin
   const locks = usePendingLocks(workspacePath, workspace?.repository, allChanges, readAt);
   // Sorted once for the layout; filtering keeps the order, so typing in the filter or opening a folder never sorts again.
   const sorted = useSortedChanges(allChanges);
-  const { visible: filtered, query, clear: clearChangeFilter, bar: filterBar } = useChangeFilter(sorted, changePath, changeTones, {
+  const { visible: filtered, shownQuery, clear: clearChangeFilter, bar: filterBar } = useChangeFilter(sorted, changePath, changeTones, {
     isViewFilter: true,
     reading: !snapshot,
     actions: (
@@ -262,7 +262,7 @@ export function PendingChangesPanes({ workspacePath, workspace, snapshot, nothin
     ) : panesState === 'noMatches' ? (
       <NoMatches noun="changes" onClear={clearFilter} />
     ) : (
-      <HighlightQuery query={query}>
+      <HighlightQuery query={shownQuery}>
         <ChangesList
           rows={rows}
           levels={levels}

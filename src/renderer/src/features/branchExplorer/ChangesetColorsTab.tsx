@@ -1,5 +1,6 @@
 import { Palette, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { displayName } from '../../lib/userName';
 import { Avatar } from '../../ui/Avatar';
 import { Button } from '../../ui/Button';
@@ -12,7 +13,7 @@ import { Popover } from '../../ui/Popover';
 import { HueDot } from './HueDot';
 import { HuePicker } from './HuePicker';
 import type { UserColor, UserColors } from '@shared/domain/branchExplorerSettings';
-import { addingTurnsColorsOn, addPeopleEmpty, changesetColorsTabBody, isColored, peopleMatching, usersToAdd, withUserHue, withUserRemoved, withUserToggled } from './model/userColors';
+import { addingTurnsColorsOn, addPeopleEmpty, addPeopleTexts, changesetColorsTabBody, isColored, usersToAdd, withUserHue, withUserRemoved, withUserToggled } from './model/userColors';
 import styles from './ChangesetColorsTab.module.css';
 
 interface ChangesetColorsTabProps {
@@ -122,12 +123,13 @@ function AddPeople({ addingFrom, onAddingFrom, ...tab }: AddPeopleProps) {
 function AddPeopleList({ colors, on, authors, onChange, onTurn, colorsOnOpen }: ChangesetColorsTabProps & { colorsOnOpen: UserColors }) {
   const [search, setSearch] = useState('');
   const offered = useMemo(() => usersToAdd(authors, colorsOnOpen), [authors, colorsOnOpen]);
-  const rows = useMemo(() => peopleMatching(offered, search), [offered, search]);
-  const empty = addPeopleEmpty(offered, search);
+  const { shown: rows, shownQuery } = useListFilter(offered, addPeopleTexts, search);
+  const empty = addPeopleEmpty(offered, shownQuery);
   return (
     <FilterChecklist
       rows={rows}
       search={search}
+      shownQuery={shownQuery}
       onSearchChange={setSearch}
       placeholder="Find people"
       label="People"

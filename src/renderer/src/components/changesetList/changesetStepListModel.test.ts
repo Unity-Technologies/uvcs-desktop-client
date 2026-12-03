@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Changeset } from '@shared/domain/changeset';
 import { formatDateTime } from '../../lib/formatDate';
 import type { SelectionState } from '../../lib/selection';
+import { filteredNow } from '../../testing/filteredNow';
 import {
   ALL_CHANGES_KEY,
   ALL_CHANGES_SELECTION,
@@ -15,7 +16,7 @@ import {
   changesetRowsMaxHeight,
   changesetRowTip,
   changesetStep,
-  filterChangesets,
+  changesetStepListTexts,
   appliesFocus,
   focusRevealKey,
   focusSelection,
@@ -34,9 +35,11 @@ const branch = [
   changeset(280530, 'Restore CRLF line endings\nin the scripts', 'daniel'),
 ];
 
-describe('filterChangesets', () => {
+const filterChangesets = (changesets: readonly Changeset[], query: string) => filteredNow(changesets, changesetStepListTexts, { query });
+
+describe("the list's filter", () => {
   it('shows every changeset for a blank filter', () => {
-    expect(ids(filterChangesets(branch, '  '))).toEqual([280536, 280535, 280532, 280530]);
+    expect(filterChangesets(branch, '  ')).toBe(branch);
   });
 
   it('matches every word of the comment, in any order and case', () => {

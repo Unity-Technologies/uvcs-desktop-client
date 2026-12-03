@@ -4,7 +4,7 @@ import { parseProjectGuid } from '@shared/domain/stableIds';
 import { projectGuidFor } from '@shared/testing/stableIdsFor';
 import { filteredNow } from '../../testing/filteredNow';
 import { repositoryTexts } from './repositoryListRows';
-import { homeProjectKept, homeProjectOfLink, matchingProjects, movedHomeProject, noRepositoriesState, projectChoices, projectFilter, projectTexts, repositoryLabels, shownProject } from './repositoryProjects';
+import { homeProjectKept, homeProjectOfLink, movedHomeProject, noRepositoriesState, projectChoices, projectFilter, projectTexts, repositoryLabels, shownProject } from './repositoryProjects';
 
 const SERVER = 'racing@unity';
 
@@ -42,12 +42,10 @@ describe("the project pickers' search", () => {
   it('finds the projects holding every word typed, in any order and case', () => {
     expect(found('tools rac').map((choice) => choice.name)).toEqual(['Racing Tools']);
     expect(found('RACING').map((choice) => choice.name)).toEqual(['Racing', 'Racing Tools']);
-    expect(matchingProjects(choices, 'RACING')).toEqual(found('RACING'));
   });
 
   it('keeps them all for a blank search', () => {
     expect(found('  ')).toHaveLength(3);
-    expect(matchingProjects(choices, '  ')).toHaveLength(3);
   });
 });
 

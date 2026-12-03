@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { UnityProject } from '@shared/domain/repository';
 import { ChoiceField } from '../../../components/pick/ChoiceField';
 import { ServerPicker } from '../../../components/ServerPicker';
@@ -13,7 +13,7 @@ import { useDefaultWorkspaceRoot } from '../useDefaultWorkspaceRoot';
 import { createNewRepository } from './createNewRepository';
 import { formProject, newRepositoryOf, newRepositoryWorkspace } from './newRepositoryForm';
 import { projectRow, projectTrigger } from '../pickFilterRows';
-import { matchingProjects, projectChoices, type ProjectChoice } from '../repositoryProjects';
+import { projectChoices, projectTexts, type ProjectChoice } from '../repositoryProjects';
 import { LocationField } from './LocationField';
 
 interface CreateRepositoryOptions {
@@ -49,7 +49,6 @@ function CreateRepositoryDialog({ server: initialServer, project: shownProject, 
   const [pickedProject, setPickedProject] = useState<string | null>();
   const project = formProject(pickedProject, shownProject, projectNames);
   const choices = useMemo(() => projectChoices(projects, repositories ?? []), [projects, repositories]);
-  const projectRowsFor = useCallback((search: string) => matchingProjects(choices, search), [choices]);
   const pickedProjectRow = projects.find((listed) => listed.name === project) ?? null;
   const repository = newRepositoryOf({ name, project, projects: projectNames, takenNames: (repositories ?? []).map((listed) => listed.name) });
 
@@ -102,7 +101,8 @@ function CreateRepositoryDialog({ server: initialServer, project: shownProject, 
           label="Project"
           picked={pickedProjectRow ? projectTrigger(pickedProjectRow) : undefined}
           placeholder="Choose a project"
-          rowsFor={projectRowsFor}
+          choices={choices}
+          textsOf={projectTexts}
           rowOf={(choice) => projectRow(choice, pickedProjectRow)}
           onPick={(choice) => setPickedProject(choice.name)}
           rowsLabel="Projects"

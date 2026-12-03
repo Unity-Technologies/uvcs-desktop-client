@@ -1,7 +1,6 @@
 import { nameInProject } from '@shared/domain/organizations';
 import type { RepositorySummary, UnityProject } from '@shared/domain/repository';
 import { parseProjectGuid, type ProjectGuid } from '@shared/domain/stableIds';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
 
 /** A project to pick in a Unity organization's repositories, with how many of them it holds. */
 export interface ProjectChoice extends UnityProject {
@@ -18,11 +17,6 @@ export function projectChoices(projects: readonly UnityProject[], repositories: 
 /** What the project pickers' search looks through: a project's name. */
 export function projectTexts(choice: ProjectChoice): string[] {
   return [choice.name];
-}
-
-/** The projects whose name holds every word of `search`, in their order: the New repository dialog's project field's. */
-export function matchingProjects(choices: readonly ProjectChoice[], search: string): ProjectChoice[] {
-  return choices.filter((choice) => matchesWordFilter(projectTexts(choice), search));
 }
 
 /**

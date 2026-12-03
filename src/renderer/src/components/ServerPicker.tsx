@@ -1,6 +1,5 @@
-import { useCallback } from 'react';
 import { ChoiceField } from './pick/ChoiceField';
-import { matchingServers, serverRow, serverTrigger, type ServerChoice } from './serverChoices';
+import { serverChoiceTexts, serverRow, serverTrigger, type ServerChoice } from './serverChoices';
 import { useServerChoices } from './useServerChoices';
 
 interface ServerPickerProps {
@@ -14,14 +13,14 @@ interface ServerPickerProps {
 /** One of the servers the user is signed in to, named and ordered as the home sidebar lists them, found by typing. */
 export function ServerPicker({ value, onChange, readOnly }: ServerPickerProps) {
   const choices = useServerChoices();
-  const rowsFor = useCallback((search: string) => matchingServers(choices, search), [choices]);
 
   return (
     <ChoiceField<ServerChoice>
       label="Server"
       picked={value === undefined ? undefined : serverTrigger(value)}
       placeholder="Choose a server"
-      rowsFor={rowsFor}
+      choices={choices}
+      textsOf={serverChoiceTexts}
       rowOf={(choice) => serverRow(choice, value ?? '')}
       onPick={(choice) => onChange(choice.server)}
       rowsLabel="Servers"

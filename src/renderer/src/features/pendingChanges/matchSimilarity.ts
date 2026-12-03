@@ -3,7 +3,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import { queryKeys } from '../../api/queryKeys';
 import { IMMUTABLE_QUERY } from '../../app/queryClient';
-import { searchedCandidates, type MatchCandidate, type MatchSide } from './moveMatches';
+import { candidateTexts, type MatchCandidate, type MatchSide } from './moveMatches';
 
 /**
  * Search matches' similarity: how alike the change and each candidate are (`api.pendingChanges.moveSimilarities`, as
@@ -93,10 +93,9 @@ export function minimumNoteOf({ change, candidates, pairable, failed }: { change
   return isMeasured(change, candidates) && pairable !== 0 ? 'slider' : null;
 }
 
-/** The rows the dialog's search leaves, in their order (`searchedCandidates`). */
-export function searchedRows(rows: readonly ScoredCandidate[], search: string): readonly ScoredCandidate[] {
-  const kept = new Set(searchedCandidates(rows.map((row) => row.candidate), search));
-  return kept.size === rows.length ? rows : rows.filter((row) => kept.has(row.candidate));
+/** What the dialog's search looks through in a row: its candidate's path (`candidateTexts`). */
+export function scoredCandidateTexts(row: ScoredCandidate): readonly string[] {
+  return candidateTexts(row.candidate);
 }
 
 /** "64%", rounded down so 99.6% never reads as identical; a dash where it couldn't be told. */

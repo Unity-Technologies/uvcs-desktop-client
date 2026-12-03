@@ -51,7 +51,7 @@ export function statusGroupKey(scope: string, tone: StatusTone): string {
 }
 
 /** What a list of changed files shows: its items in groups, each with its header, or all of them without any. */
-export type FileListContent<T, G> = { groups: readonly TreeGroup<T, G>[] } | { sorted: T[] };
+export type FileListContent<T, G> = { groups: readonly TreeGroup<T, G>[] } | { sorted: readonly T[] };
 
 export interface GroupedFileListFacts<T, G> extends FileListFacts<T> {
   /**

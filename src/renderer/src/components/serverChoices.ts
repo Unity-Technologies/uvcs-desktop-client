@@ -2,7 +2,6 @@ import { isFavoriteOrganization } from '@shared/domain/favoriteOrganizations';
 import { serverKind } from '@shared/domain/organizations';
 import type { ServerProfile } from '@shared/domain/repository';
 import { serverGroups } from '../app/home/serverGroups';
-import { matchesWordFilter } from '../lib/matchesAllWords';
 import { describeServer } from '../lib/servers';
 import type { PickRow, PickTrigger } from './pick/pickRow';
 
@@ -36,9 +35,9 @@ export function serverChoices(servers: readonly ServerProfile[], favorites: read
     });
 }
 
-/** The servers whose name or kind holds every word of `search` (docs/architecture/lists.md "Filters"). */
-export function matchingServers(choices: readonly ServerChoice[], search: string): ServerChoice[] {
-  return choices.filter((choice) => matchesWordFilter([choice.label, choice.detail], search));
+/** What a server picker's search looks through: a server's name and kind (docs/architecture/lists.md "Filters"). */
+export function serverChoiceTexts(choice: ServerChoice): readonly string[] {
+  return [choice.label, choice.detail];
 }
 
 export function serverRow(choice: ServerChoice, picked: string): PickRow {
