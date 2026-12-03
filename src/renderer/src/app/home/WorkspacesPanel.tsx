@@ -34,7 +34,6 @@ export function WorkspacesPanel({ onOpen, onOpenFolder }: WorkspacesPanelProps) 
   return (
     <>
       <ViewHeader
-        inTitleBar
         title="All workspaces"
         count={workspaces && all.length}
         total={workspaces?.length}
