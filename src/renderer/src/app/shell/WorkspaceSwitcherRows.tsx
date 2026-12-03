@@ -3,7 +3,7 @@ import type { WorkspaceSummary } from '@shared/domain/workspace';
 import { MissingChip } from '../../components/MissingChip';
 import { RepositoryAvatar } from '../../components/RepositoryAvatar';
 import { shownWorkspaceKind } from '../../components/workspaceKindWords';
-import { useListFilter } from '../../lib/listFilter/useListFilter';
+import { useSectionedListFilter } from '../../lib/listFilter/useSectionedListFilter';
 import { navigationTarget } from '../../lib/listNavigation';
 import { isRowMenuKey, ROW_CONTENT, rowActionsShown, showsRowActions } from '../../lib/rowMenu';
 import { hotkey } from '../../lib/shortcutRegistry';
@@ -45,9 +45,11 @@ export function WorkspaceSwitcherRows({ currentPath, onChoose }: { currentPath: 
     () => workspaceSwitcherList(workspaces, recentWorkspacePaths, missingPaths, currentPath, describe),
     [workspaces, recentWorkspacePaths, missingPaths, currentPath, describe],
   );
-  const { shown: recent } = useListFilter(listed.recent, workspaceEntryTexts, filter);
-  // Both lists are short and filtered by the same text: they finish together, so either's query marks both.
-  const { shown: others, shownQuery } = useListFilter(listed.others, workspaceEntryTexts, filter);
+  const sections = useMemo(() => [listed.recent, listed.others], [listed]);
+  const {
+    shown: [recent = [], others = []],
+    shownQuery,
+  } = useSectionedListFilter(sections, workspaceEntryTexts, filter);
   const flat = [...recent, ...others];
   const highlighted = highlightedRow(flat, highlightedPath);
 

@@ -1,8 +1,8 @@
 import { Clock } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { AppMark } from '../../components/AppMark';
 import { APP_NAME, APP_TAGLINE } from '../../lib/appIdentity';
-import { useListFilter } from '../../lib/listFilter/useListFilter';
+import { useSectionedListFilter } from '../../lib/listFilter/useSectionedListFilter';
 import { EmptyState } from '../../ui/EmptyState';
 import { SearchField } from '../../ui/SearchField';
 import { workspaceEntryTexts } from './recentWorkspaces';
@@ -23,9 +23,11 @@ interface WelcomePanelProps {
 export function WelcomePanel({ onOpen, onOpenFolder, onBrowseRepositories }: WelcomePanelProps) {
   const [filter, setFilter] = useState('');
   const { workspaces, recent: everyRecent, all: everyWorkspace, isLoading, error } = useWorkspaceEntries();
-  const { shown: recent } = useListFilter(everyRecent, workspaceEntryTexts, filter);
-  // Both lists are short and filtered by the same text: they finish together, so either's query marks both.
-  const { shown: all, shownQuery } = useListFilter(everyWorkspace, workspaceEntryTexts, filter);
+  const listed = useMemo(() => [everyRecent, everyWorkspace], [everyRecent, everyWorkspace]);
+  const {
+    shown: [recent = [], all = []],
+    shownQuery,
+  } = useSectionedListFilter(listed, workspaceEntryTexts, filter);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<WorkspaceListHandle>(null);
 
