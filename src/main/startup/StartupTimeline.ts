@@ -1,0 +1,138 @@
+import type { PageStartupReport } from '@shared/domain/startup';
+import type { ShellStarting } from '../cm/CmShellPool';
+import type { EarlyCallTiming, LaunchKind, MainStartupStep, ShellStartTiming, StartupEnding, StartupFacts } from '../diagnostics/startupRecord';
+import type { EarlyCallWatch } from '../ipc/EarlyCalls';
+
+/**
+ * How long a launch has to show its first screen before its record is written with what it got: a start-up stuck on
+ * a slow `cm` or a page that never reports still says where it ended. Far beyond any start-up worth the name, so one
+ * that is only slow still gets its whole record.
+ */
+export const STARTUP_RECORD_WAIT_MS = 60_000;
+
+/** Runs `callback` in `ms`; returns what cancels it. */
+type Schedule = (callback: () => void, ms: number) => () => void;
+
+export interface StartupTimelineOptions {
+  /** When the OS created the process, in milliseconds since the Unix epoch. */
+  processStart: number;
+  /** The time now, in milliseconds since the Unix epoch, at the precision of `performance.now()`. */
+  now: () => number;
+  schedule: Schedule;
+  /** Writes the record: called once, when the first screen showed, the window closed, or the wait ran out. */
+  write: (facts: StartupFacts) => void;
+}
+
+/**
+ * Gathers one launch's start-up (docs/architecture/main-process.md "Start-up"): when the main process reached each
+ * step, the calls read ahead for the first window's page (`EarlyCalls`, which it watches), the `cm shell`s started
+ * meanwhile, and what the first window's page reports once its first screen shows its data. Then it hands what it got
+ * to `write`, once: as the page reports, as the first window closes before, or `STARTUP_RECORD_WAIT_MS` after it was
+ * made. Taking a step is only reading the clock: nothing here may slow the start-up it times.
+ */
+export class StartupTimeline implements EarlyCallWatch {
+  private readonly mainSteps: Partial<Record<MainStartupStep, number>> = {};
+  private readonly earlyCalls: EarlyCallTiming[] = [];
+  private readonly shellStarts: ShellStartTiming[] = [];
+  private launch: LaunchKind = 'homeScreen';
+  private firstRun = false;
+  private firstWindowId: number | undefined;
+  private finished = false;
+  private readonly finishedListeners: (() => void)[] = [];
+  private readonly cancelWait: () => void;
+
+  constructor(private readonly options: StartupTimelineOptions) {
+    this.cancelWait = options.schedule(() => this.finish('timedOut', null), STARTUP_RECORD_WAIT_MS);
+  }
+
+  /** The main process reached `step` now, or at `at`; only its first time counts. */
+  mark(step: MainStartupStep, at = this.options.now()): void {
+    if (this.finished || this.mainSteps[step] !== undefined) return;
+    this.mainSteps[step] = at;
+  }
+
+  /** The settings are open; `firstRun` when the official client's were imported into them (`importLegacySettings`). */
+  settingsOpened(firstRun: boolean): void {
+    this.firstRun = firstRun;
+    this.mark('settingsOpened');
+  }
+
+  /** How the launch started (`launchKindOf`). */
+  launched(kind: LaunchKind): void {
+    this.launch = kind;
+  }
+
+  started(method: string, answer: Promise<unknown>): void {
+    if (this.finished) return;
+    const call: EarlyCallTiming = { method, started: this.options.now(), failed: false };
+    this.earlyCalls.push(call);
+    const settled = (failed: boolean) => () => {
+      call.settled = this.options.now();
+      call.failed = failed;
+    };
+    answer.then(settled(false), settled(true));
+  }
+
+  taken(method: string): void {
+    const call = this.earlyCallOf(method);
+    if (call) call.taken = this.options.now();
+  }
+
+  expired(method: string): void {
+    const call = this.earlyCallOf(method);
+    if (call) call.expired = true;
+  }
+
+  /** A `cm shell` starts (`CmClient.onShellStarting`). */
+  shellStarting({ cwd, answered }: ShellStarting): void {
+    if (this.finished) return;
+    const shell: ShellStartTiming = { directory: cwd, started: this.options.now(), failed: false };
+    this.shellStarts.push(shell);
+    void answered.then((ready) => {
+      shell.answered = this.options.now();
+      shell.failed = !ready;
+    });
+  }
+
+  /** The launch's first window was created: only its page's report counts. */
+  firstWindow(webContentsId: number): void {
+    this.firstWindowId ??= webContentsId;
+  }
+
+  /** A page reports its start-up (`system.reportPageStartup`): the first window's ends the record. */
+  pageReported(webContentsId: number, report: PageStartupReport): void {
+    if (webContentsId === this.firstWindowId) this.finish('shown', report);
+  }
+
+  /** A window closed: the first one, before its page reported, ends the record with what it got. */
+  windowClosed(webContentsId: number): void {
+    if (webContentsId === this.firstWindowId) this.finish('windowClosed', null);
+  }
+
+  /** Called once the record was handed to `write`: what feeds the timeline can stop. */
+  onFinished(listener: () => void): void {
+    this.finishedListeners.push(listener);
+  }
+
+  private earlyCallOf(method: string): EarlyCallTiming | undefined {
+    return this.finished ? undefined : this.earlyCalls.find((call) => call.method === method && call.taken === undefined && !call.expired);
+  }
+
+  private finish(ending: StartupEnding, page: PageStartupReport | null): void {
+    if (this.finished) return;
+    this.finished = true;
+    this.cancelWait();
+    this.options.write({
+      processStart: this.options.processStart,
+      launch: this.launch,
+      firstRun: this.firstRun,
+      mainSteps: { ...this.mainSteps },
+      page,
+      earlyCalls: this.earlyCalls.map((call) => ({ ...call })),
+      shellStarts: this.shellStarts.map((shell) => ({ ...shell })),
+      ending,
+      endedAt: this.options.now(),
+    });
+    this.finishedListeners.forEach((listener) => listener());
+  }
+}
