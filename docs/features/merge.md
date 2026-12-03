@@ -153,7 +153,9 @@ tooltip) and the merge button, the primary action only once nothing waits. Mergi
 holds the changeset comment (`Merge from <source>`) and the button.
 The list (`MergeItemList`) is every list of changed files (docs/architecture/lists.md "Lists of changed files") in three groups,
 "Directory conflicts", "File conflicts" then "Changes to apply" (`mergeItemGroups`), each by path, directory
-conflicts first as each one decided can move, remove or add file conflicts. Each conflict group counts its conflicts
+conflicts first as each one decided can move, remove or add file conflicts. The directory conflicts inside a writable
+xlink follow in a group of their own for each repository ("Directory conflicts in engine",
+`xlinkedDirectoryConflicts`): deciding them changes that repository (Directory conflicts, "Xlinks"). Each conflict group counts its conflicts
 resolved instead of all it holds ("1 of 3", what is left to decide in its tooltip: `mergeGroupProgress`). The list has
 the filter (the "!" chip for conflicts,
 `mergeItemTones`), List or Tree, and several items selected at once, whose menu keeps yours or the incoming version of
@@ -187,7 +189,7 @@ that deleted the item is empty. The base only in a merge (undoing, `cm`'s base i
 the picked one's parent) and for an incoming item that was there before; it is read at the item's old path, so a folder
 above it moved too finds nothing and the diff says so. No `cm` command beyond the versions read. A folder or an xlink
 has no comparison, nor a plan that didn't name the changesets. Sandbox:
-`scripts/sandboxes/merge-conflicts.sh`; conflicts on xlinks, read-only and inside a writable one: `scripts/sandboxes/xlink-conflicts.sh`. A text with a line too long to draw unwrapped wraps, as in a diff, and isn't edited in the app:
+`scripts/sandboxes/merge-conflicts.sh`. A text with a line too long to draw unwrapped wraps, as in a diff, and isn't edited in the app:
 diff.md "Long lines".
 Every status reads as what the merge will do, never as done (`mergeStatus`): "Will merge automatically", "Needs your
 decision", then the user's choice ("Keeping yours", "Keeping incoming", "Keeping base", "Combined", "Edited by you"; "Open in VS Code…",
@@ -404,8 +406,26 @@ and their decisions went to paths a decision had moved.
   page closes (`discardDirectoryDecisions`), and a session that dies leaves it for the next start to delete
   (`removeLeftOverTempDirectories`).
 
+#### Xlinks
+
+- An xlink each side pointed to another changeset is a directory conflict ("Xlink changed on both sides"), read-only
+  or writable alike. Each choice says where it points the xlink ("Points to changeset 2 of shaders@local",
+  `conflictSideText`), read from `cm`'s spec of it (`xlinkConflictTargetOf`), never shown as `cm` prints it. Once a
+  decision is applied, `cm` prints the xlinks still in conflict with their changesets' GUIDs instead of their numbers:
+  the numbers are kept from the merge before any decision (`withDirectoryRepositories`, `XlinkConflictTarget`).
+- An item under a writable xlink is in the xlinked repository, and deciding its conflict changes that repository. `cm
+  merge` never says which repository a directory conflict is in, in any output (`--machinereadable`, `--xml`): the
+  folder holding it tells (`conflictFolderOf`). The `cm ls` that lists the conflicting files lists those folders too,
+  each one's `.` entry naming its repository (`readConflictListing`, `DirectoryConflict.repository`): with file
+  conflicts no command more, else one per preview. A folder conflict's folder lists its items too, which are dropped.
+  A decision lists none again: its conflicts are taken as the merge before it listed them (`withConflictRepositories`'
+  `known`). A folder the destination's tree doesn't hold leaves the repository unknown and the conflict in the first
+  group. The list groups the conflicts of another repository than the place's (`buildMergeItems`'
+  `xlinkedRepository`).
+
 Sandbox: `scripts/sandboxes/merge-conflicts.sh` (a folder moved apart on both sides holding a file changed on both, a
-folder added on both sides, a file moved on one side and deleted on the other).
+folder added on both sides, a file moved on one side and deleted on the other); `scripts/sandboxes/xlink-conflicts.sh`
+(a read-only xlink changed on both sides, and a file and a read-only xlink in conflict inside a writable xlink).
 
 ### A merge in progress
 
