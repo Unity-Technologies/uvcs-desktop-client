@@ -273,7 +273,7 @@ export function IncomingSession({ workspacePath, incoming, header }: IncomingSes
               tree={tree}
               toggleCollapsed={toggleFolder}
               folding={folding}
-              query={filter.query}
+              query={filter.shownQuery}
               filterBar={filter.bar}
               noMatches={hidesAll && <NoMatches noun="files" onClear={filter.clear} />}
               selection={selection}

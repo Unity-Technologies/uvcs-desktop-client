@@ -25,7 +25,7 @@ const holdingRow = <T>(rows: readonly PathTreeRow<T>[], key: string): string[] =
  * before the filter, ranked once for the sort (`useRankedOrder`). `scope` names the list, for the folders closed in it
  * (`useCollapsedFolders`). The folders holding `selectedKey` open each time it changes (`useOpenToSelected`).
  */
-export function useFileTree<T extends { path: string }>(sorted: T[], listed: readonly T[], keyOf: (item: T) => string, scope: string, facts: FileListFacts<T>, selectedKey?: string | null): FileTree<T> {
+export function useFileTree<T extends { path: string }>(sorted: readonly T[], listed: readonly T[], keyOf: (item: T) => string, scope: string, facts: FileListFacts<T>, selectedKey?: string | null): FileTree<T> {
   const layout = useFileListViewStore((state) => state.layout);
   const { collapsed, toggleCollapsed, openFolders } = useCollapsedFolders(scope);
   const order = useRankedOrder(listed, facts);
