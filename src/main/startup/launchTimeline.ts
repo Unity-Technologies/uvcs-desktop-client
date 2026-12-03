@@ -1,5 +1,5 @@
 // Imported by the main module right after the unexpected errors' handlers, before the rest of the app's code
-// evaluates: making the timeline here marks when the app's own code started.
+// evaluates, so the steps that follow are marked from the start; when that code started is `APP_CODE_STARTED`'s.
 import { getCompileCacheDir } from 'node:module';
 import { cpus, freemem, machine, totalmem, uptime } from 'node:os';
 import { app, type BrowserWindow } from 'electron';
@@ -10,6 +10,7 @@ import { compileCacheKey } from '../diagnostics/compileCacheState';
 import { machineText } from '../diagnostics/machineText';
 import { processStartOf } from '../diagnostics/processStart';
 import { startupRecordText, type StartupContext, type StartupFacts } from '../diagnostics/startupRecord';
+import { APP_CODE_STARTED } from './appCodeStarted';
 import { StartupTimeline } from './StartupTimeline';
 
 const now = (): number => performance.timeOrigin + performance.now();
@@ -32,7 +33,7 @@ export const launchTimeline = new StartupTimeline({
   write: (facts) => void writeStartupRecord(facts),
 });
 launchTimeline.mark('nodeStarted', performance.timeOrigin);
-launchTimeline.mark('appCodeStarted');
+launchTimeline.mark('appCodeStarted', APP_CODE_STARTED);
 
 /**
  * Follows what the main module can't mark itself: Electron getting ready, the windows opened at launch (the first one's

@@ -1,4 +1,6 @@
-// First: errors nothing else catches are the app's to report from here on, never Electron's native dialog.
+// First: when the app's own code started, for the start-up record; it imports nothing (`appCodeStarted`).
+import './startup/appCodeStarted';
+// Then: errors nothing else catches are the app's to report from here on, never Electron's native dialog.
 import './errors/installUnexpectedErrorHandlers';
 // Second: the start-up record's clock, which marks when the app's own code started (`launchTimeline`).
 import { followLaunch, launchTimeline } from './startup/launchTimeline';
