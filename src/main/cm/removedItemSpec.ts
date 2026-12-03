@@ -1,32 +1,44 @@
-import { posix } from 'node:path';
+import { dirname, posix } from 'node:path';
 import { toAbsolutePath } from '../files/workspacePaths';
 import { commandLineLength, MAX_COMMAND_LINE } from './commandLineLimit';
 import { recordFormat, type ReadRecord } from './formatRecords';
-import { child, children, integer, parseXml, text } from './parseXml';
 
 /**
  * A `cm cat` spec for the loaded revision of an item removed with `cm rm`, which its workspace path no longer
- * resolves. Reads `cm fileinfo --xml` of the item's parent directory and of the item, in that order: the parent says
- * which repository the item lives in and where (the children of an xlink live at the root of the xlinked repository;
- * folders under an xlink report paths in it), and the item the changeset of its loaded revision. Null when the item has
- * none (changeset -1: added, or not loaded, like a file the branch deleted), so no `#cs:-1` spec is ever asked for.
- * XML still, as `parseItemDetails`: two items.
+ * resolves, from what `cm fileinfo` told of the item's folder and of the item, in that order (`removedItemArgs`): the
+ * folder says which repository the item lives in and where (the children of an xlink live at the root of the xlinked
+ * repository; folders under an xlink report paths in it), and the item the changeset of its loaded revision. Null
+ * when the item has none (changeset -1: added, or not loaded, like a file the branch deleted), so no `#cs:-1` spec is
+ * ever asked for.
  */
-export function removedItemSpec(fileinfoXml: string, name: string): string | null {
-  const [parent, item] = children(child(parseXml(fileinfoXml, ['FileInfo']), 'FileInfos'), 'FileInfo');
-  if (!parent || !item) throw new Error('cm fileinfo returned no information for the removed item.');
-
-  return specOf({ serverPath: text(parent.ServerPath), isXlink: text(parent.IsXlink) === 'true', repSpec: text(parent.RepSpec) }, integer(item.RevisionChangeset), name);
+export function removedItemSpec(told: readonly RemovedItemInfo[], name: string): string | null {
+  const [folder, item] = told;
+  if (!folder || !item) throw new Error('cm fileinfo returned no information for the removed item.');
+  return specOf(folder, item.changeset, name);
 }
 
-/** What tells a removed item's spec: its folder's (where it is, in which repository) and its loaded changeset. */
+/**
+ * What tells a removed item's spec: its folder's (where it is, in which repository) and its loaded changeset. None
+ * without one: -1, or nothing printed.
+ */
 function specOf(folder: { serverPath: string; isXlink: boolean; repSpec: string }, changeset: number, name: string): string | null {
-  if (changeset < 0) return null;
+  if (!Number.isInteger(changeset) || changeset < 0) return null;
   const directory = folder.isXlink ? '' : folder.serverPath.replace(/\/$/, '');
   return `serverpath:${directory}/${name}#cs:${changeset}@${folder.repSpec}`;
 }
 
 const REMOVED_ITEM_FIELDS = ['RelativePath', 'ServerPath', 'IsXlink', 'RepSpec', 'RevisionChangeset', 'Type'];
+
+/** The `--format` that prints what `readRemovedItemInfo` reads. */
+const REMOVED_ITEM_FORMAT = `--format=${recordFormat(REMOVED_ITEM_FIELDS)}`;
+
+/**
+ * `cm fileinfo` of one removed item (`removedItemSpec`), by its absolute path: its folder, then the item. Records, as
+ * `removedItemsArgs` asks: `--xml` fails the whole command on a value holding a control character.
+ */
+export function removedItemArgs(absolutePath: string): string[] {
+  return ['fileinfo', dirname(absolutePath), absolutePath, REMOVED_ITEM_FORMAT];
+}
 
 /**
  * `cm fileinfo` of many removed items at once (`removedItemSpecs`), by their workspace paths: each item after its
@@ -34,7 +46,7 @@ const REMOVED_ITEM_FIELDS = ['RelativePath', 'ServerPath', 'IsXlink', 'RepSpec',
  * asks about one.
  */
 export function removedItemsArgs(workspacePath: string, paths: readonly string[], platform: NodeJS.Platform = process.platform): string[][] {
-  const format = `--format=${recordFormat(REMOVED_ITEM_FIELDS)}`;
+  const format = REMOVED_ITEM_FORMAT;
   const fixedLength = commandLineLength(['fileinfo', format]);
   const commands: string[][] = [];
   let asked: string[] = [];
@@ -99,7 +111,7 @@ export function removedItemSpecs(told: readonly RemovedItemInfo[], paths: readon
   for (const path of paths) {
     const item = byPath.get(path);
     const folder = byPath.get(path.includes('/') ? posix.dirname(path) : '');
-    const spec = item && folder && Number.isInteger(item.changeset) ? specOf(folder, item.changeset, posix.basename(path)) : null;
+    const spec = item && folder ? specOf(folder, item.changeset, posix.basename(path)) : null;
     if (item && folder && spec !== null) specs.set(path, { spec, repository: folder.repSpec, text: item.type === 'txt' });
   }
   return specs;

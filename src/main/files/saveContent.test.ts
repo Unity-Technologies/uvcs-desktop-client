@@ -5,14 +5,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { repositoryPlace, workspacePlace } from '@shared/domain/place';
 import { formatOutput, recordsOutput } from '../cm/testing/cmOutput';
 import { TREE_ITEM_FORMAT, TREE_ITEMS } from '../cm/treeItems';
+import { removedItemArgs } from '../cm/removedItemSpec';
 import { cmFails, fakeCmClient } from '../cm/testing/fakeCmClient';
 import { fakeCat, PURGED } from '../cm/testing/fakeCat';
 import { PURGED_VERSION_MESSAGE, saveContent, saveVersion } from './saveContent';
 
-const FILEINFO = `<?xml version="1.0" encoding="utf-8"?><FileInfos>
-<FileInfo><ServerPath>/docs</ServerPath><RepSpec>game@local</RepSpec><IsXlink>false</IsXlink></FileInfo>
-<FileInfo><ServerPath>/docs/readme.md</ServerPath><RevisionChangeset>3</RevisionChangeset><RepSpec>game@local</RepSpec></FileInfo>
-</FileInfos>`;
+/** `cm fileinfo docs docs/readme.md --format=…` (`removedItemArgs`): the folder, then the file removed with `cm rm`. */
+const FILEINFO = formatOutput(['/docs', '/docs', 'False', 'game@local', 4, 'dir'], ['/docs/readme.md', '/docs/readme.md', 'False', '', 3, 'txt']);
 
 /** A `cm` that knows the loaded revision of `docs/readme.md` by its path only while `resolvesPath`. */
 function fakeCm(resolvesPath: boolean) {
@@ -39,7 +38,7 @@ describe('saveContent of the loaded revision', () => {
   it('finds a file gone from disk through its folder, without a failing cm cat first', async () => {
     const { cm, lines } = fakeCm(false);
     await saveContent(cm, workspacePlace(workspace), { kind: 'workspaceBase', path: 'docs/readme.md' }, join(workspace, 'out'));
-    expect(lines()).toEqual([`fileinfo ${join(workspace, 'docs')} ${join(workspace, 'docs', 'readme.md')} --xml`, `cat serverpath:/docs/readme.md#cs:3@game@local --file=${join(workspace, 'out')}`]);
+    expect(lines()).toEqual([removedItemArgs(join(workspace, 'docs', 'readme.md')).join(' '), `cat serverpath:/docs/readme.md#cs:3@game@local --file=${join(workspace, 'out')}`]);
   });
 
   it("finds a file gone from disk in a folder whose name holds a control character, which cm can't print as XML", async () => {
@@ -57,7 +56,7 @@ describe('saveContent of the loaded revision', () => {
   it('still reads by its path a file gone from disk that its folder does not tell', async () => {
     const { cm, lines } = fakeCmClient({ fileinfo: cmFails('not found'), cat: '' });
     await saveContent(cm, workspacePlace(workspace), { kind: 'workspaceBase', path: 'docs/readme.md' }, join(workspace, 'out'));
-    expect(lines()).toEqual([`fileinfo ${join(workspace, 'docs')} ${join(workspace, 'docs', 'readme.md')} --xml`, `cat ${join(workspace, 'docs', 'readme.md')} --file=${join(workspace, 'out')}`]);
+    expect(lines()).toEqual([removedItemArgs(join(workspace, 'docs', 'readme.md')).join(' '), `cat ${join(workspace, 'docs', 'readme.md')} --file=${join(workspace, 'out')}`]);
   });
 });
 

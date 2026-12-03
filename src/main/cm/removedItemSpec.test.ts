@@ -1,44 +1,56 @@
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fitsCommandLine } from './commandLineLimit';
 import { formatOutput, recordsIn } from './testing/cmOutput';
-import { readRemovedItemInfo, removedItemsArgs, removedItemSpec, removedItemSpecs } from './removedItemSpec';
+import { readRemovedItemInfo, removedItemArgs, removedItemsArgs, removedItemSpec, removedItemSpecs } from './removedItemSpec';
 
-function fileInfo(fields: Record<string, string>): string {
-  return `<FileInfo>${Object.entries(fields)
-    .map(([name, value]) => `<${name}>${value}</${name}>`)
-    .join('')}</FileInfo>`;
-}
+/** `cm fileinfo <folder> <item> --format=…` (`removedItemArgs`) as cm prints it: the folder, then the removed item. */
+const told = (folder: (string | number)[], item: (string | number)[]) => recordsIn(formatOutput(folder, item), readRemovedItemInfo);
 
-function fileInfos(parent: Record<string, string>, item: Record<string, string>): string {
-  return `<?xml version="1.0" encoding="utf-8"?><FileInfos>${fileInfo(parent)}${fileInfo(item)}</FileInfos>`;
-}
+/** A removed item as cm prints it: no repository of its own, and the changeset of its loaded revision. */
+const removed = (changeset: number | string = 7): (string | number)[] => ['/ignored', '/ignored', 'False', '', changeset, 'txt'];
 
-const removed = { ServerPath: '/ignored', RevisionChangeset: '7', Status: 'deleted', RepSpec: '' };
+describe('removedItemArgs', () => {
+  it('asks about the removed item after its folder, as records', () => {
+    const item = join('/work', 'src', 'a.ts');
+    expect(removedItemArgs(item)).toEqual(['fileinfo', join('/work', 'src'), item, '--format={RelativePath}\u001f{ServerPath}\u001f{IsXlink}\u001f{RepSpec}\u001f{RevisionChangeset}\u001f{Type}\u001e']);
+  });
+});
 
 describe('removedItemSpec', () => {
   it('points at the loaded changeset of an item at the workspace root', () => {
-    const xml = fileInfos({ ServerPath: '/', RepSpec: 'game@local', IsXlink: 'false' }, removed);
-    expect(removedItemSpec(xml, 'a.txt')).toBe('serverpath:/a.txt#cs:7@game@local');
+    expect(removedItemSpec(told(['/', '/', 'False', 'game@local', 11, 'dir'], removed()), 'a.txt')).toBe('serverpath:/a.txt#cs:7@game@local');
   });
 
   it('keeps the folder path of a nested item', () => {
-    const xml = fileInfos({ ServerPath: '/src/core', RepSpec: 'game@local', IsXlink: 'false' }, removed);
-    expect(removedItemSpec(xml, 'a.ts')).toBe('serverpath:/src/core/a.ts#cs:7@game@local');
+    expect(removedItemSpec(told(['/src/core', '/src/core', 'False', 'game@local', 11, 'dir'], removed()), 'a.ts')).toBe('serverpath:/src/core/a.ts#cs:7@game@local');
   });
 
   it('looks for a direct child of an xlink at the root of the xlinked repository', () => {
-    const xml = fileInfos({ ServerPath: '/lib', RepSpec: 'lib@local', IsXlink: 'true' }, removed);
-    expect(removedItemSpec(xml, 'inner.txt')).toBe('serverpath:/inner.txt#cs:7@lib@local');
+    expect(removedItemSpec(told(['/lib', '/lib', 'True', 'lib@local', 4, 'dir'], removed()), 'inner.txt')).toBe('serverpath:/inner.txt#cs:7@lib@local');
   });
 
   it('uses the path in the xlinked repository for folders under an xlink', () => {
-    const xml = fileInfos({ ServerPath: '/sub', RepSpec: 'lib@local', IsXlink: 'false', IsUnderXlink: 'true' }, removed);
-    expect(removedItemSpec(xml, 'x.txt')).toBe('serverpath:/sub/x.txt#cs:7@lib@local');
+    expect(removedItemSpec(told(['/lib/sub', '/sub', 'False', 'lib@local', 4, 'dir'], removed()), 'x.txt')).toBe('serverpath:/sub/x.txt#cs:7@lib@local');
+  });
+
+  it('keeps Unicode and control characters in the names, which cm fileinfo --xml could not print', () => {
+    expect(removedItemSpec(told(['/ñandú\u0010', '/ñandú\u0010', 'False', 'juego@local', 2, 'dir'], removed(3)), '日本.txt')).toBe('serverpath:/ñandú\u0010/日本.txt#cs:3@juego@local');
+  });
+
+  it('reads the records Windows prints, their lines ended with CRLF', () => {
+    const windows = formatOutput(['\\src', '/src', 'False', 'game@local', 11, 'dir'], ['\\src\\a.ts', '/src/a.ts', 'False', '', 5, 'txt']).replaceAll('\n', '\r\n');
+    expect(removedItemSpec(recordsIn(windows, readRemovedItemInfo), 'a.ts')).toBe('serverpath:/src/a.ts#cs:5@game@local');
   });
 
   it('has no spec for an item without a loaded revision, instead of one at changeset -1', () => {
-    const xml = fileInfos({ ServerPath: '/src', RepSpec: 'game@local', IsXlink: 'false' }, { ...removed, RevisionChangeset: '-1', Status: 'added' });
-    expect(removedItemSpec(xml, 'f5.txt')).toBeNull();
+    expect(removedItemSpec(told(['/src', '/src', 'False', 'game@local', 11, 'dir'], removed(-1)), 'f5.txt')).toBeNull();
+    expect(removedItemSpec(told(['/src', '/src', 'False', 'game@local', 11, 'dir'], removed('')), 'f5.txt')).toBeNull();
+  });
+
+  it('fails when cm told nothing of the item', () => {
+    const folderOnly = recordsIn(formatOutput(['/src', '/src', 'False', 'game@local', 11, 'dir']), readRemovedItemInfo);
+    expect(() => removedItemSpec(folderOnly, 'a.ts')).toThrow('cm fileinfo returned no information for the removed item.');
   });
 });
 
