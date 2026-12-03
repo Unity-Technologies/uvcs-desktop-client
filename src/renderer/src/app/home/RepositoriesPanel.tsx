@@ -39,7 +39,7 @@ export function RepositoriesPanel({ server, onOpen }: RepositoriesPanelProps) {
   const { shown: withDeleted, setShown: setWithDeleted } = useDeletedRepositoriesStore();
   const { shown: shownOne, pick: pickProject } = useHomeProject(server, projects);
   const project = shownOne?.name ?? null;
-  const { all: workspaceEntries } = useWorkspaceEntries('');
+  const { all: workspaceEntries } = useWorkspaceEntries();
   const choices = useMemo(() => projectChoices(projects, repositories ?? []), [projects, repositories]);
   // Named as in the sidebar: "This computer", an organization's name.
   const place = describeServer(server);

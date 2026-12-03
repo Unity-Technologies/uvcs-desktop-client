@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import type { WorkspaceSummary } from '@shared/domain/workspace';
 import { useRecentWorkspaceRepositories, useWorkspaceHeads, useWorkspaceKinds } from '../workspace/workspaceQueries';
 import { describedEntry, headsNamingRepository, type WorkspaceEntry } from './recentWorkspaces';
@@ -13,5 +14,9 @@ export function useDescribeWorkspace(workspaces: WorkspaceSummary[] | undefined)
   const { data: heads, isFetched: headsRead } = useWorkspaceHeads(workspaces);
   const { data: kinds } = useWorkspaceKinds(workspaces);
   const { data: repositories } = useRecentWorkspaceRepositories(headsRead ? workspaces : undefined, headsNamingRepository(heads));
-  return (entry) => describedEntry(entry, heads?.[entry.workspace.path], repositories ?? {}, kinds?.[entry.workspace.path]);
+  // Kept while nothing it tells changes: the lists built with it are filtered, and a new list's texts are worked out again.
+  return useCallback(
+    (entry) => describedEntry(entry, heads?.[entry.workspace.path], repositories ?? {}, kinds?.[entry.workspace.path]),
+    [heads, repositories, kinds],
+  );
 }

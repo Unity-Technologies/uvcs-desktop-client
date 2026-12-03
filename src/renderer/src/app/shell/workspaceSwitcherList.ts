@@ -1,5 +1,5 @@
 import type { WorkspaceSummary } from '@shared/domain/workspace';
-import { entryMatches, recentWorkspaceEntries, type WorkspaceEntry } from '../home/recentWorkspaces';
+import { recentWorkspaceEntries, type WorkspaceEntry } from '../home/recentWorkspaces';
 
 export interface WorkspaceSwitcherList {
   recent: WorkspaceEntry[];
@@ -8,8 +8,8 @@ export interface WorkspaceSwitcherList {
 
 /**
  * The workspaces to switch to, without the open one: the recent ones in the order they were used (with the ones
- * whose folder is missing), then the rest by name, each told as `describe` knows it. The filter matches as the home
- * screen's search does: the name, the folder, the repository and the branch.
+ * whose folder is missing), then the rest by name, each told as `describe` knows it. The switcher's filter looks
+ * through them as the home screen's does (`workspaceEntryTexts`): the name, the folder, the repository and the branch.
  */
 export function workspaceSwitcherList(
   workspaces: WorkspaceSummary[],
@@ -18,16 +18,15 @@ export function workspaceSwitcherList(
   /** The workspace the window shows, left out; null while it explores a repository without one. */
   currentPath: string | null,
   describe: (entry: Pick<WorkspaceEntry, 'workspace' | 'missing'>) => WorkspaceEntry,
-  filter: string,
 ): WorkspaceSwitcherList {
-  const matches = (entry: WorkspaceEntry): boolean => entry.workspace.path !== currentPath && entryMatches(entry, filter);
+  const notOpen = (entry: WorkspaceEntry): boolean => entry.workspace.path !== currentPath;
 
-  const recent = recentWorkspaceEntries(workspaces, recentPaths, missingPaths).map(describe).filter(matches);
+  const recent = recentWorkspaceEntries(workspaces, recentPaths, missingPaths).map(describe).filter(notOpen);
   const others = workspaces
     .filter((workspace) => !recentPaths.includes(workspace.path))
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((workspace) => describe({ workspace, missing: false }))
-    .filter(matches);
+    .filter(notOpen);
   return { recent, others };
 }
 

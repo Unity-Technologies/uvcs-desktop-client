@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { isInPlace, matchingPlaces, organizationsOf, placeChoices, placeLabel, placeOf, samePlace, workspacesShown } from './workspacePlaces';
+import { filteredNow } from '../../testing/filteredNow';
+import { workspaceEntryTexts } from './recentWorkspaces';
+import { isInPlace, matchingPlaces, organizationsOf, placeChoices, placeFilter, placeLabel, placeOf, samePlace, type WorkspacePlace } from './workspacePlaces';
 import { projectGuidFor } from '@shared/testing/stableIdsFor';
 
 const GAME = { repository: 'Racing/Game@studio@unity' };
@@ -97,18 +99,20 @@ describe('isInPlace', () => {
   });
 });
 
-describe('workspacesShown', () => {
+describe("All workspaces' filters", () => {
   const entry = (name: string, repository: string) => ({ workspace: { name, path: `/wk/${name}`, guid: name }, missing: false, repository });
   const entries = [entry('game', GAME.repository), entry('art', ART.repository), entry('editor', EDITOR.repository), entry('codice', LEGACY.repository)];
+  const workspacesShown = (search: string, place: WorkspacePlace | null) => filteredNow(entries, workspaceEntryTexts, { query: search, alsoMatches: placeFilter(place) });
 
   it('shows the workspaces the search finds in the place picked', () => {
-    expect(workspacesShown(entries, 'a', { server: 'studio@unity', project: 'Racing' }).map((shown) => shown.workspace.name)).toEqual(['game', 'art']);
-    expect(workspacesShown(entries, 'art', { server: 'studio@unity', project: 'Racing' }).map((shown) => shown.workspace.name)).toEqual(['art']);
+    expect(workspacesShown('a', { server: 'studio@unity', project: 'Racing' }).map((shown) => shown.workspace.name)).toEqual(['game', 'art']);
+    expect(workspacesShown('art', { server: 'studio@unity', project: 'Racing' }).map((shown) => shown.workspace.name)).toEqual(['art']);
   });
 
   it('shows every workspace the search finds, everywhere', () => {
-    expect(workspacesShown(entries, '', null)).toEqual(entries);
-    expect(workspacesShown(entries, 'codice', null).map((shown) => shown.workspace.name)).toEqual(['codice']);
+    expect(workspacesShown('', null)).toEqual(entries);
+    expect(placeFilter(null)).toBeUndefined();
+    expect(workspacesShown('codice', null).map((shown) => shown.workspace.name)).toEqual(['codice']);
   });
 });
 
