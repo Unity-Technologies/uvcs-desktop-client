@@ -15,6 +15,10 @@
 // - `--launch=open` (the default on macOS) starts the app through LaunchServices, as the Dock and Finder do: an app
 //   started from a terminal isn't the active one, and making it so as its window shows (`show()`) holds the main
 //   process for 40-120 ms more, and creating the window for 40 ms more. `--launch=direct` (elsewhere) runs Electron.
+// - On Windows and Linux, run it the same way from a checkout there (a VM is enough: compare OSes on the same host).
+//   Windows needs Node 25.5 or later, to build the fake `cm.exe` (`fakeCmExecutable`). Linux needs a display: a
+//   desktop session, or `xvfb-run -a node scripts/perf/startup.mjs`; Ubuntu 24.04 refuses Electron's sandbox from a
+//   checkout until `node_modules/electron/dist/chrome-sandbox` is owned by root with mode 4755, as a package installs it.
 // - `--timeline` prints each run's window steps, API calls and processes on the way (what waits for what);
 //   `--settle=<ms>` keeps each run going that much longer, to see what start-up runs after the last step too.
 //

@@ -367,7 +367,8 @@ platform watches; each platform's way is one `TreeWatch` implementation, chosen 
 
 ## Start-up
 
-What a launch does, in order (measure it with `scripts/perf/startup.mjs`; `--timeline` shows what waits for what):
+What a launch does, in order (measure it with `scripts/perf/startup.mjs`, on each OS: its header says how on Windows and
+Linux; `--timeline` shows what waits for what):
 
 1. The main process's entry (`main/boot.ts`, package.json's `main`) turns Node's compile cache on, in the user data
    folder (`compile-cache`), then loads the app's bundle (`main/index.ts`), which V8 then compiles from what the
