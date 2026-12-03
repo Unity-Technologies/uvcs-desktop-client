@@ -56,6 +56,8 @@ interface ReviewCommentsPanelProps {
   /** The words and kinds the filter row narrows it to, kept by the Changes tab too. */
   search: CommentsSearch;
   onSearchChange: (search: CommentsSearch) => void;
+  /** The words `listed` was found by, which the cards mark: they follow the field (`useListFilter`). */
+  shownQuery: string;
   listed: readonly FileThread[];
   /** How they're ordered, kept for every review; in the code's order, `listed` under their files (`groups`). */
   order: CommentsOrder;
@@ -86,7 +88,7 @@ export function ReviewCommentsPanel({ comments, ...props }: ReviewCommentsPanelP
   );
 }
 
-function PanelBody({ comments, threads, filter, newIds, onFilterChange, search, onSearchChange, listed, order, onOrderChange, groups, folded, onFoldedChange, all, onStep, onClose }: ReviewCommentsPanelProps & { threads: NonNullable<ReviewComments['threads']> }) {
+function PanelBody({ comments, threads, filter, newIds, onFilterChange, search, onSearchChange, shownQuery, listed, order, onOrderChange, groups, folded, onFoldedChange, all, onStep, onClose }: ReviewCommentsPanelProps & { threads: NonNullable<ReviewComments['threads']> }) {
   const counts = commentsPanelCounts(threads, newIds);
   const empty = emptyCommentsText(filter, counts);
   const current = comments.focus?.threadId;
@@ -121,7 +123,7 @@ function PanelBody({ comments, threads, filter, newIds, onFilterChange, search, 
       ) : listed.length === 0 ? (
         <EmptyState title={empty.title} description={empty.description} />
       ) : (
-        <HighlightQuery query={search.query}>
+        <HighlightQuery query={shownQuery}>
           {/* Where the card gone to is looked for (`useFollowedCard`), around either list. */}
           <div ref={listRef} className={styles.listArea}>
           {groups ? (
@@ -135,7 +137,7 @@ function PanelBody({ comments, threads, filter, newIds, onFilterChange, search, 
                         current={current === thread.root.id}
                         onOpen={() => comments.goToThread(thread)}
                         onSeeApplied={seeInContext && isLineThread(thread) ? () => seeInContext(thread, { startsOn: pillContextView(thread) }) : undefined}
-                        excerpt={matchExcerpt(thread, search.query)}
+                        excerpt={matchExcerpt(thread, shownQuery)}
                       />
                     </li>
                   ))}
@@ -152,7 +154,7 @@ function PanelBody({ comments, threads, filter, newIds, onFilterChange, search, 
                     current={current === thread.root.id}
                     onOpen={() => comments.goToThread(thread)}
                     onSeeApplied={seeInContext && isLineThread(thread) ? () => seeInContext(thread, { startsOn: pillContextView(thread) }) : undefined}
-                    excerpt={matchExcerpt(thread, search.query)}
+                    excerpt={matchExcerpt(thread, shownQuery)}
                   />
                 </li>
               ))}

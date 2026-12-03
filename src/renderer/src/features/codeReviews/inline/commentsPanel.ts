@@ -2,7 +2,7 @@ import type { FileAnchor, LineRange } from '@shared/domain/reviewConversation';
 import { comparePaths } from '@shared/pathOrder';
 import { commentText } from '../../../lib/comments/commentText';
 import { lowerCasedText } from '../../../lib/lowerCasedText';
-import { matchesWordFilter, queryWords } from '../../../lib/matchesAllWords';
+import { queryWords } from '../../../lib/matchesAllWords';
 import { pluralize } from '../../../lib/text';
 import { displayName } from '../../../lib/userName';
 import type { DiffLayout } from '../../diff/viewer/diffPreferencesStore';
@@ -50,14 +50,19 @@ export function threadKindOf(thread: Pick<ReviewThread, 'root'>): ThreadKind {
   return kind === 'changeRequest' || kind === 'question' ? kind : 'comment';
 }
 
-/**
- * Whether a thread shows under the filter row: of a kind chosen, if any is, and holding every word typed in what a
- * card can show: what was said in it, replies too, who said it, and its file.
- */
-export function matchesCommentsSearch(thread: FileThread, { query, kinds }: CommentsSearch): boolean {
-  if (kinds.size > 0 && !kinds.has(threadKindOf(thread))) return false;
+/** What the filter row's words are looked for in, what a card can show: what was said in it, replies too, who said it, and its file. */
+export function commentThreadFilterTexts(thread: FileThread): string[] {
   const comments = [thread.root, ...thread.replies];
-  return matchesWordFilter([...comments.flatMap((comment) => [comment.text, comment.author, displayName(comment.author)]), anchorPath(thread.root.anchor)], query);
+  return [...comments.flatMap((comment) => [comment.text, comment.author, displayName(comment.author)]), anchorPath(thread.root.anchor)];
+}
+
+/**
+ * What the panel lists besides the words, for `useListFilter`: the threads under the filter (Open, New, All) of a kind
+ * chosen, if any is. None while it lists every thread of every kind, so a blank filter keeps the very list.
+ */
+export function commentsListFilter(filter: CommentsFilter, kinds: ReadonlySet<ThreadKind>, newIds: NewThreads): ((thread: FileThread) => boolean) | undefined {
+  if (filter === 'all' && kinds.size === 0) return undefined;
+  return (thread) => isListedUnder(thread, filter, newIds) && (kinds.size === 0 || kinds.has(threadKindOf(thread)));
 }
 
 /** While searching, what a card says in place of its first words: who wrote the comment that matched, and its text from near the match. */
@@ -126,17 +131,11 @@ export function commentsOrderTip(order: CommentsOrder): { tip: string; sub: stri
 }
 
 /**
- * The threads on lines of code the panel lists, in the order chosen (`CommentsOrder`); in the same place or at the
- * same moment, as they were started.
+ * The threads on lines of code, in the order the panel lists them (`CommentsOrder`); in the same place or at the same
+ * moment, as they were started. Its filters keep some (`commentsListFilter`, `commentThreadFilterTexts`).
  */
-export function commentsPanelThreads(
-  threads: readonly ReviewThread[],
-  filter: CommentsFilter,
-  search: CommentsSearch = NO_COMMENTS_SEARCH,
-  order: CommentsOrder = 'code',
-  newIds: NewThreads = undefined,
-): FileThread[] {
-  const listed = threads.filter((thread): thread is FileThread => isFileThread(thread) && isListedUnder(thread, filter, newIds) && matchesCommentsSearch(thread, search));
+export function commentsPanelThreads(threads: readonly ReviewThread[], order: CommentsOrder = 'code'): FileThread[] {
+  const listed = threads.filter(isFileThread);
   if (order === 'code') return listed.sort((a, b) => comparePaths(pathOf(a), pathOf(b)) || compareAnchors(a.root.anchor, b.root.anchor) || a.root.id - b.root.id);
   const latest = new Map(listed.map((thread) => [thread.root.id, latestActivity(thread)]));
   const direction = order === 'newest' ? -1 : 1;
@@ -194,7 +193,7 @@ export function commentsPanelCounts(threads: readonly ReviewThread[], newIds: Ne
 /** How many threads of each kind the filter lists, for the kind chips. */
 export function threadKindCounts(threads: readonly ReviewThread[], filter: CommentsFilter, newIds: NewThreads = undefined): Record<ThreadKind, number> {
   const counts: Record<ThreadKind, number> = { changeRequest: 0, question: 0, comment: 0 };
-  for (const thread of commentsPanelThreads(threads, filter, NO_COMMENTS_SEARCH, 'code', newIds)) counts[threadKindOf(thread)] += 1;
+  for (const thread of threads) if (isFileThread(thread) && isListedUnder(thread, filter, newIds)) counts[threadKindOf(thread)] += 1;
   return counts;
 }
 
