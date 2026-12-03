@@ -10,6 +10,7 @@ import {
   othersLabel,
   pickedNames,
   pickedOwners,
+  peopleRowFilter,
   rememberedPick,
   stackedPeople,
   togglePerson,
@@ -46,6 +47,20 @@ describe('matchesPeople', () => {
 
   it("leaves the user's rows to the server while it's unknown who the user is", () => {
     expect(matchesPeople(MINE, undefined, BOB)).toBe(true);
+  });
+});
+
+describe('peopleRowFilter', () => {
+  const ownerOf = (row: { owner: string }) => row.owner;
+  const rows = [{ owner: ME }, { owner: ANA }, { owner: BOB }];
+
+  it('filters nothing for everyone, so a blank filter keeps the very list', () => {
+    expect(peopleRowFilter(EVERYONE, ME, ownerOf)).toBeUndefined();
+  });
+
+  it("keeps the rows of the people picked, each by its owner", () => {
+    const byPick = peopleRowFilter({ mine: true, others: [ANA] }, ME, ownerOf)!;
+    expect(rows.filter(byPick)).toEqual([{ owner: ME }, { owner: ANA }]);
   });
 });
 

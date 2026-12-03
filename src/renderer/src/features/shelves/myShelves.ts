@@ -2,7 +2,6 @@ import { AUTOMATIC_SHELVE_COMMENT, type Shelve } from '@shared/domain/shelve';
 import type { SwitchShelveRecord } from '@shared/domain/switchWithChanges';
 import { branchLabel } from '../../lib/branchLabels';
 import { formatRelativeDate } from '../../lib/formatDate';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
 import { firstLine, pluralize } from '../../lib/text';
 import { displayName } from '../../lib/userName';
 
@@ -65,9 +64,9 @@ function leftTitle(record: SwitchShelveRecord): string {
   return `Left on ${source}`;
 }
 
-/** Whether the shelve shows for the words typed: each in its number, its comment, what it's called here or its author, in any case. */
-export function matchesShelveFilter({ shelve, title, spec, author }: MyShelve, filter: string): boolean {
-  return matchesWordFilter([spec, title, shelve.comment, ...(author === null ? [] : [author, shelve.owner])], filter);
+/** What the shelves list's filter looks through: a shelve's number, its comment, what it's called here and, where named, its author. */
+export function myShelveFilterTexts({ shelve, title, spec, author }: MyShelve): string[] {
+  return [spec, title, shelve.comment, ...(author === null ? [] : [author, shelve.owner])];
 }
 
 /** The recent shelves and the older ones a search found, each once, newest first. */

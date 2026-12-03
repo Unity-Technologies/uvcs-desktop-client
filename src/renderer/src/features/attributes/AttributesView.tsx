@@ -10,15 +10,14 @@ import { usePlace } from '../../app/workspace/useWorkspace';
 import { useViewSelection } from '../../app/navigation/viewSelectionStore';
 import { ObjectListView } from '../../components/ObjectListView';
 import { ObjectName } from '../../components/ObjectName';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
-import { userFilterTexts } from '../../lib/userName';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { UserLabel } from '../../ui/Avatar';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { RelativeTime } from '../../ui/RelativeTime';
 import { usePlaceUser } from '../../app/account/accounts';
 import { PeopleFilter } from '../../components/people/PeopleFilter';
-import { matchesPeople } from '../../lib/peopleFilter';
+import { peopleRowFilter } from '../../lib/peopleFilter';
 import { isFiltering } from '../../lib/viewFilters';
 import { FilterBar } from '../../ui/FilterBar';
 import { FilterField } from '../../ui/FilterField';
@@ -32,6 +31,7 @@ import { AttributeTypeDetails } from './AttributeTypeDetails';
 import { attributeTypeMenu } from './attributeTypeMenu';
 import { openCreateAttributeDialog } from './CreateAttributeDialog';
 import { useAttributeTypes } from './useAttributes';
+import { attributeTypeFilterTexts } from './attributeTypeFilterTexts';
 
 const COLUMNS: Column<AttributeType>[] = [
   {
@@ -73,10 +73,8 @@ export function AttributesView() {
 
   // Every attribute type is read: people are matched among them.
   const authors = useMemo(() => (types ?? []).map((type) => type.owner), [types]);
-  const visible = useMemo(
-    () => (types ?? []).filter((type) => matchesPeople(people, me, type.owner) && matchesWordFilter([type.name, type.comment, ...userFilterTexts(type.owner)], search)),
-    [types, people, me, search],
-  );
+  const byPeople = useMemo(() => peopleRowFilter(people, me, ownerOf), [people, me]);
+  const { shown: visible, shownQuery } = useListFilter(types ?? NO_TYPES, attributeTypeFilterTexts, search, byPeople);
   const selected = visible.find((type) => typeKey(type) === selection.anchor);
   useRenameCommand('Attributes', 'attribute', selection.selected.size === 1 ? selected : undefined, (type) => void renameAttributeType(place, type));
 
@@ -120,7 +118,7 @@ export function AttributesView() {
             }
           />
         }
-        query={search.trim()}
+        query={shownQuery}
         rows={visible}
         columns={COLUMNS}
         rowKey={typeKey}
@@ -134,6 +132,10 @@ export function AttributesView() {
     </>
   );
 }
+
+const ownerOf = (type: AttributeType): string => type.owner;
+
+const NO_TYPES: AttributeType[] = [];
 
 /** By id, so a renamed attribute stays selected. */
 function typeKey(type: AttributeType): string {

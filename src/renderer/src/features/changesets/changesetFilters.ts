@@ -4,6 +4,7 @@ import type { QueryFilter } from '@shared/domain/query';
 import { shortBranchName } from '@shared/domain/specs';
 import type { Label } from '@shared/domain/label';
 import { EVERYONE, isEveryone, pickedOwners, type PeoplePick } from '../../lib/peopleFilter';
+import type { TextsOf } from '../../lib/listFilter/filterTexts';
 import { longerRangeHint } from '../../lib/longerRangeHint';
 import { typedChangesetNumber } from '../../lib/changesetNumber';
 import { matchesWordFilter } from '../../lib/matchesAllWords';
@@ -123,9 +124,9 @@ export function toQueryFilter({ since, people }: Pick<ChangesetFilters, 'since' 
   };
 }
 
-/** Whether each word of the search is in the changeset's number, comment, labels, branch or author (as shown or as stored). */
-export function matchesSearch(changeset: Changeset, search: string, labels: readonly Label[] = []): boolean {
-  return matchesWordFilter(changesetFilterTexts(changeset, labels), search);
+/** What the Changesets view's filter looks through: a changeset's number, comment, labels, branch and author (as shown or as stored). */
+export function changesetsTextsOf(labelsByChangeset: ReadonlyMap<number, readonly Label[]>): TextsOf<Changeset> {
+  return (changeset) => changesetFilterTexts(changeset, labelsByChangeset.get(changeset.id));
 }
 
 /**

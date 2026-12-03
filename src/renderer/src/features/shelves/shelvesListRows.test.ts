@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Shelve } from '@shared/domain/shelve';
-import { shelvesListRows } from './shelvesListRows';
+import { filteredNow } from '../../testing/filteredNow';
+import { myShelveFilterTexts } from './myShelves';
+import { isFilteringShelves, shelvesListRows, shelvesListShown } from './shelvesListRows';
 import { shelveGuidFor } from '@shared/testing/stableIdsFor';
 
 const NOW = Date.parse('2026-09-27T12:00:00Z');
@@ -18,8 +20,10 @@ const shelve = (id: number, comment = `Shelve ${id}`, owner = 'me'): Shelve => (
 /** Shelves numbered `count` down to 1, newest first, as `cm find shelve` lists them after sorting. */
 const newestFirst = (count: number, owner = 'me') => Array.from({ length: count }, (_, index) => shelve(count - index, `Shelve ${count - index}`, owner));
 
-function rows(input: Partial<Parameters<typeof shelvesListRows>[0]>) {
-  return shelvesListRows({ scope: 'mine', listed: [], found: undefined, filter: '', records: [], me: 'me', now: NOW, ...input });
+/** What the list shows: its rows, those its filter keeps (as `useListFilter` filters them), the newest of those. */
+function rows({ filter = '', ...input }: Partial<Omit<Parameters<typeof shelvesListRows>[0], 'filtering'>> & { filter?: string }) {
+  const listInput = { scope: 'mine' as const, listed: [], found: undefined, records: [], me: 'me', now: NOW, ...input, filtering: isFilteringShelves(filter) };
+  return shelvesListShown(filteredNow(shelvesListRows(listInput), myShelveFilterTexts, { query: filter }), listInput.found, filter);
 }
 
 describe('shelvesListRows', () => {
