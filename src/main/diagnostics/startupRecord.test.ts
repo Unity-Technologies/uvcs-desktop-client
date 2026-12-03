@@ -27,7 +27,7 @@ function facts(parts: Partial<StartupFacts> = {}): StartupFacts {
     page: {
       timeOrigin: PAGE_ORIGIN,
       firstScreen: 'workspace',
-      steps: { scriptsRun: 130, firstRender: 140, themeApplied: 140, firstPaint: 150, firstContentfulPaint: 150, firstScreenRead: 200, firstScreenPainted: 212 },
+      steps: { codeStarted: 110, firstRender: 140, firstPaint: 150, firstContentfulPaint: 150, firstScreenRead: 200, firstScreenPainted: 212 },
     },
     earlyCalls: [
       { method: 'system.cmVersion', started: at(66), settled: at(160), failed: false, taken: at(440) },
@@ -57,9 +57,8 @@ describe('startupRecordText', () => {
         '     140  Electron ready',
         '     185  window created',
         '     300  page load started',
-        '     430  page scripts run',
+        '     410  page code started',
         '     440  first render',
-        '     440  theme applied',
         '     450  first paint',
         '     450  first contentful paint',
         '     455  ready to show',
