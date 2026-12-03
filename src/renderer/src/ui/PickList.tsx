@@ -12,8 +12,8 @@ interface PickListProps<T> {
   items: readonly T[];
   itemKey: (item: T) => string;
   search: string;
-  /** The query `items` were filtered by (`useListFilter`'s `shownQuery`), which the marks follow; `search` when not given. */
-  shownQuery?: string;
+  /** The query `items` were filtered by (`useListFilter`'s `shownQuery`), which the marks follow. */
+  shownQuery: string;
   onSearchChange: (search: string) => void;
   placeholder: string;
   /** What the rows are, for screen readers: "Labels", "Users and groups". */
@@ -43,7 +43,7 @@ interface PickListProps<T> {
  * (↑↓ and Page Up / Down through the rows, Enter picks, Esc empties it), then the rows, only those in view rendered,
  * so thousands open at once.
  */
-export function PickList<T>({ items, itemKey, search, shownQuery = search, onSearchChange, placeholder, label, onPick, isDisabled, renderItem, empty, note, loading, rowHeight, height, inPopover, pickedIndex = -1 }: PickListProps<T>) {
+export function PickList<T>({ items, itemKey, search, shownQuery, onSearchChange, placeholder, label, onPick, isDisabled, renderItem, empty, note, loading, rowHeight, height, inPopover, pickedIndex = -1 }: PickListProps<T>) {
   const listRef = useRef<HTMLDivElement>(null);
   const id = useId();
   const [active, setActive] = useState(0);
