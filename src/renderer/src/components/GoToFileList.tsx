@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { CenteredSpinner } from '../ui/Spinner';
-import { showsRowActions } from '../lib/rowMenu';
+import { ROW_CONTENT, rowActionsShown, showsRowActions } from '../lib/rowMenu';
 import styles from './GoToFileList.module.css';
 
 interface GoToFileListProps {
@@ -28,12 +28,15 @@ export function GoToFileList({ paths, highlighted, onHighlight, onPick, row, act
     <div className={styles.results}>
       {loading && <CenteredSpinner />}
       {note && <div className={styles.empty}>{note}</div>}
-      {paths.map((path, index) => (
+      {paths.map((path, index) => {
+        const showsActions = !!actions && showsRowActions({ highlighted: index === highlighted, menuOpen: path === actionsOpenFor });
+        return (
         <div
           key={path}
           className={styles.resultRow}
           data-highlighted={index === highlighted}
           onMouseEnter={() => onHighlight(index)}
+          {...rowActionsShown(showsActions ? 'highlighted' : null)}
           onContextMenu={
             onOpenActions &&
             ((event) => {
@@ -42,12 +45,13 @@ export function GoToFileList({ paths, highlighted, onHighlight, onPick, row, act
             })
           }
         >
-          <button type="button" className={styles.result} onClick={() => onPick(path)}>
+          <button type="button" className={styles.result} onClick={() => onPick(path)} {...ROW_CONTENT}>
             {row(path)}
           </button>
-          {showsRowActions({ highlighted: index === highlighted, menuOpen: path === actionsOpenFor }) && actions?.(path)}
+          {showsActions && actions?.(path)}
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

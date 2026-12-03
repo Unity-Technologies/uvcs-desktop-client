@@ -5,6 +5,7 @@ import type { IncomingChanges, IncomingSummary } from '@shared/domain/incoming';
 import { DEFAULT_SETTINGS } from '@shared/domain/settings';
 import type { WorkspaceInfo } from '@shared/domain/workspace';
 import { queryKeys } from '../../api/queryKeys';
+import { useRunningOperationsStore } from '../../app/operations/runningOperationsStore';
 import { queryClient } from '../../app/queryClient';
 import { watchRefreshes } from '../../testing/operationOutcome';
 import { notifyIncoming } from './incomingNotifications';
@@ -91,6 +92,52 @@ describe('recheckIncoming', () => {
   });
 });
 
+describe('recheckIncoming in a workspace that has downloaded nothing', () => {
+  // `cm workspace create` leaves a new workspace on /main at changeset 0, where it stays until its first update ends.
+  const newWorkspace = () => workspaceOn({ kind: 'branch', name: '/main' }, 0);
+  const firstUpdate = { id: 'first-update', workspacePath: ws, kind: 'update', title: 'Updating workspace' } as const;
+
+  afterEach(() => useRunningOperationsStore.setState({ operations: [], rewritesEndedAt: {} }));
+
+  it('asks the server nothing while its first update runs: that update brings the whole branch', async () => {
+    newWorkspace();
+    useRunningOperationsStore.getState().start(firstUpdate);
+
+    expect(await recheckIncoming(ws)).toBeUndefined();
+
+    expect(fakeApi.methods()).toEqual([]);
+  });
+
+  it('answers what it last saw while it waits, asking nothing: Update still knows the branch is to be downloaded', async () => {
+    const nothingDownloaded: IncomingSummary = { branch: '/main', nothingDownloaded: true, headChangeset: 432654 };
+    newWorkspace();
+    serverAnswers(nothingDownloaded);
+    await recheckIncoming(ws);
+    useRunningOperationsStore.getState().start(firstUpdate);
+
+    expect(await recheckIncoming(ws)).toEqual(nothingDownloaded);
+
+    expect(fakeApi.argsOf('merge.incomingSummary')).toHaveLength(1);
+  });
+
+  it('asks where it stands once nothing rewrites it, as a failed or stopped first update leaves it', async () => {
+    newWorkspace();
+    serverAnswers({ branch: '/main', nothingDownloaded: true, headChangeset: 432654 });
+
+    expect(await recheckIncoming(ws)).toEqual({ branch: '/main', nothingDownloaded: true, headChangeset: 432654 });
+
+    expect(fakeApi.argsOf('merge.incomingSummary')).toEqual([[ws, { branch: '/main', loadedChangeset: 0 }]]);
+  });
+
+  it('checks a workspace that downloaded something while it updates, as ever', async () => {
+    workspaceOn({ kind: 'branch', name: '/main' }, 10);
+    useRunningOperationsStore.getState().start(firstUpdate);
+    serverAnswers(behind(12, 2));
+
+    expect(await recheckIncoming(ws)).toEqual(behind(12, 2));
+  });
+});
+
 describe('recheckIncoming in a partial workspace', () => {
   const partialOnMain = () => workspaceOn({ kind: 'branch', name: '/main' }, null);
   const changes = (headChangeset: number, paths: string[]): IncomingChanges => ({
@@ -171,6 +218,17 @@ describe('notifyIncoming', () => {
     focused.mockReturnValue(false);
     await notifyIncoming(ws, behind(14, 4), behind(14, 4));
     expect(fakeApi.methods()).toEqual(['settings.get']);
+  });
+
+  it('stays quiet about a workspace that has downloaded nothing: it has none of the branch yet', async () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    settings(true);
+    const nothingDownloaded = (headChangeset: number): IncomingSummary => ({ branch: '/main', nothingDownloaded: true, headChangeset });
+
+    await notifyIncoming(ws, nothingDownloaded(40), nothingDownloaded(41));
+    await notifyIncoming(ws, behind(0, 0, 0), nothingDownloaded(1));
+
+    expect(fakeApi.methods()).toEqual([]);
   });
 
   it('gives up quietly when the newest changeset cannot be read', async () => {

@@ -545,8 +545,8 @@ request (applied, discarded) has no button. It's disabled, its tooltip saying wh
 are (it changes nothing, wherever the workspace is); in a window with no workspace; for a shelve's review (on no
 branch); in a workspace not on the review's branch (a changeset review's: its changeset's, which its diff reads,
 `reviewBranchOf`; `cm wi` tells the workspace's, locally); behind that branch, as the incoming check last saw
-(`behindBranch`, polled anyway); when the version the suggestion was written on can't be read, or isn't text; and when
-the file's lines no longer hold the text the suggestion was written on (`suggestionTargetIn`): the block of lines is
+(`behindBranch`, polled anyway), or with nothing downloaded from it yet ("Nothing downloaded from <branch> yet: update
+first"); when the version the suggestion was written on can't be read, or isn't text; and when the file's lines no longer hold the text the suggestion was written on (`suggestionTargetIn`): the block of lines is
 followed from the commented revision into the file on disk (the disk read is free) whole and with its neighbors
 (`newerRangeInContextOf`): moved is fine, but any of its lines changed, or the line just before or after it (where the
 revision has one), is not. A line diff pairs lines that read alike, and a short one (a lone `}`, a blank line,

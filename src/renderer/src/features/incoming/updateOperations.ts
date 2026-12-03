@@ -1,8 +1,8 @@
 import type { FileNotUpdated, UpdateOutcome } from '@shared/domain/filesNotUpdated';
-import type { BranchIncomingChanges, IncomingSummary, PartialIncomingChanges, UpdateResolutions } from '@shared/domain/incoming';
+import type { BranchIncomingChanges, IncomingSummary, NothingDownloaded, PartialIncomingChanges, UpdateResolutions } from '@shared/domain/incoming';
 import { spec } from '@shared/domain/specs';
 import { ApiError, api } from '../../api/client';
-import { navigation } from '../../app/navigation/navigationStore';
+import { navigation, useNavigation } from '../../app/navigation/navigationStore';
 import { runOperation } from '../../app/operations/runOperation';
 import { isAffectedByCheckinOrUpdate } from '../../app/refresh/refreshScopes';
 import { branchLabel } from '../../lib/branchLabels';
@@ -70,6 +70,27 @@ export async function updatePartialToIncoming(workspacePath: string, incoming: P
   return true;
 }
 
+/**
+ * The first update of a workspace that has downloaded nothing (`NothingDownloaded`): it brings the whole branch, up to
+ * the head the check saw, then says so. Resolves to whether it updated.
+ */
+export async function updateToBranchHead(workspacePath: string, nothing: NothingDownloaded, again?: () => unknown): Promise<boolean> {
+  const updated = await runOperation({
+    again,
+    title: 'Updating workspace',
+    workspacePath,
+    kind: 'update',
+    run: (operationId) => api.workspaces.update(workspacePath, operationId),
+    affects: isAffectedByCheckinOrUpdate,
+    success: () => ({ title: `Updated to cs:${nothing.headChangeset}` }),
+    onFailure: (error) => explainFirstUpdateConflicts(error, nothing.branch),
+  });
+  if (!updated) return false;
+  showUpdatedMoment(workspacePath, nothing);
+  await offerFilesNotUpdated(workspacePath, updated.notUpdated);
+  return true;
+}
+
 /** Changes shows what the update brought until the next change, as it does after a check-in. */
 export function showUpdatedMoment(workspacePath: string, summary: IncomingSummary): void {
   if (!summary.branch) return;
@@ -78,6 +99,8 @@ export function showUpdatedMoment(workspacePath: string, summary: IncomingSummar
     if (summary.itemCount > 0) useSuccessMomentStore.getState().show(workspacePath, { verb: 'Updated to', changesetId: summary.headChangeset, detail: pluralize(summary.itemCount, 'item') });
     return;
   }
+  // A first update brought the whole branch: its head, without counting the history it took to get there.
+  if ('nothingDownloaded' in summary) return useSuccessMomentStore.getState().show(workspacePath, { verb: 'Updated to', changesetId: summary.headChangeset });
   if (summary.changesetCount === 0) return;
   const { loadedChangeset, headChangeset, changesetCount, countCapped, authors } = summary;
   useSuccessMomentStore.getState().show(workspacePath, {
@@ -113,6 +136,29 @@ export async function shelveBlockedAndUpdate(workspacePath: string, incoming: Br
   if (result?.updated) showUpdatedMoment(workspacePath, incoming);
   await offerFilesNotUpdated(workspacePath, result?.notUpdated);
   return result !== undefined;
+}
+
+/**
+ * A first update stopped by files the workspace added (`cm update --dontmerge` stops at an added file or folder where
+ * the branch has one, and at an added file in a folder the branch holds too): Incoming has nothing to merge them with,
+ * since nothing was downloaded, so this says what to do with them and leads to Changes.
+ */
+function explainFirstUpdateConflicts(error: unknown, branch: string): boolean {
+  if (!(error instanceof ApiError) || !updateStoppedByConflicts(error.command)) return false;
+  const name = branchLabel(branch);
+  useToastStore.getState().show({
+    kind: 'error',
+    title: `Couldn't download ${name}`,
+    detail: 'Files you added stop the download. Shelve them or undo them, then update.',
+    action: showsChanges() ? undefined : { label: 'Open Changes', run: () => navigation.goToView('changes') },
+  });
+  return true;
+}
+
+/** Changes is on screen, with no page over it. */
+function showsChanges(): boolean {
+  const { view, pages } = useNavigation.getState();
+  return view === 'changes' && pages.length === 0;
 }
 
 /** An update that stopped at local changes colliding with incoming ones leads to Incoming rather than to an error. */

@@ -85,6 +85,55 @@ describe("a branch's head", () => {
   });
 });
 
+describe('a workspace that has downloaded nothing yet', () => {
+  // `cm workspace create` leaves a new workspace on /main at changeset 0, every repository's first, empty changeset.
+  const NEW_WORKSPACE = { branch: '/main', loadedChangeset: 0 };
+  const headOnly = (lines: string[]): void => {
+    expect(lines).toEqual([branchHeadArgs('/main').join(' ')]);
+  };
+
+  it("checks where its branch head is and counts nothing: the history since changeset 0 is everything the first update brings", async () => {
+    const { cm, lines } = fakeCmClient({ 'find changeset': formatOutput([432654]) });
+
+    expect(await readIncomingSummary(cm, '/w', NEW_WORKSPACE)).toEqual({ branch: '/main', nothingDownloaded: true, headChangeset: 432654 });
+    headOnly(lines());
+  });
+
+  it("is up to date when its branch holds nothing either: a new repository's workspace", async () => {
+    for (const head of ['', formatOutput([0])]) {
+      const { cm, lines } = fakeCmClient({ 'find changeset': head });
+
+      expect(await readIncomingSummary(cm, '/w', NEW_WORKSPACE)).toEqual({ branch: '/main', loadedChangeset: 0, headChangeset: 0, changesetCount: 0, countCapped: false, authors: [] });
+      headOnly(lines());
+    }
+  });
+
+  it('lists no changesets and diffs nothing for Incoming: never the whole repository as incoming files', async () => {
+    const { cm, lines } = fakeCmClient({ 'find changeset': formatOutput([432654]) });
+
+    const changes = await readIncomingChanges(cm, '/w', { selector: { kind: 'branch', name: '/main' }, loadedChangeset: 0, partial: false });
+
+    expect(changes).toEqual({ branch: '/main', nothingDownloaded: true, headChangeset: 432654 });
+    headOnly(lines());
+  });
+
+  it('reads the same once its status header says where it stands', async () => {
+    const { cm, lines } = fakeCmClient({ status: statusHeader('/main', { changeset: 0 }), 'find changeset': formatOutput([432654]) });
+
+    expect(await readIncomingChanges(cm, '/w')).toEqual({ branch: '/main', nothingDownloaded: true, headChangeset: 432654 });
+    expect(lines().map((line) => line.split(' ').slice(0, 2).join(' '))).toEqual(['status --header', 'find changeset']);
+  });
+
+  it("is up to date in Incoming too when its branch holds nothing, with nothing to list", async () => {
+    const { cm, lines } = fakeCmClient({ 'find changeset': '' });
+
+    const changes = await readIncomingChanges(cm, '/w', { selector: { kind: 'branch', name: '/main' }, loadedChangeset: 0, partial: false });
+
+    expect(changes).toMatchObject({ branch: '/main', changesetCount: 0, changesets: [], files: [], conflicts: [], blockedPaths: [] });
+    headOnly(lines());
+  });
+});
+
 describe('incoming off a branch', () => {
   // cm reports a workspace switched to shelve 3 as on changeset -3.
   const ON_SHELVE = statusHeader('3', { type: 'Shelve', changeset: -3, repository: 'sandbox' });

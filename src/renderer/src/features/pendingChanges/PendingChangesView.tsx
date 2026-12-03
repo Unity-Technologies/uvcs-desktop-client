@@ -1,18 +1,15 @@
-import { CheckCircle2 } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import type { PendingChange } from '@shared/domain/pendingChanges';
 import { useWorkspaceInfo, useWorkspacePath } from '../../app/workspace/useWorkspace';
-import { branchWorkedOn } from '../../components/workingObject';
 import { useDiffExpanded } from '../../components/diffExpansionStore';
 import { EmptyState } from '../../ui/EmptyState';
 import { Stowable } from '../../ui/Stowable';
 import { LeftChangesBanner } from '../leftChanges/LeftChangesBanner';
-import { MergeTaskSuggestion } from '../mergeTask/MergeTaskSuggestion';
 import { isCheckinCandidate } from './changeCategories';
+import { NothingPending } from './nextStep/NothingPending';
 import { PendingChangesHeader } from './PendingChangesHeader';
 import { PendingChangesPanes } from './PendingChangesPanes';
 import { usePendingReview } from './review/usePendingReview';
-import { SuccessEmptyState } from './SuccessEmptyState';
 import { isMomentOver, useSuccessMomentStore } from './successMoment';
 import { usePendingChanges } from './usePendingChanges';
 
@@ -42,17 +39,8 @@ export function PendingChangesView() {
 
   if (error) return <>{header}<EmptyState title="Couldn't read pending changes" description={error.message} /></>;
 
-  const branchName = branchWorkedOn(workspace?.selector);
-  // After a check-in, beside its Copy link: the suggestion's one most useful button, so the screen keeps two at most.
-  const suggestion = (besideAnotherAction: boolean) =>
-    branchName !== undefined && <MergeTaskSuggestion workspacePath={workspacePath} branchName={branchName} besideAnotherAction={besideAnotherAction} />;
   // Beside the empty list, where the diff goes: the layout never changes shape.
-  const nothingPending =
-    successMoment && workspace ? (
-      <SuccessEmptyState moment={successMoment} repositoryName={workspace.repositoryName} server={workspace.server} suggestion={suggestion(true)} />
-    ) : (
-      <EmptyState icon={<CheckCircle2 size={24} />} title="No pending changes" description="Changes you make show up here." action={suggestion(false)} />
-    );
+  const nothingPending = <NothingPending workspacePath={workspacePath} workspace={workspace} successMoment={successMoment} />;
 
   return (
     <>

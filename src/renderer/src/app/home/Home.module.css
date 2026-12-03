@@ -350,14 +350,12 @@
   opacity: 0.55;
 }
 
-.rowMenu,
 .rowCreate {
   opacity: 0;
 }
 
-.row:hover :is(.rowMenu, .rowCreate),
-.row:focus-within :is(.rowMenu, .rowCreate),
-.rowMenu[data-state='open'] {
+.row:hover .rowCreate,
+.row:focus-within .rowCreate {
   opacity: 1;
 }
 

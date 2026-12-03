@@ -6,7 +6,7 @@ import type { Action } from '../../../lib/actions';
  */
 export function signInMenuEntries(row: { account: string; host: string }, signOut: () => void): { label: string; entries: Action[] } {
   return {
-    label: `More for ${row.account} at ${row.host}`,
+    label: `Actions for ${row.account} at ${row.host}`,
     entries: [{ id: 'signOut', label: 'Sign out…', danger: true, run: signOut }],
   };
 }

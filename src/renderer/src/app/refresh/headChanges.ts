@@ -1,4 +1,4 @@
-import type { IncomingSummary } from '@shared/domain/incoming';
+import { EMPTY_CHANGESET, type BranchIncoming, type IncomingSummary, type NothingDownloaded } from '@shared/domain/incoming';
 import type { WorkspaceInfo } from '@shared/domain/workspace';
 
 type LoadedState = Pick<WorkspaceInfo, 'selector' | 'loadedChangeset'>;
@@ -30,5 +30,10 @@ export function workspaceInfoKeyMoved(part: WorkspaceInfoPart, before: LoadedSta
 export function branchHeadMovedOnServer(before: IncomingSummary, after: IncomingSummary): boolean {
   if (!before.branch || !after.branch || before.branch !== after.branch || before.headChangeset === after.headChangeset) return false;
   if ('partial' in before || 'partial' in after) return 'partial' in before && 'partial' in after && after.itemCount > 0;
-  return before.loadedChangeset === after.loadedChangeset;
+  return loadedChangesetOf(before) === loadedChangesetOf(after);
+}
+
+/** Where the check saw the workspace stand: a workspace that downloaded nothing stands at the empty changeset. */
+function loadedChangesetOf(summary: BranchIncoming | NothingDownloaded): number {
+  return 'nothingDownloaded' in summary ? EMPTY_CHANGESET : summary.loadedChangeset;
 }

@@ -151,6 +151,7 @@ function branchReason({ workspacePath, workspaceBranch, reviewBranch, behind }: 
   if (workspaceBranch.kind === 'failed') return "Couldn't tell which branch your workspace is on";
   const branch = reviewBranch.value!;
   if (workspaceBranch.value !== branch) return `Your workspace isn't on ${branch}: switch to it to apply this`;
+  if (behind && 'wholeBranch' in behind) return `Nothing downloaded from ${branch} yet: update first`;
   if (behind) return `Your workspace is behind ${branch}: update it first`;
   return null;
 }

@@ -76,7 +76,7 @@ export function rowTarget(id: string, rules: readonly MergeToolRule[], mergeTool
 
 function labeled(row: Omit<MergeToolRowView, 'label' | 'menuLabel'>): MergeToolRowView {
   const files = row.filesTip ?? row.files;
-  return { ...row, label: `${files}: ${row.toolName}. Edit`, menuLabel: `More for ${files}` };
+  return { ...row, label: `${files}: ${row.toolName}. Edit`, menuLabel: `Actions for ${files}` };
 }
 
 /** What every other file's row and pickers say when no merge tool was found at all. */

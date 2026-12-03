@@ -1,13 +1,17 @@
 import type { Changeset } from '@shared/domain/changeset';
 import {
+  EMPTY_CHANGESET,
+  hasDownloadedNothing,
   INCOMING_CHANGESETS_PAGE,
   type BranchAtChangeset,
   type BranchIncoming,
+  type BranchIncomingChanges,
   type ChangesetIncomingChanges,
   type IncomingChangesetPage,
   type IncomingChangesetsRequest,
   type IncomingChanges,
   type IncomingSummary,
+  type NothingDownloaded,
   type NothingIncoming,
   type PartialIncomingChanges,
 } from '@shared/domain/incoming';
@@ -37,9 +41,21 @@ export const INCOMING_CHECK_LIMIT = 100;
  */
 export async function readIncomingSummary(cm: CmClient, workspacePath: string, loaded: BranchAtChangeset | null): Promise<IncomingSummary> {
   if (!loaded) return NOTHING_INCOMING;
+  if (hasDownloadedNothing(loaded)) return readNothingDownloaded(cm, workspacePath, loaded.branch);
   const { branch, loadedChangeset } = loaded;
   const newest = await cm.queryRecords(incomingChangesetsArgs(branch, loadedChangeset), ([id, owner = '']) => ({ id: Number(id), owner }), { cwd: workspacePath });
   return summarizeIncoming(branch, loadedChangeset, newest, INCOMING_CHECK_LIMIT);
+}
+
+/**
+ * Where a workspace that has downloaded nothing stands (`hasDownloadedNothing`): only its branch head is read, one
+ * `limit 1` find, since what came in since changeset 0 is the repository's whole history, which its first update brings.
+ * Up to date when the branch has nothing either: a new repository's workspace.
+ */
+async function readNothingDownloaded(cm: CmClient, workspacePath: string, branch: string): Promise<NothingDownloaded | BranchIncoming> {
+  const head = await readBranchHead(cm, workspacePath, branch);
+  if (head === null || head === EMPTY_CHANGESET) return summarizeIncoming(branch, EMPTY_CHANGESET, [], INCOMING_CHECK_LIMIT);
+  return { branch, nothingDownloaded: true, headChangeset: head };
 }
 
 /**
@@ -103,7 +119,15 @@ export async function readIncomingChanges(cm: CmClient, workspacePath: string, l
   load ??= await readWorkspaceLoad(cm, workspacePath);
   const { selector, loadedChangeset } = load;
   if (selector.kind === 'branch' && loadedChangeset === null) return readPartialIncomingChanges(cm, workspacePath, selector.name);
+  if (selector.kind === 'branch' && loadedChangeset !== null && hasDownloadedNothing({ branch: selector.name, loadedChangeset })) return readNothingDownloadedChanges(cm, workspacePath, selector.name);
   return changesetIncomingChangesOf(cm, workspacePath, load);
+}
+
+/** What Incoming lists for a workspace that has downloaded nothing: no changesets nor files, only its branch head. */
+async function readNothingDownloadedChanges(cm: CmClient, workspacePath: string, branch: string): Promise<NothingDownloaded | BranchIncomingChanges> {
+  const standing = await readNothingDownloaded(cm, workspacePath, branch);
+  if ('nothingDownloaded' in standing) return standing;
+  return { ...standing, changesets: [], moreChangesets: false, files: [], conflicts: [], blockedPaths: [] };
 }
 
 // The head is read here, alongside the items, rather than taken from the chip's polled `branchHead`: it names the

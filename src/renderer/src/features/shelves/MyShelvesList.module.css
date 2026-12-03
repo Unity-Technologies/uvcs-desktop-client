@@ -52,6 +52,15 @@
   background: var(--bg-hover);
 }
 
+/* Apply, and the "…" that shows just left of it on hover (`RowActionsSlot`). */
+.apply {
+  position: relative;
+  display: flex;
+  flex: none;
+  /* The "…" sits right before this box: a little room keeps it off Apply. */
+  padding-left: var(--space-1);
+}
+
 .open {
   display: flex;
   flex: 1;

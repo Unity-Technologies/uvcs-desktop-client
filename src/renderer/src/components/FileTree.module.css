@@ -73,6 +73,7 @@
 /* A group's count, sized and weighted as Changes' group headers draw theirs (`ChangesList.module.css` `.count`). */
 .groupCount {
   composes: count;
+  position: relative;
   font-size: var(--text-sm);
   font-weight: 500;
 }

@@ -106,6 +106,53 @@ unchecked ones, and those changed here on Try again). "Workspace is up to date" 
 
 Sandbox: `scripts/sandboxes/update-errors.sh`.
 
+## A workspace with nothing downloaded
+
+`cm workspace create` puts a new workspace on /main at changeset 0, every repository's first, empty changeset, and its
+first update downloads the branch (docs/architecture/main-process.md, "A new workspace"). From changeset 0, what's
+incoming is the repository's whole history and every file in it: hundreds of thousands of changesets to count and a
+diff of the whole tree, read on a server many people share, to tell someone who just made their first workspace what
+they already know. So a standard workspace on a branch at changeset 0 (`hasDownloadedNothing`, `EMPTY_CHANGESET`) is
+never counted or listed:
+
+- **While its first update runs** (an update or a switch on it: `incomingCheckWaits`, `useIncomingCheckWaits`'s
+  `downloading`), the check asks nothing. Incoming says "Downloading your files"; Changes holds back no next step for
+  it, so the rest of its list shows (`incomingInputOf`); the chip shows the update, as for any update. When the update
+  ends, the running-operations store keeps when (`rewritesEndedAt`), and `runOperation` reads the workspace info again,
+  which said changeset 0 until then: the check keeps waiting while the info predates that end
+  (`infoPredatesRewrite`), then starts under the new key, from the changeset the update loaded, as for any workspace.
+  Meanwhile what an earlier check saw of the workspace is dropped (`summaryWhileChecking`), so no screen says "Update"
+  for a moment after the update ended. Any other read of the info (a focus, a change to `.plastic`) keeps the check,
+  and what it saw, as they were.
+- **Otherwise** (its first update failed or was stopped), the check reads only the branch head (`readBranchHead`: one
+  `limit 1` find, the partial check's) and returns `NothingDownloaded`. Incoming says "Nothing downloaded from
+  <branch> yet" with Update, Changes offers the same as its next step, the status bar reads "Nothing downloaded",
+  leading to Incoming (`workspaceContext`), the merge page says so over a merge (`behindHeadNotice`), and a review
+  suggestion says so instead of applying (docs/features/code-reviews.md). Update, from any of them, runs
+  `updateUnlessUpToDate`, which takes `updateToBranchHead`; while the check waits, `recheckIncoming` answers the
+  `NothingDownloaded` it last saw, never another cached answer, and a check that failed updates as for any workspace.
+  The chip, the sidebar and every count show nothing (`incomingChipState`, `incomingCount`, `chipUpdateStep`); the
+  incoming changes are never read (`incomingChangesFor` is undefined), and should anything ask for them (the check
+  failed, a check-in catching up), `readIncomingChanges` reads the head alone and answers `NothingDownloaded` too.
+- **Checking in** from it: it is behind by the whole branch, uncounted (`behindBranch`'s `wholeBranch`), so the button
+  reads "Update & check in" and the update brings the branch before checking in (`downloadAndCheckin`). Refused by
+  `cm` instead (the check hadn't told yet), a dialog asks first ("Update before checking in"), and its answer reaches
+  the caller, so the panel clears its comment once the check-in went in.
+- **Files it added** stop its first update: `cm update --dontmerge` says it "detected conflicts" at an added file or
+  folder where the branch has one, and at an added file in a folder the branch holds too. Incoming has nothing to
+  merge them with, so the update says "Files you added stop the download. Shelve them or undo them, then update.",
+  leading to Changes unless Changes is showing (`explainFirstUpdateConflicts`).
+- **A branch with nothing on it either** (a new repository's workspace, which isn't updated) is up to date, read the
+  same way: head 0 or none.
+- **A workspace kept at changeset 0 on purpose**, with files of its own, reads the same: nothing has been downloaded
+  from its branch, and Update is the way to get it.
+
+How the app tells it costs no command: the loaded changeset is the workspace info's (`WorkspaceInfo.loadedChangeset`),
+and the running update is the window's (`useRunningOperationsStore`). A partial workspace reports no changeset
+(`loadedChangesetOf`), since it's marked partial before it opens (docs/features/partial-workspaces.md), and its check
+compares only what it loaded. A dynamic workspace is created on the branch (`--tree=br:/main`, `workspaceCreateArgs`),
+not on changeset 0.
+
 ## A partial workspace
 
 A partial workspace on a branch loads no one changeset (docs/features/shelves-and-switching.md), so Incoming can't list the

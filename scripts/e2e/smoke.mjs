@@ -522,7 +522,7 @@ try {
   await step('Explore a repository', async () => {
     await window.getByRole('button', { name: 'Home' }).first().click();
     await window.getByRole('navigation').getByRole('button', { name: /^This computer/ }).click();
-    await window.getByRole('button', { name: 'Repository actions' }).first().click();
+    await window.getByRole('button', { name: /^Actions for / }).first().click();
     await window.getByRole('menuitem', { name: 'Explore', exact: true }).click();
     await main.getByRole('heading', { level: 1, name: 'Branch Explorer', exact: true }).waitFor();
     await window.getByRole('button', { name: 'Create workspace' }).waitFor();

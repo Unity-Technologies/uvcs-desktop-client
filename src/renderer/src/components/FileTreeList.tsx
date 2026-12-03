@@ -88,6 +88,7 @@ export function FileTreeList<T, G>({
     {
       id: 'path',
       header: 'File',
+      holdsRowActions: true,
       render: (row) => (
         <RowGuidesContext.Provider value={rowGuides}>
           {row.type === 'group' ? (

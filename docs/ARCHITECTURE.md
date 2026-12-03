@@ -21,7 +21,7 @@ where.
 | `architecture/cm-output.md`     | Reading a command's output or building its arguments: records, lists read as they arrive, where XML remains, `cm status`, Windows' code pages, macOS' NFD, what a check-in takes; xlinks; Unity organizations |
 | `architecture/main-process.md`  | Errors, the log file, worker threads, operation progress, windows (opening, closing, quitting, folder drops, new workspaces), start-up |
 | `architecture/renderer.md`      | The renderer's conventions: one layout from the first frame, effects, data, refresh, mutations, the top bar, navigation, actions, prefixes, menus, keyboard, per-OS helpers, focus, dialogs, the command log, styling |
-| `architecture/lists.md`         | Any list: filters, list and details, hiding the details, splitters, big lists, long names, item rows, lists of changed files, file icons |
+| `architecture/lists.md`         | Any list: filters, list and details, row actions, hiding the details, splitters, big lists, long names, item rows, lists of changed files, file icons |
 
 Each feature area's own rules live in `docs/features/`:
 
@@ -492,6 +492,6 @@ The conventions every view follows, in full in architecture/renderer.md and arch
   share `Action`/`MenuEntry`; every shortcut is in `shared/shortcuts/shortcutRegistry.ts`; the list a view works on carries
   `MAIN_FOCUS`.
 - **Lists**: one filter rule for every list, every column with a title filtered from it (`Column.filter`, required),
-  `ListWithDetails`, big lists render only the rows in view, long names fit, lists of changed files read and work the
-  same everywhere: architecture/lists.md.
+  `ListWithDetails`, big lists render only the rows in view, long names fit, every row's "…" follows one rule (`RowActionsButton`),
+  lists of changed files read and work the same everywhere: architecture/lists.md.
 - **Styling**: CSS modules using the tokens in `styles/tokens.css`; no raw colors.

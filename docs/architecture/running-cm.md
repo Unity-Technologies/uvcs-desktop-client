@@ -111,7 +111,9 @@ and many people use the same server. Every `cm` command other than local reads (
   counts at most `INCOMING_CHECK_LIMIT` (100) changesets, the 101st telling there are more (`countCapped`, shown as
   "100+", `pluralizeAtLeast`): a workspace 100,000 changesets behind costs the server what one 100 behind does. A partial
   workspace's check reads only its branch head (`limit 1`), comparing its items again only when the head moved
-  (docs/features/incoming.md "A partial workspace"). Nothing else polls: left changes, locks and lists wait for an
+  (docs/features/incoming.md "A partial workspace"), and so does a workspace that has downloaded nothing (changeset 0),
+  which reads nothing at all while its first update runs (docs/features/incoming.md "A workspace with nothing
+  downloaded"). Nothing else polls: left changes, locks and lists wait for an
   event, a focus or an operation.
 - **Incoming, by how far behind**: below the cap, the chip reads what the update collides with (`useIncomingChanges`:
   the newest page of changesets, `cm find ... limit 201`, the update's `cm diff cs:<loaded> cs:<head>` and the local

@@ -1,7 +1,10 @@
-import type { MouseEvent } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { classNames } from '../../lib/classNames';
+import { rowActionsShown, type RowActionsShown } from '../../lib/rowMenu';
+import { RowActionsSlotContext } from '../menu/RowActionsSlot';
 import { cellText } from './cellText';
 import { columnStyle, type HeaderlessColumn } from './column';
+import type { RowActionsPlacement } from './rowActionsPlacement';
 import styles from './DataTable.module.css';
 
 interface DataTableRowProps<Row> {
@@ -23,10 +26,15 @@ interface DataTableRowProps<Row> {
   divided: boolean;
   onMouseDown: (event: MouseEvent) => void;
   onDoubleClick: () => void;
+  /** Its "…" (`RowActionsButton`) in a table with a menu, and when it shows (`listRowActionsShown`). */
+  actions?: ReactNode;
+  actionsShown?: RowActionsShown | null;
+  /** Where it goes (`rowActionsPlacementOf`). */
+  actionsPlacement?: RowActionsPlacement;
 }
 
 /** One row of a `DataTable`: a cell per shown column, placed where the virtual list puts it. */
-export function DataTableRow<Row>({ row, id, index, rowCount, columns, top, height, selected, joinsAbove, joinsBelow, focused, divided, onMouseDown, onDoubleClick }: DataTableRowProps<Row>) {
+export function DataTableRow<Row>({ row, id, index, rowCount, columns, top, height, selected, joinsAbove, joinsBelow, focused, divided, onMouseDown, onDoubleClick, actions, actionsShown = null, actionsPlacement }: DataTableRowProps<Row>) {
   return (
     <div
       id={id}
@@ -42,6 +50,7 @@ export function DataTableRow<Row>({ row, id, index, rowCount, columns, top, heig
       style={{ top, height }}
       onMouseDown={onMouseDown}
       onDoubleClick={onDoubleClick}
+      {...rowActionsShown(actions ? actionsShown : null)}
     >
       {columns.map((column) => (
         <div
@@ -50,9 +59,14 @@ export function DataTableRow<Row>({ row, id, index, rowCount, columns, top, heig
           className={classNames(styles.cell, column.secondary && styles.secondary, column.align === 'end' && styles.end)}
           style={columnStyle(column)}
         >
-          {cellText(column.render(row))}
+          {actions && actionsPlacement?.place === 'beforeMarks' && column.id === actionsPlacement.columnId ? (
+            <RowActionsSlotContext.Provider value={actions}>{cellText(column.render(row))}</RowActionsSlotContext.Provider>
+          ) : (
+            cellText(column.render(row))
+          )}
         </div>
       ))}
+      {actionsPlacement?.place === 'ownColumn' && actions}
     </div>
   );
 }
@@ -62,3 +76,5 @@ function dividerPlace(index: number, rowCount: number): 'first' | 'between' | 'l
   if (index === rowCount - 1) return 'last';
   return index > 0 ? 'between' : 'first';
 }
+
+

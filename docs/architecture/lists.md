@@ -1,7 +1,7 @@
 # Lists, filters and details
 
-How every list reads and works: filters, list and details, details panels and splitters, big lists, long names,
-item rows, lists of changed files and file icons. The summary every change respects is in `docs/ARCHITECTURE.md`
+How every list reads and works: filters, list and details, row actions, details panels and splitters, big lists, long
+names, item rows, lists of changed files and file icons. The summary every change respects is in `docs/ARCHITECTURE.md`
 "Renderer".
 
 - **Filters**: every list's filter marks what made a row match, by the same rule. A filter field takes each word typed
@@ -154,6 +154,56 @@ item rows, lists of changed files and file icons. The summary every change respe
   the same `columns` when they sort: new rows or a new key make it key every row again, a new `sortValue` sort them
   again. The sort keeps each column's ranks by column id
   (`ColumnSorter`), so a new `sortValue` function costs a number sort, never comparing the rows' text again.
+- **Row actions**: every object a list shows has one menu, and every way in opens that same menu: a right click, the
+  menu key or Shift+F10 (Tab too in a picker driven from its filter), and the "…" on the row. One "…" for every row
+  (`RowActionsButton`, the `Ellipsis` icon, "Actions"; its tooltip names the list's key: `rowActions` in a picker,
+  `listContextMenu` in a table), and one for every card and header (`MoreActionsButton`, always shown: a details
+  panel's, a page's, a comment's, a merge request card's); `rowActionsEverywhere.test.ts` lets no other "…" be drawn.
+  When a row shows its "…" (`rowActionsShown` on the row):
+  - **Pickers** (the palette, Go to file, the branch and workspace switchers): on the highlighted result
+    (`showsRowActions`); a right click highlights the row first.
+  - **Tables and lists of files** (`DataTable` with a `contextMenu`, Changes): on hover, and always on the row the
+    selection's actions stand on, the focused selected row or the anchor (`rowShowingSelectionActions`,
+    `listRowActionsShown`), so it is found after a click. It acts on the whole selection, as the right click and the
+    details panel's "…" do; the "…" of a hovered row that isn't selected selects it first, as a right click on it does
+    (`selectionForRowActions`). A list the keyboard moves through keeps it out of the Tab order: its keys open the menu.
+  - **Short lists** (Home's workspaces and repositories, the shelves popup, Settings' rules and tools, a changelist's
+    header): on hover, focus, or while its menu is open (`onHover`). Outside Changes, Tab reaches it (`focusable`): a
+    Mac keyboard has no menu key, so it's the keyboard's way to the menu there.
+
+  Where it sits (`RowActionsPlace`; a table decides it from the columns it shows, `rowActionsPlacementOf`), so nothing
+  on a row moves as the pointer passes: room is kept for it where a list has room, and it lies over the row where it
+  hasn't:
+  - **In a column of its own** (`ownColumn`): tables of things (Branches, Changesets, Labels, Sync, Files with its
+    columns) keep a narrow column at their rows' end, the header too, so the "…" covers nothing and nothing moves.
+    These lists are wide; a kept column feels natural there.
+  - **Over the row's end** (`overContent`, the default), only where there's no room to keep: the narrow pickers (the
+    branch and workspace switchers, Go to file), where it shows on the highlighted result alone. The
+    row's content fades under it (`ROW_CONTENT` marks what fades, a CSS mask, so it works on any highlight and theme);
+    a focused content's ring moves to the row.
+  - **Over the name's end, left of an item's tags and status letter** (`beforeMarks`, through `RowActionsSlot`, which
+    `ItemRow`'s marks and a group header's count hold): every list of files (Changes, a diff's files, Find in files,
+    Files while its name column shows alone: `holdsRowActions`). On hover the name fades under it
+    (`ROW_NAME`), so nothing moves as the pointer passes; on the selected row it takes its room before the tags, the
+    name giving way, cut in its middle so its end stays readable: the row changes on a click only. The status letter,
+    what such a row says, and the tags stay readable and in place.
+  - **At the row's end, its room kept** (`inline`): Home's workspaces and repositories (after Explore and New
+    workspace), Settings' rules and tools, whose last cell is the tool's name.
+  - **Just left of a row's chips or own button** (`RowActionsSlot`, as in lists of files): Search everything, where a
+    result's chips, status and shortcut (`current`, `hidden`) stay readable and the "…" lies over the end of its name
+    and detail; the shelves popup, where Apply stays at the row's end and the "…" lies over the end of the shelve's
+    title on hover (room kept after Apply left a gap on every row). A picker's highlighted result (`highlighted`)
+    always lays it over the row, never taking room: the highlight follows the pointer, so nothing may move.
+
+  Tried and dropped: a "…" always shown (the shelves popup's; noise on every row); over the row's end in tables and
+  Home (it hid a date, a size, Sync's Pull, and felt less natural than a kept column where there's room); a row that grew it in (the pickers'; the date slid left); over the
+  row's end in lists of files (it hid the status letter of the selected row); a column kept for it in lists of files
+  (every file name lost 20px, often beside a diff); taking room before the tags on hover in lists of files (long names jumped as the pointer
+  passed); over the name on the selected row too (its end, the file's extension, was lost); right click only in tables (nothing on screen said the actions were there). The
+  sidebar's items open their menu by right click only: navigation, not a list of objects. The Branch Explorer shows no
+  "…" either: its branches, changesets and labels are points and cards on a diagram, opened by right click and by the
+  details panel's "…". A "…" on branches alone felt inconsistent, and one beside a changeset's dot covers the next dot
+  or a merge line in a busy graph.
 - **Hiding the details**: every view and page laid out with `ListWithDetails` hides its details and shows them again
   the same way, remembered per view by its `detailsKey` (`detailsHidden`, `useDetailsPaneStore`): the
   `DetailsToggleButton` rightmost in its header (`ViewHeader`'s `detailsToggle`; `detailsPanelsHide.test.ts` holds every

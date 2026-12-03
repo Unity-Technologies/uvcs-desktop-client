@@ -25,7 +25,30 @@ export interface PartialBranch {
 }
 
 /** A cheap check of how far behind its branch head the workspace is. */
-export type IncomingSummary = BranchIncoming | PartialIncoming | NothingIncoming;
+export type IncomingSummary = BranchIncoming | PartialIncoming | NothingDownloaded | NothingIncoming;
+
+/**
+ * The changeset every repository starts with, empty. A workspace on a branch loaded from it has downloaded nothing:
+ * `cm workspace create` leaves a new workspace there, on /main, until its first update (`hasDownloadedNothing`).
+ */
+export const EMPTY_CHANGESET = 0;
+
+/** Whether a workspace loaded from `loadedChangeset` of its branch has downloaded nothing yet (`NothingDownloaded`). */
+export function hasDownloadedNothing({ loadedChangeset }: BranchAtChangeset): boolean {
+  return loadedChangeset === EMPTY_CHANGESET;
+}
+
+/**
+ * A workspace on a branch that has downloaded nothing yet (`hasDownloadedNothing`) while the branch has changesets: a
+ * new one before its first update, or one whose first update failed or was stopped. Updating brings the whole branch,
+ * so nothing is counted or listed as incoming: from changeset 0, that's the repository's whole history and every file.
+ */
+export interface NothingDownloaded {
+  branch: string;
+  nothingDownloaded: true;
+  /** The branch head, which its first update brings. */
+  headChangeset: number;
+}
 
 /** How many incoming changesets a page of Incoming reads at a time, newest first. */
 export const INCOMING_CHANGESETS_PAGE = 200;
@@ -76,7 +99,7 @@ export interface UpdateConflict {
   repository: string;
 }
 
-export type IncomingChanges = ChangesetIncomingChanges | PartialIncomingChanges;
+export type IncomingChanges = ChangesetIncomingChanges | PartialIncomingChanges | NothingDownloaded;
 
 /** What updating a workspace loaded from one changeset brings: the changesets after it, and the files they change. */
 export type ChangesetIncomingChanges = BranchIncomingChanges | (NothingIncoming & IncomingDetails);

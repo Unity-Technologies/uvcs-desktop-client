@@ -12,6 +12,10 @@ describe('incomingCount', () => {
     expect(incomingCount({ branch: '/main', partial: true, headChangeset: 7, itemCount: 3 })).toEqual({ count: 3, more: false });
   });
 
+  it('counts nothing for a workspace that has downloaded nothing: its first update brings the whole branch', () => {
+    expect(incomingCount({ branch: '/main', nothingDownloaded: true, headChangeset: 432654 })).toBeUndefined();
+  });
+
   it('counts nothing off a branch or while unknown', () => {
     expect(incomingCount({ branch: null, changesetCount: 0, countCapped: false, authors: [] })).toEqual({ count: 0, more: false });
     expect(incomingCount(undefined)).toBeUndefined();

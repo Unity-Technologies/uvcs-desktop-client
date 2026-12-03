@@ -29,26 +29,29 @@ const behind: IncomingChanges = {
 const upToDate: IncomingChanges = { ...behind, headChangeset: 40, changesetCount: 0, authors: [] };
 const offBranch: IncomingChanges = { branch: null, changesetCount: 0, countCapped: false, authors: [], ...details };
 
+/** The check tells nothing that takes the view over: it doesn't wait for a first update, nor see a workspace with nothing downloaded. */
+const NO_NEWS = { summary: undefined, downloading: false };
+
 describe('incomingViewState', () => {
   it('reads until the check first answers', () => {
-    expect(incomingViewState(undefined, true, false)).toEqual({ kind: 'reading' });
+    expect(incomingViewState(undefined, true, false, NO_NEWS)).toEqual({ kind: 'reading' });
   });
 
   it("says it couldn't check when the read failed", () => {
-    expect(incomingViewState(undefined, false, true)).toEqual({ kind: 'failed' });
+    expect(incomingViewState(undefined, false, true, NO_NEWS)).toEqual({ kind: 'failed' });
   });
 
   it('keeps what it read when reading again fails, as the workspace screen does', () => {
-    expect(incomingViewState(behind, false, true)).toEqual({ kind: 'incoming', incoming: behind });
+    expect(incomingViewState(behind, false, true, NO_NEWS)).toEqual({ kind: 'incoming', incoming: behind });
   });
 
   it('says nothing comes in off a branch', () => {
-    expect(incomingViewState(offBranch, false, false)).toEqual({ kind: 'notOnBranch' });
+    expect(incomingViewState(offBranch, false, false, NO_NEWS)).toEqual({ kind: 'notOnBranch' });
   });
 
   it('is up to date with nothing new on the branch, and lists what came in otherwise', () => {
-    expect(incomingViewState(upToDate, false, false)).toEqual({ kind: 'upToDate' });
-    expect(incomingViewState(behind, false, false)).toEqual({ kind: 'incoming', incoming: behind });
+    expect(incomingViewState(upToDate, false, false, NO_NEWS)).toEqual({ kind: 'upToDate' });
+    expect(incomingViewState(behind, false, false, NO_NEWS)).toEqual({ kind: 'incoming', incoming: behind });
   });
 });
 
@@ -57,11 +60,11 @@ describe('incomingViewState in a partial workspace', () => {
   const partial: IncomingChanges = { branch: '/main', partial: true, headChangeset: 43, items: [item] };
 
   it('lists the items the head would change', () => {
-    expect(incomingViewState(partial, false, false)).toEqual({ kind: 'partial', incoming: partial });
+    expect(incomingViewState(partial, false, false, NO_NEWS)).toEqual({ kind: 'partial', incoming: partial });
   });
 
   it('is up to date once no loaded item differs from the head, at no one changeset to count changesets from', () => {
-    expect(incomingViewState({ ...partial, items: [] }, false, false)).toEqual({ kind: 'upToDate' });
+    expect(incomingViewState({ ...partial, items: [] }, false, false, NO_NEWS)).toEqual({ kind: 'upToDate' });
   });
 });
 
@@ -87,5 +90,26 @@ describe('incomingHeaderSubtitle', () => {
     expect(incomingHeaderSubtitle(offBranch, undefined, false)).toBeUndefined();
     expect(incomingHeaderSubtitle(undefined, undefined, false)).toBeUndefined();
     expect(incomingHeaderSubtitle(behind, undefined, false)).toBeUndefined();
+  });
+});
+
+describe('incomingViewState in a workspace that has downloaded nothing', () => {
+  const nothingDownloaded = { branch: '/main', nothingDownloaded: true, headChangeset: 432654 } as const;
+
+  it('says so with what the check saw, while the incoming changes are never read: never the whole history', () => {
+    expect(incomingViewState(undefined, true, false, { summary: nothingDownloaded, downloading: false })).toEqual({ kind: 'nothingDownloaded', branch: '/main' });
+  });
+
+  it('says so with what a read told when the check failed', () => {
+    expect(incomingViewState(nothingDownloaded, false, false, NO_NEWS)).toEqual({ kind: 'nothingDownloaded', branch: '/main' });
+  });
+
+  it('says its files are downloading while its first update runs, with nothing read', () => {
+    expect(incomingViewState(undefined, true, false, { summary: undefined, downloading: true })).toEqual({ kind: 'downloading' });
+  });
+
+  it('lists no diffs', () => {
+    expect(incomingDiffs('nothingDownloaded')).toBe('none');
+    expect(incomingDiffs('downloading')).toBe('none');
   });
 });

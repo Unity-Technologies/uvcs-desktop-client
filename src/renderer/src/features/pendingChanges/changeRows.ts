@@ -115,6 +115,15 @@ export function menuTargetOf(row: ChangeRow | null): ChangeMenuTarget {
   return { kind: 'changes', changes: itemsIn(row.held) };
 }
 
+/**
+ * Whether a row has a menu, and so a "…": every file and folder; a changelist's header unless nothing in its menu
+ * applies (`hasChangelistMenu`, cheap, unlike building the menu).
+ */
+export function rowHasMenu(row: ChangeRow, hasChangelistMenu: (changelist: Changelist | null) => boolean): boolean {
+  const target = menuTargetOf(row);
+  return target.kind !== 'changelist' || hasChangelistMenu(target.changelist);
+}
+
 /** The user changelist a header is, or undefined: the default changelist, a status group. */
 export function changelistOfGroup(group: ChangeGroup): Changelist | undefined {
   return group.kind === 'changelist' ? group.changelist : undefined;

@@ -1,11 +1,11 @@
-import { CircleCheck, Eraser, ListChecks, MoreHorizontal } from 'lucide-react';
+import { CircleCheck, Eraser, ListChecks } from 'lucide-react';
 import type { CSSProperties } from 'react';
-import { IconButton } from '../../ui/IconButton';
 import { ActionDropdownMenu } from '../../ui/menu/ActionDropdownMenu';
 import { ToggleChip } from '../../ui/ToggleChip';
 import { REVIEW_KEYS } from './reviewModeSetting';
 import type { ReviewProgress } from './reviewStatus';
 import styles from './ReviewStrip.module.css';
+import { MoreActionsButton } from '../../ui/menu/MoreActionsButton';
 
 interface ReviewBarProps {
   progress: ReviewProgress;
@@ -40,7 +40,7 @@ export function ReviewBar({ progress, onlyUnreviewed, onOnlyUnreviewedChange, on
           { id: 'review.clear', label: 'Clear review marks', icon: Eraser, disabled: !hasMarks, run: onClearMarks },
         ]}
       >
-        <IconButton size="small" className={styles.push} icon={<MoreHorizontal size={14} />} label="Review actions" />
+        <MoreActionsButton size="small" className={styles.push} label="Review actions" />
       </ActionDropdownMenu>
     </div>
   );

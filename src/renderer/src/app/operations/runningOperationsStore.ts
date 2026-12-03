@@ -19,14 +19,20 @@ export interface RunningOperation {
 
 interface RunningOperationsStore {
   operations: RunningOperation[];
+  /**
+   * When the last update or switch on each workspace ended (`Date.now()`, as a query's `dataUpdatedAt`): what reads
+   * the workspace afterwards tell a read from before it (`infoPredatesRewrite`).
+   */
+  rewritesEndedAt: Record<string, number>;
   start: (operation: Pick<RunningOperation, 'id' | 'workspacePath' | 'kind' | 'title'>) => void;
   report: (id: string, progress: OperationProgress) => void;
-  finish: (id: string) => void;
+  finish: (id: string, endedAt?: number) => void;
 }
 
 /** The long operations in flight, so the UI can show them and refuse to start a conflicting one. */
 export const useRunningOperationsStore = create<RunningOperationsStore>((set) => ({
   operations: [],
+  rewritesEndedAt: {},
   start: (operation) => set((state) => ({ operations: [...state.operations, { ...operation, progress: null, bar: SWEEP }] })),
   report: (id, progress) =>
     set((state) => ({
@@ -34,7 +40,13 @@ export const useRunningOperationsStore = create<RunningOperationsStore>((set) =>
         operation.id === id ? { ...operation, progress, bar: nextProgressBar(operation.bar, progress, performance.now()) } : operation,
       ),
     })),
-  finish: (id) => set((state) => ({ operations: state.operations.filter((operation) => operation.id !== id) })),
+  finish: (id, endedAt = Date.now()) =>
+    set((state) => {
+      const ended = state.operations.find((operation) => operation.id === id);
+      const operations = state.operations.filter((operation) => operation.id !== id);
+      if (!ended?.kind) return { operations };
+      return { operations, rewritesEndedAt: { ...state.rewritesEndedAt, [ended.workspacePath]: endedAt } };
+    }),
 }));
 
 /** The oldest operation running on the workspace, if any. */

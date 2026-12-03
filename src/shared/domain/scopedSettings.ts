@@ -21,6 +21,8 @@ export interface RepositorySettings {
   syncRemote?: string;
   /** The sync remote's GUID: it is found by it once its spec names no repository, or another one (`followedSpec`). */
   syncRemoteGuid?: RepositoryGuid;
+  /** The shelves Changes doesn't offer to apply any more (`shelveToResume`), by number. */
+  dismissedShelves?: number[];
 }
 
 /** What the user chose for one server (`acme@unity`, `host:8087`). */

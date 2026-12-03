@@ -16,15 +16,48 @@ repository" below), a pick filling the summary and the description (`recentComme
 (`DESCRIPTION_FOOTER_HEIGHT`), so it takes none of the room to type. With neither, there's no footer and the description is
 as it always was.
 
-## Nothing pending: the task's next step
+## Nothing pending: the next step
 
-On a clean workspace on a task branch with changesets of its own, the empty state offers the task's next step
-(`MergeTaskSuggestion`, decided by `taskNextStepOf` and `taskNextStepView`): create its merge request, where the request
-stands and its next move, merge it once reviewed, then what to do once merged. One line and at most two buttons, as calm
-as the empty state. After a check-in (`SuccessEmptyState`), under its Copy link, the line and only the step's most
-useful button (`besideAnotherAction`), so that screen keeps two buttons too. Under a list holding only files never
-checked in, the most useful action alone, quiet. What each case shows and what it costs: docs/features/merge.md
-"Finishing a task" › "The next step, in Changes".
+With nothing pending, the pane beside the empty list reads as a page (`NothingPending`): a heading on the left, "No
+pending changes" (after a check-in or an update, "Checked in cs:4" with its summary and Copy link: `SuccessHeading`),
+then one list of what to do next (`SuggestionList`, `SuggestionRow`). Every row reads in two lines, what it does and a
+soft line under it, with its buttons on the right.
+
+- **The next step, one at most, first** (`changesNextStepOf`, its words `nextStepCardOf`). In order:
+  1. **New changesets on the branch**, with Update: nothing more checks in until the workspace is updated. Who checked
+     them in shows as faces and names; a partial workspace counts its items, and one that has downloaded nothing says
+     nothing has been downloaded from the branch yet (docs/features/incoming.md "A workspace with nothing downloaded").
+  2. **The task's own step** (docs/features/merge.md "The next step, in Changes"): create its merge request, get it
+     ready, apply its change requests, merge it, and once merged, where it landed (`FinishedTaskCard`).
+  3. **A shelve of the user's made on the very changeset loaded** (`shelveToResume`), with Apply (the shelve stays) and
+     View. Changes a switch or an update left are "Welcome back"'s (`LeftChangesBanner`), not offered here. Its ✕ stops
+     offering that shelve in this repository (`RepositorySettings.dismissedShelves`).
+  4. **A merge request waiting for its reviewers**: last, as there's nothing to do but watch.
+  5. **Off a branch** (a changeset, a label, a shelve), a switch to one: nothing new comes in there.
+- **Tinted only when it holds the user back** (`holdsBack`): new changesets, as nothing more checks in until the
+  workspace is updated, take the accent's lightest wash, as the top bar's incoming chip does (`IncomingChip`). The other
+  steps stay plain: their primary button says what to do first, and a tint on every step would say nothing.
+- **No row shows only to be replaced**: while something ranked higher is still read, the list waits (`reading`;
+  `taskStepSettled` says when the task's step is final), then shows whole, so no row slides in above one the user may
+  be about to click. What ranks lower never waits for what ranks higher, and a read that failed holds nothing back
+  (`incomingInputOf`, `shelveInputOf`).
+- **Always under it**: start a new task on a branch (`newBranchFromWorkspace`), open the workspace in the user's editor
+  (when it opens folders) and in the file manager (`workspaceShortcutRowsOf`, drawn by `WorkspaceShortcuts`). Their second line says where else it's done,
+  with the shortcut as key caps: "Branch menu or ⌘B", "File menu or ⇧⌘A", "File menu or ⇧⌘R"; the next step shows
+  its own (Update's ⇧⌘U), and every button's tooltip too.
+- **What it reads** (`useChangesNextStep`): the task's step is `useTaskNextStep`'s reads, what came in the incoming
+  check's (`useKnownIncomingSummary`), the shelves the header's "Your shelves" (`useMyShelves`), what the workspace is
+  on its info. Its one read of its own is the repository's GUID (`useRepositoryGuidRead`), which keeps the shelves the
+  user dismissed, asked for only while a shelve made here could be offered: free once a listing taught it, else one
+  listing of the server. One that can't be read lets the shelve show. Only a button runs anything else.
+
+Rejected: suggesting the reviews that wait for the user (they aren't Changes' business, and there can be many: a "My
+work" page is the place); locks the user holds and shelves from elsewhere on the branch (each would cost a server read
+on every visit); saying the step as the empty state's sentence (a long title in a sentence reads badly, and a lone
+"Open" says nothing); a card under a centered "No pending changes" (three kinds of thing on one screen read as clutter).
+
+Under a list holding only files never checked in, the task's step shows alone, its most useful action quiet
+(`MergeTaskSuggestion`).
 
 ## Changelists and status groups in the list
 
@@ -54,7 +87,7 @@ to a changelist and the filter rules take the meta along; "Open .meta" and "Open
 ## Changelist menus
 
 Grouped by changelists, every changelist's header offers one menu (`changelistMenu`), by right-click, the menu key or
-its "…" button, the default changelist's included (`menuTargetOf` gives it `changelist: null`): "Check in this
+its "…" on hover (lists.md "Row actions"), the default changelist's included (`menuTargetOf` gives it `changelist: null`): "Check in this
 changelist" and "Shelve this changelist" (shelves-and-switching.md, "A changelist at a time"), "Move to changelist ▸"
 and "Undo N changes…", which act on all its changes, those the filters hide too (`changesByChangelist`, the default
 changelist's under `null`). A user changelist adds "Rename…", "Edit description…" and "Delete changelist…"; the default

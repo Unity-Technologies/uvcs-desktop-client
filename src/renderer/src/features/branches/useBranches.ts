@@ -24,9 +24,9 @@ export function useBranches(filter: QueryFilter = {}, of?: Place) {
   });
 }
 
-/** One branch by name, without reading the whole list. */
-export function useBranch(name: string) {
-  return useQuery({ ...branchQuery(usePlace(), name), ...SLOW_CHANGING_QUERY });
+/** One branch by name, without reading the whole list; none read while there's no name (the workspace off a branch). */
+export function useBranch(name: string | undefined) {
+  return useQuery({ ...branchQuery(usePlace(), name ?? ''), ...SLOW_CHANGING_QUERY, enabled: name !== undefined });
 }
 
 /** The same branch for code outside components; shares the cache (and a read in flight) with `useBranch`. */
