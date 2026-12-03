@@ -152,6 +152,21 @@ describe('CmShellPool', () => {
     expect(await starting[0]!.answered).toBe(true);
   });
 
+  it('tells of a session before starting it, as starting its process can take a while', () => {
+    const startingSeen: number[][] = [];
+    pool = new CmShellPool('cm', {
+      createSession: (cwd) => new FakeSession(cwd),
+      sessionStarting: () => startingSeen.push(FakeSession.created.map((session) => session.pendingCount)),
+    });
+
+    pool.warmUp('/wk');
+
+    expect(startingSeen).toEqual([
+      [0, 0],
+      [1, 0],
+    ]);
+  });
+
   it('runs the commands waiting for a starting session as soon as it answered', async () => {
     pool.warmUp('/wk');
     const waiting = pool.run('/wk', ['status']);
