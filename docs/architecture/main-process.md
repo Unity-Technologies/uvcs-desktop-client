@@ -47,7 +47,7 @@ for it (`.github/ISSUE_TEMPLATE/bug_report.yml`, `log-file`). It never leaves th
 - **What it holds**, one timed record each (`logRecord`: local time and offset from UTC, as `cm`'s own log, so the two
   read side by side; later lines indented): the launch (app version, OS, architecture, Electron: `startedText`), the
   `cm` that answered (`cmFoundText`, written by `system.cmVersion`, which already runs `cm version`: no command of its
-  own), every command-log entry (`commandText`: its line, folder and time; how a failure ended, `entryEnding`, and the
+  own), the launch's start-up record (where its time went, "Start-up" below), every command-log entry (`commandText`: its line, folder and time; how a failure ended, `entryEnding`, and the
   output the command log kept), errors nothing caught in main (`handleUnexpectedErrors`' `record`) and in a window
   (`system.logUnexpectedError`, `unexpectedErrorTeller`; a render error with its components, `renderError`), each
   once per message as it's told, so one that repeats doesn't rotate away what led to it,
@@ -367,7 +367,8 @@ platform watches; each platform's way is one `TreeWatch` implementation, chosen 
 
 ## Start-up
 
-What a launch does, in order (measure it with `scripts/perf/startup.mjs`; `--timeline` shows what waits for what):
+What a launch does, in order (measure it with `scripts/perf/startup.mjs`; `--timeline` shows what waits for what; a
+user's own launches are in their log file, "The start-up record" below):
 
 1. The main process's entry (`main/boot.ts`, package.json's `main`) turns Node's compile cache on, in the user data
    folder (`compile-cache`), then loads the app's bundle (`main/index.ts`), which V8 then compiles from what the
@@ -425,6 +426,33 @@ first paint and the data come within noise of before (about 350 and 370), as the
 What remains: Electron's own start to `app.whenReady` (about 140), creating the window (about 45), loading the page
 (about 105 to its first render, which its scripts include), and `cm status` as a process (300-350: the workspace's
 shells answer only after about a second).
+
+### The start-up record
+
+Every launch writes one record of its start-up to the log file, so a slow start on a machine nobody can reach is
+read from that user's log. A developer reads it from its first line: how long the first screen took to show its data
+(the workspace's changes, the home screen's workspaces, the setup screen), or where a start-up that never got there
+ended and why. Then every step in the order it came, in ms after the OS created the process
+(`process.getCreationTime`): the main process's (Node.js started, the app's code started, the settings opened and
+whether this was the first run, the main module evaluated, Electron ready, the window created, ready to show, shown)
+and the page's (its load started, its scripts ran, its first render, the theme applied, its first paint and first
+contentful paint, its first screen's data read, and the frame painted after it). Then the `cm` reads started ahead
+of the window, each with when it started and ended and when the page asked for it (an answer that came after the page
+asked is time the page waited) or that it expired untaken, and the `cm shell`s started meanwhile, until each answered
+its first command (each takes about a second, longer where `cm` starts slowly). Last, the launch (warm when Node's
+compile cache held the app from an earlier launch, the first run, packaged or not) and the machine (`machineText`:
+the processor, memory and uptime, the graphics features drawn in software or off, which makes every frame cost the
+CPU, an x64 build translated on Arm, and on Linux the session's display variables and the sandbox that packages it).
+The command lines and their times are the command-log records around it.
+
+How it costs the start-up nothing: each step only reads the clock (`StartupTimeline.mark`, `markPageStartup`); the
+page sends its steps in one call, `system.reportPageStartup`, once its first screen painted its data and the page is
+idle (`reportPageStartupOnceShown`); the machine is read only then, and the record goes through the log's
+asynchronous write (`launchTimeline`, `startupRecordText`). It runs no `cm` command. Only the first window's report
+counts; a start-up that never reports (the window closed first, a page stuck) writes what it got when the window
+closes or `STARTUP_RECORD_WAIT_MS` after the app's code started. A window hidden or covered paints no frame: its record
+says when the data was read and that no frame followed. Records still waiting as the app quits are lost ("The log
+file"), so a window closed at once on Windows or Linux, which quits the app, may leave none.
 
 Tried and dropped, so they aren't proposed again:
 - Showing the window as it is created (`show: true`): an empty frame shows 150 ms sooner, but `show()` then holds the
