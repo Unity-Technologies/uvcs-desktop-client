@@ -9,5 +9,4 @@ describe('FilterTexts', () => {
     expect(texts.textAt(0)).toBe('fix\ncrash');
     expect(made).toBe(1);
   });
-
 });
