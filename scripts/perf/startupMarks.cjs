@@ -1,7 +1,10 @@
 // A preload `startupProbe.cjs` adds to the app's windows: before the page's own scripts run, it starts marking when
 // each screen first shows, in the page's `performance.now()`. `startup.mjs` reads the marks as
-// `window.startupMarks.read()`.
-const { contextBridge } = require('electron');
+// `window.startupMarks.read()`, and has the main process's probe write its file with `window.startupMarks.saveProbe()`.
+const { contextBridge, ipcRenderer } = require('electron');
+
+// The channel `startupProbe.cjs` answers on; named there too.
+const SAVE_PROBE_CHANNEL = 'uvcs-startup-probe:save';
 
 const marks = {};
 const mark = (name) => {
@@ -22,4 +25,7 @@ new MutationObserver(check).observe(document, { subtree: true, childList: true, 
 // A window created hidden shows its page once it has painted (`ready-to-show`): only then can anyone click in it.
 if (document.visibilityState === 'visible') mark('visible');
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && mark('visible'));
-contextBridge.exposeInMainWorld('startupMarks', { read: () => ({ ...marks }) });
+contextBridge.exposeInMainWorld('startupMarks', {
+  read: () => ({ ...marks }),
+  saveProbe: () => ipcRenderer.invoke(SAVE_PROBE_CHANNEL),
+});

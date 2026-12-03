@@ -132,6 +132,8 @@ async function launch(flow, userData) {
     }))()`);
     // `--settle=<ms>` keeps the app running a while longer, for the timeline to show what start-up runs after.
     await new Promise((resolve) => setTimeout(resolve, Number(options.settle ?? 0)));
+    // Before quitting: on Windows the app ends at once (SIGTERM is TerminateProcess), with no quit to save on.
+    await page.evaluate('window.startupMarks.saveProbe()');
     browser.close();
     await withTimeout(app.quit(), 10_000, 'the app to quit');
     const probe = JSON.parse(readFileSync(probeOut, 'utf8'));
