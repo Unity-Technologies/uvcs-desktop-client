@@ -7,7 +7,7 @@ const at = (ms: number): number => START + ms;
 /** The page's navigation started 300 ms after the process. */
 const PAGE_ORIGIN = at(300);
 
-const CONTEXT: StartupContext = { compileCache: 'found', packaged: true, machine: ['Machine: Apple M4 Max × 16 · 64 GB, 20 GB free · system up 2 h'] };
+const CONTEXT: StartupContext = { compileCache: 'fresh', packaged: true, machine: ['Machine: Apple M4 Max × 16 · 64 GB, 20 GB free · system up 2 h'] };
 
 function facts(parts: Partial<StartupFacts> = {}): StartupFacts {
   return {
@@ -71,7 +71,7 @@ describe('startupRecordText', () => {
         '      67 →   1020  cm shell in /Users/ana/game answered its first command',
         '      67 →   1031  cm shell in /Users/ana/game answered its first command',
         '      68 →    500  pendingChanges.list for /Users/ana/game, asked by the page at 442',
-        'Launch: warm (compile cache from an earlier launch) · packaged',
+        'Launch: warm (compile cache from an earlier launch of this version) · packaged',
         'Machine: Apple M4 Max × 16 · 64 GB, 20 GB free · system up 2 h',
       ].join('\n'),
     );
@@ -82,6 +82,10 @@ describe('startupRecordText', () => {
     expect(text[0]).toBe('Start-up took 482 ms: the workspace showed its changes · reopening the last workspace');
     expect(text[1]).toBe("Steps, in ms after Node.js started (this OS doesn't say precisely when the process started):");
     expect(text[2]).toBe('      18  app code started');
+  });
+
+  it('tells a cold start after an update, when the compile cache holds only the version before', () => {
+    expect(startupRecordText(facts(), { ...CONTEXT, compileCache: 'stale' })).toContain('Launch: cold (compile cache only from another version) · packaged');
   });
 
   it('names the first run, a cold start and a build run from the repository', () => {
