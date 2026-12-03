@@ -15,8 +15,8 @@ export function projectChoices(projects: readonly UnityProject[], repositories: 
   return projects.map((project) => ({ ...project, repositoryCount: counts.get(project.name) ?? 0 }));
 }
 
-/** What a project picker's search looks through: a project's name. */
-export function projectChoiceTexts(choice: ProjectChoice): readonly string[] {
+/** What the project pickers' search looks through: a project's name. */
+export function projectTexts(choice: ProjectChoice): string[] {
   return [choice.name];
 }
 

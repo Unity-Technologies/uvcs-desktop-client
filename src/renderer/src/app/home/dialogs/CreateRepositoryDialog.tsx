@@ -13,7 +13,7 @@ import { useDefaultWorkspaceRoot } from '../useDefaultWorkspaceRoot';
 import { createNewRepository } from './createNewRepository';
 import { formProject, newRepositoryOf, newRepositoryWorkspace } from './newRepositoryForm';
 import { projectRow, projectTrigger } from '../pickFilterRows';
-import { projectChoices, projectChoiceTexts, type ProjectChoice } from '../repositoryProjects';
+import { projectChoices, projectTexts, type ProjectChoice } from '../repositoryProjects';
 import { LocationField } from './LocationField';
 
 interface CreateRepositoryOptions {
@@ -102,7 +102,7 @@ function CreateRepositoryDialog({ server: initialServer, project: shownProject, 
           picked={pickedProjectRow ? projectTrigger(pickedProjectRow) : undefined}
           placeholder="Choose a project"
           choices={choices}
-          textsOf={projectChoiceTexts}
+          textsOf={projectTexts}
           rowOf={(choice) => projectRow(choice, pickedProjectRow)}
           onPick={(choice) => setPickedProject(choice.name)}
           rowsLabel="Projects"
