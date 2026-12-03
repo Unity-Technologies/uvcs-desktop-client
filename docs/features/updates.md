@@ -117,8 +117,8 @@ While an update downloads or waits to install, "What's New" on the update card a
 in one quiet line, "All releases" still in its footer (`whatsNewBody`'s `empty`). While About or What's New is open
 the update card steps aside (`updateCardOf`): it would repeat them, over the dialog's own buttons.
 
-- **Header**: the app's mark, "What's new in <version>", and under it the version running (`appInfoQuery`) and the
-  day the update was released (`whatsNewSubtitle`).
+- **Header**: the app's mark, "What's new in <version>" at the size the mark beside it calls for (`Dialog` with an
+  `icon`), and under it the version running (`appInfoQuery`) and the day the update was released (`whatsNewSubtitle`).
 - **Notes** (`whatsNewRelease`): a release written as the Release workflow writes it has groups under level-2
   headings named exactly New, Improved, Fixed and Other changes (`NOTE_KIND_LABELS`); each note in them is a level-3
   heading, its title, and everything up to the next h2 or h3 is its description, rendered as full Markdown: smaller
@@ -134,11 +134,11 @@ the update card steps aside (`updateCardOf`): it would repeat them, over the dia
 - **Releases** (`releaseSections`): the update's own release is open under the title; each older one is a row ("0.2.3
   · 6 notes") the user unfolds (`toggledRelease`). A release with nothing to show is left out; when that's the
   update's own, the first release shown opens in its place, named by its row. Each group is titled as the app titles
-  a section (`SectionTitle`, as Home's "Recent"): its name, small and uppercase, and how many notes it holds; no color
-  of its own. A
-  filter shows its kind from every release at once, each older release named by its row (no longer a toggle), so
-  "Fixed" lists every fix since the running version; releases with none of that kind are left out, and so is what a
-  release says outside its notes. Going back to All keeps the releases the user had unfolded.
+  a section (`SectionTitle`, as Home's "Recent", a step larger: `large`): its name, uppercase, and how many notes it
+  holds; no color of its own. Each note's title is larger than its description, and space, not a line, sets the notes
+  apart. A filter shows its kind from every release at once, each older release named by its row (no longer a
+  toggle), so "Fixed" lists every fix since the running version; releases with none of that kind are left out, and so
+  is what a release says outside its notes. Going back to All keeps the releases the user had unfolded.
 - **Footer**: "All releases", the repository's releases page (`AppInfo.releasesUrl`), and "Later" with the install
   button once the update is ready (`installLabel`), or just "Close".
 
@@ -155,12 +155,12 @@ address whose token expires five minutes after the feed is read, long before Wha
 attachment's lasting address, `https://github.com/user-attachments/assets/<id>` (`lastingPictureUrl`).
 
 What's New shows the pictures themselves (`MarkdownBlocks` with `images="inline"`, `InlinePicture`): as wide as the
-note and 360 pixels tall at most, never larger than they are, at their own proportions, framed by a subtle border. A
-click on one shown smaller than it is (`pictureEnlarges`, measured again as the window resizes: `usePictureEnlarges`)
-shows it larger over the dialog, as large as the window allows (`PictureViewer`): a click, Esc or its close button
-returns, and "Open in Browser" shows it at full size there. How to take a picture that reads at that size, cropped to
-what it shows: the `release-notes` skill, "Pictures" (a GIF plays in place, as a picture). While one loads it
-holds a quiet place of a stable height; one that can't load falls back to the chip comments show
+note and 360 pixels tall at most, never larger than they are, at their own proportions, centered under the text and
+framed by a subtle border. A click on one shown smaller than it is (`pictureEnlarges`, measured again as the window
+resizes: `usePictureEnlarges`) shows it larger over the dialog, as large as the window allows (`PictureViewer`): a
+click, Esc or its close button returns, and "Open in Browser" shows it at full size there. How to take a picture that
+reads at that size, cropped to what it shows: the `release-notes` skill, "Pictures" (a GIF plays in place, as a
+picture). While one loads it holds a quiet place of a stable height; one that can't load falls back to the chip comments show
 (`inlinePictureView`), so its description and link stay. Comments keep their chips (`CommentImage`, fetched only on
 hover): anyone may link anything there. Showing the HTML as it comes (`dangerouslySetInnerHTML`) was rejected: the
 renderer is untrusted and must never run markup from the network.

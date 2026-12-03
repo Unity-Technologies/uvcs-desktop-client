@@ -9,6 +9,11 @@
   text-transform: uppercase;
 }
 
+/* Over notes whose titles are larger than a list's rows, a list's section name would read as a footnote. */
+.title[data-large] {
+  font-size: var(--text-sm);
+}
+
 .count {
   font-weight: var(--weight-medium);
   font-variant-numeric: tabular-nums;
