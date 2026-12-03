@@ -26,10 +26,10 @@ export interface StartupTimelineOptions {
 
 /**
  * Gathers one launch's start-up (docs/architecture/main-process.md "Start-up"): when the main process reached each
- * step, the calls read ahead for the first window's page (`EarlyCalls`, which it watches), the `cm shell`s started
- * meanwhile, and what the first window's page reports once its first screen shows its data. Then it hands what it got
- * to `write`, once: as the page reports, as the first window closes before, or `STARTUP_RECORD_WAIT_MS` after it was
- * made. Taking a step is only reading the clock: nothing here may slow the start-up it times.
+ * step, the calls read ahead for the first screen (`EarlyCalls`, which it watches), the `cm shell`s started
+ * meanwhile, and what the first page of the launch's windows to show its screen with its data reports. Then it hands
+ * what it got to `write`, once: as that page reports, as the launch's windows all close before, or
+ * `STARTUP_RECORD_WAIT_MS` after it was made. Taking a step is only reading the clock: nothing here may slow the start-up it times.
  */
 export class StartupTimeline implements EarlyCallWatch {
   private readonly mainSteps: Partial<Record<MainStartupStep, number>> = {};
@@ -38,7 +38,8 @@ export class StartupTimeline implements EarlyCallWatch {
   private readonly shellStarts: ShellStartTiming[] = [];
   private launch: LaunchKind = 'homeScreen';
   private firstRun = false;
-  private firstWindowId: number | undefined;
+  /** The windows opened at launch (`launchWindow`) and not closed since. */
+  private readonly launchWindows = new Set<number>();
   private finished = false;
   private readonly finishedListeners: (() => void)[] = [];
   private readonly cancelWait: () => void;
@@ -97,19 +98,23 @@ export class StartupTimeline implements EarlyCallWatch {
     });
   }
 
-  /** The launch's first window was created: only its page's report counts. */
-  firstWindow(webContentsId: number): void {
-    this.firstWindowId ??= webContentsId;
+  /**
+   * A window opened at launch, before the record was written: the launch reopens every window open when the app quit
+   * (a workspace's, a repository's), in any order, so the first of their pages to show its screen ends the record.
+   */
+  launchWindow(webContentsId: number): void {
+    if (!this.finished) this.launchWindows.add(webContentsId);
   }
 
-  /** A page reports its start-up (`system.reportPageStartup`): the first window's ends the record. */
+  /** A page reports its start-up (`system.reportPageStartup`): the first of the launch's windows to report ends the record. */
   pageReported(webContentsId: number, report: PageStartupReport): void {
-    if (webContentsId === this.firstWindowId) this.finish('shown', report);
+    if (this.launchWindows.has(webContentsId)) this.finish('shown', report);
   }
 
-  /** A window closed: the first one, before its page reported, ends the record with what it got. */
+  /** A window closed: once every window opened at launch has, before any page reported, the record ends with what it got. */
   windowClosed(webContentsId: number): void {
-    if (webContentsId === this.firstWindowId) this.finish('windowClosed', null);
+    if (!this.launchWindows.delete(webContentsId)) return;
+    if (this.launchWindows.size === 0) this.finish('windowClosed', null);
   }
 
   /** Called once the record was handed to `write`: what feeds the timeline can stop. */

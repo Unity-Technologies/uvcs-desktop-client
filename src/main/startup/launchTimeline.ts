@@ -36,19 +36,24 @@ launchTimeline.mark('nodeStarted', performance.timeOrigin);
 launchTimeline.mark('appCodeStarted');
 
 /**
- * Follows what the main module can't mark itself: Electron getting ready, the first window's steps, and the `cm shell`s
- * started meanwhile, until the record is written.
+ * Follows what the main module can't mark itself: Electron getting ready, the windows opened at launch (the first one's
+ * steps), and the `cm shell`s started meanwhile, until the record is written.
  */
 export function followLaunch(cm: Pick<CmClient, 'onShellStarting'>): void {
   void app.whenReady().then(() => launchTimeline.mark('appReady'));
-  app.once('browser-window-created', (_event, window) => followFirstWindow(window));
+  const followWindow = (_event: unknown, window: BrowserWindow): void => followLaunchWindow(window);
+  app.on('browser-window-created', followWindow);
   const stopFollowingShells = cm.onShellStarting((starting) => launchTimeline.shellStarting(starting));
-  launchTimeline.onFinished(stopFollowingShells);
+  launchTimeline.onFinished(() => {
+    app.off('browser-window-created', followWindow);
+    stopFollowingShells();
+  });
 }
 
-function followFirstWindow(window: BrowserWindow): void {
+/** A window opened at launch; the first one's steps are the record's (`mark` keeps each step's first time). */
+function followLaunchWindow(window: BrowserWindow): void {
   const webContentsId = window.webContents.id;
-  launchTimeline.firstWindow(webContentsId);
+  launchTimeline.launchWindow(webContentsId);
   launchTimeline.mark('windowCreated');
   window.once('ready-to-show', () => launchTimeline.mark('readyToShow'));
   window.once('show', () => launchTimeline.mark('windowShown'));

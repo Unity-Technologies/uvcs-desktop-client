@@ -18,7 +18,8 @@ export type MainStartupStep = (typeof MAIN_STARTUP_STEPS)[number];
 
 /**
  * How the launch started, as the main process knows it before any window: setting up the app's own `cm`, a folder
- * named at launch (Windows and Linux), reopening the last workspace, or the home screen.
+ * named at launch (Windows and Linux), reopening a workspace (the focused window's, or the last one used), or none to
+ * reopen, so the home screen's reads go ahead (a window reopened on a repository explored without a workspace too).
  */
 export type LaunchKind = 'cmSetup' | 'namedFolder' | 'lastWorkspace' | 'homeScreen';
 
@@ -107,7 +108,7 @@ const STEPS_HEADING: Record<ProcessStart['from'], string> = {
 
 const SHOWN_WORDS: Record<FirstScreen, string> = {
   workspace: 'the workspace showed its changes',
-  repository: 'the repository showed',
+  repository: "the repository's window showed",
   home: 'the home screen showed its workspaces',
   cmSetup: 'the setup screen showed',
 };
@@ -115,8 +116,8 @@ const SHOWN_WORDS: Record<FirstScreen, string> = {
 const LAUNCH_WORDS: Record<LaunchKind, string> = {
   cmSetup: "setting up the app's own cm",
   namedFolder: 'opening a folder named at launch',
-  lastWorkspace: 'reopening the last workspace',
-  homeScreen: 'on the home screen',
+  lastWorkspace: 'reopening a workspace',
+  homeScreen: 'reading the home screen ahead',
 };
 
 const COMPILE_CACHE_WORDS: Record<CompileCacheState, string> = {

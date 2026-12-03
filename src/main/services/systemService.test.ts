@@ -198,7 +198,7 @@ describe('a window’s unexpected error', () => {
 });
 
 describe("a page's start-up", () => {
-  it("goes to the start-up record with the window that reported it, which keeps only the first window's", async () => {
+  it("goes to the start-up record with the window that reported it, which keeps the first of the launch's windows'", async () => {
     const pageReported = vi.fn();
     const fake = fakeCmClient({});
     const service = createSystemService(serviceContext(fake.cm, { cmRuntime: fakeCmRuntime(), startup: { pageReported } }), profilesContext(fake.cm));

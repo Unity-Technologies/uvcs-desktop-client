@@ -50,8 +50,9 @@ export interface SystemApi {
    */
   logUnexpectedError(error: UnexpectedError): Promise<void>;
   /**
-   * The first window's page tells how its start-up went, once its first screen shows its data: the main process writes
-   * it with its own steps as the launch's start-up record in the log file. A later window's report is ignored.
+   * A window's page tells how its start-up went, once its first screen shows its data: the main process writes the
+   * first report of the windows opened at launch with its own steps, as the launch's start-up record in the log file,
+   * and ignores the others.
    */
   reportPageStartup(report: PageStartupReport): Promise<void>;
   /** Shows an OS notification about incoming changes; clicking it focuses the window and sends `incomingNotificationClicked`. */
