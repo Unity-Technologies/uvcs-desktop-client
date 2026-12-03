@@ -19,6 +19,7 @@ A new static test joins this list.
 | `lib/menuGroups.test.ts`, `components/menuGrammar.test.ts` | every object menu follows one grammar                            |
 | `styles/tokens.test.ts`, `focusRings.test.ts`             | text 4.5:1 and focus rings 3:1 in both themes                     |
 | `styles/noRawColors.test.ts`                              | colors come from `styles/tokens.css`; the few written out say why |
+| `renderer/src/listsFilterThroughOneEngine.test.ts`       | every list's filter goes through `useListFilter`: nothing else matches a filter's words (`matchesWordFilter`…), but the searches that rank, each saying why |
 | `renderer/src/noAiLookalikeIcons.test.ts`                 | no sparkles or wands: "Automatic" never reads as an AI feature    |
 | `renderer/src/hoverKeepsLayout.test.ts`                   | no hover rule changes a box's size: a box that grows on hover can wrap away from the pointer and flicker |
 | `renderer/src/viewWrappersMakeNoStackingContext.test.ts`  | the boxes the views sit in make no stacking context: a view's overlay lies over the window |

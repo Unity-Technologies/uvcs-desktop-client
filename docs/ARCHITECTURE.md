@@ -492,7 +492,7 @@ The conventions every view follows, in full in architecture/renderer.md and arch
 - **Menus, actions, keyboard, focus**: one grammar for every object's menu (`lib/menuGroups`); menus and the palette
   share `Action`/`MenuEntry`; every shortcut is in `shared/shortcuts/shortcutRegistry.ts`; the list a view works on carries
   `MAIN_FOCUS`.
-- **Lists**: one filter rule for every list, every column with a title filtered from it (`Column.filter`, required),
+- **Lists**: one filter rule for every list, through one engine that never holds up typing (`useListFilter`), every column with a title filtered from it (`Column.filter`, required),
   `ListWithDetails`, big lists render only the rows in view, long names fit, every row's "…" follows one rule (`RowActionsButton`),
   lists of changed files read and work the same everywhere: architecture/lists.md.
 - **Styling**: CSS modules using the tokens in `styles/tokens.css`; no raw colors.
