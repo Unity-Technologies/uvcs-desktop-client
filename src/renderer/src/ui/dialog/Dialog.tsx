@@ -5,7 +5,7 @@ import { escapeTakenBy, MODAL_DIALOG } from '../../lib/modalDialog';
 import styles from './Dialog.module.css';
 
 interface DialogProps {
-  /** A picture before the title, such as the app's mark (What's New). */
+  /** A picture before the title, as large as the app's mark (What's New): the title beside it takes a larger size. */
   icon?: ReactNode;
   /**
    * A line above the title, at its start: where the dialog is in what it steps through (a pager). There it is seen
