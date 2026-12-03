@@ -155,15 +155,16 @@ function parseDirectoryConflict(fields: string[]): DirectoryConflict {
   const [source, rest] = parseSide(sides, sourceText!);
   const [destination] = parseSide(rest, destinationText!);
   const knownType = DIRECTORY_CONFLICT_TYPES[type!];
-  const conflictType = knownType ?? 'xlink';
+  // A type this app doesn't know falls back to an xlink conflict's choices, keeping one side, with cm's own words.
+  const isXlink = (knownType ?? 'xlink') === 'xlink';
 
   return {
-    type: conflictType,
+    type: knownType ?? 'xlink',
     ...(knownType ? directoryConflictWords(knownType) : { title: title!, explanation: explanation! }),
     itemId: Number(itemId),
     isDirectory: isDirectory === 'True',
-    source: conflictType === 'xlink' ? withXlinkTarget(source) : source,
-    destination: conflictType === 'xlink' ? withXlinkTarget(destination) : destination,
+    source: isXlink ? withXlinkTarget(source) : source,
+    destination: isXlink ? withXlinkTarget(destination) : destination,
   };
 }
 

@@ -14,6 +14,10 @@ describe('xlinkConflictTargetOf', () => {
     expect(xlinkConflictTargetOf('Changed Xlink to: xlink:Water:/Shaders/Water@15@shaders@local')).toEqual({ repository: 'shaders@local', folder: '/Shaders/Water', changeset: 15 });
   });
 
+  it('reads a name with spaces and a folder with accents', () => {
+    expect(xlinkConflictTargetOf('Changed Xlink to: xlink:Core Shaders:/Água/Ríos@4@shaders@local')).toEqual({ repository: 'shaders@local', folder: '/Água/Ríos', changeset: 4 });
+  });
+
   it('keeps a server with a port, and a cloud organization', () => {
     expect(xlinkConflictTargetOf('Changed Xlink to: xlink:Lib:/@7@lib@build.acme.com:8087')?.repository).toBe('lib@build.acme.com:8087');
     expect(xlinkConflictTargetOf('Changed Xlink to: xlink:Lib:/@7@lib@acme@cloud')?.repository).toBe('lib@acme@cloud');
