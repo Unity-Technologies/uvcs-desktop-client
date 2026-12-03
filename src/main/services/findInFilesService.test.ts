@@ -23,7 +23,6 @@ import { WorkspaceCopies } from '../files/WorkspaceCopies';
 import { RevisionDownloads } from '../unity/RevisionDownloads';
 import { change as statusChange, pendingStatus } from '../cm/testing/cmOutput';
 import { runForCaller } from '../ipc/caller';
-import { READS_PER_BATCH } from '../findInFiles/findInFiles';
 import { createFindInFilesService } from './findInFilesService';
 import { createPendingChangesService } from './pendingChangesService';
 import type { SwitchContext } from './ServiceContext';
@@ -47,7 +46,7 @@ const REQUEST: FindInFilesRequest = { query: 'speed', options: { matchCase: fals
  * A workspace holding Player.cs at its revision after (11) unchanged, and Enemy.cs at its revision before (20), edited
  * since: `cm ls` of the two files says so, as cm prints it.
  */
-async function setUp({ cat, maxKeptBytes }: { cat?: CmAnswer; maxKeptBytes?: number } = {}) {
+async function setUp({ cat, maxKeptBytes, readsPerBatch }: { cat?: CmAnswer; maxKeptBytes?: number; readsPerBatch?: number } = {}) {
   const workspace = await mkdtemp(join(tmpdir(), 'find-in-files-wk-'));
   await mkdir(join(workspace, 'Assets'));
   await writeFile(join(workspace, 'Assets', 'Player.cs'), SERVER[11]!);
@@ -60,13 +59,14 @@ async function setUp({ cat, maxKeptBytes }: { cat?: CmAnswer; maxKeptBytes?: num
   const copies = new WorkspaceCopies({ cm: fake.cm });
   const sessions = await mkdtemp(join(tmpdir(), 'find-in-files-session-'));
   const downloads = new RevisionDownloads({ cm: fake.cm, copies, tempFolder: sessions, pid: 100, isRunning: () => false, ...(maxKeptBytes !== undefined && { maxKeptBytes }) });
-  return { workspace, fake, sessions, ...serviceOver(fake.cm, copies, downloads) };
+  return { workspace, fake, sessions, ...serviceOver(fake.cm, copies, downloads, readsPerBatch) };
 }
 
 /** The service, and the windows' holders of what it downloads (`api.downloads.release`). */
-function serviceOver(cm: ReturnType<typeof fakeCmClient>['cm'], copies: WorkspaceCopies, downloads: RevisionDownloads) {
+function serviceOver(cm: ReturnType<typeof fakeCmClient>['cm'], copies: WorkspaceCopies, downloads: RevisionDownloads, readsPerBatch?: number) {
   const windowDownloads = new WindowDownloads(downloads);
-  return { service: createFindInFilesService({ cm, revisionDownloads: downloads, workspaceCopies: copies, windowDownloads, lineMatcher: inProcessMatcher }), windowDownloads, downloads };
+  const service = createFindInFilesService({ cm, revisionDownloads: downloads, workspaceCopies: copies, windowDownloads, lineMatcher: inProcessMatcher }, { readsPerBatch });
+  return { service, windowDownloads, downloads };
 }
 
 /** The files in the session's downloads folder. */
@@ -92,7 +92,7 @@ function heldCat(serve: CmAnswer) {
 
 /**
  * A `cm cat` answering every revision asked (`SERVER`'s, else a line of its own), whose first command waits until let
- * go (`answer`): the next batch is asked only once the first landed. `asked` resolves as that first one is sent.
+ * go (`answer`). `asked` resolves as that first one is sent.
  */
 function firstCatHeld() {
   let answer = (): void => undefined;
@@ -114,8 +114,18 @@ function firstCatHeld() {
   return { cat, asked, answer };
 }
 
-/** Files added by a diff, enough for three batches: the third is asked only once the first landed. */
-const ADDED_IN_THREE_BATCHES: DiffEntry[] = Array.from({ length: 2 * READS_PER_BATCH + 4 }, (_, i) => ({
+/**
+ * The versions a search reads per batch in a test that crosses batches: a few, so it downloads a few files. Every
+ * download is a file written, read and deleted, which Windows' disk and antivirus make slow: at the app's
+ * `READS_PER_BATCH`, three batches took half a second on Windows CI, and past five seconds on a slow run.
+ */
+const READS_PER_TEST_BATCH = 2;
+
+/**
+ * Files added by a diff, enough for three batches of `READS_PER_TEST_BATCH`. The first two are asked together and
+ * downloaded in one `cm cat` (`firstCatHeld`'s first); the third is asked only once the first landed.
+ */
+const ADDED_IN_THREE_BATCHES: DiffEntry[] = Array.from({ length: 2 * READS_PER_TEST_BATCH + 1 }, (_, i) => ({
   status: 'added',
   path: `Assets/New${i}.cs`,
   itemType: 'file',
@@ -245,7 +255,7 @@ describe("Find in files' downloads, kept while their page is open", () => {
 
   it('keeps nothing of a batch asked after its page closed, while the search goes on until stopped', async () => {
     const held = firstCatHeld();
-    const { workspace, sessions, service, windowDownloads } = await setUp({ cat: held.cat });
+    const { workspace, fake, sessions, service, windowDownloads } = await setUp({ cat: held.cat, readsPerBatch: READS_PER_TEST_BATCH });
     const searching = service.find(workspacePlace(workspace), { ...REQUEST, files: { kind: 'diff', entries: ADDED_IN_THREE_BATCHES } }, 'search-1', 'diff');
     await held.asked;
 
@@ -254,6 +264,7 @@ describe("Find in files' downloads, kept while their page is open", () => {
     held.answer();
 
     expect((await searching).progress.searched).toBe(ADDED_IN_THREE_BATCHES.length);
+    expect(catsOf(fake)).toHaveLength(2);
     expect(await downloadedFiles(sessions)).toEqual([]);
   });
 
