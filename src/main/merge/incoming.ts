@@ -1,4 +1,5 @@
 import type { Changeset } from '@shared/domain/changeset';
+import type { DiffEntry } from '@shared/domain/diff';
 import {
   EMPTY_CHANGESET,
   hasDownloadedNothing,
@@ -21,10 +22,11 @@ import { queryDiffEntries } from '../cm/diffEntries';
 import { FOUND_CHANGESETS } from '../cm/foundObjects';
 import { equalsCondition, findArgs } from '../cm/findQuery';
 import { layoutReader, recordFormat } from '../cm/formatRecords';
+import { readReadOnlyXlink, xlinkFoldersArgs } from '../cm/readOnlyXlinks';
 import { readWorkspaceLoad } from '../cm/workspaceStatus';
 import { readPendingChanges } from '../workspace/readPendingChanges';
 import { readPartialIncomingItems } from './partialIncoming';
-import { findUpdateBlockers, findUpdateConflicts } from '@shared/updateCollisions';
+import { findReadOnlyXlinkStop, findUpdateBlockers, findUpdateConflicts } from '@shared/updateCollisions';
 
 const NOTHING_INCOMING: NothingIncoming = { branch: null, changesetCount: 0, countCapped: false, authors: [] };
 
@@ -155,7 +157,30 @@ async function changesetIncomingChangesOf(cm: CmClient, workspacePath: string, l
     readPendingChanges(cm, workspacePath, ['--controlledchanged', '--changed']),
   ]);
 
-  return { ...summary, changesets, moreChangesets, files, conflicts: findUpdateConflicts(files, local), blockedPaths: findUpdateBlockers(files, local) };
+  const readOnlyXlinks = await readMovedReadOnlyXlinks(cm, workspacePath, files);
+  const readOnlyXlinkStop = findReadOnlyXlinkStop(readOnlyXlinks, local);
+  return {
+    ...summary,
+    changesets,
+    moreChangesets,
+    files,
+    conflicts: findUpdateConflicts(files, local),
+    blockedPaths: findUpdateBlockers(files, local),
+    ...(readOnlyXlinks.length > 0 && { readOnlyXlinks }),
+    ...(readOnlyXlinkStop && { readOnlyXlinkStop }),
+  };
+}
+
+/**
+ * The read-only xlinks among those `files` points elsewhere, which stop `cm update` while anything is pending
+ * (`ReadOnlyXlinkStop`). One `cm ls` of their folders, only when the update moves an xlink. A folder that can't be
+ * listed tells nothing: the update's own refusal still explains it (`explainUpdateConflicts`).
+ */
+async function readMovedReadOnlyXlinks(cm: CmClient, workspacePath: string, files: DiffEntry[]): Promise<string[]> {
+  const moved = files.filter((entry) => entry.itemType === 'xlink' && entry.status === 'changed').map((entry) => entry.path);
+  if (moved.length === 0) return [];
+  const readOnly = await cm.queryRecords(xlinkFoldersArgs(workspacePath, moved), readReadOnlyXlink, { cwd: workspacePath }).catch((): string[] => []);
+  return moved.filter((path) => readOnly.includes(path));
 }
 
 /**

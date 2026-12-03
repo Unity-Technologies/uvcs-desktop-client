@@ -159,6 +159,21 @@ interface IncomingDetails {
    * the user has to check them in, shelve them or undo them first.
    */
   blockedPaths: string[];
+  /** The read-only xlinks the update points elsewhere, by path; unset when it moves none. */
+  readOnlyXlinks?: string[];
+  /** Set while those xlinks stop the update: the workspace has pending changes (`findReadOnlyXlinkStop`). */
+  readOnlyXlinkStop?: ReadOnlyXlinkStop;
+}
+
+/**
+ * `cm update` won't move a read-only xlink while the workspace has any pending change ("Read-only Xlinks changes are
+ * not currently supported…"), whether or not they collide: the update needs them set aside first.
+ */
+export interface ReadOnlyXlinkStop {
+  /** The read-only xlinks the update moves. */
+  xlinks: string[];
+  /** Pending changes inside those xlinks: no shelve can hold them, so they have to be undone. */
+  changesInside: string[];
 }
 
 /** A page of incoming changesets, newest first, and whether older ones remain. */
