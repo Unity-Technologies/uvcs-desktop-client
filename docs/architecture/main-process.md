@@ -372,12 +372,14 @@ What a launch does, in order (measure it with `scripts/perf/startup.mjs`; `--tim
 user's own launches are in their log file, "The start-up record" below):
 
 1. The main process's entry (`main/boot.ts`, package.json's `main`) turns Node's compile cache on, in the user data
-   folder, in a folder of the running version's own (`compile-cache/<version>`, `compileCacheFolder`), then loads the
+   folder, in a folder of the running version's own (`compile-cache/<key>`, `compileCacheFolder`), then loads the
    app's bundle (`main/index.ts`), which V8 then compiles from what the previous launch cached: 5-10 ms sooner. It
    works from inside app.asar (Node reads the source through Electron's file system and keys each entry by its path and
    content), and the cache is skipped when it can't be used. Node writes the cache only when the app quits normally.
-   The folders other versions left are removed once the first screen showed (`launchTimeline`); a folder per version
-   lets the start-up record tell a warm launch without dates, which an installer and app.asar don't keep.
+   The folder is per version of the app and of Electron (`compileCacheKey`), so the start-up record can tell a warm
+   launch without dates, which an installer and app.asar don't keep. The installed app removes the folders other
+   versions left once the start-up record is written, whether the first screen showed or not
+   (`removeOtherCompileCaches`); a build run from the repository, which shares the user data folder, removes none.
 2. The main module opens the settings (the first run imports the official client's, `importLegacySettings`: a few
    ms), wires the services and, as it loads, before Electron is ready (`cm` needs neither that nor a window), starts
    the `cm shell`s of the workspace the first window reopens (or of the home folder, for the home screen) and that
@@ -431,58 +433,6 @@ What remains: Electron's own start to `app.whenReady` (about 140), creating the 
 (about 105 to its first render, which its scripts include), and `cm status` as a process (300-350: the workspace's
 shells answer only after about a second).
 
-### The start-up record
-
-Every launch writes one record of its start-up to the log file, so a slow start on a machine nobody can reach is
-read from that user's log. A developer reads it from its first line: how long the first screen took to show what it's
-for, or where a start-up that never got there ended and why. The workspace and the home screen are timed by their data
-(the frame painted after their first reads answered); the setup screen and a repository's window by their first
-contentful paint, as the setup screen reads nothing and what a repository's window reads first is the home screen's
-lists (`isTimedByItsData`). When the page took the answer of a read that failed, the first line says the screen showed
-with a failed read. Then how the launch started: reopening a workspace, no workspace to reopen, a folder named at
-launch, setting up the app's own `cm`, and whether reading the first screen ahead failed.
-
-Then every step in the order it came. The main process's: Node.js started, the app's code started, the settings opened
-(and whether this is the first run, the one that imports the official client's settings), the main module evaluated,
-Electron ready, the window created, ready to show, shown. The page's: its load started, its own code started (its
-bundle loaded and parsed: `pageStartupMarks` is the first module the entry chunk runs, and the build gives that chunk
-no static import of another, so nothing else loads first), its first render (the theme applies in it), its first paint
-and first contentful paint, its first screen's data read, and the frame painted after it.
-
-Times are in ms after the OS created the process (`process.getCreationTime`) on macOS and Windows, which tell it to the
-microsecond, so seconds an antivirus or a cold disk held the process before Node started show as Node's late start.
-Linux tells it only to the second, which would shift every step by up to one, so there the record counts from Node's
-start and says so (`processStartOf`); so it does, saying why, where the OS gave no usable time.
-
-Then the `cm` reads for the first screen made before its page asked (`EarlyCalls`), each with what it read (the
-workspace), when it started (before its command started a process) and ended, and when the page asked for it (an
-answer that came after the page asked is time the page waited) or that it expired untaken; and the `cm shell`s started
-meanwhile, from before their process started until each answered its first command (about a second, longer where `cm`
-starts slowly). Last, the launch and the machine. A launch is warm when this version's compile cache folder already
-holds entries (`compileCacheStateOf`); cold when it holds none, which other versions' folders beside it say is the
-first launch after an update, and after launches that were killed, as Node writes the cache only when the app quits
-normally. Then the first run, packaged or not; and the machine (`machineText`): the processor (counted where the OS
-names no model, as on Arm Linux), the architecture, memory and uptime, the graphics features drawn in software or off,
-which makes every frame cost the CPU, an x64 build translated on Arm, and on Linux the session's display variables and
-the sandbox that packages it. The command lines and their times are the command-log records around it.
-
-How it costs the start-up nothing: each step only reads the clock (`StartupTimeline.mark`, `markPageStartup`); a page
-sends its steps in one call, `system.reportPageStartup`, once its first screen painted what it's timed by and the page
-is idle (`reportPageStartupOnceShown`); the machine and the compile cache are read only then, and the record goes
-through the log's asynchronous write (`launchTimeline`, `startupRecordText`). It runs no `cm` command. A launch may
-reopen several windows, a repository's too, in any order, so the first report of the windows opened at launch counts
-(`launchWindow`), and a page window (none opens before the launch's windows: links wait for them) sends none. A
-start-up that never reports (its windows closed first, a page stuck) writes what it got when the last of them closes
-or `STARTUP_RECORD_WAIT_MS` after the app's code started. A window hidden or covered paints no frame: its record says
-when the data was read and that no frame followed. Records still waiting as the app quits are lost ("The log file"),
-so a window closed at once on Windows or Linux, which quits the app, may leave none.
-
-Tried and dropped, so they aren't proposed again: DOMContentLoaded as the page's code start (it fires after the
-page's script ran, its first render included); a step for the theme (it applies within the first render); matching a
-read ahead to the page's call by its method (a folder opened from Finder reads one method twice, for two workspaces);
-telling a warm launch by the cache's file dates (an installer keeps its build times, and inside app.asar a file's
-dates are the archive's).
-
 Tried and dropped, so they aren't proposed again:
 - Showing the window as it is created (`show: true`): an empty frame shows 150 ms sooner, but `show()` then holds the
   main process while the page loads, which ran its scripts 150 ms later.
@@ -496,3 +446,61 @@ Tried and dropped, so they aren't proposed again:
 - Preloading the Changes view's chunk before the first render, when views loaded lazily: 10 ms sooner with the fake
   `cm` only; with the real one `cm status` answers later and hides it. Bundling the views (step 4) was chosen for
   their first frame, not for the time.
+
+### The start-up record
+
+Every launch writes one record of its start-up to the log file, so a slow start on a machine nobody can reach is
+read from that user's log. A developer reads it from its first line: how long the first screen took to show what it's
+for, or where a start-up that never got there ended and why. The workspace and the home screen are timed by their data
+(the frame painted after their first reads answered); the setup screen and a repository's window by their first
+contentful paint, as the setup screen reads nothing and what a repository's window reads first is the home screen's
+lists (`isTimedByItsData`). When the page took the answer of a read that failed, the first line says the screen showed
+with a failed read. Then how the launch started: reopening a workspace, no workspace to reopen, a folder named at
+launch, setting up the app's own `cm`, and whether reading the first screen ahead failed.
+
+Then every step in the order it came. The main process's: Node.js started, the app's code started (`appCodeStarted`,
+the main module's first import, which imports nothing), the settings opened (and whether this is the first run, the
+one that imports the official client's settings), the main module evaluated, Electron ready, the window created, ready
+to show, shown. The page's: its load started, its own code started (its
+bundle loaded and parsed: `pageStartupMarks` is the first module the entry chunk runs, and the build gives that chunk
+no static import of another, so nothing else loads first), its first render (the theme applies in it), its first paint
+and first contentful paint, its first screen's data read, and the frame painted after it.
+
+Times are in ms after the OS created the process (`process.getCreationTime`) on macOS and Windows, which tell it to the
+microsecond, so seconds an antivirus or a cold disk held the process before Node started show as Node's late start.
+Linux tells it only to the second, which would shift every step by up to one, so there the record counts from Node's
+start and says so (`processStartOf`). It does the same, saying why, where the OS gave no usable time.
+
+Then the `cm` reads for the first screen made before its page asked (`EarlyCalls`), each with what it read (the
+workspace), when it started (before its command started a process) and ended, and when the page asked for it (an
+answer that came after the page asked is time the page waited) or that it expired untaken; and the `cm shell`s started
+meanwhile, from before their process started until each answered its first command (about a second, longer where `cm`
+starts slowly). Last, the launch and the machine. For the installed app, a launch is warm when this version's compile
+cache folder already holds entries (`compileCacheStateOf`, `readCompileCacheState`); cold when it holds none, which
+other versions' folders beside it say is the first launch after an update, and after launches that were killed, as
+Node writes the cache only when the app quits normally. A build run from the repository isn't judged ("compile cache
+not judged"): its bundle changes with every build under one version. Then the first run, packaged or not; and the
+machine (`machineText`): the processor (counted where the OS
+names no model, as on Arm Linux), the architecture, memory and uptime, the graphics features drawn in software or off,
+which makes every frame cost the CPU, an x64 build translated on Arm, and on Linux the session's display variables and
+the sandbox that packages it. The command lines and their times are the command-log records around it.
+
+How it costs the start-up nothing: each step only reads the clock (`StartupTimeline.mark`, `markPageStartup`); a page
+sends its steps in one call, `system.reportPageStartup`, once its first screen painted what it's timed by and the page
+is idle (`reportPageStartupOnceShown`); the machine and the compile cache are read only then, and the record goes
+through the log's asynchronous write (`launchTimeline`, `startupRecordText`). It runs no `cm` command. A launch may
+reopen several windows, a repository's too, in any order, so the first report of the windows opened at launch counts
+(`launchWindow`), and a page window (none opens before the launch's windows: links wait for them) sends none. A
+start-up that never reports (its windows closed first, a page stuck) writes what it got when the last of them closes
+or `STARTUP_RECORD_WAIT_MS` after the app's code started. A window hidden or covered paints no frame: its record says
+when the data was read and that no frame followed, or, for a screen timed by its first paint, that it reported
+without painting. Records still waiting as the app quits are lost ("The log file"),
+so a window closed at once on Windows or Linux, which quits the app, may leave none.
+
+Tried and dropped for the record, so they aren't proposed again:
+- DOMContentLoaded as when the page's code started: it fires after the page's script ran, its first render included.
+- A step for the theme: it applies within the first render.
+- Matching a read ahead to the page's call by its method: a folder opened from Finder reads one method twice, for two
+  workspaces.
+- Telling a warm launch by the cache's file dates: an installer keeps its build times, and inside app.asar a file's
+  dates are the archive's.
