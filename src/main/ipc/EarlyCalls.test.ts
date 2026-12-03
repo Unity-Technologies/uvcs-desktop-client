@@ -1,12 +1,22 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiMethod } from './apiMethods';
-import { callKey, EARLY_ANSWER_MS, EarlyCalls } from './EarlyCalls';
+import { callKey, EARLY_ANSWER_MS, EarlyCalls, type EarlyCallWatch } from './EarlyCalls';
 
-/** Early calls over `methods`, with the drops they schedule kept to run by hand. */
+/** Early calls over `methods`, with the drops they schedule kept to run by hand, and what they tell their watch. */
 function earlyCalls(methods: Record<string, ApiMethod>) {
   const drops: { drop: () => void; ms: number }[] = [];
-  const early = new EarlyCalls(new Map(Object.entries(methods)), (drop, ms) => void drops.push({ drop, ms }));
-  return { early, drops };
+  const told: string[] = [];
+  const answers = new Map<string, Promise<unknown>>();
+  const watch: EarlyCallWatch = {
+    started: (method, answer) => {
+      told.push(`started ${method}`);
+      answers.set(method, answer);
+    },
+    taken: (method) => void told.push(`taken ${method}`),
+    expired: (method) => void told.push(`expired ${method}`),
+  };
+  const early = new EarlyCalls(new Map(Object.entries(methods)), (drop, ms) => void drops.push({ drop, ms }), watch);
+  return { early, drops, told, answers };
 }
 
 describe('EarlyCalls', () => {
@@ -75,6 +85,20 @@ describe('EarlyCalls', () => {
 
     expect(early.take('workspaces.list', [])).toBeUndefined();
     expect(early.take('system.cmVersion', [])).toBeUndefined();
+  });
+
+  it('tells its watch each call it starts with its answer, the page taking one, and one expiring untaken, for the start-up record', async () => {
+    const { early, drops, told, answers } = earlyCalls({ 'workspaces.list': async () => ['/wk'], 'system.cmVersion': async () => '11.0' });
+    early.start('workspaces.list', []);
+    early.start('system.cmVersion', []);
+
+    await early.take('system.cmVersion', []);
+    early.take('system.cmVersion', []);
+    early.expireUntaken();
+    drops.forEach(({ drop }) => drop());
+
+    expect(told).toEqual(['started workspaces.list', 'started system.cmVersion', 'taken system.cmVersion', 'expired workspaces.list']);
+    expect(await answers.get('workspaces.list')).toEqual(['/wk']);
   });
 
   it("refuses a method the API doesn't have", () => {
