@@ -1,21 +1,25 @@
-/** How many renders in a row may make a list's filter again for the same rows before its inputs are taken as unstable. */
+import type { FilterRun, ListFilter } from './listFilter';
+
+/** How many renders in a row may filter a list anew, for the same rows and query, before its inputs are taken as unstable. */
 export const REBUILDS_BEFORE_WARNING = 5;
 
 /**
- * Tells when a list's filter is made again render after render for the same rows: its `rows` array, `textsOf` or
- * `alsoMatches` is new on every render (an inline `?? []`, a function made in the render), so every render works every
- * row's text out again, and a big list may never finish filtering. A list read again (other rows) or a filter that
- * changed once (the labels arrived) isn't counted. The console warns about it.
+ * Tells when a list is filtered anew render after render with nothing changed: the same rows (by identity) and the same
+ * query, yet a new filter (its `rows` array or `textsOf` is new on every render: an inline `?? []` or `.map`, a
+ * function made in the render) or a new run (its `alsoMatches` is). Every render then works the rows out again, and a
+ * big list may never finish filtering. A list read again (other rows), a query typed, or a filter that changed once
+ * (the labels arrived, a chip ticked) isn't counted. The console warns about it.
  */
 export class RebuildWatch<T> {
-  private lastRows: readonly T[] | undefined;
+  private last: { filter: ListFilter<T>; run: FilterRun<T>; query: string } | undefined;
   private rebuilds = 0;
 
-  /** A render committed with `rows`, its filter made again or not; true the one time that happened too often. */
-  committed(rows: readonly T[], filterIsNew: boolean): boolean {
-    const sameRows = this.lastRows !== undefined && holdTheSame(this.lastRows, rows);
-    this.rebuilds = filterIsNew && sameRows ? this.rebuilds + 1 : 0;
-    this.lastRows = rows;
+  /** A render committed filtering with `filter` and `run` for `query`; true the one time that happened too often. */
+  committed(filter: ListFilter<T>, run: FilterRun<T>, query: string): boolean {
+    const last = this.last;
+    this.last = { filter, run, query };
+    const anew = last !== undefined && last.query === query && (last.filter !== filter ? holdTheSame(last.filter.rows, filter.rows) : last.run !== run);
+    this.rebuilds = anew ? this.rebuilds + 1 : 0;
     return this.rebuilds === REBUILDS_BEFORE_WARNING;
   }
 }

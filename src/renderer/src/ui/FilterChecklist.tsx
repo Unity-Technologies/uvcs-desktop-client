@@ -11,8 +11,8 @@ interface FilterChecklistProps {
   /** The rows the search leaves, in order; the caller filters them (`useListFilter`) and marks them with `Highlight`. */
   rows: readonly string[];
   search: string;
-  /** The query `rows` were filtered by (`useListFilter`'s `shownQuery`), which the marks follow; `search` when not given. */
-  shownQuery?: string;
+  /** The query `rows` were filtered by (`useListFilter`'s `shownQuery`), which the marks follow. */
+  shownQuery: string;
   onSearchChange: (search: string) => void;
   placeholder: string;
   /** What the rows are, for screen readers: "Branches", "People". */
@@ -41,7 +41,7 @@ const ROW_HEIGHT = 28;
  * (↑↓ through the rows, Enter or Space to check one, Esc to empty it), then the rows, only those in view rendered, so
  * 20,000 branches or 500 people open at once.
  */
-export function FilterChecklist({ rows, search, shownQuery = search, onSearchChange, placeholder, label, isChecked, onToggle, onOnly, renderRow, labelOf = (row) => row, summary, empty, footer, rowHeight = ROW_HEIGHT }: FilterChecklistProps) {
+export function FilterChecklist({ rows, search, shownQuery, onSearchChange, placeholder, label, isChecked, onToggle, onOnly, renderRow, labelOf = (row) => row, summary, empty, footer, rowHeight = ROW_HEIGHT }: FilterChecklistProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const id = useId();
   const [active, setActive] = useState(-1);

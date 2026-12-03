@@ -20,11 +20,22 @@ describe('shownWhileFiltering', () => {
     expect(shownWhileFiltering(run, filter, 'fix j', last)).toBe(last);
   });
 
-  it("shows a new list unfiltered until it's filtered, never the rows of the list before", () => {
+  it('keeps what a list read again showed under the same query until the new rows are filtered: a refresh never flashes the whole list', () => {
+    const before = new ListFilter(rows, textsOf);
+    const last = { rows: ['fix crash', 'fix jump'], query: 'fix', filter: before };
+    const readAgain = new ListFilter([...rows, 'fix menu'], textsOf);
+    expect(shownWhileFiltering(readAgain.start({ query: 'fix' }), readAgain, 'fix', last)).toBe(last);
+  });
+
+  it("shows a new list unfiltered until it's filtered under another query, never the rows found by the one before", () => {
     const before = new ListFilter(rows, textsOf);
     const readAgain = new ListFilter([...rows, 'fix menu'], textsOf);
-    const run = readAgain.start({ query: 'fix' });
-    const shown = shownWhileFiltering(run, readAgain, 'fix', { rows: ['fix crash', 'fix jump'], query: 'fix', filter: before });
+    const shown = shownWhileFiltering(readAgain.start({ query: 'fix' }), readAgain, 'fix', { rows: [], query: '', filter: before });
     expect(shown).toEqual({ rows: readAgain.rows, query: '', filter: readAgain });
+  });
+
+  it('shows a list unfiltered while it is first filtered', () => {
+    const filter = new ListFilter(rows, textsOf);
+    expect(shownWhileFiltering(filter.start({ query: 'fix' }), filter, 'fix', undefined)).toEqual({ rows, query: '', filter });
   });
 });
