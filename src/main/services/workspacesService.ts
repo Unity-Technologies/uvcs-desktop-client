@@ -3,13 +3,13 @@ import { rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { app } from 'electron';
-import type { CreateWorkspaceRequest, WatchCoverage, WorkspacesApi } from '@shared/api/workspaces';
+import type { CreatePartialWorkspaceRequest, CreateWorkspaceRequest, WatchCoverage, WorkspacesApi } from '@shared/api/workspaces';
 import type { FileNotUpdated, UpdateOutcome } from '@shared/domain/filesNotUpdated';
 import type { SwitchResult, WholeBranchChangesAction } from '@shared/domain/switchWithChanges';
 import type { PartialRule, WorkspaceInfo, WorkspaceKind, WorkspaceSummary } from '@shared/domain/workspace';
 import { recordFormat } from '../cm/formatRecords';
 import { loadedItemsArgs, readLoadedItem } from '../cm/loadedItems';
-import { EMPTY_PARTIAL_UPDATE_ARGS, partialConfigureArgs } from '../cm/partialWorkspace';
+import { partialConfigureArgs } from '../cm/partialWorkspace';
 import { fileUpdateCommand, partialUpdateCommands, switchCommand, updateCommand, type ProgressingCommand } from '../cm/updateArgs';
 import { readWorkingObjectComment } from '../cm/workingObjectComment';
 import { readWorkspaceGlance } from '../cm/workspaceGlance';
@@ -67,28 +67,47 @@ export function createWorkspacesService(
   }
 
   async function create(request: CreateWorkspaceRequest): Promise<WorkspaceSummary> {
-    const madeHere = (await checkNewWorkspaceFolder(request.path)) === 'available';
     const args = workspaceCreateArgs(request);
     // A dynamic workspace's create waits for its file system to mount it (up to 30 s): a process, not a pooled shell.
-    await (request.kind === 'dynamic' ? cm.execute(args) : cm.query(args));
-    if (madeHere) createdFolders.add(request.path);
-    if (request.kind === 'partial') await markPartial(request.path);
-    const created = (await list()).find((workspace) => workspace.name === request.name);
-    if (!created) throw new Error(`Workspace ${request.name} was not found after creating it.`);
-    return created;
+    await createRegistered(request.path, () => (request.kind === 'dynamic' ? cm.execute(args) : cm.query(args)));
+    return listedAs(request.name);
   }
 
   /**
-   * An update of the workspace's files, so a process of its own in it, as every partial command runs. If it fails, the
-   * workspace would be a standard one with nothing downloaded, whose name and folder block creating it again: it goes.
+   * A regular workspace, made partial by its first `cm partial configure`, which downloads what was picked: no update
+   * runs before it, since an update of nothing would be a command more. The configure runs in a process of its own in
+   * the workspace, as every partial command does. If it fails or is stopped, the workspace would be a standard one with
+   * nothing downloaded, whose name and folder block creating it again: it goes.
    */
-  async function markPartial(workspacePath: string): Promise<void> {
-    try {
-      await cm.execute([...EMPTY_PARTIAL_UPDATE_ARGS], { cwd: workspacePath });
-    } catch (error) {
-      await discardNew(workspacePath).catch(() => undefined);
-      throw error;
-    }
+  function createPartial(request: CreatePartialWorkspaceRequest, operationId: string): Promise<WorkspaceSummary> {
+    return operations.run(operationId, async ({ signal }) => {
+      // A partial workspace of nothing would be a regular one with nothing downloaded: never created.
+      if (request.downloads.length === 0) throw new Error('Pick at least one folder or file to download.');
+      await createRegistered(request.path, () => cm.query(workspaceCreateArgs(request)));
+      try {
+        // Stopped while the workspace was being created: nothing is downloaded.
+        if (signal.aborted) throw new Error('Creating the workspace was stopped.');
+        const rules = request.downloads.map((path) => ({ path, load: true }));
+        await cm.execute(partialConfigureArgs(rules), { cwd: request.path, signal });
+      } catch (error) {
+        await discardNew(request.path).catch(() => undefined);
+        throw error;
+      }
+      return listedAs(request.name);
+    });
+  }
+
+  /** Runs `cm workspace create`, remembering the folder when it made it, so `discardNew` may delete it. */
+  async function createRegistered(path: string, createIt: () => Promise<unknown>): Promise<void> {
+    const madeHere = (await checkNewWorkspaceFolder(path)) === 'available';
+    await createIt();
+    if (madeHere) createdFolders.add(path);
+  }
+
+  async function listedAs(name: string): Promise<WorkspaceSummary> {
+    const created = (await list()).find((workspace) => workspace.name === name);
+    if (!created) throw new Error(`Workspace ${name} was not found after creating it.`);
+    return created;
   }
 
   async function rename(workspacePath: string, newName: string): Promise<void> {
@@ -207,6 +226,7 @@ export function createWorkspacesService(
     locate: (path) => locateInWorkspace(path, { findRoot: (target) => findWorkspaceRoot(cm, target) }),
     canCreateDynamic: () => readTrayRuns(process.platform),
     create,
+    createPartial,
     rename,
     remove,
     update,

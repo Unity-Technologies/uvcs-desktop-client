@@ -9,17 +9,20 @@ import { closeSync, createReadStream, openSync, rmSync, writeSync } from 'node:f
 import { rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import type { FoundPath, FoundPathsSource } from '@shared/domain/explorer';
+import type { FoundPath, FoundPathsSource, PathMatching } from '@shared/domain/explorer';
 import type { RepositoryPlace } from '@shared/domain/place';
 import { cmPlace } from '../cm/cmPlace';
 import type { CmClient } from '../cm/CmClient';
 import { listedPathLine, readListedPath, readListedPathLine, repositoryPathsArgs } from '../cm/repositoryPaths';
 import { BestPaths } from './BestPaths';
+import { WordMatchedPaths } from './WordMatchedPaths';
 import { SessionFolder } from './SessionFolder';
 
 export interface PathSearch {
   /** How many results it keeps, the best first. */
   limit: number;
+  /** Which paths it keeps (`PathMatching`): the best ranked (`BestPaths`), by default, or those matching every word. */
+  matching?: PathMatching;
   /** Stops it: a newer query replaced it, or its window went. The tree's listing goes on for the next search. */
   signal?: AbortSignal;
   /** The best results so far, each time they change as the paths go past. */
@@ -34,6 +37,9 @@ const ITEMS_PER_UPDATE = 5000;
  * each tree let go would be listed from the server again.
  */
 const TREES_KEPT = 3;
+
+/** What keeps a search's results as the paths go past: the best ranked, or those matching every word. */
+type PathCollector = BestPaths | WordMatchedPaths;
 
 /** Bytes of lines written to a tree's file at once: the listing arrives faster than it could be written line by line. */
 const WRITE_BATCH = 256 * 1024;
@@ -63,8 +69,8 @@ export class RepositoryPathSearch {
    * changeset lists its tree from the server (one `cm ls -R`); a search asked meanwhile joins that listing; every later
    * one reads the tree's file. Fails as the listing does; a search stopped (`signal`) resolves what it found so far.
    */
-  async search(place: RepositoryPlace, changesetId: number, query: string, { limit, signal, onUpdate }: PathSearch): Promise<FoundPath[]> {
-    const best = new BestPaths(query, limit);
+  async search(place: RepositoryPlace, changesetId: number, query: string, { limit, matching = 'best', signal, onUpdate }: PathSearch): Promise<FoundPath[]> {
+    const best = matching === 'words' ? new WordMatchedPaths(query, limit) : new BestPaths(query, limit);
     const tree = this.treeOf(place, changesetId);
     try {
       await this.searchTree(place, changesetId, tree, best, signal, onUpdate);
@@ -72,12 +78,12 @@ export class RepositoryPathSearch {
       if (!isMissingFile(error) || tree.file === null) throw error;
       // The tree's file went (the OS cleared its temp folder): list it again.
       this.forgetTree(tree);
-      return this.search(place, changesetId, query, { limit, signal, onUpdate });
+      return this.search(place, changesetId, query, { limit, matching, signal, onUpdate });
     }
     return best.take();
   }
 
-  private async searchTree(place: RepositoryPlace, changesetId: number, tree: Tree, best: BestPaths, signal: AbortSignal | undefined, onUpdate: PathSearch['onUpdate']): Promise<void> {
+  private async searchTree(place: RepositoryPlace, changesetId: number, tree: Tree, best: PathCollector, signal: AbortSignal | undefined, onUpdate: PathSearch['onUpdate']): Promise<void> {
     if (tree.file === null) {
       // A search that joins a listing from its first item matches as it goes; one that joins late missed the items
       // already read, so it reads the whole file once it is written.
@@ -124,7 +130,7 @@ export class RepositoryPathSearch {
   }
 
   /** Matches the items as the tree's listing reads them, starting it when no search did. */
-  private async matchWhileListing(place: RepositoryPlace, changesetId: number, tree: Tree, best: BestPaths, signal: AbortSignal | undefined, onUpdate: PathSearch['onUpdate']): Promise<void> {
+  private async matchWhileListing(place: RepositoryPlace, changesetId: number, tree: Tree, best: PathCollector, signal: AbortSignal | undefined, onUpdate: PathSearch['onUpdate']): Promise<void> {
     let sinceUpdate = 0;
     const listener = (item: FoundPath): void => {
       best.offer(item);
@@ -146,12 +152,13 @@ export class RepositoryPathSearch {
   }
 
   /** Reads the tree's file line by line into `best`, telling the best so far as they change. */
-  private async matchFile(file: string, best: BestPaths, signal: AbortSignal | undefined, onUpdate: PathSearch['onUpdate']): Promise<void> {
+  private async matchFile(file: string, best: PathCollector, signal: AbortSignal | undefined, onUpdate: PathSearch['onUpdate']): Promise<void> {
     const lines = createInterface({ input: createReadStream(file, { encoding: 'utf8' }), crlfDelay: Infinity });
     let sinceUpdate = 0;
     try {
       for await (const line of lines) {
-        if (signal?.aborted) break;
+        // Stopped, or the matches kept are all it keeps (`WordMatchedPaths`): the rest of the file can't change them.
+        if (signal?.aborted || best.done) break;
         const item = readListedPathLine(line);
         if (!item) continue;
         best.offer(item);

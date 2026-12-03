@@ -28,6 +28,8 @@ export interface RepositoryFileSearchRow {
   path: string;
   itemType: 'file' | 'directory';
   matches: number[];
+  /** An xlink (`FoundPath.xlink`): a folder chooser downloads it whole. */
+  xlink?: true;
 }
 
 /** What a search shows: its rows, whether it waits for the first, what it says (`repositoryFileSearchView`). */
@@ -81,7 +83,12 @@ export function repositoryFileSearchView(search: RepositoryFileSearch, query: st
   const results = resultsOf(search);
   const paths = results?.paths ?? [];
   return {
-    rows: paths.map((found) => ({ path: found.path, itemType: found.isDirectory ? 'directory' : 'file', matches: fuzzyMatchPositions(found.path, query) })),
+    rows: paths.map((found) => ({
+      path: found.path,
+      itemType: found.isDirectory ? 'directory' : 'file',
+      matches: fuzzyMatchPositions(found.path, query),
+      ...(found.xlink && { xlink: true as const }),
+    })),
     loading: search.kind === 'searching' && paths.length === 0,
     note: repositoryFileSearchNote(search, query, branch),
     current: results?.query === query,

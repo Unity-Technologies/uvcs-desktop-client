@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { ExplorerApi } from '@shared/api/explorer';
-import type { DeletedItemRestore, ItemMove, RepositoryTreePoint, RevisionType } from '@shared/domain/explorer';
+import { WORD_MATCHES_SHOWN, type DeletedItemRestore, type ItemMove, type PathMatching, type RepositoryTreePoint, type RevisionType } from '@shared/domain/explorer';
 import type { Place, RepositoryPlace } from '@shared/domain/place';
 import { repositorySpec, treePointSpec } from '@shared/domain/specs';
 import { cmPlace } from '../cm/cmPlace';
@@ -94,14 +94,16 @@ export function createExplorerService({ cm, operations, workspaceCopies, headers
   /** The searches of a repository's paths running, by id: a newer query or a closed dialog stops one (`stopFindingRepositoryPaths`). */
   const pathSearches = new Map<string, AbortController>();
 
-  async function findRepositoryPaths(place: RepositoryPlace, changesetId: number, query: string, searchId: string) {
+  async function findRepositoryPaths(place: RepositoryPlace, changesetId: number, query: string, searchId: string, matching: PathMatching = 'best') {
     const stop = new AbortController();
     // The window is named now: the listing's records may arrive in the async context of another window's search.
     const sendToCaller = sendEventsToCaller();
     pathSearches.set(searchId, stop);
     try {
       return await repositoryPaths.search(place, changesetId, query, {
-        limit: FOUND_PATHS_LIMIT,
+        // One more than a search by words shows, so the chooser can say there are more.
+        limit: matching === 'words' ? WORD_MATCHES_SHOWN + 1 : FOUND_PATHS_LIMIT,
+        matching,
         signal: stop.signal,
         onUpdate: (paths, source) => sendToCaller('repositoryPathsFound', { searchId, paths, source }),
       });

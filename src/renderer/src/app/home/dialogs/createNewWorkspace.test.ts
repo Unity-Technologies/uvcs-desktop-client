@@ -34,6 +34,31 @@ describe('createNewWorkspace', () => {
       expect(open).toHaveBeenCalledWith(path);
     });
 
+    it('creates a partial workspace with the folders picked, and opens it once they are downloaded', async () => {
+      const open = vi.fn();
+      fakeApi.answer('workspaces.createPartial', () => created);
+
+      const outcome = await createNewWorkspace({ name, path, repository: { kind: 'existing', spec: 'game@local' }, kind: 'partial', downloads: ['Code'] }, open);
+
+      expect(outcome).toEqual({ kind: 'opened' });
+      expect(fakeApi.methods()).toEqual(['workspaces.createPartial']);
+      expect(fakeApi.argsOf('workspaces.createPartial')).toEqual([[{ name, path, repository: 'game@local', downloads: ['Code'] }, expect.any(String)]]);
+      expect(open).toHaveBeenCalledWith(path);
+    });
+
+    it('creates nothing when a partial workspace fails, leaving the telling to its operation', async () => {
+      const open = vi.fn();
+      fakeApi.answer('workspaces.createPartial', () => {
+        throw commandFailure('The path /Code was not found.');
+      });
+
+      const outcome = await createNewWorkspace({ name, path, repository: { kind: 'existing', spec: 'game@local' }, kind: 'partial', downloads: ['Code'] }, open);
+
+      expect(outcome).toEqual({ kind: 'notCreated' });
+      expect(open).not.toHaveBeenCalled();
+      expect(shownToasts()).toEqual([{ kind: 'error', title: 'Creating workspace failed', detail: 'The path /Code was not found.' }]);
+    });
+
     it('says the workspace failed, and opens nothing', async () => {
       const open = vi.fn();
       fakeApi.answer('workspaces.create', () => {
