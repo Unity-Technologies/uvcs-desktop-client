@@ -1,0 +1,233 @@
+import { PAGE_STARTUP_STEPS, type FirstScreen, type PageStartupReport, type PageStartupStep } from '@shared/domain/startup';
+
+/** The main process's start-up steps, in the order they come (docs/architecture/main-process.md "Start-up"). */
+export const MAIN_STARTUP_STEPS = [
+  'nodeStarted',
+  'appCodeStarted',
+  'settingsOpened',
+  'mainModuleEvaluated',
+  'appReady',
+  'windowCreated',
+  'readyToShow',
+  'windowShown',
+] as const;
+
+export type MainStartupStep = (typeof MAIN_STARTUP_STEPS)[number];
+
+/**
+ * How the launch started, as the main process knows it before any window: setting up the app's own `cm`, a folder
+ * named at launch (Windows and Linux), reopening the last workspace, or the home screen.
+ */
+export type LaunchKind = 'cmSetup' | 'namedFolder' | 'lastWorkspace' | 'homeScreen';
+
+/** A call read ahead for the first window's page (`EarlyCalls`); times in milliseconds since the Unix epoch. */
+export interface EarlyCallTiming {
+  method: string;
+  started: number;
+  /** When its answer came; none while it still runs. */
+  settled?: number;
+  failed: boolean;
+  /** When the page made the same call and took the answer. */
+  taken?: number;
+  /** Nobody took it in time, and it went (`EarlyCalls.expireUntaken`). */
+  expired?: boolean;
+}
+
+/** A `cm shell` started during start-up, until it answered its first command (`CmShellSession.start`). */
+export interface ShellStartTiming {
+  directory: string;
+  started: number;
+  /** When it answered, or failed to; none while it still starts. */
+  answered?: number;
+  failed: boolean;
+}
+
+/** Why the record was written: the first screen showed, nothing more came in time, or the window closed first. */
+export type StartupEnding = 'shown' | 'timedOut' | 'windowClosed';
+
+/** What the start-up record tells, as `StartupTimeline` gathered it; every time in milliseconds since the Unix epoch. */
+export interface StartupFacts {
+  /** When the OS created the process (`process.getCreationTime`): every step is shown as the time after it. */
+  processStart: number;
+  launch: LaunchKind;
+  /** The settings were opened for the first time, and the official client's imported (`importLegacySettings`). */
+  firstRun: boolean;
+  mainSteps: Partial<Record<MainStartupStep, number>>;
+  page: PageStartupReport | null;
+  earlyCalls: EarlyCallTiming[];
+  shellStarts: ShellStartTiming[];
+  ending: StartupEnding;
+  /** When the record was decided on. */
+  endedAt: number;
+}
+
+/**
+ * What is read about the launch and the machine once the first screen showed: whether Node's compile cache held the
+ * app from an earlier launch, whether the app is the installed one, and the machine's lines (`machineText`).
+ */
+export interface StartupContext {
+  compileCache: 'found' | 'none' | 'off';
+  packaged: boolean;
+  machine: string[];
+}
+
+const MAIN_STEP_LABELS: Record<MainStartupStep, string> = {
+  nodeStarted: 'Node.js started',
+  appCodeStarted: 'app code started',
+  settingsOpened: 'settings opened',
+  mainModuleEvaluated: 'main module evaluated',
+  appReady: 'Electron ready',
+  windowCreated: 'window created',
+  readyToShow: 'ready to show',
+  windowShown: 'window shown',
+};
+
+const PAGE_STEP_LABELS: Record<PageStartupStep, string> = {
+  scriptsRun: 'page scripts run',
+  firstRender: 'first render',
+  themeApplied: 'theme applied',
+  firstPaint: 'first paint',
+  firstContentfulPaint: 'first contentful paint',
+  firstScreenRead: 'first screen data read',
+  firstScreenPainted: 'first screen painted with its data',
+};
+
+const PAGE_LOAD_STARTED = 'page load started';
+
+const SHOWN_WORDS: Record<FirstScreen, string> = {
+  workspace: 'the workspace showed its changes',
+  repository: 'the repository showed',
+  home: 'the home screen showed its workspaces',
+  cmSetup: 'the setup screen showed',
+};
+
+const LAUNCH_WORDS: Record<LaunchKind, string> = {
+  cmSetup: "setting up the app's own cm",
+  namedFolder: 'opening a folder named at launch',
+  lastWorkspace: 'reopening the last workspace',
+  homeScreen: 'on the home screen',
+};
+
+const COMPILE_CACHE_WORDS: Record<StartupContext['compileCache'], string> = {
+  found: 'warm (compile cache from an earlier launch)',
+  none: 'cold (no compile cache yet)',
+  off: 'no compile cache',
+};
+
+/** How the launch started (`LaunchKind`), from what the main module knew as it read the first screen ahead. */
+export function launchKindOf({ cmReady, namesAFolder, readAheadWorkspace }: { cmReady: boolean; namesAFolder: boolean; readAheadWorkspace: string | undefined }): LaunchKind {
+  if (!cmReady) return 'cmSetup';
+  if (namesAFolder) return 'namedFolder';
+  return readAheadWorkspace ? 'lastWorkspace' : 'homeScreen';
+}
+
+interface TimedStep {
+  label: string;
+  at: number;
+}
+
+/**
+ * The launch's start-up record (docs/architecture/main-process.md "Start-up"): how long the first screen took to show
+ * its data, or where a start-up that never got there ended; every step of the main process and the page in the order
+ * they came, the `cm` reads started ahead of the window and its `cm shell`s, then the launch and the machine. Times are
+ * milliseconds after the OS created the process.
+ */
+export function startupRecordText(facts: StartupFacts, context: StartupContext): string {
+  const steps = timedSteps(facts);
+  return [
+    `${headline(facts, steps)} · ${LAUNCH_WORDS[facts.launch]}`,
+    'Steps, in ms after the process started:',
+    ...steps.map((step) => `${column(step.at)}  ${step.label}`),
+    ...cmLines(facts),
+    launchLine(facts, context),
+    ...context.machine,
+  ].join('\n');
+}
+
+/** Every step reached, main's and the page's, in the order they came, as times after the process started. */
+function timedSteps(facts: StartupFacts): TimedStep[] {
+  const since = (time: number): number => time - facts.processStart;
+  const steps: TimedStep[] = [];
+  for (const step of MAIN_STARTUP_STEPS) {
+    const time = facts.mainSteps[step];
+    if (time === undefined) continue;
+    const firstRun = step === 'settingsOpened' && facts.firstRun ? " (first run: imported the official client's settings)" : '';
+    steps.push({ label: MAIN_STEP_LABELS[step] + firstRun, at: since(time) });
+  }
+  const { page } = facts;
+  if (page) {
+    steps.push({ label: PAGE_LOAD_STARTED, at: since(page.timeOrigin) });
+    for (const step of PAGE_STARTUP_STEPS) {
+      const time = page.steps[step];
+      if (time !== undefined) steps.push({ label: PAGE_STEP_LABELS[step], at: since(page.timeOrigin + time) });
+    }
+  }
+  // Stable: steps at the same time keep the order they're listed in.
+  return steps.sort((a, b) => a.at - b.at);
+}
+
+/** How long the first screen took, or where the start-up ended and why. */
+function headline(facts: StartupFacts, steps: TimedStep[]): string {
+  const shownAt = firstScreenShownAt(facts);
+  if (facts.ending === 'shown' && shownAt !== undefined && facts.page) {
+    return `Start-up took ${whole(shownAt)} ms: ${SHOWN_WORDS[facts.page.firstScreen]}`;
+  }
+  const last = steps.at(-1);
+  const lastStep = last ? `its last step was ${last.label}, at ${whole(last.at)} ms` : 'no step was reached';
+  const endedAt = whole(facts.endedAt - facts.processStart);
+  if (facts.ending === 'timedOut') return `Start-up didn't finish within ${endedAt} ms: ${lastStep}`;
+  if (facts.ending === 'windowClosed') return `Start-up ended at ${endedAt} ms as the window closed: ${lastStep}`;
+  return `Start-up ended at ${endedAt} ms without its first screen's data: ${lastStep}`;
+}
+
+/**
+ * When the first screen showed what it's for, after the process started: the frame with its data, or, for the setup
+ * screen, which reads nothing, its first contentful paint.
+ */
+function firstScreenShownAt({ page, processStart }: StartupFacts): number | undefined {
+  if (!page) return undefined;
+  const { steps } = page;
+  const shown = page.firstScreen === 'cmSetup' ? (steps.firstContentfulPaint ?? steps.firstPaint) : steps.firstScreenPainted;
+  return shown === undefined ? undefined : page.timeOrigin + shown - processStart;
+}
+
+/** The reads started ahead of the window and the `cm shell`s started meanwhile, in the order they started. */
+function cmLines(facts: StartupFacts): string[] {
+  const since = (time: number | undefined, width?: number): string => column(time === undefined ? undefined : time - facts.processStart, width);
+  const span = (start: number, end: number | undefined): string => `${since(start)} → ${since(end, END_WIDTH)}`;
+  const lines = [
+    ...facts.earlyCalls.map((call) => ({ started: call.started, line: `${span(call.started, call.settled)}  ${earlyCallWords(call, since)}` })),
+    ...facts.shellStarts.map((shell) => ({ started: shell.started, line: `${span(shell.started, shell.answered)}  ${shellWords(shell)}` })),
+  ].sort((a, b) => a.started - b.started);
+  return lines.length === 0 ? [] : ['cm, read ahead before the window (start → end):', ...lines.map(({ line }) => line)];
+}
+
+function earlyCallWords(call: EarlyCallTiming, since: (time: number) => string): string {
+  const outcome = call.settled === undefined ? ', still running' : call.failed ? ' failed' : '';
+  if (call.taken !== undefined) return `${call.method}${outcome}, asked by the page at ${since(call.taken).trim()}`;
+  if (call.expired) return `${call.method}${outcome}, never asked for: it expired`;
+  return `${call.method}${outcome}, not asked for yet`;
+}
+
+function shellWords(shell: ShellStartTiming): string {
+  if (shell.answered === undefined) return `cm shell in ${shell.directory}, still starting`;
+  return shell.failed ? `cm shell in ${shell.directory} failed to start` : `cm shell in ${shell.directory} answered its first command`;
+}
+
+function launchLine(facts: StartupFacts, context: StartupContext): string {
+  const parts = [COMPILE_CACHE_WORDS[context.compileCache], ...(facts.firstRun ? ['first run'] : []), context.packaged ? 'packaged' : 'not packaged'];
+  return `Launch: ${parts.join(' · ')}`;
+}
+
+/** A step's time is right-aligned in a column this wide (start-ups of minutes still fit), a span's end in a narrower one. */
+const TIME_WIDTH = 8;
+const END_WIDTH = 6;
+
+/** A time right-aligned in a column, `…` when it never came. */
+function column(ms: number | undefined, width = TIME_WIDTH): string {
+  return (ms === undefined ? '…' : String(whole(ms))).padStart(width);
+}
+
+function whole(ms: number): number {
+  return Math.round(ms);
+}
