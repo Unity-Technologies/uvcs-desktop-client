@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemRevision } from '@shared/domain/history';
 import type { Label } from '@shared/domain/label';
-import { EVERYONE, MINE } from '../../lib/peopleFilter';
-import type { PeoplePick } from '../../lib/peopleFilter';
+import { EVERYONE, MINE, peopleRowFilter, type PeoplePick } from '../../lib/peopleFilter';
 import { filteredNow } from '../../testing/filteredNow';
-import { historyPeopleFilter, historyTextsOf } from './historyFilters';
-import { historyRowKey, type HistoryRow } from './historyRows';
+import { historyTextsOf } from './historyFilters';
+import { historyRowKey, ownerOf, type HistoryRow } from './historyRows';
 
 const revision = (changesetId: number, owner: string, comment: string): HistoryRow => ({
   kind: 'revision',
@@ -19,12 +18,11 @@ const rows: HistoryRow[] = [
 const release = { name: 'release-1.0' } as Label;
 const textsOf = historyTextsOf(new Map([[5, [release]]]));
 const shown = ({ search = '', people = EVERYONE }: { search?: string; people?: PeoplePick }) =>
-  filteredNow(rows, textsOf, { query: search, alsoMatches: historyPeopleFilter(people, 'ana') }).map(historyRowKey);
+  filteredNow(rows, textsOf, { query: search, alsoMatches: peopleRowFilter(people, 'ana', ownerOf) }).map(historyRowKey);
 
 describe("the history's filters", () => {
   it('shows every revision and move without filters', () => {
     expect(shown({})).toEqual(['9', '8-path', '5']);
-    expect(historyPeopleFilter(EVERYONE, 'ana')).toBeUndefined();
   });
 
   it('shows what the people picked made', () => {

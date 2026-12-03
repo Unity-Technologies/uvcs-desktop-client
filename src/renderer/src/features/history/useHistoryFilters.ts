@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useState } from 'react';
 import { usePlaceUser } from '../../app/account/accounts';
 import { useListFilter } from '../../lib/listFilter/useListFilter';
-import { EVERYONE, type PeoplePick } from '../../lib/peopleFilter';
+import { EVERYONE, peopleRowFilter, type PeoplePick } from '../../lib/peopleFilter';
 import { useLabelsByChangeset } from '../labels/useLabelsByChangeset';
-import { historyPeopleFilter, historyTextsOf } from './historyFilters';
+import { historyTextsOf } from './historyFilters';
 import { ownerOf, type HistoryRow } from './historyRows';
 
 /**
@@ -17,7 +17,7 @@ export function useHistoryFilters(rows: readonly HistoryRow[], otherRepository: 
   const labelsByChangeset = useLabelsByChangeset(otherRepository);
   const authors = useMemo(() => rows.map(ownerOf), [rows]);
   const textsOf = useMemo(() => historyTextsOf(labelsByChangeset), [labelsByChangeset]);
-  const byPeople = useMemo(() => historyPeopleFilter(people, me), [people, me]);
+  const byPeople = useMemo(() => peopleRowFilter(people, me, ownerOf), [people, me]);
   const { shown: visible, shownQuery } = useListFilter(rows, textsOf, search, byPeople);
   const clear = useCallback(() => {
     setSearch('');
