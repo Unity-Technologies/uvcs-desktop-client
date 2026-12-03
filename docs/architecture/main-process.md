@@ -11,7 +11,8 @@ dialog never shows.
 - **Expected failures** reach the window as the API call's rejection (`registerApi`: a `CmError` keeps its command,
   clipped as the command log clips it, both ends of its output kept: `clipForLog`), and the renderer tells them as
   error toasts (`runOperation`, `runAction`) whose Details open `ErrorDialog`, with "Report an Issue".
-- **Main, nothing caught**: `main/index.ts` imports `errors/installUnexpectedErrorHandlers` first, so before any other
+- **Main, nothing caught**: `main/index.ts` imports `errors/installUnexpectedErrorHandlers` first (after only
+  `startup/appCodeStarted`, which imports nothing and reads the clock for the start-up record), so before any other
   module runs `handleUnexpectedErrors` listens to `uncaughtException` and `unhandledRejection` (a listener of the app's
   own is what keeps Electron's dialog away, and Node from ending the process on a rejection). Each one is logged to the
   console with its stack, secrets hidden (`textForLog`), and, once per message, written to the log file ("The log
@@ -32,8 +33,8 @@ dialog never shows.
   shows whole and the toast stays until dismissed (`autoDismissMsOf`). The action sits under the text, so the message
   has the card's whole width (`ToastCard`). An error toast's Copy puts its title and message on the clipboard
   (`errorCopyTextOf`).
-- `unexpectedErrors.test.ts` checks that the handlers are main's first import, installed in one place, and that every
-  timer of `CmShellSession` goes through `guarded`.
+- `unexpectedErrors.test.ts` checks that the handlers are main's first import (but for `appCodeStarted`, which imports
+  nothing), installed in one place, and that every timer of `CmShellSession` goes through `guarded`.
 
 ## The log file
 

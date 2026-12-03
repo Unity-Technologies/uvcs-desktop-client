@@ -82,9 +82,11 @@ describe("main's entry", () => {
   const MAIN_DIRECTORY = join(__dirname, '..');
   const source = (file: string): string => readFileSync(join(MAIN_DIRECTORY, file), 'utf8');
 
-  it('installs the handlers before any other module runs: its first import', () => {
-    const firstImport = source('index.ts').match(/^import .*$/m)?.[0];
-    expect(firstImport).toBe("import './errors/installUnexpectedErrorHandlers';");
+  it('installs the handlers before any other module runs: its first import, after only the clock the start-up record reads', () => {
+    const imports = source('index.ts').match(/^import .*$/gm) ?? [];
+    expect(imports.slice(0, 2)).toEqual(["import './startup/appCodeStarted';", "import './errors/installUnexpectedErrorHandlers';"]);
+    // The one module before them imports nothing and only reads the clock, so it can't fail before they listen.
+    expect(source(join('startup', 'appCodeStarted.ts'))).not.toMatch(/^import /m);
   });
 
   it('installs them in one place', () => {
