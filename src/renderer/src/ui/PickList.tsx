@@ -8,10 +8,12 @@ import { CenteredSpinner } from './Spinner';
 import styles from './PickList.module.css';
 
 interface PickListProps<T> {
-  /** The rows the search leaves, in order; the caller matches them (`matchesWordFilter`) and marks them with `Highlight`. */
+  /** The rows the search leaves, in order; the caller filters them (`useListFilter`) and marks them with `Highlight`. */
   items: readonly T[];
   itemKey: (item: T) => string;
   search: string;
+  /** The query `items` were filtered by (`useListFilter`'s `shownQuery`), which the marks follow; `search` when not given. */
+  shownQuery?: string;
   onSearchChange: (search: string) => void;
   placeholder: string;
   /** What the rows are, for screen readers: "Labels", "Users and groups". */
@@ -41,7 +43,7 @@ interface PickListProps<T> {
  * (↑↓ and Page Up / Down through the rows, Enter picks, Esc empties it), then the rows, only those in view rendered,
  * so thousands open at once.
  */
-export function PickList<T>({ items, itemKey, search, onSearchChange, placeholder, label, onPick, isDisabled, renderItem, empty, note, loading, rowHeight, height, inPopover, pickedIndex = -1 }: PickListProps<T>) {
+export function PickList<T>({ items, itemKey, search, shownQuery = search, onSearchChange, placeholder, label, onPick, isDisabled, renderItem, empty, note, loading, rowHeight, height, inPopover, pickedIndex = -1 }: PickListProps<T>) {
   const listRef = useRef<HTMLDivElement>(null);
   const id = useId();
   const [active, setActive] = useState(0);
@@ -98,7 +100,7 @@ export function PickList<T>({ items, itemKey, search, onSearchChange, placeholde
       {loading ? (
         <CenteredSpinner />
       ) : (
-        <HighlightQuery query={search}>
+        <HighlightQuery query={shownQuery}>
           <div ref={listRef} className={styles.list} data-in-popover={inPopover || undefined} style={height === undefined ? undefined : { height }}>
             {items.length === 0 && <div className={styles.empty}>{empty}</div>}
             <div id={`${id}-rows`} role="listbox" aria-label={label} className={styles.rows} style={{ height: virtualizer.getTotalSize() }}>
