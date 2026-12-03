@@ -15,11 +15,14 @@ import type { SettingsStore } from './SettingsStore';
  * programs run on objects and files open in (`externaltools.conf`, `openwith.conf`). It only reads, and each only
  * once: `legacySettingsImported`, `legacyMergeToolsImported` and `legacyToolsImported` record it even when there was
  * nothing to read, and from then on the app's own settings are the only source. The app never writes the official
- * client's files. Returns whether any of them ran now, which the start-up record names a first run.
+ * client's files. `firstRun`: the first of them ran now, as it does on the app's first run only (the start-up record
+ * names it); those that came later run once more for a user who ran the app before them.
  */
-export function importLegacySettings(settings: SettingsStore, legacyConfigFolder: string): boolean {
-  const ran = [importRecentBranches(settings, legacyConfigFolder), importMergeTools(settings, legacyConfigFolder), importTools(settings, legacyConfigFolder)];
-  return ran.includes(true);
+export function importLegacySettings(settings: SettingsStore, legacyConfigFolder: string): { firstRun: boolean } {
+  const firstRun = importRecentBranches(settings, legacyConfigFolder);
+  importMergeTools(settings, legacyConfigFolder);
+  importTools(settings, legacyConfigFolder);
+  return { firstRun };
 }
 
 function importRecentBranches(settings: SettingsStore, legacyConfigFolder: string): boolean {
@@ -35,23 +38,22 @@ function importRecentBranches(settings: SettingsStore, legacyConfigFolder: strin
 }
 
 /** Imported apart from the recent branches, which came first: a user who ran the app before still gets it, once. */
-function importMergeTools(settings: SettingsStore, legacyConfigFolder: string): boolean {
+function importMergeTools(settings: SettingsStore, legacyConfigFolder: string): void {
   const current = settings.get();
-  if (current.legacyMergeToolsImported) return false;
+  if (current.legacyMergeToolsImported) return;
   const entries = readLegacyMergeTools(readLegacyFile(legacyConfigFolder, 'client.conf'));
   if (entries) settings.update({ legacyMergeToolsImported: true, ...legacyMergeToolSettings(entries, current) });
   // Nothing to import: the default rows, but C# in Semantic Merge for a user who picked their own tool for it.
   else settings.update({ legacyMergeToolsImported: true, mergeToolRules: DEFAULT_MERGE_TOOL_RULES.filter((rule) => rule !== SEMANTIC_MERGE_RULE || sendsCodeToSemanticMerge(current.mergeTool)) });
-  return true;
 }
 
 /**
  * The external tools become the app's tools, and the "Open with" programs apps to open files in: those the user
  * added already are kept once, and those the app finds itself show once (`externalAppList`).
  */
-function importTools(settings: SettingsStore, legacyConfigFolder: string): boolean {
+function importTools(settings: SettingsStore, legacyConfigFolder: string): void {
   const current = settings.get();
-  if (current.legacyToolsImported) return false;
+  if (current.legacyToolsImported) return;
   const tools = readLegacyTools(readLegacyFile(legacyConfigFolder, 'externaltools.conf')).map((tool, index) => ({ ...tool, id: `tool:imported-${index + 1}` }));
   const added = new Set(current.customEditors.map((editor) => editor.executable));
   const editors: CustomEditor[] = [];
@@ -61,7 +63,6 @@ function importTools(settings: SettingsStore, legacyConfigFolder: string): boole
     editors.push({ ...editor, id: `custom:imported-${editors.length + 1}` });
   }
   settings.update({ legacyToolsImported: true, tools: [...current.tools, ...tools], customEditors: [...current.customEditors, ...editors] });
-  return true;
 }
 
 /** The file's text; none when it can't be read (no official client, no permission, a folder in its place). */

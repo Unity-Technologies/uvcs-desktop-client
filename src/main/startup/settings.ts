@@ -11,7 +11,7 @@ import { SettingsStore } from '../settings/SettingsStore';
  */
 export function openSettings(userDataFolder: string): { settings: SettingsStore; firstRun: boolean } {
   const settings = new SettingsStore(join(userDataFolder, 'settings.json'));
-  const firstRun = importLegacySettings(settings, plasticConfigFolder(process.platform, process.env, homedir()));
+  const { firstRun } = importLegacySettings(settings, plasticConfigFolder(process.platform, process.env, homedir()));
   return { settings, firstRun };
 }
 
