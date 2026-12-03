@@ -404,8 +404,19 @@ and their decisions went to paths a decision had moved.
   page closes (`discardDirectoryDecisions`), and a session that dies leaves it for the next start to delete
   (`removeLeftOverTempDirectories`).
 
+#### Xlinks
+
+- An xlink each side pointed to another changeset is a directory conflict ("Xlink changed on both sides"), read-only
+  or writable alike. Each choice says where it points the xlink ("Points to changeset 2 of shaders@local",
+  `conflictSideText`), read from `cm`'s spec of it (`xlinkConflictTargetOf`), never shown as `cm` prints it. Once a
+  decision is applied, `cm` prints the xlinks still in conflict with their changesets' GUIDs instead of their numbers:
+  the numbers are kept from the merge before any decision (`withKnownXlinkChangesets`, `XlinkConflictTarget`).
+- A conflict inside a writable xlink is listed with the others: `cm merge` never says which repository a directory
+  conflict is in, in any output (`--machinereadable`, `--xml`), and telling it apart would cost a `cm ls` per preview.
+
 Sandbox: `scripts/sandboxes/merge-conflicts.sh` (a folder moved apart on both sides holding a file changed on both, a
-folder added on both sides, a file moved on one side and deleted on the other).
+folder added on both sides, a file moved on one side and deleted on the other); `scripts/sandboxes/xlink-conflicts.sh`
+(a read-only xlink changed on both sides, and a file and a read-only xlink in conflict inside a writable xlink).
 
 ### A merge in progress
 

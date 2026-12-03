@@ -13,6 +13,7 @@ import type {
 import { comparePaths } from '@shared/pathOrder';
 import { FIELD_SEPARATOR, RECORD_SEPARATOR } from './formatRecords';
 import { directoryConflictWords } from './directoryConflictWords';
+import { xlinkConflictTargetOf } from './xlinkConflictTarget';
 
 /** Separates fields in `cm merge --machinereadable` output. */
 export const MERGE_FIELD_SEPARATOR = FIELD_SEPARATOR;
@@ -146,22 +147,30 @@ function parseChangeToApply([operation, path, destinationPath]: string[]): Merge
 /**
  * `TYPE, title, explanation, source text, destination text, item id, is directory`, followed by
  * each side's operation and its path (or its old and new paths for moves). `cm`'s title and explanation give way to
- * plain words (`directoryConflictWords`).
+ * plain words (`directoryConflictWords`), but for a type this app doesn't know, read as an xlink conflict. Each side of
+ * an xlink conflict names where it points the xlink (`xlinkConflictTargetOf`).
  */
 function parseDirectoryConflict(fields: string[]): DirectoryConflict {
   const [type, title, explanation, sourceText, destinationText, itemId, isDirectory, ...sides] = fields;
   const [source, rest] = parseSide(sides, sourceText!);
   const [destination] = parseSide(rest, destinationText!);
-  const conflictType = DIRECTORY_CONFLICT_TYPES[type!] ?? 'xlink';
+  const knownType = DIRECTORY_CONFLICT_TYPES[type!];
+  // A type this app doesn't know falls back to an xlink conflict's choices, keeping one side, with cm's own words.
+  const isXlink = (knownType ?? 'xlink') === 'xlink';
 
   return {
-    type: conflictType,
-    ...directoryConflictWords(conflictType, title!, explanation!),
+    type: knownType ?? 'xlink',
+    ...(knownType ? directoryConflictWords(knownType) : { title: title!, explanation: explanation! }),
     itemId: Number(itemId),
     isDirectory: isDirectory === 'True',
-    source,
-    destination,
+    source: isXlink ? withXlinkTarget(source) : source,
+    destination: isXlink ? withXlinkTarget(destination) : destination,
   };
+}
+
+function withXlinkTarget(side: ConflictSide): ConflictSide {
+  const xlink = xlinkConflictTargetOf(side.description);
+  return xlink ? { ...side, xlink } : side;
 }
 
 function parseSide([operationCode, firstPath, ...rest]: string[], description: string): [ConflictSide, string[]] {
