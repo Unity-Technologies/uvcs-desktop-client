@@ -46,6 +46,7 @@ A new static test joins this list.
 | `scripts/build/noInvisibleCharacters.test.ts`               | no source, script or doc holds an invisible formatting character (bidirectional controls, zero-width joiners): an emoji that needs one writes it as an escape |
 | `scripts/build/pierreSkillVersion.test.ts`                | the `pierre-diffs` and `pierre-highlights` skills describe the @pierre/diffs and @pierre/highlights versions installed |
 | `scripts/build/linuxDesktopName.test.ts`                  | the Linux `.desktop` file is named as Electron names the app (`desktopName`) |
+| `scripts/build/uncompressedAppImage.test.ts`              | the Linux AppImage is built uncompressed: electron-builder.yml runs the `afterPack` hook and names no `compression` or `toolsets.appimage` |
 | `shared/links/parseLink.test.ts`                          | every link shape reads back as written; the official client's links keep opening |
 | `app/links/linkNavigation.test.ts`                        | every sidebar view has a link name, and every link name opens a view |
 | `components/menuGrammar.test.ts` (Copy)                   | every object's Copy menu offers its link                          |
