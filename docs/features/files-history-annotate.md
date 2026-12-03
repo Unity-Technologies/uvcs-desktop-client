@@ -63,7 +63,8 @@ Two selected revisions are compared with each other (`comparedRevisions`). The h
 it to settle (`useSettledValue`), and every revision's contents and annotation are cached as immutable. The list
 keeps the keyboard; ⌘E goes into the pane and Esc back.
 A changeset comment may hold a control character, which `cm history --xml` can't print: the history is read as records
-(docs/architecture/cm-output.md "`cm history` is read as records").
+(docs/architecture/cm-output.md "`cm history` is read as records"), and `scripts/sandboxes/control-characters.sh` builds
+such comments.
 
 ## Annotate
 
