@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockedMessage, collisionNote, updateBarMessage } from './collisionMessages';
+import { blockedMessage, collisionNote, readOnlyXlinkBar, updateBarMessage } from './collisionMessages';
 
 describe('blockedMessage', () => {
   it('counts the blocking files instead of listing them, which the list shows', () => {
@@ -10,6 +10,28 @@ describe('blockedMessage', () => {
   it('tells about the files that still need merging too', () => {
     expect(blockedMessage(2, '/main', 1)).toBe('2 files you changed were deleted or moved on main. 1 other needs merging.');
     expect(blockedMessage(1, '/main', 3)).toBe('A file you changed was deleted or moved on main. 3 others need merging.');
+  });
+});
+
+describe('readOnlyXlinkBar', () => {
+  it('offers to set the changes aside and bring them back, naming the one xlink or counting several', () => {
+    expect(readOnlyXlinkBar({ xlinks: ['Packages/Shaders'], changesInside: [] }, '/main')).toEqual({
+      message: 'main moved the read-only xlink Packages/Shaders. To update, your changes go on a shelve and come back after.',
+      bringsChanges: true,
+    });
+    expect(readOnlyXlinkBar({ xlinks: ['Packages/Shaders', 'Packages/Water'], changesInside: [] }, '/main').message).toBe(
+      'main moved 2 read-only xlinks. To update, your changes go on a shelve and come back after.',
+    );
+  });
+
+  it('asks to undo the changes inside those xlinks first: no shelve can hold them', () => {
+    expect(readOnlyXlinkBar({ xlinks: ['Packages/Shaders'], changesInside: ['Packages/Shaders/Water.shader'] }, '/main')).toEqual({
+      message: "A file you changed is in a read-only xlink main moved. Undo it to update: changes there can't be kept.",
+      bringsChanges: false,
+    });
+    expect(readOnlyXlinkBar({ xlinks: ['Packages/Shaders'], changesInside: ['Packages/Shaders/a', 'Packages/Shaders/b'] }, '/main').message).toBe(
+      "2 files you changed are in read-only xlinks main moved. Undo them to update: changes there can't be kept.",
+    );
   });
 });
 

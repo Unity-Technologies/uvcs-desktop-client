@@ -118,6 +118,16 @@ describe('what collides with the local changes', () => {
     expect(withLocalCollisions(undefined, { data: pending(), readAt: 100 })).toBeUndefined();
   });
 
+  it('stops the update at a read-only xlink it moves while anything is pending, and lets it go once nothing is', () => {
+    const moving = { ...read, readOnlyXlinks: ['Packages/Shaders'] };
+
+    const changed = withLocalCollisions({ data: moving, readAt: 100 }, { data: pending(local('README.md', ['changed']), local('Packages/Shaders/Water.shader', ['changed'])), readAt: 200 });
+    expect(changed).toMatchObject({ readOnlyXlinkStop: { xlinks: ['Packages/Shaders'], changesInside: ['Packages/Shaders/Water.shader'] } });
+
+    const undone = withLocalCollisions({ data: changed!, readAt: 300 }, { data: pending(), readAt: 400 });
+    expect(undone).not.toHaveProperty('readOnlyXlinkStop');
+  });
+
   it('works nothing out when nothing comes in that changes files', () => {
     const nothing = { ...read, files: [] };
     expect(withLocalCollisions({ data: nothing, readAt: 100 }, { data: pending(local('src/a.txt', ['changed'])), readAt: 200 })).toBe(nothing);

@@ -1,6 +1,6 @@
-import type { BranchIncomingChanges, IncomingChanges, IncomingSummary, NothingDownloaded, PartialBranch, UpdateConflict } from '@shared/domain/incoming';
+import type { BranchIncomingChanges, IncomingChanges, IncomingSummary, NothingDownloaded, PartialBranch, ReadOnlyXlinkStop, UpdateConflict } from '@shared/domain/incoming';
 import type { PendingChangesSnapshot } from '@shared/domain/pendingChanges';
-import { findUpdateBlockers, findUpdateConflicts, localChangesForUpdateOf } from '@shared/updateCollisions';
+import { findReadOnlyXlinkStop, findUpdateBlockers, findUpdateConflicts, localChangesForUpdateOf } from '@shared/updateCollisions';
 import { api } from '../../api/client';
 import { queryKeys } from '../../api/queryKeys';
 import { keyedByWorkspaceInfo } from '../../app/queryClient';
@@ -96,8 +96,15 @@ export function withLocalCollisions(incoming: Read<IncomingChanges> | undefined,
   const localChanges = localChangesForUpdateOf(local.data);
   const conflicts = findUpdateConflicts(changes.files, localChanges);
   const blockedPaths = findUpdateBlockers(changes.files, localChanges);
-  if (sameConflicts(conflicts, changes.conflicts) && sameItems(blockedPaths, changes.blockedPaths)) return changes;
-  return { ...changes, conflicts, blockedPaths };
+  const readOnlyXlinkStop = findReadOnlyXlinkStop(changes.readOnlyXlinks, localChanges);
+  if (sameConflicts(conflicts, changes.conflicts) && sameItems(blockedPaths, changes.blockedPaths) && sameStop(readOnlyXlinkStop, changes.readOnlyXlinkStop)) return changes;
+  const { readOnlyXlinkStop: _readStop, ...rest } = changes;
+  return { ...rest, conflicts, blockedPaths, ...(readOnlyXlinkStop && { readOnlyXlinkStop }) };
+}
+
+function sameStop(a: ReadOnlyXlinkStop | undefined, b: ReadOnlyXlinkStop | undefined): boolean {
+  if (!a || !b) return a === b;
+  return sameItems(a.xlinks, b.xlinks) && sameItems(a.changesInside, b.changesInside);
 }
 
 function sameConflicts(a: UpdateConflict[], b: UpdateConflict[]): boolean {

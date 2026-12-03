@@ -4,6 +4,7 @@ import { spec } from '@shared/domain/specs';
 import { ApiError, api } from '../../api/client';
 import { navigation, useNavigation } from '../../app/navigation/navigationStore';
 import { runOperation } from '../../app/operations/runOperation';
+import { broughtBackToast } from '../../app/shell/switchToast';
 import { isAffectedByCheckinOrUpdate } from '../../app/refresh/refreshScopes';
 import { branchLabel } from '../../lib/branchLabels';
 import { pluralize } from '../../lib/text';
@@ -11,7 +12,7 @@ import { useToastStore } from '../../ui/toast/toastStore';
 import { useSuccessMomentStore } from '../pendingChanges/successMoment';
 import { changesetsFrom, updatedMessage } from './updatedMessage';
 import { askAboutFilesNotUpdated } from './FilesNotUpdatedDialog';
-import { updateStoppedByConflicts } from './updateFailure';
+import { updateStoppedByConflicts, updateStoppedByReadOnlyXlinks } from './updateFailure';
 import { conflictsIn, type PartialUpdateMerges, type PartialUpdateSelection } from './partialIncomingSelection';
 
 /**
@@ -139,6 +140,28 @@ export async function shelveBlockedAndUpdate(workspacePath: string, incoming: Br
 }
 
 /**
+ * Updates past the read-only xlinks the update moves, which `cm update` won't move while anything is pending
+ * (`ReadOnlyXlinkStop`): the changes go on a shelve, the workspace switches to its branch's head, and the shelve merges
+ * back (`switchTo`, bringing them). A file that needs merging waits in the shelve, where the toast leads. Resolves to
+ * whether it updated.
+ */
+export async function updateBringingChanges(workspacePath: string, incoming: BranchIncomingChanges): Promise<boolean> {
+  const result = await runOperation({
+    title: 'Updating workspace',
+    workspacePath,
+    kind: 'switch',
+    // Once changes are shelved, stopping halfway would leave them in limbo.
+    cancellable: false,
+    run: (operationId) => api.workspaces.switchTo(workspacePath, spec.branch(incoming.branch), operationId, 'bring'),
+    success: (brought) => broughtBackToast(brought, updatedMessage(incoming)),
+  });
+  if (!result) return false;
+  showUpdatedMoment(workspacePath, incoming);
+  await offerFilesNotUpdated(workspacePath, result.notUpdated);
+  return true;
+}
+
+/**
  * A first update stopped by files the workspace added (`cm update --dontmerge` stops at an added file or folder where
  * the branch has one, and at an added file in a folder the branch holds too): Incoming has nothing to merge them with,
  * since nothing was downloaded, so this says what to do with them and leads to Changes.
@@ -161,9 +184,22 @@ function showsChanges(): boolean {
   return view === 'changes' && pages.length === 0;
 }
 
-/** An update that stopped at local changes colliding with incoming ones leads to Incoming rather than to an error. */
+/**
+ * An update that stopped at local changes colliding with incoming ones, or at read-only xlinks it can't move while
+ * anything is pending, leads to Incoming rather than to an error.
+ */
 export function explainUpdateConflicts(error: unknown): boolean {
-  if (!(error instanceof ApiError) || !updateStoppedByConflicts(error.command)) return false;
+  if (!(error instanceof ApiError)) return false;
+  if (updateStoppedByReadOnlyXlinks(error.command)) {
+    useToastStore.getState().show({
+      kind: 'error',
+      title: 'Update needs your changes set aside',
+      detail: "The branch moved a read-only xlink, which can't update while you have changes.",
+      action: { label: 'Open Incoming', run: () => navigation.goToView('incoming') },
+    });
+    return true;
+  }
+  if (!updateStoppedByConflicts(error.command)) return false;
   useToastStore.getState().show({
     kind: 'error',
     title: 'Update needs your decision',

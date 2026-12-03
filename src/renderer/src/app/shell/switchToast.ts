@@ -23,6 +23,14 @@ export function wholeBranchToast(result: SwitchResult, branchName: string): Oper
   return endingOf(result, `Downloaded all of ${branchLabel(branchName)}`);
 }
 
+/**
+ * What to tell the user once an update set their changes aside and brought them back (`updateBringingChanges`):
+ * `title` says what came in, and below it what happened to their changes, as after a switch.
+ */
+export function broughtBackToast(result: SwitchResult, title: string): OperationSuccess {
+  return endingOf(result, title);
+}
+
 /** `title`, what happened to the changes and the private files in the way. */
 function endingOf(result: SwitchResult, title: string): OperationSuccess {
   const ending = changesEnding(result, title);

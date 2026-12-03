@@ -46,7 +46,7 @@ import { IncomingPanes } from './IncomingPanes';
 import { UpdateBar } from './UpdateBar';
 import { useIncomingChangesetList } from './useIncomingChangesets';
 import { UPDATE_LABELS, updateConflictFiles, updateResolutionsOf } from './updateConflictFiles';
-import { shelveBlockedAndUpdate, updateResolvingConflicts, updateToIncoming } from './updateOperations';
+import { shelveBlockedAndUpdate, updateBringingChanges, updateResolvingConflicts, updateToIncoming } from './updateOperations';
 import { useIncomingFiles } from './useIncomingFiles';
 import { useIncomingViewStore } from './incomingViewStore';
 
@@ -250,6 +250,7 @@ export function IncomingSession({ workspacePath, incoming, header }: IncomingSes
           updating={updating}
           onUpdate={() => void update()}
           onShelveBlockedAndUpdate={() => void whileUpdating(() => shelveBlockedAndUpdate(workspacePath, incoming, resolutions))}
+          onUpdateBringingChanges={() => void whileUpdating(() => updateBringingChanges(workspacePath, incoming))}
           run={run.progress || runPlans.length > 0 ? <ResolveRunControl states={states} run={run} plans={runPlans} /> : undefined}
         />
       </Stowable>
