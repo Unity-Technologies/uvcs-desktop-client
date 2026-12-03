@@ -128,6 +128,13 @@ describe('startupRecordText', () => {
     );
   });
 
+  it('says when the data was read when the window painted no frame after it, as a hidden or covered window paints none', () => {
+    const page = { timeOrigin: PAGE_ORIGIN, firstScreen: 'workspace' as const, steps: { firstRender: 140, firstScreenRead: 200 } };
+    expect(startupRecordText(facts({ page }), CONTEXT).split('\n')[0]).toBe(
+      'Start-up read the first screen\'s data in 500 ms; the window painted no frame after it (hidden or covered) · reopening the last workspace',
+    );
+  });
+
   it('tells a page that reported no first screen painted as not finished', () => {
     const page = { timeOrigin: PAGE_ORIGIN, firstScreen: 'workspace' as const, steps: { firstRender: 140 } };
     expect(startupRecordText(facts({ page }), CONTEXT).split('\n')[0]).toBe(
