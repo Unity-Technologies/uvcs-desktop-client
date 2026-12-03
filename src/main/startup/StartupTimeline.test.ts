@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PageStartupReport } from '@shared/domain/startup';
 import type { StartupFacts } from '../diagnostics/startupRecord';
+import { callKey, type EarlyCall } from '../ipc/EarlyCalls';
 import { STARTUP_RECORD_WAIT_MS, StartupTimeline } from './StartupTimeline';
 
 const START = 1_780_000_000_000;
@@ -24,6 +25,11 @@ function timeline() {
     write: (facts) => void written.push(facts),
   });
   return { startup, written, at: (ms: number) => void (clock = START + ms), timeOut: () => timeOut(), waitMs: () => waitMs };
+}
+
+/** A call read ahead, as `EarlyCalls` tells it. */
+function call(method: string, args: unknown[]): EarlyCall {
+  return { key: callKey(method, args), method, args };
 }
 
 /** Lets the answers' `then`s run. */
@@ -66,27 +72,61 @@ describe('StartupTimeline', () => {
     const { startup, written, at } = timeline();
     startup.firstWindow(FIRST_WINDOW);
     at(66);
-    startup.started('system.cmVersion', Promise.resolve('11.0'));
-    startup.started('workspaces.info', Promise.reject(new Error('Not a workspace')));
-    startup.started('pendingChanges.list', new Promise(() => undefined));
+    const version = call('system.cmVersion', []);
+    const info = call('workspaces.info', ['/wk']);
+    const changes = call('pendingChanges.list', ['/wk', { private: true }]);
+    startup.starting(version)(Promise.resolve('11.0'));
+    startup.starting(info)(Promise.reject(new Error('Not a workspace')));
+    startup.starting(changes)(new Promise(() => undefined));
     startup.shellStarting({ cwd: '/wk', answered: Promise.resolve(true) });
     startup.shellStarting({ cwd: '/wk', answered: Promise.resolve(false) });
     at(160);
     await settle();
     at(440);
-    startup.taken('system.cmVersion');
-    startup.expired('workspaces.info');
+    startup.taken(version.key);
+    startup.expired(info.key);
 
     startup.pageReported(FIRST_WINDOW, REPORT);
 
     expect(written[0]!.earlyCalls).toEqual([
       { method: 'system.cmVersion', started: START + 66, settled: START + 160, failed: false, taken: START + 440 },
-      { method: 'workspaces.info', started: START + 66, settled: START + 160, failed: true, expired: true },
-      { method: 'pendingChanges.list', started: START + 66, failed: false },
+      { method: 'workspaces.info', subject: '/wk', started: START + 66, settled: START + 160, failed: true, expired: true },
+      { method: 'pendingChanges.list', subject: '/wk', started: START + 66, failed: false },
     ]);
     expect(written[0]!.shellStarts).toEqual([
       { directory: '/wk', started: START + 66, answered: START + 160, failed: false },
       { directory: '/wk', started: START + 66, answered: START + 160, failed: true },
+    ]);
+  });
+
+  it('times a call from before it ran, as starting its cm command can take a while', () => {
+    const { startup, written, at } = timeline();
+    startup.firstWindow(FIRST_WINDOW);
+    at(66);
+    const answered = startup.starting(call('workspaces.list', []));
+    at(150);
+    answered(new Promise(() => undefined));
+
+    startup.pageReported(FIRST_WINDOW, REPORT);
+
+    expect(written[0]!.earlyCalls[0]!.started).toBe(START + 66);
+  });
+
+  it('tells apart two reads of one method by their arguments, as a folder opened from Finder reads its workspace after the last one', () => {
+    const { startup, written, at } = timeline();
+    startup.firstWindow(FIRST_WINDOW);
+    const last = call('workspaces.info', ['/last']);
+    const named = call('workspaces.info', ['/named']);
+    startup.starting(last)(Promise.resolve({}));
+    startup.starting(named)(Promise.resolve({}));
+    at(440);
+
+    startup.taken(named.key);
+    startup.pageReported(FIRST_WINDOW, REPORT);
+
+    expect(written[0]!.earlyCalls).toMatchObject([
+      { subject: '/last', taken: undefined },
+      { subject: '/named', taken: START + 440 },
     ]);
   });
 

@@ -31,8 +31,8 @@ function facts(parts: Partial<StartupFacts> = {}): StartupFacts {
     },
     earlyCalls: [
       { method: 'system.cmVersion', started: at(66), settled: at(160), failed: false, taken: at(440) },
-      { method: 'workspaces.info', started: at(67), settled: at(380), failed: false, taken: at(441) },
-      { method: 'pendingChanges.list', started: at(68), settled: at(500), failed: false, taken: at(442) },
+      { method: 'workspaces.info', subject: '/Users/ana/game', started: at(67), settled: at(380), failed: false, taken: at(441) },
+      { method: 'pendingChanges.list', subject: '/Users/ana/game', started: at(68), settled: at(500), failed: false, taken: at(442) },
     ],
     shellStarts: [
       { directory: '/Users/ana/game', started: at(67), answered: at(1020), failed: false },
@@ -65,12 +65,12 @@ describe('startupRecordText', () => {
         '     470  window shown',
         '     500  first screen data read',
         '     512  first screen painted with its data',
-        'cm, read ahead before the window (start → end):',
+        'cm, for the first screen (start → end):',
         '      66 →    160  system.cmVersion, asked by the page at 440',
-        '      67 →    380  workspaces.info, asked by the page at 441',
+        '      67 →    380  workspaces.info for /Users/ana/game, asked by the page at 441',
         '      67 →   1020  cm shell in /Users/ana/game answered its first command',
         '      67 →   1031  cm shell in /Users/ana/game answered its first command',
-        '      68 →    500  pendingChanges.list, asked by the page at 442',
+        '      68 →    500  pendingChanges.list for /Users/ana/game, asked by the page at 442',
         'Launch: warm (compile cache from an earlier launch) · packaged',
         'Machine: Apple M4 Max × 16 · 64 GB, 20 GB free · system up 2 h',
       ].join('\n'),
@@ -121,7 +121,7 @@ describe('startupRecordText', () => {
     const page = { timeOrigin: PAGE_ORIGIN, firstScreen: 'cmSetup' as const, steps: { firstPaint: 90, firstContentfulPaint: 95 } };
     const text = startupRecordText(facts({ launch: 'cmSetup', page, earlyCalls: [], shellStarts: [] }), CONTEXT);
     expect(text.split('\n')[0]).toBe('Start-up took 395 ms: the setup screen showed · setting up the app\'s own cm');
-    expect(text).not.toContain('cm, read ahead');
+    expect(text).not.toContain('cm, for the first screen');
   });
 
   it('says where a start-up that never showed its first screen ended, and why', () => {
