@@ -110,6 +110,17 @@ describe('startupRecordText', () => {
     );
   });
 
+  it("doesn't judge warm or cold for a build run from the repository", () => {
+    expect(startupRecordText(facts(), { ...CONTEXT, compileCache: 'notJudged', packaged: false })).toContain('Launch: compile cache not judged · not packaged');
+  });
+
+  it('says a screen timed by its first paint reported without painting, as a hidden or covered window paints none', () => {
+    const page = { timeOrigin: PAGE_ORIGIN, firstScreen: 'repository' as const, steps: { firstRender: 140 } };
+    expect(startupRecordText(facts({ page }), CONTEXT).split('\n')[0]).toBe(
+      "Start-up reported at 600 ms that the repository's window painted no frame (hidden or covered) · reopening a workspace",
+    );
+  });
+
   it('names the first run, a cold start and a build run from the repository', () => {
     const text = startupRecordText(facts({ firstRun: true }), { ...CONTEXT, compileCache: 'none', packaged: false });
     expect(text).toContain('      52  settings opened (first run: imported the official client\'s settings)');
