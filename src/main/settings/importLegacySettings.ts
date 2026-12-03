@@ -15,23 +15,26 @@ import type { SettingsStore } from './SettingsStore';
  * programs run on objects and files open in (`externaltools.conf`, `openwith.conf`). It only reads, and each only
  * once: `legacySettingsImported`, `legacyMergeToolsImported` and `legacyToolsImported` record it even when there was
  * nothing to read, and from then on the app's own settings are the only source. The app never writes the official
- * client's files.
+ * client's files. `firstRun`: the first of them ran now, as it does on the app's first run only (the start-up record
+ * names it); those that came later run once more for a user who ran the app before them.
  */
-export function importLegacySettings(settings: SettingsStore, legacyConfigFolder: string): void {
-  importRecentBranches(settings, legacyConfigFolder);
+export function importLegacySettings(settings: SettingsStore, legacyConfigFolder: string): { firstRun: boolean } {
+  const firstRun = importRecentBranches(settings, legacyConfigFolder);
   importMergeTools(settings, legacyConfigFolder);
   importTools(settings, legacyConfigFolder);
+  return { firstRun };
 }
 
-function importRecentBranches(settings: SettingsStore, legacyConfigFolder: string): void {
+function importRecentBranches(settings: SettingsStore, legacyConfigFolder: string): boolean {
   const current = settings.get();
-  if (current.legacySettingsImported) return;
+  if (current.legacySettingsImported) return false;
   const legacyRecentBranches = readRecentBranchesByWorkspace(readLegacyFile(legacyConfigFolder, 'plasticgui.conf'));
   settings.update({
     legacySettingsImported: true,
     // What the app recorded itself wins over the official client's.
     recentBranchesByWorkspace: { ...legacyRecentBranches, ...current.recentBranchesByWorkspace },
   });
+  return true;
 }
 
 /** Imported apart from the recent branches, which came first: a user who ran the app before still gets it, once. */

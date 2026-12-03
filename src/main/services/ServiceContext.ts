@@ -29,6 +29,7 @@ import type { WorkspaceWindows } from '../window/WorkspaceWindows';
 import type { LeftChangesFinder } from '../workspace/leftChanges';
 import type { WorkspaceHeaders } from '../workspace/WorkspaceHeaders';
 import type { SwitchShelveRecords } from '../workspace/switchShelveRecords';
+import type { StartupTimeline } from '../startup/StartupTimeline';
 
 /** Shared dependencies handed to every service. */
 export interface ServiceContext {
@@ -73,6 +74,8 @@ export interface ServiceContext {
   diagnosticLog: DiagnosticWriter;
   /** The servers' sign-in state and its checks (`trackSignIns`). */
   signIns: SignInContext;
+  /** This launch's start-up record, which takes the first window's report (`launchTimeline`). */
+  startup: Pick<StartupTimeline, 'pageReported'>;
 }
 
 /**

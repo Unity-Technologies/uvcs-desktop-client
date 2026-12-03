@@ -94,7 +94,7 @@ describe('registerApi', () => {
   it('answers a call the main process made ahead of the page from that call, once', async () => {
     const info = vi.fn(async (workspacePath: string) => ({ workspacePath }));
     const api = { workspaces: { info } };
-    const early = new EarlyCalls(apiMethods(api as unknown as UvcsApi), () => {});
+    const early = new EarlyCalls(apiMethods(api as unknown as UvcsApi), { schedule: () => {} });
     const invoke = served(api, early);
 
     early.start('workspaces.info', ['/wk']);

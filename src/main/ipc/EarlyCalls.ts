@@ -9,6 +9,32 @@ export const EARLY_ANSWER_MS = 5000;
 
 type Schedule = (drop: () => void, ms: number) => void;
 
+/** A call made early: its method and arguments, and the key the page's identical call finds it by (`callKey`). */
+export interface EarlyCall {
+  key: string;
+  method: string;
+  args: unknown[];
+}
+
+/** Who follows the early calls: the start-up record (`StartupTimeline`), which times each one. */
+export interface EarlyCallWatch {
+  /**
+   * The call is about to run (its `cm` command may start a process, slow on Windows): returns what is handed its answer
+   * once it runs.
+   */
+  starting(call: EarlyCall): (answer: Promise<unknown>) => void;
+  /** The page made the same call and took the answer. */
+  taken(key: string): void;
+  /** Nobody took the answer in time, and it went. */
+  expired(key: string): void;
+}
+
+export interface EarlyCallsOptions {
+  /** Runs an answer's expiry later; tests run it by hand. */
+  schedule?: Schedule;
+  watch?: EarlyCallWatch;
+}
+
 const unrefTimeout: Schedule = (drop, ms) => void setTimeout(drop, ms).unref();
 
 /**
@@ -21,20 +47,28 @@ export class EarlyCalls {
   private readonly answers = new Map<string, Promise<unknown>>();
   private expiring = false;
 
+  private readonly schedule: Schedule;
+  private readonly watch: EarlyCallWatch | undefined;
+
   constructor(
     private readonly methods: Map<string, ApiMethod>,
-    private readonly schedule: Schedule = unrefTimeout,
-  ) {}
+    { schedule = unrefTimeout, watch }: EarlyCallsOptions = {},
+  ) {
+    this.schedule = schedule;
+    this.watch = watch;
+  }
 
   /** Calls `method` (`<area>.<method>`) now, for a page to take its answer. */
   start(method: string, args: unknown[]): void {
     const call = this.methods.get(method);
     if (!call) throw new Error(`Unknown API method ${method}`);
     const key = callKey(method, args);
+    const answered = this.watch?.starting({ key, method, args });
     const answer = (async () => call(...args))();
     // A failure is the page's to see when it asks, as if it had made the call; until then it is no unhandled one.
     answer.catch(() => {});
     this.answers.set(key, answer);
+    answered?.(answer);
     if (this.expiring) this.expire(key, answer);
   }
 
@@ -45,7 +79,11 @@ export class EarlyCalls {
   }
 
   private expire(key: string, answer: Promise<unknown>): void {
-    this.schedule(() => this.answers.get(key) === answer && this.answers.delete(key), EARLY_ANSWER_MS);
+    this.schedule(() => {
+      if (this.answers.get(key) !== answer) return;
+      this.answers.delete(key);
+      this.watch?.expired(key);
+    }, EARLY_ANSWER_MS);
   }
 
   /**
@@ -60,7 +98,9 @@ export class EarlyCalls {
   take(method: string, args: unknown[]): Promise<unknown> | undefined {
     const key = callKey(method, args);
     const answer = this.answers.get(key);
+    if (!answer) return undefined;
     this.answers.delete(key);
+    this.watch?.taken(key);
     return answer;
   }
 }

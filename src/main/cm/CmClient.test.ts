@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CommandLogEntry } from '@shared/events';
 import { CmClient, OPENING_SHOW_MS, type CmRunners, type SignInGate } from './CmClient';
-import { CmShellPool } from './CmShellPool';
+import { CmShellPool, type ShellStartingListener } from './CmShellPool';
 import { CmError } from './CmError';
 import { CmSignInError } from './CmSignInError';
 import { WaitingForInputError } from './consolePrompts';
@@ -159,7 +159,7 @@ describe('CmClient routing', () => {
       dispose: async () => undefined,
     });
     const runProcess = async () => ({ output: '', exitCode: 0 });
-    const cm = new CmClient(() => CM_PATH, OUTSIDE_WORKSPACES, 'linux', { runProcess, createShellPool: (cmPath) => new CmShellPool(cmPath, session) });
+    const cm = new CmClient(() => CM_PATH, OUTSIDE_WORKSPACES, 'linux', { runProcess, createShellPool: (cmPath) => new CmShellPool(cmPath, { createSession: session }) });
 
     cm.showWhileOpening(WORKSPACE);
     await cm.query(['whoami'], { anyDirectory: true });
@@ -684,6 +684,27 @@ describe('CmClient sessions', () => {
     cm.release(WORKSPACE);
 
     expect(pools[0]).toMatchObject({ warmed: [homedir()], shown: [WORKSPACE], released: [WORKSPACE] });
+  });
+
+  it("tells its listeners each session its pools start, a pool made for another cm's included", () => {
+    const listeners: ShellStartingListener[] = [];
+    const locations = [CM_PATH, join('usr', 'local', 'bin', 'cm')];
+    const cm = new CmClient(() => locations[0]!, OUTSIDE_WORKSPACES, 'linux', {
+      runProcess: vi.fn(),
+      createShellPool: (_cmPath, sessionStarting) => {
+        listeners.push(sessionStarting);
+        return { run: vi.fn(), isReady: () => false, shownDirectory: () => undefined, show: vi.fn(), warmUp: vi.fn(), release: vi.fn(), disposeAll: vi.fn(), restartSessions: vi.fn(), endSessions: async () => undefined, warmUpShown: vi.fn() };
+      },
+    });
+    const starting: string[] = [];
+    cm.onShellStarting(({ cwd }) => starting.push(cwd));
+
+    listeners[0]!({ cwd: WORKSPACE, answered: Promise.resolve(true) });
+    locations.shift();
+    cm.relocate();
+    listeners[1]!({ cwd: WORKSPACE, answered: Promise.resolve(true) });
+
+    expect(starting).toEqual([WORKSPACE, WORKSPACE]);
   });
 
   it('starts over with new sessions when cm is found somewhere else', async () => {
