@@ -69,6 +69,13 @@ describe('importLegacySettings', () => {
     expect(nextRun.get().recentBranchesByWorkspace).toEqual({});
   });
 
+  it('says whether it imported anything this run, as the start-up record names a first run', () => {
+    const { legacyFolder, openSettings } = setUp();
+
+    expect(importLegacySettings(openSettings(), legacyFolder)).toBe(true);
+    expect(importLegacySettings(openSettings(), legacyFolder)).toBe(false);
+  });
+
   it('takes nothing from a garbled or unreadable file, and still counts as done', () => {
     const garbled = setUp({ 'plasticgui.conf': '\u0000�[[[\nrecentbranches=\u0007;;' });
     const settings = garbled.openSettings();
