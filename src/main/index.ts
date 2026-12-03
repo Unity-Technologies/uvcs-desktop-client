@@ -1,5 +1,7 @@
 // First: errors nothing else catches are the app's to report from here on, never Electron's native dialog.
 import './errors/installUnexpectedErrorHandlers';
+// Second: the start-up record's clock, which marks when the app's own code started (`launchTimeline`).
+import { followLaunch, launchTimeline } from './startup/launchTimeline';
 import { release } from 'node:os';
 import { join } from 'node:path';
 import { app, BrowserWindow } from 'electron';
@@ -20,6 +22,7 @@ import { findWorkspaceRoot } from './cm/workspaceRoot';
 import { logAppHealth } from './diagnostics/appHealth';
 import { appLog } from './diagnostics/appLog';
 import { commandText, startedText } from './diagnostics/logRecords';
+import { launchKindOf } from './diagnostics/startupRecord';
 import { apiMethods } from './ipc/apiMethods';
 import { EarlyCalls } from './ipc/EarlyCalls';
 import { registerApi } from './ipc/registerApi';
@@ -69,7 +72,8 @@ import { tellingRepositoryChanges } from './workspace/repositoryChanges';
 import { readWorkspaceOrigin } from './cm/workspaceStatus';
 
 const userData = app.getPath('userData');
-const settings = openSettings(userData);
+const { settings, firstRun } = openSettings(userData);
+launchTimeline.settingsOpened(firstRun);
 // Which `cm` runs, and the app's own set up when it isn't there yet (docs/features/cm-runtime.md).
 const cmRuntime = createCmRuntime({
   settings,
@@ -220,8 +224,10 @@ const api = createServices({
   issueTrackers,
   diagnosticLog: appLog,
   signIns,
+  startup: launchTimeline,
 });
-const early = new EarlyCalls(apiMethods(api));
+// The start-up record times each call read ahead, and whether the page took its answer.
+const early = new EarlyCalls(apiMethods(api), undefined, launchTimeline);
 
 function start(launched: Promise<void>, readAhead: FirstScreenRead, links: LinkRequests): void {
   if (!app.isPackaged) app.dock?.setIcon(DEVELOPMENT_DOCK_ICON);
@@ -253,11 +259,14 @@ if (windowsStayInBackground(process.env, app.isPackaged)) {
 if (isTheRunningApp()) {
   appLog.write(startedText({ appVersion: app.getVersion(), platform: process.platform, osRelease: release(), arch: process.arch, electronVersion: process.versions.electron }));
   logAppHealth(app, appLog);
+  followLaunch(cm);
   const launched = handleLaunchRequests(windows, (folder) => findWorkspaceRoot(cm, folder), cmRuntime);
   const links = receiveLinks(windows);
   // `cm` doesn't need Electron ready: the first screen's commands run while it gets there. Not while the app's own `cm`
   // still has to be set up: the window shows the setup first, and reads its screen once it's done.
-  const readAhead = cmRuntime.isReady() ? readFirstScreenAhead({ cm, windows, early, settings }, launchNamesAFolder()) : null;
+  const namesAFolder = launchNamesAFolder();
+  const readAhead = cmRuntime.isReady() ? readFirstScreenAhead({ cm, windows, early, settings }, namesAFolder) : null;
+  launchTimeline.launched(launchKindOf({ cmReady: cmRuntime.isReady(), namesAFolder, readAheadWorkspace: readAhead?.workspacePath }));
   void app.whenReady().then(() => start(launched, readAhead, links));
 } else {
   app.quit();
@@ -273,3 +282,5 @@ app.on('will-quit', () => {
   repositoryPaths.dispose();
   lineMatcher.dispose();
 });
+
+launchTimeline.mark('mainModuleEvaluated');

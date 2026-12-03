@@ -1,0 +1,89 @@
+// Imported by the main module right after the unexpected errors' handlers, before the rest of the app's code
+// evaluates: making the timeline here marks when the app's own code started.
+import { readdir } from 'node:fs/promises';
+import { getCompileCacheDir } from 'node:module';
+import { cpus, freemem, totalmem, uptime } from 'node:os';
+import { app, type BrowserWindow } from 'electron';
+import type { CmClient } from '../cm/CmClient';
+import { appLog } from '../diagnostics/appLog';
+import { machineText } from '../diagnostics/machineText';
+import { startupRecordText, type StartupContext, type StartupFacts } from '../diagnostics/startupRecord';
+import { StartupTimeline } from './StartupTimeline';
+
+const now = (): number => performance.timeOrigin + performance.now();
+
+/**
+ * This launch's start-up, written to the log file once the first screen showed (docs/architecture/main-process.md
+ * "Start-up"). Times run from when the OS created the process (`process.getCreationTime`), which comes before
+ * Electron and Node start; Node's own start (`performance.timeOrigin`) is its first step.
+ */
+export const launchTimeline = new StartupTimeline({
+  processStart: process.getCreationTime() ?? performance.timeOrigin,
+  now,
+  schedule: (callback, ms) => {
+    const timer = setTimeout(callback, ms);
+    // Waiting to write the record is no reason to keep the app running.
+    timer.unref();
+    return () => clearTimeout(timer);
+  },
+  write: (facts) => void writeStartupRecord(facts),
+});
+launchTimeline.mark('nodeStarted', performance.timeOrigin);
+launchTimeline.mark('appCodeStarted');
+
+/**
+ * Follows what the main module can't mark itself: Electron getting ready, the first window's steps, and the `cm shell`s
+ * started meanwhile, until the record is written.
+ */
+export function followLaunch(cm: Pick<CmClient, 'onShellStarting'>): void {
+  void app.whenReady().then(() => launchTimeline.mark('appReady'));
+  app.once('browser-window-created', (_event, window) => followFirstWindow(window));
+  const stopFollowingShells = cm.onShellStarting((starting) => launchTimeline.shellStarting(starting));
+  launchTimeline.onFinished(stopFollowingShells);
+}
+
+function followFirstWindow(window: BrowserWindow): void {
+  const webContentsId = window.webContents.id;
+  launchTimeline.firstWindow(webContentsId);
+  launchTimeline.mark('windowCreated');
+  window.once('ready-to-show', () => launchTimeline.mark('readyToShow'));
+  window.once('show', () => launchTimeline.mark('windowShown'));
+  window.once('closed', () => launchTimeline.windowClosed(webContentsId));
+}
+
+/** Reads what the record says of the launch and the machine, now that the first screen showed, and writes it. */
+async function writeStartupRecord(facts: StartupFacts): Promise<void> {
+  const processors = cpus();
+  const context: StartupContext = {
+    compileCache: await compileCacheState(),
+    packaged: app.isPackaged,
+    machine: machineText({
+      platform: process.platform,
+      cpuModel: processors[0]?.model ?? 'unknown processor',
+      cpuCount: processors.length,
+      totalMemory: totalmem(),
+      freeMemory: freemem(),
+      uptimeSeconds: uptime(),
+      gpu: { ...app.getGPUFeatureStatus() },
+      // macOS and Windows only: undefined on Linux.
+      translated: app.runningUnderARM64Translation === true,
+      env: process.env,
+    }),
+  };
+  appLog.write(startupRecordText(facts, context));
+}
+
+/**
+ * Whether Node's compile cache (`boot.ts`) held the app from an earlier launch: Node writes it only as the process
+ * exits, so a file in it now is an earlier launch's, and the main module compiled from it.
+ */
+async function compileCacheState(): Promise<StartupContext['compileCache']> {
+  const folder = getCompileCacheDir();
+  if (!folder) return 'off';
+  try {
+    const entries = await readdir(folder, { recursive: true, withFileTypes: true });
+    return entries.some((entry) => entry.isFile()) ? 'found' : 'none';
+  } catch {
+    return 'none';
+  }
+}
