@@ -129,6 +129,13 @@ describe('knownIncomingSummary', () => {
   it('keeps the check when it knows as much', () => {
     expect(knownIncomingSummary(summary(3), { ...changes(0), changesetCount: 3 })).toMatchObject({ changesetCount: 3, countCapped: false });
   });
+
+  it('says nothing is incoming once an update loaded the head the incoming changes were read for', () => {
+    const beforeUpdate = changes(0);
+    const afterUpdate: BranchIncoming = { ...summary(0), loadedChangeset: beforeUpdate.headChangeset, headChangeset: beforeUpdate.headChangeset };
+    expect(knownIncomingSummary(afterUpdate, beforeUpdate)).toBe(afterUpdate);
+    expect(incomingChipState(afterUpdate, beforeUpdate, undefined)).toBeNull();
+  });
 });
 
 describe('cardFailed', () => {
