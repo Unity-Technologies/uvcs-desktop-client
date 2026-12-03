@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { filteredNow } from '../../testing/filteredNow';
 import type { Column, ColumnFilter } from './column';
 import {
   columnFilterLabel,
   columnFilterOptions,
+  columnFilterTexts,
   headerFilterOf,
   hiddenRowKeys,
   isFilteringColumns,
@@ -56,6 +58,20 @@ describe('columnFilterLabel', () => {
   it('calls a row without a value None', () => {
     expect(columnFilterLabel(NO_VALUE)).toBe('None');
     expect(columnFilterLabel('png')).toBe('png');
+  });
+});
+
+describe("a column's list's search", () => {
+  const values = ['png', 'PSD', NO_VALUE];
+  const found = (query: string) => filteredNow(values, columnFilterTexts, { query });
+
+  it('finds a value by what the list calls it, in any case', () => {
+    expect(found('psd')).toEqual(['PSD']);
+    expect(found('none')).toEqual([NO_VALUE]);
+  });
+
+  it('keeps every value while nothing is searched', () => {
+    expect(found('  ')).toBe(values);
   });
 });
 
