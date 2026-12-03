@@ -69,11 +69,14 @@ describe('importLegacySettings', () => {
     expect(nextRun.get().recentBranchesByWorkspace).toEqual({});
   });
 
-  it('says whether it imported anything this run, as the start-up record names a first run', () => {
+  it('says whether this is the first run, as the start-up record names it: not for a user an update brings a later import to', () => {
     const { legacyFolder, openSettings } = setUp();
 
-    expect(importLegacySettings(openSettings(), legacyFolder)).toBe(true);
-    expect(importLegacySettings(openSettings(), legacyFolder)).toBe(false);
+    expect(importLegacySettings(openSettings(), legacyFolder)).toEqual({ firstRun: true });
+    expect(importLegacySettings(openSettings(), legacyFolder)).toEqual({ firstRun: false });
+    const updated = openSettings();
+    updated.update({ legacyToolsImported: false, legacyMergeToolsImported: false });
+    expect(importLegacySettings(updated, legacyFolder)).toEqual({ firstRun: false });
   });
 
   it('takes nothing from a garbled or unreadable file, and still counts as done', () => {
