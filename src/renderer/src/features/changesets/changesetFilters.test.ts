@@ -6,6 +6,7 @@ import type { Label } from '@shared/domain/label';
 import { compactFilter } from '../../lib/compactFilter';
 import { EVERYONE, MINE } from '../../lib/peopleFilter';
 import { isFiltering, rememberedFilters } from '../../lib/viewFilters';
+import { filteredNow } from '../../testing/filteredNow';
 import {
   ALL_BRANCHES,
   branchOf,
@@ -19,7 +20,7 @@ import {
   CURRENT_BRANCH,
   DEFAULT_CHANGESET_FILTERS,
   isFilteringChangesets,
-  matchesSearch,
+  changesetsTextsOf,
   noChangesetsHint,
   pickedBranchFilters,
   shownFilters,
@@ -149,7 +150,7 @@ describe("Changesets' remembered filters", () => {
   });
 });
 
-describe('matchesSearch', () => {
+describe("the Changesets view's filter", () => {
   const changeset: Changeset = {
     id: 42,
     guid: 'g',
@@ -160,20 +161,28 @@ describe('matchesSearch', () => {
     parent: 41,
     repository: 'r@s',
   };
+  const matchesSearch = (search: string, labels: readonly Label[] = []) =>
+    filteredNow([changeset], changesetsTextsOf(new Map([[42, labels]])), { query: search }).length === 1;
 
   it('matches the id, comment, author and branch case-insensitively', () => {
-    expect(['42', 'LOGIN BUTTON', 'jane', 'main/login'].every((search) => matchesSearch(changeset, search))).toBe(true);
-    expect(matchesSearch(changeset, 'checkout')).toBe(false);
+    expect(['42', 'LOGIN BUTTON', 'jane', 'main/login'].every((search) => matchesSearch(search))).toBe(true);
+    expect(matchesSearch('checkout')).toBe(false);
   });
 
   it('matches the author as the table shows it', () => {
-    expect(matchesSearch(changeset, 'Jane Doe')).toBe(true);
+    expect(matchesSearch('Jane Doe')).toBe(true);
   });
 
   it('takes each word on its own, in any order, labels too', () => {
-    expect(matchesSearch(changeset, 'button jane')).toBe(true);
-    expect(matchesSearch(changeset, 'button rocket')).toBe(false);
-    expect(matchesSearch(changeset, 'bl042 login', [{ name: 'BL042' } as Label])).toBe(true);
+    expect(matchesSearch('button jane')).toBe(true);
+    expect(matchesSearch('button rocket')).toBe(false);
+    expect(matchesSearch('bl042 login', [{ name: 'BL042' } as Label])).toBe(true);
+  });
+
+  it('looks through the labels of each changeset, and only its own', () => {
+    const other = { ...changeset, id: 43, comment: 'Other' };
+    const textsOf = changesetsTextsOf(new Map([[43, [{ name: 'BL043' } as Label]]]));
+    expect(filteredNow([changeset, other], textsOf, { query: 'bl043' }).map((shown) => shown.id)).toEqual([43]);
   });
 });
 
