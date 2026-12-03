@@ -1,5 +1,6 @@
 import type { Place } from '../domain/place';
 import type { SetupProblem } from '../domain/setup';
+import type { PageStartupReport } from '../domain/startup';
 import type { UnexpectedError } from '../events';
 
 /** A folder being dragged over a window, read while the drag runs (`system.draggedFolder`). */
@@ -48,6 +49,11 @@ export interface SystemApi {
    * a bug report, its secrets hidden. The main process logs its own.
    */
   logUnexpectedError(error: UnexpectedError): Promise<void>;
+  /**
+   * The first window's page tells how its start-up went, once its first screen shows its data: the main process writes
+   * it with its own steps as the launch's start-up record in the log file. A later window's report is ignored.
+   */
+  reportPageStartup(report: PageStartupReport): Promise<void>;
   /** Shows an OS notification about incoming changes; clicking it focuses the window and sends `incomingNotificationClicked`. */
   notifyIncoming(workspacePath: string, message: string): Promise<void>;
 }

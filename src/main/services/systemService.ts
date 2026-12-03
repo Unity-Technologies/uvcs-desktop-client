@@ -17,7 +17,7 @@ import { isWebAddress } from '../system/webAddress';
 import { showIncomingNotification } from '../window/incomingNotification';
 import type { ProfilesContext, ServiceContext } from './ServiceContext';
 
-export function createSystemService({ cm, cmRuntime, operations, windows, settings, diagnosticLog }: ServiceContext, { profiles }: ProfilesContext): SystemApi {
+export function createSystemService({ cm, cmRuntime, operations, windows, settings, diagnosticLog, startup }: ServiceContext, { profiles }: ProfilesContext): SystemApi {
   const gravatars = new GravatarCache(async (url) => {
     const response = await net.fetch(url);
     if (!response.ok) return null;
@@ -96,6 +96,7 @@ export function createSystemService({ cm, cmRuntime, operations, windows, settin
     // The one gate on Gravatar: nothing goes there until the user turned pictures on themselves.
     gravatar: async (user, size) => (showsGravatar(settings.get()) ? gravatars.picture(user, size) : null),
     logUnexpectedError: async (error) => diagnosticLog.write(`Unexpected error in a window: ${error.details}`),
+    reportPageStartup: async (report) => startup.pageReported(callerId(), report),
     notifyIncoming: async (workspacePath, message) => showIncomingNotification(windows, workspacePath, message),
   };
 }
