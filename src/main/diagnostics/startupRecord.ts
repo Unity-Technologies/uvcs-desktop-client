@@ -116,6 +116,14 @@ const SHOWN_WORDS: Record<FirstScreen, string> = {
   cmSetup: 'the setup screen showed',
 };
 
+/** The first screens, as the record names them. */
+const SCREEN_NAMES: Record<FirstScreen, string> = {
+  workspace: 'the workspace',
+  repository: "the repository's window",
+  home: 'the home screen',
+  cmSetup: 'the setup screen',
+};
+
 /** What showed when the page took the answer of a read that failed (its line in the cm list says which). */
 const SHOWN_WITH_A_FAILED_READ: Record<FirstScreen, string> = {
   workspace: 'the workspace showed, but a read for it failed',
@@ -202,6 +210,9 @@ function headline(facts: StartupFacts, steps: TimedStep[]): string {
   if (facts.ending === 'shown' && shownAt !== undefined && page) {
     const shown = tookAFailedRead(facts) ? SHOWN_WITH_A_FAILED_READ[page.firstScreen] : SHOWN_WORDS[page.firstScreen];
     return `Start-up took ${whole(shownAt)} ms: ${shown}`;
+  }
+  if (facts.ending === 'shown' && page && TIMED_BY_FIRST_PAINT.includes(page.firstScreen)) {
+    return `Start-up reported at ${whole(facts.endedAt - facts.processStart.at)} ms that ${SCREEN_NAMES[page.firstScreen]} painted no frame (hidden or covered)`;
   }
   const read = page?.steps.firstScreenRead;
   if (facts.ending === 'shown' && page && read !== undefined) {
