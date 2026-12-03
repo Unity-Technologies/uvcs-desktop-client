@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { ItemRevision } from '@shared/domain/history';
 import type { Label } from '@shared/domain/label';
 import type { HistoryRow } from './historyRows';
-import { matchesHistorySearch } from './historySearch';
+import { filteredNow } from '../../testing/filteredNow';
+import { historyRowTexts } from './historySearch';
 
 const revision: ItemRevision = {
   revisionId: 7,
@@ -23,7 +24,11 @@ const move: HistoryRow = {
   change: { changesetId: 40, owner: 'bob@example.com', date: '2026-01-01T09:00:00Z', description: 'Moved from /Hero.cs to /Player.cs' },
 };
 
-describe('matchesHistorySearch', () => {
+function matchesHistorySearch(shown: HistoryRow, search: string, labels: readonly Label[] = []): boolean {
+  return filteredNow([shown], (one) => historyRowTexts(one, labels), { query: search }).length === 1;
+}
+
+describe('historyRowTexts', () => {
   it('matches everything when the search is blank', () => {
     expect(matchesHistorySearch(row, '  ')).toBe(true);
   });

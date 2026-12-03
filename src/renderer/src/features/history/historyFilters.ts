@@ -1,22 +1,15 @@
 import type { Label } from '@shared/domain/label';
-import { matchesPeople, type PeoplePick } from '../../lib/peopleFilter';
+import type { TextsOf } from '../../lib/listFilter/filterTexts';
+import { isEveryone, matchesPeople, type PeoplePick } from '../../lib/peopleFilter';
 import { ownerOf, type HistoryRow } from './historyRows';
-import { matchesHistorySearch } from './historySearch';
+import { historyRowTexts } from './historySearch';
 
-export interface HistoryFilters {
-  search: string;
-  people: PeoplePick;
-  /** The workspace's user, whom "Mine" picks. */
-  me: string | undefined;
-  /** The labels on each changeset, which the search finds a revision by. */
-  labelsByChangeset: ReadonlyMap<number, readonly Label[]>;
+/** What the history's search looks through, a revision found by its changeset's labels too (`historyRowTexts`). */
+export function historyTextsOf(labelsByChangeset: ReadonlyMap<number, readonly Label[]>): TextsOf<HistoryRow> {
+  return (row) => historyRowTexts(row, row.kind === 'revision' ? labelsByChangeset.get(row.revision.changesetId) : undefined);
 }
 
-/** The rows the history list shows: made by the people picked, and matching every word of the search. */
-export function filteredHistoryRows(rows: readonly HistoryRow[], { search, people, me, labelsByChangeset }: HistoryFilters): HistoryRow[] {
-  return rows.filter(
-    (row) =>
-      matchesPeople(people, me, ownerOf(row)) &&
-      matchesHistorySearch(row, search, row.kind === 'revision' ? labelsByChangeset.get(row.revision.changesetId) : undefined),
-  );
+/** The history's people filter, for `useListFilter`: none while it shows everyone's. `me`: whom "Mine" picks. */
+export function historyPeopleFilter(people: PeoplePick, me: string | undefined): ((row: HistoryRow) => boolean) | undefined {
+  return isEveryone(people) ? undefined : (row) => matchesPeople(people, me, ownerOf(row));
 }
