@@ -118,12 +118,12 @@ describe('startupRecordText', () => {
 
   it('says the home screen showed its workspaces', () => {
     const text = startupRecordText(facts({ launch: 'homeScreen', page: { timeOrigin: PAGE_ORIGIN, firstScreen: 'home', steps: { firstScreenPainted: 100 } } }), CONTEXT);
-    expect(text.split('\n')[0]).toBe('Start-up took 400 ms: the home screen showed its workspaces · reading the home screen ahead');
+    expect(text.split('\n')[0]).toBe('Start-up took 400 ms: the home screen showed its workspaces · no workspace to reopen');
   });
 
-  it("says a repository's window showed, as one reopened at launch can be the first to show its screen", () => {
-    const text = startupRecordText(facts({ launch: 'homeScreen', page: { timeOrigin: PAGE_ORIGIN, firstScreen: 'repository', steps: { firstScreenPainted: 100 } } }), CONTEXT);
-    expect(text.split('\n')[0]).toBe("Start-up took 400 ms: the repository's window showed · reading the home screen ahead");
+  it("times a repository's window by its first contentful paint, as it reads nothing of its own first", () => {
+    const page = { timeOrigin: PAGE_ORIGIN, firstScreen: 'repository' as const, steps: { firstPaint: 90, firstContentfulPaint: 95 } };
+    expect(startupRecordText(facts({ launch: 'homeScreen', page }), CONTEXT).split('\n')[0]).toBe("Start-up took 395 ms: the repository's window showed · no workspace to reopen");
   });
 
   it('times the setup screen by its first contentful paint, as it reads nothing', () => {
