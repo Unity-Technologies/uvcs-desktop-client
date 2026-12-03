@@ -80,11 +80,19 @@ function branchSummary(summary: IncomingSummary | undefined): BranchIncoming | u
   return summary?.branch && !('partial' in summary) && !('nothingDownloaded' in summary) ? summary : undefined;
 }
 
-/** The incoming changes read for the head the check last saw; undefined while none are, or they are for an older head. */
+/**
+ * The incoming changes read for what the check last saw: the same branch, loaded changeset and head. Undefined while
+ * none are, or they are for an older head, or for the changeset loaded before an update (`useIncomingChanges` keeps
+ * showing that read until the next one), which still counts what the update brought.
+ */
 function sameHeadChanges(summary: IncomingSummary | undefined, changes: IncomingChanges | undefined): BranchIncomingChanges | undefined {
   const checked = branchSummary(summary);
   const read = changes?.branch && !('partial' in changes) && !('nothingDownloaded' in changes) ? changes : undefined;
-  return checked && read && read.headChangeset === checked.headChangeset ? read : undefined;
+  return checked && read && readsFor(read, checked) ? read : undefined;
+}
+
+function readsFor(read: BranchIncomingChanges, checked: BranchIncoming): boolean {
+  return read.branch === checked.branch && read.loadedChangeset === checked.loadedChangeset && read.headChangeset === checked.headChangeset;
 }
 
 /** The items a partial workspace's comparison found for the head the check last saw; undefined while none are read. */
