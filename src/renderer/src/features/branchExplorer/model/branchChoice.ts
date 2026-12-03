@@ -4,6 +4,11 @@
  */
 export type BranchChoice = readonly string[] | null;
 
+/** What the Branches filter's search looks through in a branch: its name. */
+export function branchChoiceTexts(name: string): readonly string[] {
+  return [name];
+}
+
 /** Whether a branch is chosen, asked of every branch in the list: the choice becomes a set once. */
 export function branchChooser(choice: BranchChoice): (name: string) => boolean {
   if (choice === null) return () => true;
