@@ -41,7 +41,7 @@ export function incomingChipState(
   if ('nothingDownloaded' in summary || summary.changesetCount === 0) return null;
 
   const { branch, changesetCount: count, countCapped } = summary;
-  const read = sameHeadChanges(summary, changes);
+  const read = changesReadForCheck(summary, changes);
   if (!read) return { kind: 'incoming', branch, count, countCapped, checked: false };
   changes = read;
 
@@ -85,13 +85,13 @@ function branchSummary(summary: IncomingSummary | undefined): BranchIncoming | u
  * none are, or they are for an older head, or for the changeset loaded before an update (`useIncomingChanges` keeps
  * showing that read until the next one), which still counts what the update brought.
  */
-function sameHeadChanges(summary: IncomingSummary | undefined, changes: IncomingChanges | undefined): BranchIncomingChanges | undefined {
+function changesReadForCheck(summary: IncomingSummary | undefined, changes: IncomingChanges | undefined): BranchIncomingChanges | undefined {
   const checked = branchSummary(summary);
   const read = changes?.branch && !('partial' in changes) && !('nothingDownloaded' in changes) ? changes : undefined;
-  return checked && read && readsFor(read, checked) ? read : undefined;
+  return checked && read && readForCheck(read, checked) ? read : undefined;
 }
 
-function readsFor(read: BranchIncomingChanges, checked: BranchIncoming): boolean {
+function readForCheck(read: BranchIncomingChanges, checked: BranchIncoming): boolean {
   return read.branch === checked.branch && read.loadedChangeset === checked.loadedChangeset && read.headChangeset === checked.headChangeset;
 }
 
@@ -144,7 +144,7 @@ export function cardItems(summary: IncomingSummary | undefined, changes: Incomin
  * itself (`cardReadsNewest`); undefined while neither is in.
  */
 export function cardChangesets(summary: IncomingSummary | undefined, changes: IncomingChanges | undefined, newest: Changeset[] | undefined): Changeset[] | undefined {
-  return (sameHeadChanges(summary, changes)?.changesets ?? newest)?.slice(0, NEWEST_IN_CARD);
+  return (changesReadForCheck(summary, changes)?.changesets ?? newest)?.slice(0, NEWEST_IN_CARD);
 }
 
 /**
@@ -152,7 +152,7 @@ export function cardChangesets(summary: IncomingSummary | undefined, changes: In
  * the chip reads nothing up front, and only while nothing was read for this head. Below it, the chip's read lists them.
  */
 export function cardReadsNewest(summary: IncomingSummary | undefined, changes: IncomingChanges | undefined, open: boolean): boolean {
-  return open && Boolean(branchSummary(summary)?.countCapped) && !sameHeadChanges(summary, changes);
+  return open && Boolean(branchSummary(summary)?.countCapped) && !changesReadForCheck(summary, changes);
 }
 
 /**
@@ -181,13 +181,13 @@ export function cardFailed(
 export type CardCheck = 'unchecked' | 'checking' | 'failed' | null;
 
 export function cardCheck(summary: IncomingSummary | undefined, changes: IncomingChanges | undefined, card: { pinned: boolean }, checkFailed: boolean): CardCheck {
-  if (!branchSummary(summary)?.countCapped || sameHeadChanges(summary, changes)) return null;
+  if (!branchSummary(summary)?.countCapped || changesReadForCheck(summary, changes)) return null;
   if (!card.pinned) return 'unchecked';
   return checkFailed ? 'failed' : 'checking';
 }
 
 /**
- * One count on every screen: the check's, until the incoming changes are read for the same head, which count further
+ * One count on every screen: the check's, until the incoming changes are read for what it saw, which count further
  * (up to a page instead of the check's 100) and name more authors; exact once Incoming read every older page for that
  * head (`listed` with no more). It never goes down. The chip, the sidebar and the status bar show this.
  */
@@ -197,7 +197,7 @@ export function knownIncomingSummary(
   listed?: { changesets: readonly unknown[]; more: boolean },
 ): IncomingSummary | undefined {
   const checked = branchSummary(summary);
-  const read = sameHeadChanges(summary, changes);
+  const read = changesReadForCheck(summary, changes);
   // A partial workspace's check counts the items its comparison found: nothing counts further.
   if (!checked || !read) return summary;
   const known = listed && !listed.more ? { changesetCount: listed.changesets.length, countCapped: false } : read;
