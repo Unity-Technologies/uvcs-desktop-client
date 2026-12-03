@@ -218,25 +218,30 @@ update card shows after the first check, `FIRST_CHECK_DELAY_MS` after launch.
   signing repository and a local `npm run dist` needs it too. Building arm64 alone with it was rejected: the combined
   installer the updater downloads holds the arm64 archive too. Drop it once electron-builder's nsis-resources ship an
   `nsis7z` that reads the ARM64 filter.
-- **Linux AppImage**: Linux ships one AppImage per architecture, and its image is uncompressed. Each launch mounts the
-  AppImage afresh, and its runtime, one FUSE thread, decompresses a whole 128 KB block for each page of Electron's
-  binary and libraries the app touches. On a Linux laptop (an i9, warm launches, the median of 4 to 7) the window
-  showed after 1644 ms from the gzip AppImage electron-builder builds by default, 547 ms uncompressed, and 486 ms from
-  the extracted folder; on an arm64 Ubuntu 24.04 VM, 844 ms against 329 ms (8 launches each, "app code started" at
-  346 against 91 ms). The download grows from about 132 MB to about 335 MB; an update downloads only the blocks that
-  changed (electron-updater's differential download, from the block map embedded in the AppImage): 7.2 MB from 0.3.8
-  to 0.3.9 (7.3 MB gzip), and 229 MB for the release that moved to a new Electron (117 MB gzip). electron-builder
-  (26.15) has no setting for an uncompressed AppImage: its `compression` reaches mksquashfs only as `-comp xz` or
-  `-comp gzip` (`buildLegacyFuse2AppImage`). So electron-builder.yml's `afterPack` hook
+- **Linux AppImage**: releases ship one Linux AppImage, for x64 (the Release workflow's `build-linux`), and its image
+  is uncompressed. Each launch mounts the AppImage afresh, and its runtime, one FUSE thread, decompresses a whole 128 KB
+  block for each page of Electron's binary and libraries the app touches. On a Linux laptop (an i9, warm launches, the
+  median of 4 to 7) the window showed after 1644 ms from the gzip AppImage electron-builder builds by default, 547 ms
+  uncompressed, and 486 ms from the extracted folder; on an arm64 Ubuntu 24.04 VM, 844 ms against 329 ms (8 launches
+  each, "app code started" at 346 against 91 ms). The download grows from 132 MB to 335 MB; an update downloads only
+  the blocks that changed (electron-updater's differential download, from the block map embedded in the AppImage):
+  7.2 MB from 0.3.8 to 0.3.9 (7.3 MB gzip), and 229 MB for the release that moved to a new Electron (117 MB gzip).
+  electron-builder (26.15) has no setting for an uncompressed AppImage: its `compression` reaches mksquashfs only as
+  `-comp xz` or `-comp gzip` (`buildLegacyFuse2AppImage`). So electron-builder.yml's `afterPack` hook
   (`scripts/build/uncompressedAppImage.ts`) copies electron-builder's AppImage tools into `dist/` with a `mksquashfs`
-  that adds `-noI -noD -noF -noX` (`UNCOMPRESSED_SQUASHFS_OPTIONS`), and points the build at them
-  (`APPIMAGE_TOOLS_PATH`); `uncompressedAppImage.test.ts` keeps the config free of a `compression` or
-  `toolsets.appimage` that would undo it. Rejected: xz (the window took 10.8 s), gzip in 16 KB blocks (1234 ms: a third
-  of the gain), zstd (electron-builder's FUSE2 runtime refuses it, and its static runtime, `toolsets.appimage` 1.0.x,
-  builds no uncompressed image). A `.deb` or `.tar.gz` beside the AppImage would start like the extracted folder, but
-  electron-updater can't update a `.tar.gz`, and each is one more installer to build and test: a separate decision. On
-  Ubuntu 24.04 the AppImage runs with Chromium's sandbox off: AppArmor blocks the unprivileged user namespaces it needs,
-  so the AppImage's `AppRun` adds `--no-sandbox`; a `.deb`, which installs `chrome-sandbox` setuid, would bring it back.
+  that adds `-noI -noD -noF -noX` (`UNCOMPRESSED_SQUASHFS_OPTIONS`) after electron-builder's arguments, and points the
+  build at them (`APPIMAGE_TOOLS_PATH`); its `artifactBuildCompleted` hook reads the built AppImage's squashfs
+  superblock and fails the build unless its inodes and data are uncompressed (`appImageCompressionProblem`). A
+  `compression` setting changes nothing for the AppImage, since the added options come after its `-comp`, so
+  `uncompressedAppImage.test.ts` refuses one at the top level or under `linux` or `appImage`, where it would look as
+  if it chose the AppImage's. `toolsets.appimage` switches electron-builder to its static runtime, whose tools are laid
+  out otherwise: the staged tools aren't found and the build fails, so the test refuses it too. Rejected: xz (the
+  window took 10.8 s), gzip in 16 KB blocks (1234 ms: a third of the gain), zstd (electron-builder's FUSE2 runtime
+  refuses it, and its static runtime, `toolsets.appimage` 1.0.x, builds no uncompressed image). A `.deb` or `.tar.gz`
+  beside the AppImage would start like the extracted folder, but electron-updater can't update a `.tar.gz`, and each
+  is one more installer to build and test: a separate decision. A `.deb` would also bring back Chromium's sandbox on
+  Ubuntu 24.04, where the AppImage runs without it: AppArmor blocks the unprivileged user namespaces the sandbox needs,
+  so the AppImage's `AppRun` adds `--no-sandbox`, and a `.deb` installs `chrome-sandbox` setuid instead.
 - The **app icon** is the mark the About dialog draws (`APP_MARK`, `shared/appMark.ts`, which `AppMark` renders in the
   theme's colors), in the light theme's colors (`APP_ICON_COLORS`, checked against `tokens.css`). `npm run icons`
   (`scripts/icons/makeAppIcons.mjs`) makes the committed files in `build/` from `appIconSvg`, drawing each size from
