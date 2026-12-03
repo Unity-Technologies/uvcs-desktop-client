@@ -1,4 +1,5 @@
 import { StrictMode } from 'react';
+import type { FirstScreen } from '@shared/domain/startup';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
@@ -10,8 +11,11 @@ import { reportShownView } from './app/navigation/reportShownView';
 import { releaseDownloadsOfClosedPages } from './app/navigation/releaseDownloadsOfClosedPages';
 import { isSettingUpCm, useCmRuntimeStore } from './app/cmSetup/cmRuntimeStore';
 import { prefetchStartupQueries } from './app/startup/prefetchStartupQueries';
+import { firstScreenOf } from './app/startup/pageStartupReport';
+import { followPageStartup, markPageStartup, reportPageStartupOnceShown } from './app/startup/reportPageStartup';
 import { openPageWindowFromAddress } from './app/pageWindow/openPageWindowFromAddress';
 import { openPlaceFromAddress } from './app/workspace/openPlaceFromAddress';
+import { useSession } from './app/workspace/sessionStore';
 import { bringStoredWindowSettings } from './app/settings/windowKeptSettings';
 import { exposePageZoom } from './app/shell/exposePageZoom';
 import { markReadsInFlight } from './app/markReadsInFlight';
@@ -22,6 +26,8 @@ import './styles/global.css';
 
 // First, so an error of the steps below is told too.
 reportUnexpectedErrors();
+// Before the first render, which applies the theme: the launch's start-up record times it.
+followPageStartup();
 
 // Warm up the syntax highlighter in the background so the first diff renders without a delay.
 setTimeout(() => {
@@ -43,13 +49,7 @@ trackPointerReturnFocus();
 void bringStoredWindowSettings();
 // What a page downloaded (Find in files, a model's textures) goes as it closes.
 releaseDownloadsOfClosedPages();
-// A page window shows one page of its workspace: no view to report, nor a first screen to read ahead.
-if (!openPageWindowFromAddress()) {
-  openPlaceFromAddress();
-  reportShownView();
-  // While the app's own `cm` is set up, nothing can read the first screen: its views ask once they show.
-  if (!isSettingUpCm(useCmRuntimeStore.getState().status)) void prefetchStartupQueries();
-}
+const firstScreen = openFirstScreen();
 
 const root = createRoot(document.getElementById('root')!);
 // Synchronously: the window shows on the page's first frame (`ready-to-show`), which otherwise can come before React's
@@ -64,3 +64,18 @@ flushSync(() =>
     </StrictMode>,
   ),
 );
+markPageStartup('firstRender');
+if (firstScreen) reportPageStartupOnceShown(firstScreen.shown, firstScreen.read);
+
+/**
+ * Opens the place the window's address names and asks for its first screen's data, before the first render; null for
+ * a page window, which shows one page of its workspace: no view to report, nor a first screen to read ahead.
+ */
+function openFirstScreen(): { shown: FirstScreen; read: Promise<void> | null } | null {
+  if (openPageWindowFromAddress()) return null;
+  openPlaceFromAddress();
+  reportShownView();
+  // While the app's own `cm` is set up, nothing can read the first screen: its views ask once they show.
+  const settingUpCm = isSettingUpCm(useCmRuntimeStore.getState().status);
+  return { shown: firstScreenOf({ settingUpCm, place: useSession.getState().place }), read: settingUpCm ? null : prefetchStartupQueries() };
+}
