@@ -102,7 +102,7 @@ describe('findInFiles', () => {
     expect(askedWhenSent).toEqual([READS_PER_BATCH * 2, READS_PER_BATCH * 3, READS_PER_BATCH * 3]);
   });
 
-  it('reads as many versions per batch as it is given: a test crosses batches with a few files', async () => {
+  it('reads as many versions per batch as it is given, asking the next batch before it searches one', async () => {
     const entries = Array.from({ length: 5 }, (_, i) => ({ ...changed(`f${i}.cs`, -1, i + 1), status: 'added' as const }));
     const { fake, read } = readers(Object.fromEntries(entries.map((_, i) => [i + 1, 'speed'])));
     const askedWhenSent: number[] = [];

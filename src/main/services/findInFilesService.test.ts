@@ -116,7 +116,7 @@ function firstCatHeld() {
 
 /**
  * The versions a search reads per batch in a test that crosses batches: a few, so it downloads a few files. Every
- * download is a file written, read and deleted, which Windows' disk and antivirus make slow: at the app's
+ * download is a file written, read and deleted, which Windows' disk (and any antivirus) makes slow: at the app's
  * `READS_PER_BATCH`, three batches took half a second on Windows CI, and past five seconds on a slow run.
  */
 const READS_PER_TEST_BATCH = 2;
@@ -253,7 +253,7 @@ describe("Find in files' downloads, kept while their page is open", () => {
     expect(await downloadedFiles(sessions)).toEqual([]);
   });
 
-  it('keeps nothing of a batch asked after its page closed, while the search goes on until stopped', async () => {
+  it('keeps nothing of a batch asked after its page closed, while the search goes on to its end', async () => {
     const held = firstCatHeld();
     const { workspace, fake, sessions, service, windowDownloads } = await setUp({ cat: held.cat, readsPerBatch: READS_PER_TEST_BATCH });
     const searching = service.find(workspacePlace(workspace), { ...REQUEST, files: { kind: 'diff', entries: ADDED_IN_THREE_BATCHES } }, 'search-1', 'diff');
