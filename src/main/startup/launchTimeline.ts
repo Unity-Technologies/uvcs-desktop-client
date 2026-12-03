@@ -1,13 +1,12 @@
 // Imported by the main module right after the unexpected errors' handlers, before the rest of the app's code
 // evaluates: making the timeline here marks when the app's own code started.
-import { readdir, rm } from 'node:fs/promises';
 import { getCompileCacheDir } from 'node:module';
-import { join } from 'node:path';
 import { cpus, freemem, machine, totalmem, uptime } from 'node:os';
 import { app, type BrowserWindow } from 'electron';
 import type { CmClient } from '../cm/CmClient';
 import { appLog } from '../diagnostics/appLog';
-import { compileCacheFolder, compileCacheRoot, compileCacheStateOf, otherVersionsIn, type CompileCacheState } from '../diagnostics/compileCacheState';
+import { readCompileCacheState, removeOtherCompileCaches } from '../diagnostics/compileCacheFolders';
+import { compileCacheKey } from '../diagnostics/compileCacheState';
 import { machineText } from '../diagnostics/machineText';
 import { processStartOf } from '../diagnostics/processStart';
 import { startupRecordText, type StartupContext, type StartupFacts } from '../diagnostics/startupRecord';
@@ -60,11 +59,15 @@ function followLaunchWindow(window: BrowserWindow): void {
   window.once('closed', () => launchTimeline.windowClosed(webContentsId));
 }
 
-/** Reads what the record says of the launch and the machine, now that the first screen showed, and writes it. */
+/**
+ * Reads what the record says of the launch and the machine, now that the start-up ended (the first screen showed, or
+ * not), and writes it; then removes the compile caches other versions left, which only the installed app does.
+ */
 async function writeStartupRecord(facts: StartupFacts): Promise<void> {
   const processors = cpus();
+  const compileCache = { userDataFolder: app.getPath('userData'), cacheKey: compileCacheKey(app.getVersion(), process.versions.electron) };
   const context: StartupContext = {
-    compileCache: await compileCacheState(),
+    compileCache: await readCompileCacheState({ ...compileCache, enabled: getCompileCacheDir() !== undefined, judged: app.isPackaged }),
     packaged: app.isPackaged,
     machine: machineText({
       platform: process.platform,
@@ -81,31 +84,5 @@ async function writeStartupRecord(facts: StartupFacts): Promise<void> {
     }),
   };
   appLog.write(startupRecordText(facts, context));
-  await removeOtherCompileCaches();
-}
-
-/**
- * What Node's compile cache (`boot.ts`) held from earlier launches: entries in this version's own folder, or only in
- * other versions' (`compileCacheStateOf`). A cache that can't be read counts as none.
- */
-async function compileCacheState(): Promise<CompileCacheState> {
-  if (!getCompileCacheDir()) return 'off';
-  const ownFolder = compileCacheFolder(app.getPath('userData'), app.getVersion());
-  const ownEntries = await readdir(ownFolder, { recursive: true, withFileTypes: true }).then(
-    (entries) => entries.filter((entry) => entry.isFile()).length,
-    () => 0,
-  );
-  return compileCacheStateOf({ enabled: true, ownEntries, otherVersions: (await otherCompileCacheFolders()).length });
-}
-
-/** The compile cache folders of other versions, and what Node wrote before the cache was kept per version. */
-async function otherCompileCacheFolders(): Promise<string[]> {
-  const root = compileCacheRoot(app.getPath('userData'));
-  const names = await readdir(root).catch((): string[] => []);
-  return otherVersionsIn(names, app.getVersion()).map((name) => join(root, name));
-}
-
-/** Removes the compile cache other versions left, now that the first screen showed; one that can't go stays for the next launch. */
-async function removeOtherCompileCaches(): Promise<void> {
-  for (const folder of await otherCompileCacheFolders()) await rm(folder, { recursive: true, force: true }).catch(() => undefined);
+  if (app.isPackaged) await removeOtherCompileCaches(compileCache);
 }

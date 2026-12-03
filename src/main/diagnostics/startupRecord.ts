@@ -136,6 +136,7 @@ const COMPILE_CACHE_WORDS: Record<CompileCacheState, string> = {
   stale: 'cold (compile cache only from another version)',
   none: 'cold (no compile cache yet)',
   off: 'no compile cache',
+  notJudged: 'compile cache not judged',
 };
 
 /**
