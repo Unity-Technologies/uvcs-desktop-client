@@ -55,7 +55,6 @@ export function RepositoriesPanel({ server, onOpen }: RepositoriesPanelProps) {
   return (
     <>
       <ViewHeader
-        inTitleBar
         title={place.label}
         subtitle={place.detail}
         count={repositories && shown.length}

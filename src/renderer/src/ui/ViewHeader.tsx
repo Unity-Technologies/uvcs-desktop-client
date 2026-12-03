@@ -16,17 +16,15 @@ interface ViewHeaderProps {
   actions?: ReactNode;
   /** Hides the view's details panel or shows it again (`DetailsToggleButton`): every view with one has it, rightmost. */
   detailsToggle?: ReactNode;
-  /** Sits in the window's title area (no top bar above it), so its empty space moves the window. */
-  inTitleBar?: boolean;
 }
 
 /**
  * The header every view shares: title and actions on the first row, filters on the second.
  * Keeping the same structure everywhere makes each screen predictable at a glance.
  */
-export function ViewHeader({ title, count, total, subtitle, children, actions, detailsToggle, inTitleBar }: ViewHeaderProps) {
+export function ViewHeader({ title, count, total, subtitle, children, actions, detailsToggle }: ViewHeaderProps) {
   return (
-    <header className={styles.header} data-title-bar={inTitleBar}>
+    <header className={styles.header}>
       <div className={styles.titleRow}>
         <h1 className={styles.title}>{title}</h1>
         {count !== undefined && <div className={styles.subtitle}>{shownCount(count, total)}</div>}
