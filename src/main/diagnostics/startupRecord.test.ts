@@ -11,7 +11,7 @@ const CONTEXT: StartupContext = { compileCache: 'found', packaged: true, machine
 
 function facts(parts: Partial<StartupFacts> = {}): StartupFacts {
   return {
-    processStart: START,
+    processStart: { at: START, from: 'process' },
     launch: 'lastWorkspace',
     firstRun: false,
     mainSteps: {
@@ -76,6 +76,13 @@ describe('startupRecordText', () => {
         'Machine: Apple M4 Max × 16 · 64 GB, 20 GB free · system up 2 h',
       ].join('\n'),
     );
+  });
+
+  it("counts from Node's start where the process's own start isn't precise, and says so", () => {
+    const text = startupRecordText(facts({ processStart: { at: at(30), from: 'node' } }), CONTEXT).split('\n');
+    expect(text[0]).toBe('Start-up took 482 ms: the workspace showed its changes · reopening the last workspace');
+    expect(text[1]).toBe("Steps, in ms after Node.js started (this OS doesn't say precisely when the process started):");
+    expect(text[2]).toBe('      18  app code started');
   });
 
   it('names the first run, a cold start and a build run from the repository', () => {
