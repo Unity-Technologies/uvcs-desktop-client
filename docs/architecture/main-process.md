@@ -454,13 +454,16 @@ Tried and dropped, so they aren't proposed again:
 ### The start-up record
 
 Every launch writes one record of its start-up to the log file, so a slow start on a machine nobody can reach is
-read from that user's log. A developer reads it from its first line: how long the first screen took to show what it's
-for, or where a start-up that never got there ended and why. The workspace and the home screen are timed by their data
-(the frame painted after their first reads answered); the setup screen and a repository's window by their first
-contentful paint, as the setup screen reads nothing and what a repository's window reads first is the home screen's
-lists (`isTimedByItsData`). When the page took the answer of a read that failed, the first line says the screen showed
-with a failed read. Then how the launch started: reopening a workspace, no workspace to reopen, a folder named at
-launch, setting up the app's own `cm`, and whether reading the first screen ahead failed.
+read from that user's log. A developer reads it from its first line: how long the app took to load, or where a
+start-up that never got there ended and why. The app is loaded once its window shows with its first screen painted
+(window shown and first contentful paint, whichever came last: `loadedAt`), which is when its user sees it ready. No
+`cm` time counts: what `cm` takes to start or to answer (a large workspace's `cm status` takes seconds) depends on the
+`cm`, the server and the workspace, and is told apart, in the record's `cm` lines and on its second line, when the
+first screen's data showed (`dataLine`): the workspace's changes or the home screen's workspaces, a read that failed,
+or the data read while a hidden or covered window painted no frame. The setup screen reads nothing and what a
+repository's window reads first is the home screen's lists (`isTimedByItsData`), so those have no second line. The
+first line ends with how the launch started: reopening a workspace, no workspace to reopen, a folder named at launch,
+setting up the app's own `cm`, and whether reading the first screen ahead failed.
 
 Then every step in the order it came. The main process's: Node.js started, the app's code started (`appCodeStarted`,
 the main module's first import, which imports nothing), the settings opened (and whether this is the first run, the
