@@ -447,11 +447,12 @@ Then every step in the order it came. The main process's: Node.js started, the a
 Electron ready, the window created, ready to show, shown. The page's: its load started, its own code started (its
 bundle loaded and parsed: `pageStartupMarks` is the first module the entry chunk runs, and the build gives that chunk
 no static import of another, so nothing else loads first), its first render (the theme applies in it), its first paint
-and first contentful paint, its first screen's data read, and the frame painted after it. Times are in ms after the OS created the process
-(`process.getCreationTime`) on macOS and Windows, which tell it to the microsecond, so seconds an antivirus or a cold
-disk held the process before Node started show as Node's late start. Linux tells it only to the second, which would
-shift every step by up to one, so there the record counts from Node's start and says so (`processStartOf`); so it
-does, saying why, where the OS gave no usable time.
+and first contentful paint, its first screen's data read, and the frame painted after it.
+
+Times are in ms after the OS created the process (`process.getCreationTime`) on macOS and Windows, which tell it to the
+microsecond, so seconds an antivirus or a cold disk held the process before Node started show as Node's late start.
+Linux tells it only to the second, which would shift every step by up to one, so there the record counts from Node's
+start and says so (`processStartOf`); so it does, saying why, where the OS gave no usable time.
 
 Then the `cm` reads for the first screen made before its page asked (`EarlyCalls`), each with what it read (the
 workspace), when it started (before its command started a process) and ended, and when the page asked for it (an
