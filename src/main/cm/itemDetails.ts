@@ -35,9 +35,16 @@ export function itemDetailsArgs(absolutePath: string): string[] {
   return onLinksThemselves('fileinfo', absolutePath, layoutFormat(ITEM_DETAILS));
 }
 
-/** The one item `cm fileinfo` was asked about, of the records it printed. */
+/**
+ * The one item `cm fileinfo` was asked about, of the records it printed. Any other count is refused, not guessed at:
+ * a name holding a record or field separator (`RECORD_SEPARATOR`, `FIELD_SEPARATOR`) splits or shifts its record.
+ */
 export function theItemDetails(told: readonly ItemDetails[]): ItemDetails {
   const [details] = told;
   if (!details) throw new Error('cm fileinfo returned no information for the item.');
+  if (told.length > 1) throw new Error(UNREADABLE_NAME_MESSAGE);
   return details;
 }
+
+/** Why `cm fileinfo` printed more records than the items it was asked about, and what to do. */
+export const UNREADABLE_NAME_MESSAGE = "A name in this item's path holds a control character the app can't read. Rename it to see its details.";

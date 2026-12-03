@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ITEM_DETAILS, itemDetailsArgs, theItemDetails } from './itemDetails';
+import { ITEM_DETAILS, itemDetailsArgs, theItemDetails, UNREADABLE_NAME_MESSAGE } from './itemDetails';
 import { recordsIn, recordsOutput } from './testing/cmOutput';
 
 const detailsOf = (output: string) => theItemDetails(recordsIn(output, ITEM_DETAILS));
@@ -62,6 +62,11 @@ describe('ITEM_DETAILS', () => {
   it('reads the records Windows prints, its lines ended with CRLF', () => {
     const output = recordsOutput(ITEM_DETAILS, { ServerPath: '/src/a.cs', Status: 'controlled', RevisionChangeset: 5, RepSpec: 'game@local' }).replaceAll('\n', '\r\n');
     expect(detailsOf(output)).toMatchObject({ serverPath: '/src/a.cs', loadedChangeset: 5, underXlinkTarget: '' });
+  });
+
+  it('refuses a name holding the record separator, which splits its record, instead of showing half of it', () => {
+    const output = recordsOutput(ITEM_DETAILS, { ServerPath: '/odd\u001ename.txt', Status: 'controlled', RevisionChangeset: 3, RepSpec: 'game@local' });
+    expect(() => detailsOf(output)).toThrow(UNREADABLE_NAME_MESSAGE);
   });
 
   it('fails when cm told nothing of the item', () => {

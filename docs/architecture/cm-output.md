@@ -93,7 +93,8 @@ parsing a command's output or building its arguments.
   (`ITEM_DETAILS`) and a removed file's folder and itself (`removedItemArgs`, `removedItemsArgs`) print their values as
   `--xml` does, but for booleans: `True` and `False` (`readRemovedItemInfo` reads `{IsXlink}` either way). Its
   placeholders are PascalCase (`{ServerPath}`), and its `--encoding` sets only `--xml`'s output: on Windows the records
-  come in UTF-8 from a `cm shell` (`printsInConsoleCodePage`).
+  come in UTF-8 from a `cm shell` (`printsInConsoleCodePage`). A name holding the record separator splits its record:
+  a read that gets more records than the items it asked about fails, saying so (`theItemDetails`, `removedItemSpec`).
 - **The merge preview streams too**: `cm merge --machinereadable` ends its records with `--endlineseparator`
   (`MERGE_PREVIEW_RECORD_ARGS`), as `cm status` and `cm lock list` do, and in that mode prints nothing else.
 - Never parse human-readable output when a machine format exists.

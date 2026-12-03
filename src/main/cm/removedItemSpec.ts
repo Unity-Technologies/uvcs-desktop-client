@@ -9,11 +9,13 @@ import { recordFormat, type ReadRecord } from './formatRecords';
  * folder says which repository the item lives in and where (the children of an xlink live at the root of the xlinked
  * repository; folders under an xlink report paths in it), and the item the changeset of its loaded revision. Null
  * when the item has none (changeset -1: added, or not loaded, like a file the branch deleted), so no `#cs:-1` spec is
- * ever asked for.
+ * ever asked for. Any count of records but two is refused, not guessed at: a name holding a record or field separator
+ * (`RECORD_SEPARATOR`, `FIELD_SEPARATOR`) splits or shifts its record.
  */
 export function removedItemSpec(told: readonly RemovedItemInfo[], name: string): string | null {
   const [folder, item] = told;
   if (!folder || !item) throw new Error('cm fileinfo returned no information for the removed item.');
+  if (told.length > 2) throw new Error("A name in this file's path holds a control character the app can't read. Rename it to see its version before.");
   return specOf(folder, item.changeset, name);
 }
 

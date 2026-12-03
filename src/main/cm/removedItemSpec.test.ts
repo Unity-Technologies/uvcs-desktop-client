@@ -48,6 +48,11 @@ describe('removedItemSpec', () => {
     expect(removedItemSpec(told(['/src', '/src', 'False', 'game@local', 11, 'dir'], removed('')), 'f5.txt')).toBeNull();
   });
 
+  it("refuses a folder's name holding the record separator, which splits its record, instead of naming a wrong revision", () => {
+    const split = recordsIn(formatOutput(['/odd\u001edocs', '/odd\u001edocs', 'False', 'game@local', 4, 'dir'], removed(3)), readRemovedItemInfo);
+    expect(() => removedItemSpec(split, 'a.txt')).toThrow("A name in this file's path holds a control character the app can't read.");
+  });
+
   it('fails when cm told nothing of the item', () => {
     const folderOnly = recordsIn(formatOutput(['/src', '/src', 'False', 'game@local', 11, 'dir']), readRemovedItemInfo);
     expect(() => removedItemSpec(folderOnly, 'a.ts')).toThrow('cm fileinfo returned no information for the removed item.');
