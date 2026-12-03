@@ -13,7 +13,7 @@ import { reportShownView } from './app/navigation/reportShownView';
 import { releaseDownloadsOfClosedPages } from './app/navigation/releaseDownloadsOfClosedPages';
 import { isSettingUpCm, useCmRuntimeStore } from './app/cmSetup/cmRuntimeStore';
 import { prefetchStartupQueries } from './app/startup/prefetchStartupQueries';
-import { firstScreenOf } from './app/startup/pageStartupReport';
+import { firstScreenOf, isTimedByItsData } from './app/startup/pageStartupReport';
 import { reportPageStartupOnceShown } from './app/startup/reportPageStartup';
 import { openPageWindowFromAddress } from './app/pageWindow/openPageWindowFromAddress';
 import { openPlaceFromAddress } from './app/workspace/openPlaceFromAddress';
@@ -79,5 +79,7 @@ function openFirstScreen(): { shown: FirstScreen; read: Promise<void> | null } |
   reportShownView();
   // While the app's own `cm` is set up, nothing can read the first screen: its views ask once they show.
   const settingUpCm = isSettingUpCm(useCmRuntimeStore.getState().status);
-  return { shown: firstScreenOf({ settingUpCm, place: useSession.getState().place }), read: settingUpCm ? null : prefetchStartupQueries() };
+  const read = settingUpCm ? null : prefetchStartupQueries();
+  const shown = firstScreenOf({ settingUpCm, place: useSession.getState().place });
+  return { shown, read: isTimedByItsData(shown) ? read : null };
 }

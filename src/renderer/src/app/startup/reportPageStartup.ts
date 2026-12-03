@@ -12,8 +12,8 @@ const PAINT_WAIT_MS = 500;
 const IDLE_WAIT_MS = 1000;
 
 /**
- * Once the first screen showed its data (`firstScreenRead`, the page's `prefetchStartupQueries`; the setup screen reads
- * none), and the page is idle, tells the main process how its start-up went, in one call that nothing waits for
+ * Once the first screen showed its data (`firstScreenRead`, the page's `prefetchStartupQueries`; none for a screen timed
+ * by its first paint, `isTimedByItsData`), and the page is idle, tells the main process how its start-up went, in one call that nothing waits for
  * (`system.reportPageStartup`): it writes the launch's start-up record with it. Never before the first paint.
  */
 export function reportPageStartupOnceShown(firstScreen: FirstScreen, firstScreenRead: Promise<void> | null): void {

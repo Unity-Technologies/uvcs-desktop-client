@@ -7,6 +7,15 @@ export function firstScreenOf({ settingUpCm, place }: { settingUpCm: boolean; pl
   return place?.kind ?? 'home';
 }
 
+/**
+ * Whether the first screen is timed by its data (`firstScreenRead`, then the frame painted with it): the workspace's
+ * changes and the home screen's workspaces. The setup screen reads nothing, and what a repository's window reads first
+ * isn't its own (`prefetchStartupQueries` reads the home screen's lists): both are timed by their first paint.
+ */
+export function isTimedByItsData(firstScreen: FirstScreen): boolean {
+  return firstScreen === 'workspace' || firstScreen === 'home';
+}
+
 /** The steps the page marks itself (`markPageStartup`); the browser times its paints. */
 export type PageMarks = Partial<Record<Exclude<PageStartupStep, 'firstPaint' | 'firstContentfulPaint'>, number>>;
 

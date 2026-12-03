@@ -117,7 +117,7 @@ const LAUNCH_WORDS: Record<LaunchKind, string> = {
   cmSetup: "setting up the app's own cm",
   namedFolder: 'opening a folder named at launch',
   lastWorkspace: 'reopening a workspace',
-  homeScreen: 'reading the home screen ahead',
+  homeScreen: 'no workspace to reopen',
 };
 
 const COMPILE_CACHE_WORDS: Record<CompileCacheState, string> = {
@@ -200,13 +200,16 @@ function headline(facts: StartupFacts, steps: TimedStep[]): string {
 }
 
 /**
- * When the first screen showed what it's for, after the process started: the frame with its data, or, for the setup
- * screen, which reads nothing, its first contentful paint.
+ * The screens timed by their first contentful paint: the setup screen reads nothing, and what a repository's window
+ * reads first isn't its own data (the page's `isTimedByItsData`).
  */
+const TIMED_BY_FIRST_PAINT: readonly FirstScreen[] = ['cmSetup', 'repository'];
+
+/** When the first screen showed what it's for, after the process started: the frame with its data, or its first contentful paint. */
 function firstScreenShownAt({ page, processStart }: StartupFacts): number | undefined {
   if (!page) return undefined;
   const { steps } = page;
-  const shown = page.firstScreen === 'cmSetup' ? (steps.firstContentfulPaint ?? steps.firstPaint) : steps.firstScreenPainted;
+  const shown = TIMED_BY_FIRST_PAINT.includes(page.firstScreen) ? (steps.firstContentfulPaint ?? steps.firstPaint) : steps.firstScreenPainted;
   return shown === undefined ? undefined : page.timeOrigin + shown - processStart.at;
 }
 
