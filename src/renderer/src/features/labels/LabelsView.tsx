@@ -111,7 +111,7 @@ export function LabelsView() {
   useShowInFollowingWindow(selected ? labelDiffPage(selected) : null);
   useRenameCommand('Labels', 'label', selection.selected.size === 1 ? selected : undefined, (label) => void renameLabel(place, label));
   useCopyCommand('Labels', 'Label', selection.selected.size === 1 && selected ? labelCopyTexts(place, selected) : undefined);
-  const filtering = isFiltering(filters);
+  const filtering = isFiltering({ ...filters, text: shownQuery });
 
   return (
     <>

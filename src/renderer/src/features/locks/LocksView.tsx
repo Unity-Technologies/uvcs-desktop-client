@@ -167,8 +167,8 @@ export function LocksView() {
         loading={isPending}
         error={error}
         errorTitle="Couldn't read the locks"
-        filtering={isFiltering(filters)}
-        noMatches={<NoMatches icon={<LockIcon size={22} />} noun="locks" hint={isOnlyMine(people) && !filter.trim() ? 'You hold no locks.' : undefined} onClear={filters.clear} />}
+        filtering={isFiltering({ ...filters, text: shownQuery })}
+        noMatches={<NoMatches icon={<LockIcon size={22} />} noun="locks" hint={isOnlyMine(people) && !shownQuery.trim() ? 'You hold no locks.' : undefined} onClear={filters.clear} />}
         emptyState={<EmptyState icon={<LockIcon size={22} />} title="Nothing is locked" description={RULES} />}
         query={shownQuery}
         rows={visible}

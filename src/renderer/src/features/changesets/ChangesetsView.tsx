@@ -103,7 +103,7 @@ export function ChangesetsView() {
   );
 
   const cap = changesets && changesetsCap(visible.length, changesets.length, since);
-  const filtering = isFilteringChangesets(text, { since, people }, branchScope);
+  const filtering = isFilteringChangesets(shownQuery, { since, people }, branchScope);
   const header = (
     <ViewHeader
       title="Changesets"

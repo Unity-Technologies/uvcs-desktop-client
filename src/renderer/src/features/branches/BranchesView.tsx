@@ -130,7 +130,7 @@ export function BranchesView() {
         loading={isPending}
         error={error}
         errorTitle="Couldn't load branches"
-        filtering={isFiltering(filters)}
+        filtering={isFiltering({ ...filters, text: shownQuery })}
         noMatches={<NoMatches icon={<GitBranch size={22} />} noun="branches" hint={longerRangeHint(since, true)} onClear={filters.clear} />}
         emptyState={<EmptyState icon={<GitBranch size={22} />} title="No branches" description={longerRangeHint(since, false)} />}
         query={shownQuery}

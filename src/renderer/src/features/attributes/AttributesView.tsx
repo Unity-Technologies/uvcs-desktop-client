@@ -104,7 +104,7 @@ export function AttributesView() {
         loading={isPending}
         error={error}
         errorTitle="Couldn't load attributes"
-        filtering={isFiltering(filters)}
+        filtering={isFiltering({ ...filters, text: shownQuery })}
         noMatches={<NoMatches icon={<Tags size={22} />} noun="attributes" onClear={filters.clear} />}
         emptyState={
           <EmptyState

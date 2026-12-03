@@ -174,7 +174,7 @@ export function CodeReviewsView() {
         loading={isPending}
         error={error}
         errorTitle="Couldn't read the merge requests"
-        filtering={isNarrowed(isFiltering(filters, CLEARED_CODE_REVIEW_FILTERS), reviews?.length ?? 0, visible.length)}
+        filtering={isNarrowed(isFiltering({ ...filters, text: shownQuery }, CLEARED_CODE_REVIEW_FILTERS), reviews?.length ?? 0, visible.length)}
         noMatches={<NoMatches icon={<GitPullRequest size={22} />} noun="merge requests" hint={longerRangeHint(since, true)} onClear={filters.clear} />}
         emptyState={
           <EmptyState
