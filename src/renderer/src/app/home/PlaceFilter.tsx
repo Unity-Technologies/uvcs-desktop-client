@@ -1,6 +1,6 @@
 import { PickFilter } from './PickFilter';
 import { everywhereRow, placeRow, placeTrigger } from './pickFilterRows';
-import { matchingPlaces, type PlaceChoice, type WorkspacePlace } from './workspacePlaces';
+import { placesShown, placeTexts, type PlaceChoice, type WorkspacePlace } from './workspacePlaces';
 
 interface PlaceFilterProps {
   choices: PlaceChoice[];
@@ -20,7 +20,8 @@ export function PlaceFilter({ choices, workspaceCount, place, onChange }: PlaceF
       rowsLabel="Places"
       all={everywhereRow(workspaceCount, place)}
       choices={choices}
-      matching={matchingPlaces}
+      textsOf={placeTexts}
+      shownOf={placesShown}
       rowOf={(choice) => placeRow(choice, place)}
       placeholder="Find an organization or project"
       empty="No matching places"

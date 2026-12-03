@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import type { TextsOf } from '../../lib/listFilter/filterTexts';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { PickButton } from '../../components/pick/PickButton';
 import type { PickRow, PickTrigger } from '../../components/pick/pickRow';
 import { PICK_ROW_HEIGHT, PickRowView } from '../../components/pick/PickRowView';
@@ -16,8 +18,10 @@ interface PickFilterProps<Choice> {
   /** The row that filters nothing ("All projects", "Everywhere"), pinned above the choices. */
   all: PickRow;
   choices: readonly Choice[];
-  /** The choices `search` finds, in the order the list shows them. */
-  matching: (choices: readonly Choice[], search: string) => Choice[];
+  /** What the search looks through in a choice (`useListFilter`); kept between renders. */
+  textsOf: TextsOf<Choice>;
+  /** The rows to show from the choices the search found, such as a project under its organization; those found without it. Kept between renders. */
+  shownOf?: (choices: readonly Choice[], found: readonly Choice[]) => readonly Choice[];
   rowOf: (choice: Choice) => PickRow;
   placeholder: string;
   empty: string;
@@ -30,10 +34,11 @@ interface PickFilterProps<Choice> {
  * opening a popover with a search across its top, the choice that filters nothing pinned under it, then every choice
  * the search finds, the one picked checked, only the rows in view rendered.
  */
-export function PickFilter<Choice>({ trigger, name, rowsLabel, all, choices, matching, rowOf, placeholder, empty, onPick }: PickFilterProps<Choice>) {
+export function PickFilter<Choice>({ trigger, name, rowsLabel, all, choices, textsOf, shownOf, rowOf, placeholder, empty, onPick }: PickFilterProps<Choice>) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const shown = useMemo(() => matching(choices, search), [matching, choices, search]);
+  const { shown: found } = useListFilter(choices, textsOf, search);
+  const shown = useMemo(() => (shownOf ? shownOf(choices, found) : found), [shownOf, choices, found]);
   const choose = (choice: Choice | null): void => {
     setOpen(false);
     setSearch('');

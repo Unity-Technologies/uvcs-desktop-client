@@ -15,9 +15,14 @@ export function projectChoices(projects: readonly UnityProject[], repositories: 
   return projects.map((project) => ({ ...project, repositoryCount: counts.get(project.name) ?? 0 }));
 }
 
-/** The projects whose name holds every word of `search`, in their order. */
+/** What the project pickers' search looks through: a project's name. */
+export function projectTexts(choice: ProjectChoice): string[] {
+  return [choice.name];
+}
+
+/** The projects whose name holds every word of `search`, in their order: the New repository dialog's project field's. */
 export function matchingProjects(choices: readonly ProjectChoice[], search: string): ProjectChoice[] {
-  return choices.filter((choice) => matchesWordFilter([choice.name], search));
+  return choices.filter((choice) => matchesWordFilter(projectTexts(choice), search));
 }
 
 /**
@@ -56,9 +61,9 @@ export function movedHomeProject(kept: string | undefined, projects: readonly Un
   return project?.guid;
 }
 
-/** The repositories of `project`, or all of them for none. */
-export function repositoriesInProject(repositories: readonly RepositorySummary[], project: string | null): RepositorySummary[] {
-  return project === null ? [...repositories] : repositories.filter((repository) => repository.project === project);
+/** The repositories' project filter, for `useListFilter`: the repositories of `project`; none for all projects. */
+export function projectFilter(project: string | null): ((repository: RepositorySummary) => boolean) | undefined {
+  return project === null ? undefined : (repository) => repository.project === project;
 }
 
 /**

@@ -1,7 +1,7 @@
 import type { UnityProject } from '@shared/domain/repository';
 import { PickFilter } from './PickFilter';
 import { allProjectsRow, projectRow, projectTrigger } from './pickFilterRows';
-import { matchingProjects, type ProjectChoice } from './repositoryProjects';
+import { projectTexts, type ProjectChoice } from './repositoryProjects';
 
 interface ProjectFilterProps {
   choices: ProjectChoice[];
@@ -24,7 +24,7 @@ export function ProjectFilter({ choices, repositoryCount, project, onChange }: P
       rowsLabel="Projects"
       all={allProjectsRow(repositoryCount, project)}
       choices={choices}
-      matching={matchingProjects}
+      textsOf={projectTexts}
       rowOf={(choice) => projectRow(choice, project)}
       placeholder="Find a project"
       empty="No matching projects"

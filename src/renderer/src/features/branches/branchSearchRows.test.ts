@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Branch } from '@shared/domain/branch';
-import { branchesRead, branchSearchEmptyText, branchSearchRows } from './branchSearchRows';
+import { filteredNow } from '../../testing/filteredNow';
+import { branchesOfGroups, branchesRead, branchSearchEmptyText, branchSearchRows as rowsFound, branchSearchTexts, type BranchGroup } from './branchSearchRows';
 
 const branch = (name: string, comment = ''): Branch => ({
   id: 0,
@@ -18,6 +19,11 @@ const groups = [
   { title: 'Main branch', branches: [branch('/main')] },
   { title: 'Other branches', branches: [branch('/main/boost', 'Nitro boost with cooldown'), branch('/main/hud', 'Lap counter')] },
 ];
+
+/** The rows a branch list shows for `query`, its branches filtered through the list filter. */
+function branchSearchRows(groups: readonly BranchGroup[], query: string) {
+  return rowsFound(groups, filteredNow(branchesOfGroups(groups), branchSearchTexts, { query }));
+}
 
 describe('branchSearchRows', () => {
   it('lists every group with its branches numbered across groups', () => {
