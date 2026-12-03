@@ -1,12 +1,11 @@
 import { navigationTarget } from '../../lib/listNavigation';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
 import type { MemberRow } from './members';
 
 /** Past this many entries the list gets a filter. */
 const FILTER_FROM = 8;
 
-/** What the permissions dialog's list of users and groups shows for its rows, selection and filter. */
-export interface MemberListView {
+/** Whether the list of users and groups shows its filter field, and the filter that applies. */
+export interface MemberListFilter {
   /** The list is long enough to show its filter field. */
   filters: boolean;
   /**
@@ -14,25 +13,32 @@ export interface MemberListView {
    * which would otherwise hide rows with no field left to clear it.
    */
   query: string;
+}
+
+export function memberListFilter(rows: readonly MemberRow[], filter: string): MemberListFilter {
+  const filters = rows.length > FILTER_FROM;
+  return { filters, query: filters ? filter : '' };
+}
+
+/** What the list's filter looks through in a row: the name shown. */
+export function memberRowTexts(row: MemberRow): readonly string[] {
+  return [row.label];
+}
+
+/** What the permissions dialog's list of users and groups shows for its rows and selection. */
+export interface MemberListView {
   /** The rows the filter keeps, in the rows' order. */
-  shown: MemberRow[];
+  shown: readonly MemberRow[];
   /** The selected row, which the remove button and shortcut act on; none while the filter hides it. */
   selectedRow: MemberRow | undefined;
   /** Where the selected row is among `shown`; -1 when it isn't there. */
   selectedIndex: number;
 }
 
-export function memberListView(rows: readonly MemberRow[], selected: string | undefined, filter: string): MemberListView {
-  const filters = rows.length > FILTER_FROM;
-  const query = filters ? filter : '';
-  const shown = rows.filter((row) => matchesWordFilter([row.label], query));
-  return {
-    filters,
-    query,
-    shown,
-    selectedRow: shown.find((row) => row.member.name === selected),
-    selectedIndex: shown.findIndex((row) => row.member.name === selected),
-  };
+/** The list for the rows the filter keeps (`shown`, found by `memberRowTexts`) and the member selected. */
+export function memberListView(shown: readonly MemberRow[], selected: string | undefined): MemberListView {
+  const selectedIndex = shown.findIndex((row) => row.member.name === selected);
+  return { shown, selectedRow: shown[selectedIndex], selectedIndex };
 }
 
 /**
