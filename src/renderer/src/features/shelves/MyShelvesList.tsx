@@ -13,13 +13,16 @@ import { SkeletonBar, SkeletonRows, skeletonWidth } from '../../ui/Skeleton';
 import { Spinner } from '../../ui/Spinner';
 import { EVERYONE, MINE } from '../../lib/peopleFilter';
 import { MyShelveRow } from './MyShelveRow';
-import { shelvesListRows } from './shelvesListRows';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
+import { myShelveFilterTexts } from './myShelves';
+import { isFilteringShelves, shelvesListRows, shelvesListShown } from './shelvesListRows';
 import { shelvesEmptyMessage, shelvesFilterPlaceholder, type ShelvesScope } from './shelvesScope';
 import { useShelvesViewStore } from './shelvesViewStore';
 import { useEveryonesShelves, useShelvesSearch } from './useMyShelves';
 import styles from './MyShelvesList.module.css';
 
 const ROW_HEIGHT = 44;
+const NO_SHELVES: Shelve[] = [];
 
 interface MyShelvesListProps {
   workspacePath: string;
@@ -46,12 +49,14 @@ export function MyShelvesList({ workspacePath, scope, onScopeChange, recent, onD
   const listRef = useRef<HTMLUListElement>(null);
   const filterRef = useRef<HTMLInputElement>(null);
   const listed = scope === 'mine' ? recent : everyone.data;
-  const filtering = filter.trim() !== '';
-
-  const { shown, note } = useMemo(
-    () => shelvesListRows({ scope, listed: listed ?? [], found, filter, records: switchShelves, me }),
-    [listed, found, filter, switchShelves, scope, me],
+  const filtering = isFilteringShelves(filter);
+  // Built again as the search answers, not on each key: the filter looks through the same rows while the user types.
+  const rows = useMemo(
+    () => shelvesListRows({ scope, listed: listed ?? NO_SHELVES, found, filtering, records: switchShelves, me }),
+    [listed, found, filtering, switchShelves, scope, me],
   );
+  const { shown: matching, shownQuery } = useListFilter(rows, myShelveFilterTexts, filter);
+  const { shown, note } = shelvesListShown(matching, found, shownQuery);
 
   // A row focused in one scope may not be in the other: focus stays in the list, on its first row.
   const shownScope = useRef(scope);
@@ -118,7 +123,7 @@ export function MyShelvesList({ workspacePath, scope, onScopeChange, recent, onD
       ) : shown.length === 0 ? (
         <div className={styles.empty}>{shelvesEmptyMessage(scope, filtering)}</div>
       ) : (
-        <HighlightQuery query={filter}>
+        <HighlightQuery query={shownQuery}>
           <ul ref={listRef} className={styles.list} aria-label={scope === 'mine' ? 'Your shelves' : "Everyone's shelves"}>
             {shown.map((row) => (
               <MyShelveRow key={row.shelve.id} workspacePath={workspacePath} row={row} onDone={onDone} />
