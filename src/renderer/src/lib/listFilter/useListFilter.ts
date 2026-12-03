@@ -34,7 +34,7 @@ export function useListFilter<T>(rows: readonly T[], textsOf: TextsOf<T>, query:
   }, [filter, wanted, alsoMatches]);
   const [, showFinished] = useReducer((renders: number) => renders + 1, 0);
   useEffect(() => (run.done ? undefined : finishInSlices(run, showFinished)), [run]);
-  useWarnWhenRebuiltEveryRender(filter);
+  useWarnWhenFilteredAnewEveryRender(filter, run, wanted);
 
   const lastShown = useRef<Shown<T> | undefined>(undefined);
   const shown = shownWhileFiltering(run, filter, wanted, lastShown.current);
@@ -55,15 +55,12 @@ function finishInSlices<T>(run: FilterRun<T>, onDone: () => void): () => void {
   return () => channel.port1.close();
 }
 
-/** Warns in the console when every render makes `filter` again for the same rows (`RebuildWatch`). */
-function useWarnWhenRebuiltEveryRender<T>(filter: ListFilter<T>): void {
-  const watch = useRef<{ filter: ListFilter<T>; rebuilds: RebuildWatch<T> } | undefined>(undefined);
+/** Warns in the console when every render filters the list anew with nothing changed (`RebuildWatch`). */
+function useWarnWhenFilteredAnewEveryRender<T>(filter: ListFilter<T>, run: FilterRun<T>, query: string): void {
+  const watch = useRef(new RebuildWatch<T>());
   useEffect(() => {
-    const last = watch.current;
-    const rebuilds = last?.rebuilds ?? new RebuildWatch<T>();
-    watch.current = { filter, rebuilds };
-    if (rebuilds.committed(filter.rows, last !== undefined && last.filter !== filter)) {
-      console.warn('[list filter] A list filter is made again on every render: keep its rows, textsOf and alsoMatches the same between renders (useMemo, useCallback).');
+    if (watch.current.committed(filter, run, query)) {
+      console.warn('[list filter] A list is filtered anew on every render: keep its rows, textsOf and alsoMatches the same between renders (useMemo, useCallback).');
     }
   });
 }
