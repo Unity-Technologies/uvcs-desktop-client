@@ -9,18 +9,24 @@ export const EARLY_ANSWER_MS = 5000;
 
 type Schedule = (drop: () => void, ms: number) => void;
 
-/** Who follows the early calls: the start-up record (`StartupTimeline`), which times each one. */
-export interface EarlyCallWatch {
-  started(method: string, answer: Promise<unknown>): void;
-  /** The page made the same call and took the answer. */
-  taken(method: string): void;
-  /** Nobody took the answer in time, and it went. */
-  expired(method: string): void;
+/** A call made early: its method and arguments, and the key the page's identical call finds it by (`callKey`). */
+export interface EarlyCall {
+  key: string;
+  method: string;
+  args: unknown[];
 }
 
-interface EarlyAnswer {
-  method: string;
-  answer: Promise<unknown>;
+/** Who follows the early calls: the start-up record (`StartupTimeline`), which times each one. */
+export interface EarlyCallWatch {
+  /**
+   * The call is about to run (its `cm` command may start a process, slow on Windows): returns what is handed its answer
+   * once it runs.
+   */
+  starting(call: EarlyCall): (answer: Promise<unknown>) => void;
+  /** The page made the same call and took the answer. */
+  taken(key: string): void;
+  /** Nobody took the answer in time, and it went. */
+  expired(key: string): void;
 }
 
 export interface EarlyCallsOptions {
@@ -38,7 +44,7 @@ const unrefTimeout: Schedule = (drop, ms) => void setTimeout(drop, ms).unref();
  * `EARLY_ANSWER_MS` after the window opened (`expireUntaken`), however long Electron took to get ready before.
  */
 export class EarlyCalls {
-  private readonly answers = new Map<string, EarlyAnswer>();
+  private readonly answers = new Map<string, Promise<unknown>>();
   private expiring = false;
 
   private readonly schedule: Schedule;
@@ -57,26 +63,26 @@ export class EarlyCalls {
     const call = this.methods.get(method);
     if (!call) throw new Error(`Unknown API method ${method}`);
     const key = callKey(method, args);
+    const answered = this.watch?.starting({ key, method, args });
     const answer = (async () => call(...args))();
     // A failure is the page's to see when it asks, as if it had made the call; until then it is no unhandled one.
     answer.catch(() => {});
-    const early = { method, answer };
-    this.answers.set(key, early);
-    this.watch?.started(method, answer);
-    if (this.expiring) this.expire(key, early);
+    this.answers.set(key, answer);
+    answered?.(answer);
+    if (this.expiring) this.expire(key, answer);
   }
 
   /** The window whose page takes the answers opened: each one not taken goes `EARLY_ANSWER_MS` from now. */
   expireUntaken(): void {
     this.expiring = true;
-    for (const [key, early] of this.answers) this.expire(key, early);
+    for (const [key, answer] of this.answers) this.expire(key, answer);
   }
 
-  private expire(key: string, early: EarlyAnswer): void {
+  private expire(key: string, answer: Promise<unknown>): void {
     this.schedule(() => {
-      if (this.answers.get(key) !== early) return;
+      if (this.answers.get(key) !== answer) return;
       this.answers.delete(key);
-      this.watch?.expired(early.method);
+      this.watch?.expired(key);
     }, EARLY_ANSWER_MS);
   }
 
@@ -91,11 +97,11 @@ export class EarlyCalls {
   /** The answer of the early call with this method and arguments, once; undefined when there is none. */
   take(method: string, args: unknown[]): Promise<unknown> | undefined {
     const key = callKey(method, args);
-    const early = this.answers.get(key);
-    if (!early) return undefined;
+    const answer = this.answers.get(key);
+    if (!answer) return undefined;
     this.answers.delete(key);
-    this.watch?.taken(method);
-    return early.answer;
+    this.watch?.taken(key);
+    return answer;
   }
 }
 

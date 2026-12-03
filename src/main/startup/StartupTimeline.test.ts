@@ -124,7 +124,7 @@ describe('StartupTimeline', () => {
     startup.taken(named.key);
     startup.pageReported(FIRST_WINDOW, REPORT);
 
-    expect(written[0]!.earlyCalls).toMatchObject([
+    expect(written[0]!.earlyCalls.map(({ subject, taken }) => ({ subject, taken }))).toEqual([
       { subject: '/last', taken: undefined },
       { subject: '/named', taken: START + 440 },
     ]);

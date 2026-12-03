@@ -21,9 +21,14 @@ export type MainStartupStep = (typeof MAIN_STARTUP_STEPS)[number];
  */
 export type LaunchKind = 'cmSetup' | 'namedFolder' | 'lastWorkspace' | 'homeScreen';
 
-/** A call read ahead for the first window's page (`EarlyCalls`); times in milliseconds since the Unix epoch. */
+/**
+ * A call read for the first window's page before it asks (`EarlyCalls`), mostly before the window exists; times in
+ * milliseconds since the Unix epoch.
+ */
 export interface EarlyCallTiming {
   method: string;
+  /** The workspace or folder the call read, when its first argument names one. */
+  subject?: string;
   started: number;
   /** When its answer came; none while it still runs. */
   settled?: number;
@@ -202,7 +207,7 @@ function firstScreenShownAt({ page, processStart }: StartupFacts): number | unde
   return shown === undefined ? undefined : page.timeOrigin + shown - processStart.at;
 }
 
-/** The reads started ahead of the window and the `cm shell`s started meanwhile, in the order they started. */
+/** The reads started for the first screen before its page asked, and the `cm shell`s started meanwhile, in the order they started. */
 function cmLines(facts: StartupFacts): string[] {
   const since = (time: number | undefined, width?: number): string => column(time === undefined ? undefined : time - facts.processStart.at, width);
   const span = (start: number, end: number | undefined): string => `${since(start)} → ${since(end, END_WIDTH)}`;
@@ -210,14 +215,15 @@ function cmLines(facts: StartupFacts): string[] {
     ...facts.earlyCalls.map((call) => ({ started: call.started, line: `${span(call.started, call.settled)}  ${earlyCallWords(call, since)}` })),
     ...facts.shellStarts.map((shell) => ({ started: shell.started, line: `${span(shell.started, shell.answered)}  ${shellWords(shell)}` })),
   ].sort((a, b) => a.started - b.started);
-  return lines.length === 0 ? [] : ['cm, read ahead before the window (start → end):', ...lines.map(({ line }) => line)];
+  return lines.length === 0 ? [] : ['cm, for the first screen (start → end):', ...lines.map(({ line }) => line)];
 }
 
 function earlyCallWords(call: EarlyCallTiming, since: (time: number) => string): string {
+  const read = call.subject ? `${call.method} for ${call.subject}` : call.method;
   const outcome = call.settled === undefined ? ', still running' : call.failed ? ' failed' : '';
-  if (call.taken !== undefined) return `${call.method}${outcome}, asked by the page at ${since(call.taken).trim()}`;
-  if (call.expired) return `${call.method}${outcome}, never asked for: it expired`;
-  return `${call.method}${outcome}, not asked for yet`;
+  if (call.taken !== undefined) return `${read}${outcome}, asked by the page at ${since(call.taken).trim()}`;
+  if (call.expired) return `${read}${outcome}, never asked for: it expired`;
+  return `${read}${outcome}, not asked for yet`;
 }
 
 function shellWords(shell: ShellStartTiming): string {

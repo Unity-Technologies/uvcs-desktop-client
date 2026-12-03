@@ -2,7 +2,7 @@ import type { PageStartupReport } from '@shared/domain/startup';
 import type { ShellStarting } from '../cm/CmShellPool';
 import type { EarlyCallTiming, LaunchKind, MainStartupStep, ShellStartTiming, StartupEnding, StartupFacts } from '../diagnostics/startupRecord';
 import type { ProcessStart } from '../diagnostics/processStart';
-import type { EarlyCallWatch } from '../ipc/EarlyCalls';
+import type { EarlyCall, EarlyCallWatch } from '../ipc/EarlyCalls';
 
 /**
  * How long a launch has to show its first screen before its record is written with what it got: a start-up stuck on
@@ -33,7 +33,8 @@ export interface StartupTimelineOptions {
  */
 export class StartupTimeline implements EarlyCallWatch {
   private readonly mainSteps: Partial<Record<MainStartupStep, number>> = {};
-  private readonly earlyCalls: EarlyCallTiming[] = [];
+  /** By each call's key (`callKey`): a launch may read one method twice, for two places. */
+  private readonly earlyCalls = new Map<string, EarlyCallTiming>();
   private readonly shellStarts: ShellStartTiming[] = [];
   private launch: LaunchKind = 'homeScreen';
   private firstRun = false;
@@ -63,24 +64,25 @@ export class StartupTimeline implements EarlyCallWatch {
     this.launch = kind;
   }
 
-  started(method: string, answer: Promise<unknown>): void {
-    if (this.finished) return;
-    const call: EarlyCallTiming = { method, started: this.options.now(), failed: false };
-    this.earlyCalls.push(call);
-    const settled = (failed: boolean) => () => {
-      call.settled = this.options.now();
-      call.failed = failed;
+  starting({ key, method, args }: EarlyCall): (answer: Promise<unknown>) => void {
+    const call: EarlyCallTiming = { method, ...subjectOf(args), started: this.options.now(), failed: false };
+    if (!this.finished) this.earlyCalls.set(key, call);
+    return (answer) => {
+      const settled = (failed: boolean) => () => {
+        call.settled = this.options.now();
+        call.failed = failed;
+      };
+      answer.then(settled(false), settled(true));
     };
-    answer.then(settled(false), settled(true));
   }
 
-  taken(method: string): void {
-    const call = this.earlyCallOf(method);
+  taken(key: string): void {
+    const call = this.earlyCallOf(key);
     if (call) call.taken = this.options.now();
   }
 
-  expired(method: string): void {
-    const call = this.earlyCallOf(method);
+  expired(key: string): void {
+    const call = this.earlyCallOf(key);
     if (call) call.expired = true;
   }
 
@@ -115,8 +117,8 @@ export class StartupTimeline implements EarlyCallWatch {
     this.finishedListeners.push(listener);
   }
 
-  private earlyCallOf(method: string): EarlyCallTiming | undefined {
-    return this.finished ? undefined : this.earlyCalls.find((call) => call.method === method && call.taken === undefined && !call.expired);
+  private earlyCallOf(key: string): EarlyCallTiming | undefined {
+    return this.finished ? undefined : this.earlyCalls.get(key);
   }
 
   private finish(ending: StartupEnding, page: PageStartupReport | null): void {
@@ -129,11 +131,16 @@ export class StartupTimeline implements EarlyCallWatch {
       firstRun: this.firstRun,
       mainSteps: { ...this.mainSteps },
       page,
-      earlyCalls: this.earlyCalls.map((call) => ({ ...call })),
+      earlyCalls: [...this.earlyCalls.values()].map((call) => ({ ...call })),
       shellStarts: this.shellStarts.map((shell) => ({ ...shell })),
       ending,
       endedAt: this.options.now(),
     });
     this.finishedListeners.forEach((listener) => listener());
   }
+}
+
+/** What a read was for: the workspace (or folder) its first argument names, as `workspaces.info` and `pendingChanges.list` take. */
+function subjectOf(args: unknown[]): { subject?: string } {
+  return typeof args[0] === 'string' ? { subject: args[0] } : {};
 }
