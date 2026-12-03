@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { filteredNow } from '../../testing/filteredNow';
 import { workspaceEntryTexts } from './recentWorkspaces';
-import { isInPlace, matchingPlaces, organizationsOf, placeChoices, placeFilter, placeLabel, placeOf, samePlace, type WorkspacePlace } from './workspacePlaces';
+import { isInPlace, organizationsOf, placeChoices, placeFilter, placeLabel, placeOf, placesShown, placeTexts, samePlace, type PlaceChoice, type WorkspacePlace } from './workspacePlaces';
 import { projectGuidFor } from '@shared/testing/stableIdsFor';
 
 const GAME = { repository: 'Racing/Game@studio@unity' };
@@ -60,7 +60,11 @@ describe('placeChoices', () => {
   });
 });
 
-describe('matchingPlaces', () => {
+function matchingPlaces(choices: readonly PlaceChoice[], search: string): PlaceChoice[] {
+  return placesShown(choices, filteredNow(choices, placeTexts, { query: search }));
+}
+
+describe("the place picker's search", () => {
   it("finds a project by its own name or its organization's, under its organization", () => {
     const choices = placeChoices([GAME, EDITOR, LEGACY]);
 
@@ -76,6 +80,11 @@ describe('matchingPlaces', () => {
 
   it('finds an organization alone by its name', () => {
     expect(matchingPlaces(placeChoices([LEGACY, GAME]), 'codice').map((choice) => choice.label)).toEqual(['codice']);
+  });
+
+  it('shows every place for a blank search', () => {
+    const choices = placeChoices([GAME, EDITOR, LEGACY]);
+    expect(matchingPlaces(choices, '  ')).toEqual(choices);
   });
 });
 

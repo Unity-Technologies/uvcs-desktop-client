@@ -1,6 +1,5 @@
 import { isUnityOrganization, projectPartOf, serverKind, type ServerKind } from '@shared/domain/organizations';
 import type { UnityProject } from '@shared/domain/repository';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
 import { describeServer, splitRepositorySpec } from '../../lib/servers';
 import type { WorkspaceEntry } from './recentWorkspaces';
 
@@ -84,12 +83,17 @@ function byServer(a: string, b: string): number {
   return byKind || describeServer(a).label.localeCompare(describeServer(b).label, undefined, { sensitivity: 'base' });
 }
 
+/** What the place picker's search looks through: a place's name, and a project's organization's. */
+export function placeTexts(choice: PlaceChoice): string[] {
+  return [choice.label, choice.detail ?? ''];
+}
+
 /**
- * The places whose name, or organization's, holds every word of `search`, each matching project under its
+ * The place picker's rows from the places its search found (`placeTexts`): each project found under its
  * organization's row, so two organizations' projects of the same name still read apart.
  */
-export function matchingPlaces(choices: readonly PlaceChoice[], search: string): PlaceChoice[] {
-  const matching = new Set(choices.filter((choice) => matchesWordFilter([choice.label, choice.detail ?? ''], search)));
+export function placesShown(choices: readonly PlaceChoice[], found: readonly PlaceChoice[]): PlaceChoice[] {
+  const matching = new Set(found);
   const holdingMatches = new Set([...matching].flatMap((choice) => (choice.place.project === undefined ? [] : [choice.place.server])));
   return choices.filter((choice) => matching.has(choice) || (choice.place.project === undefined && holdingMatches.has(choice.place.server)));
 }
