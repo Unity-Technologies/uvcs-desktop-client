@@ -2,7 +2,7 @@
 // evaluates: making the timeline here marks when the app's own code started.
 import { readdir } from 'node:fs/promises';
 import { getCompileCacheDir } from 'node:module';
-import { cpus, freemem, totalmem, uptime } from 'node:os';
+import { cpus, freemem, machine, totalmem, uptime } from 'node:os';
 import { app, type BrowserWindow } from 'electron';
 import type { CmClient } from '../cm/CmClient';
 import { appLog } from '../diagnostics/appLog';
@@ -61,8 +61,9 @@ async function writeStartupRecord(facts: StartupFacts): Promise<void> {
     packaged: app.isPackaged,
     machine: machineText({
       platform: process.platform,
-      cpuModel: processors[0]?.model ?? 'unknown processor',
+      cpuModel: processors[0]?.model ?? '',
       cpuCount: processors.length,
+      architecture: machine(),
       totalMemory: totalmem(),
       freeMemory: freemem(),
       uptimeSeconds: uptime(),

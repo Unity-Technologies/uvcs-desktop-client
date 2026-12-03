@@ -4,8 +4,11 @@
  */
 export interface MachineFacts {
   platform: NodeJS.Platform;
+  /** As `os.cpus()` names it: empty or `unknown` where the OS names none (Arm Linux). */
   cpuModel: string;
   cpuCount: number;
+  /** The machine's own architecture (`os.machine()`: `arm64`, `aarch64`, `x86_64`), whatever the app's build is. */
+  architecture: string;
   /** In bytes. */
   totalMemory: number;
   freeMemory: number;
@@ -45,8 +48,15 @@ const GB = 1024 ** 3;
 /** The machine's lines of the start-up record: processor, memory and uptime; the GPU; on Linux, the session. */
 export function machineText(facts: MachineFacts): string[] {
   const translated = facts.translated ? ' · x64 app translated on Arm' : '';
-  const machine = `Machine: ${facts.cpuModel.trim()} × ${facts.cpuCount} · ${gigabytes(facts.totalMemory)} memory, ${gigabytes(facts.freeMemory)} free · system up ${uptime(facts.uptimeSeconds)}${translated}`;
+  const machine = `Machine: ${processors(facts)}, ${facts.architecture} · ${gigabytes(facts.totalMemory)} memory, ${gigabytes(facts.freeMemory)} free · system up ${uptime(facts.uptimeSeconds)}${translated}`;
   return [machine, gpuText(facts.gpu), ...(facts.platform === 'linux' ? [sessionText(facts.env)] : [])];
+}
+
+/** The processor's model and how many there are; only how many when the OS names no model. */
+function processors({ cpuModel, cpuCount }: MachineFacts): string {
+  const model = cpuModel.trim();
+  if (model && model !== 'unknown') return `${model} × ${cpuCount}`;
+  return `${cpuCount} ${cpuCount === 1 ? 'processor' : 'processors'}`;
 }
 
 function gpuText(gpu: Record<string, string>): string {
