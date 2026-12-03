@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { RepositorySummary } from '@shared/domain/repository';
 import { parseProjectGuid } from '@shared/domain/stableIds';
 import { projectGuidFor } from '@shared/testing/stableIdsFor';
-import { homeProjectKept, homeProjectOfLink, matchingProjects, movedHomeProject, noRepositoriesState, projectChoices, repositoriesInProject, repositoryLabels, shownProject } from './repositoryProjects';
+import { filteredNow } from '../../testing/filteredNow';
+import { homeProjectKept, homeProjectOfLink, matchingProjects, movedHomeProject, noRepositoriesState, projectChoices, projectChoiceTexts, repositoriesInProject, repositoryLabels, shownProject } from './repositoryProjects';
 
 const SERVER = 'racing@unity';
 
@@ -43,6 +44,20 @@ describe('matchingProjects', () => {
 
   it('keeps them all for a blank search', () => {
     expect(matchingProjects(choices, '  ')).toHaveLength(3);
+  });
+});
+
+describe("a project picker's search", () => {
+  const choices = projectChoices(['Cloud Repositories', 'Racing', 'Racing Tools'].map(unityProject), REPOSITORIES);
+  const found = (query: string) => filteredNow(choices, projectChoiceTexts, { query }).map((choice) => choice.name);
+
+  it('finds the projects holding every word typed, in any order and case', () => {
+    expect(found('tools rac')).toEqual(['Racing Tools']);
+    expect(found('RACING')).toEqual(['Racing', 'Racing Tools']);
+  });
+
+  it('keeps them all for a blank search', () => {
+    expect(found('  ')).toHaveLength(3);
   });
 });
 

@@ -15,6 +15,11 @@ export function projectChoices(projects: readonly UnityProject[], repositories: 
   return projects.map((project) => ({ ...project, repositoryCount: counts.get(project.name) ?? 0 }));
 }
 
+/** What a project picker's search looks through: a project's name. */
+export function projectChoiceTexts(choice: ProjectChoice): readonly string[] {
+  return [choice.name];
+}
+
 /** The projects whose name holds every word of `search`, in their order. */
 export function matchingProjects(choices: readonly ProjectChoice[], search: string): ProjectChoice[] {
   return choices.filter((choice) => matchesWordFilter([choice.name], search));
