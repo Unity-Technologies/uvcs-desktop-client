@@ -78,10 +78,13 @@ describe('startupRecordText', () => {
   });
 
   it("counts from Node's start where the process's own start isn't precise, and says so", () => {
-    const text = startupRecordText(facts({ processStart: { at: at(30), from: 'node' } }), CONTEXT).split('\n');
+    const text = startupRecordText(facts({ processStart: { at: at(30), from: 'nodeOnLinux' } }), CONTEXT).split('\n');
     expect(text[0]).toBe('Start-up took 482 ms: the workspace showed its changes · reopening a workspace');
-    expect(text[1]).toBe("Steps, in ms after Node.js started (this OS doesn't say precisely when the process started):");
+    expect(text[1]).toBe('Steps, in ms after Node.js started (Linux tells when the process started only to the second):');
     expect(text[2]).toBe('      18  app code started');
+    expect(startupRecordText(facts({ processStart: { at: at(30), from: 'nodeWithoutProcessStart' } }), CONTEXT).split('\n')[1]).toBe(
+      'Steps, in ms after Node.js started (the OS gave no usable time for when the process started):',
+    );
   });
 
   it('tells a cold start after an update, when the compile cache holds only the version before', () => {
