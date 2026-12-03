@@ -63,7 +63,7 @@ Each feature area's own rules live in `docs/features/`:
    commands, reads and small writes alike, in a pooled `cm shell` (a process costs 100–150 ms before the command runs);
    `execute()` for long, streamed or cancellable work, in a process of its own. A workspace write that may run long
    (`runsLong`) takes a process through `query()` too. A list is read as it arrives (`queryRecords`, `executeRecords`,
-   `queryXmlElements`, `queryLines`), never held as one string. No quick command carries an option a `cm shell` keeps
+   `queryLines`), never held as one string. No quick command carries an option a `cm shell` keeps
    for its whole session (`STICKY_SHELL_OPTIONS`).
 5. Every command is logged and pushed to the window whose call ran it (`commandLogged`), and written to the log file.
 

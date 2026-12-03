@@ -12,10 +12,10 @@ parsing a command's output or building its arguments.
   - a **list** (anything that grows with the repository, the workspace or the server: finds, `cm ls`, diffs,
     annotations, histories, pending changes, lock, profile, workspace and repository lists, the merge preview, an
     organization's members) is read as it arrives, `queryRecords`/`executeRecords` for `--format` records,
-    `queryXmlElements` for an XML list (`XmlElementReader`), `queryLines` for one item a line with no `--format`
+    `queryLines` for one item a line with no `--format`
     (`LineReader`: `cm listusers`; `cm` writes errors to stderr, and a shell's `CommandResult` line is left out), and
     never stopped for its size. Only the item still arriving is kept, so one that never ends would be kept whole: past
-    `MAX_ITEM_BYTES` (16 MB, far past any real record, line or element) the reader fails the command with a `CmError`
+    `MAX_ITEM_BYTES` (16 MB, far past any real record or line) the reader fails the command with a `CmError`
     (`CmItemTooLargeError`). `cm` asking which system to sign in with, its input closed, asks again and again without
     a line break, which a process stops sooner (ARCHITECTURE.md "No external tool opens by itself": `RepeatedPromptWatch`);
   - an **answer** (one small object: `whoami`, a workspace's header, an item's details) is read whole by
