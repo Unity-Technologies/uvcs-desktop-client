@@ -127,7 +127,7 @@ export function HistoryPage({ page }: PageProps<'history'>) {
           ) : rows.length === 0 ? null : filters.visible.length === 0 ? (
             <NoMatches icon={<History size={22} />} noun="revisions" onClear={filters.clear} />
           ) : (
-            <HighlightQuery query={filters.search}>
+            <HighlightQuery query={filters.shownQuery}>
               <HistoryList
                 rows={filters.visible}
                 selection={selection.selection}

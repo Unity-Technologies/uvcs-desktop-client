@@ -1,5 +1,5 @@
-/** Commands whose `--encoding` sets how their `--xml` output is encoded; `find`'s sets its `--format` output's too. */
-const XML_ENCODING_COMMANDS = new Set(['status', 'find', 'ls', 'fileinfo', 'history']);
+/** Commands the app may read as `--xml` whose `--encoding` sets how it is encoded; `find`'s sets its `--format` output's too. */
+const XML_ENCODING_COMMANDS = new Set(['status', 'find', 'ls', 'history']);
 
 /**
  * The command, asking for UTF-8 output where `cm` lets it be asked for: otherwise `cm` prints in the console's code

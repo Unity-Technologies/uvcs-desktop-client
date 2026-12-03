@@ -103,7 +103,7 @@ export function withIncluded(choice: CheckinChoice, ids: string[], included: boo
  */
 export interface ListedChanges {
   all: PendingChange[];
-  matchingFilter: PendingChange[];
+  matchingFilter: readonly PendingChange[];
   /** All of them, indexed for what each needs (`indexPending`). */
   index: PendingIndex;
   /** What each of them adds to a check-in (`checkinFactsOf`). */
@@ -216,7 +216,7 @@ export interface ShownChecks {
   isChosen: ((change: PendingChange) => boolean) | null;
 }
 
-export function shownChecksOf(candidates: PendingChange[], listed: PendingChange[], matchingFilter: PendingChange[], selection: CheckinSelection): ShownChecks {
+export function shownChecksOf(candidates: PendingChange[], listed: readonly PendingChange[], matchingFilter: readonly PendingChange[], selection: CheckinSelection): ShownChecks {
   const isChosen = selection.everyCandidateIncluded ? null : selection.isIncluded;
   if (listed === matchingFilter) return { candidates, checked: selection.shownIncludedCount, isChosen };
   let checked = 0;

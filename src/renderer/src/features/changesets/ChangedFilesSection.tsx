@@ -60,7 +60,7 @@ export function ChangedFilesSection({ target, branchHead, onOpen }: ChangedFiles
   const entries = pairs?.shown;
   const metaOf = (entry: DiffEntry) => pairs?.metaOf(entry);
   // "Open .meta diff" opens the diff on the meta, which shows it on its asset's row (`pairedFocus`).
-  const { visible, query, bar } = useChangeFilter(entries ?? [], diffEntryKey, diffEntryTones, { viewOffer: NO_GROUPINGS });
+  const { visible, shownQuery, bar } = useChangeFilter(entries ?? NO_ENTRIES, diffEntryKey, diffEntryTones, { viewOffer: NO_GROUPINGS });
   const { rows, tree, toggleCollapsed } = useFileTree(visible, entries ?? NO_ENTRIES, diffEntryKey, folderListScope(placeId(place), `details:${JSON.stringify(target)}`), DIFF_ENTRY_FACTS);
   const listed = useMemo(() => firstFilesOf(rows, MAX_LISTED_FILES), [rows]);
   const listRef = useRef<HTMLDivElement>(null);
@@ -114,7 +114,7 @@ export function ChangedFilesSection({ target, branchHead, onOpen }: ChangedFiles
         {view.noMatches && <DetailsEmpty>No files match the filter.</DetailsEmpty>}
       </div>
       {view.listsFiles && (
-        <HighlightQuery query={query}>
+        <HighlightQuery query={shownQuery}>
           <div ref={listRef} className={styles.files} onKeyDown={onListKeyDown}>
             {listed.rows.map((row) =>
               row.type === 'folder' ? (

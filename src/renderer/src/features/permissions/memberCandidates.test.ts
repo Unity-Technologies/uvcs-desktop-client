@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { matchingCandidates, memberCandidates } from './memberCandidates';
+import { filteredNow } from '../../testing/filteredNow';
+import { memberCandidates, memberCandidateTexts } from './memberCandidates';
 
 describe('memberCandidates', () => {
   const sources = { users: ['zoe@corp.com', 'ana@corp.com'], groups: ['Web Devs', 'Admins'], specials: true, listed: new Set(['Admins']) };
@@ -17,9 +18,10 @@ describe('memberCandidates', () => {
 
   it('finds them by the words typed, in any order', () => {
     const candidates = memberCandidates(sources);
-    expect(matchingCandidates(candidates, 'devs web').map((candidate) => candidate.label)).toEqual(['Web Devs']);
-    expect(matchingCandidates(candidates, 'all').map((candidate) => candidate.member.name)).toEqual(['ALL USERS']);
-    expect(matchingCandidates(candidates, '')).toEqual(candidates);
+    const matchingCandidates = (query: string) => filteredNow(candidates, memberCandidateTexts, { query });
+    expect(matchingCandidates('devs web').map((candidate) => candidate.label)).toEqual(['Web Devs']);
+    expect(matchingCandidates('all').map((candidate) => candidate.member.name)).toEqual(['ALL USERS']);
+    expect(matchingCandidates('')).toBe(candidates);
   });
 
   it('leaves the special entries out where only a real user or group fits', () => {

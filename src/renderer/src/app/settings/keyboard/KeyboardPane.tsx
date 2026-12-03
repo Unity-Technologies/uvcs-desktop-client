@@ -1,5 +1,5 @@
 import { RotateCcw } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { keyChoice, withDefaultKeys, withShortcutKey, type CustomShortcuts } from '@shared/shortcuts/keymap';
 import type { ShortcutId } from '@shared/shortcuts/shortcutRegistry';
 import { useKeymap } from '../../../lib/keymapStore';
@@ -14,7 +14,7 @@ import { keyboardPaneState, keyboardRows, pressOutcome, resetOutcome, type KeyNo
 import { FixedShortcutRow } from './FixedShortcutRow';
 import { ShortcutFindBar } from './ShortcutFindBar';
 import { ShortcutKeysButton } from './ShortcutKeysButton';
-import { useShortcutFind } from './useShortcutFind';
+import { useFoundShortcuts, useShortcutFind } from './useShortcutFind';
 import { VIEWS } from '../../navigation/viewRegistry';
 import styles from './KeyboardPane.module.css';
 
@@ -73,7 +73,8 @@ export function KeyboardPane() {
     if (reset) void save({});
   };
 
-  const rows = keyboardRows(keymap, custom, VIEWS, filter, isMac);
+  const listed = useMemo(() => keyboardRows(keymap, custom, VIEWS), [keymap, custom]);
+  const { areas: rows, highlight } = useFoundShortcuts(listed, filter);
   const { emptyText, resetsAll } = keyboardPaneState(rows.length, filter, custom);
 
   return (
@@ -81,7 +82,7 @@ export function KeyboardPane() {
       <ShortcutFindBar find={find} />
 
       <div className={styles.list}>
-        <HighlightQuery query={find.highlight}>
+        <HighlightQuery query={highlight}>
           {rows.map(([area, areaRows]) => (
             <section key={area} className={styles.area} aria-label={area}>
               <h3 className={styles.areaHeading}>{area}</h3>

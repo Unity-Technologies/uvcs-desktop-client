@@ -9,6 +9,7 @@ import { DetailsToggleButton } from '../../components/DetailsToggleButton';
 import { ListWithDetails } from '../../components/ListWithDetails';
 import { commentLineText } from '../../lib/comments/commentText';
 import { lazyComponent } from '../../lib/lazyComponent';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { hotkey } from '../../lib/shortcutRegistry';
 import { useShortcut } from '../../lib/useShortcut';
 import { DiffFocusRequestContext, type DiffFocusRequest } from '../diff/diffFocusRequest';
@@ -17,7 +18,7 @@ import { EntryAnnotatorContext } from '../diff/entryAnnotator';
 import { EntryFlagContext } from '../diff/entryFlag';
 import { useReviewThreads } from './conversation/useReviewThreads';
 import { pluralize } from '../../lib/text';
-import { commentsByFile, commentsPanelCounts, commentsPanelThreads, initialCommentsFilter, NO_COMMENTS_SEARCH, NO_FOLDED_FILES, unfoldedFor, type FoldedFiles, shownCommentsFilter, steppedThread, type CommentsFilter, type CommentsSearch } from './inline/commentsPanel';
+import { commentsByFile, commentsListFilter, commentsPanelCounts, commentsPanelThreads, commentThreadFilterTexts, initialCommentsFilter, NO_COMMENTS_SEARCH, NO_FOLDED_FILES, unfoldedFor, type FoldedFiles, shownCommentsFilter, steppedThread, type CommentsFilter, type CommentsSearch } from './inline/commentsPanel';
 import { isFileThread, type FileThread } from './inline/fileThreads';
 import { reviewFileFlag } from './inline/reviewFileFlag';
 import { ReviewCommentsContext, showInConversation, threadDiffRequest, type ReviewComments, type ThreadFocus } from './inline/reviewComments';
@@ -32,6 +33,8 @@ import styles from './CodeReviewPage.module.css';
 
 // It places comments by line diffs (Pierre's), which load with the diff viewer, on first use: not in the startup bundle.
 const ReviewFileAnnotator = lazyComponent(() => import('./inline/ReviewFileAnnotator').then((module) => module.ReviewFileAnnotator));
+
+const NO_THREADS: FileThread[] = [];
 
 interface ReviewChangesTabProps {
   review: CodeReview;
@@ -62,9 +65,10 @@ export function ReviewChangesTab({ review, page, diffTarget }: ReviewChangesTabP
   const filter = shownCommentsFilter(pickedFilter, openedOn);
   const order = useReviewCommentsStore((state) => state.panelOrder);
   const setOrder = useReviewCommentsStore((state) => state.setPanelOrder);
-  const all = useMemo(() => (threads ? commentsPanelThreads(threads, 'all', NO_COMMENTS_SEARCH, order, newIds) : []), [threads, order, newIds]);
+  const all = useMemo(() => (threads ? commentsPanelThreads(threads, order) : NO_THREADS), [threads, order]);
   const [search, setSearch] = useState<CommentsSearch>(NO_COMMENTS_SEARCH);
-  const listed = useMemo(() => (threads ? commentsPanelThreads(threads, filter, search, order, newIds) : []), [threads, filter, search, order, newIds]);
+  const listedFilter = useMemo(() => commentsListFilter(filter, search.kinds, newIds), [filter, search.kinds, newIds]);
+  const { shown: listed, shownQuery } = useListFilter(all, commentThreadFilterTexts, search.query, listedFilter);
   const groups = useMemo(() => commentsByFile(listed, order), [listed, order]);
   // Kept here, as the filter is: N unfolds the file of the comment it goes to with the panel hidden too.
   const [folded, setFolded] = useState<FoldedFiles>(NO_FOLDED_FILES);
@@ -155,6 +159,7 @@ export function ReviewChangesTab({ review, page, diffTarget }: ReviewChangesTabP
                     newIds={newIds}
                     onFilterChange={setFilter}
                     search={search}
+                    shownQuery={shownQuery}
                     onSearchChange={setSearch}
                     listed={listed}
                     order={order}

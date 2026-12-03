@@ -78,7 +78,7 @@ function changesetColumns(quiet: ((changeset: Changeset) => boolean) | undefined
  * diff and read as one band (`changesetListSelection`). Only the rows in view render (`DataTable`).
  */
 export function ChangesetStepList({ list, quiet, separator, mostRows, label, contextMenu }: ChangesetStepListProps) {
-  const { changesets, shown, query, setQuery, selection, select, revealKey, stepsTo, stepTo } = list;
+  const { changesets, shown, shownQuery, query, setQuery, selection, select, revealKey, stepsTo, stepTo } = list;
   const reading = changesets === undefined;
   // How long ago, as of each time the rows change (read again, filtered): not on every step.
   const columns = useMemo(() => changesetColumns(quiet, Date.now()), [quiet, shown]);
@@ -121,7 +121,7 @@ export function ChangesetStepList({ list, quiet, separator, mostRows, label, con
         {reading ? (
           <ListSkeleton rowHeight={CHANGESET_ROW_HEIGHT} />
         ) : (
-          <HighlightQuery query={query}>
+          <HighlightQuery query={shownQuery}>
             <DataTable
               rows={shown}
               columns={columns}

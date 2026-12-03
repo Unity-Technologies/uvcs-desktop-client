@@ -145,7 +145,7 @@ Each rule in full, with the quirks of each command: architecture/cm-output.md "P
   item by item), an answer (read whole, refused past 4 MB) or an operation (its start and end kept, never stopped for its size).
   `query` and `execute` refuse a list, in `CmClient` and `fakeCmClient` alike.
 - **Records, not XML**: a command that has `--format` is read as records, through a `RecordLayout` and `RecordReader`.
-  XML remains only where `--format` can't say it (the `cm status` header, `cm fileinfo`). Never parse
+  XML remains only where `--format` can't say it (the `cm status` header). Never parse
   human-readable output when a machine format exists.
 - **Text**: UTF-8 on every OS, CRLF turned into LF before any parser sees it. On Windows a process that prints text
   runs as a `cm shell` of its own (`printsInConsoleCodePage`); on macOS local paths go to `cm` decomposed
@@ -492,7 +492,7 @@ The conventions every view follows, in full in architecture/renderer.md and arch
 - **Menus, actions, keyboard, focus**: one grammar for every object's menu (`lib/menuGroups`); menus and the palette
   share `Action`/`MenuEntry`; every shortcut is in `shared/shortcuts/shortcutRegistry.ts`; the list a view works on carries
   `MAIN_FOCUS`.
-- **Lists**: one filter rule for every list, every column with a title filtered from it (`Column.filter`, required),
+- **Lists**: one filter rule for every list, through one engine that never holds up typing (`useListFilter`), every column with a title filtered from it (`Column.filter`, required),
   `ListWithDetails`, big lists render only the rows in view, long names fit, every row's "…" follows one rule (`RowActionsButton`),
   lists of changed files read and work the same everywhere: architecture/lists.md.
 - **Styling**: CSS modules using the tokens in `styles/tokens.css`; no raw colors.

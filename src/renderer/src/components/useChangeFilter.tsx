@@ -1,12 +1,13 @@
 import type { LucideIcon } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
+import { useListFilter } from '../lib/listFilter/useListFilter';
 import { formatCount } from '../lib/text';
 import { FilterField } from '../ui/FilterField';
 import { SearchField } from '../ui/SearchField';
 import { Tooltip } from '../ui/Tooltip';
 import type { FileListViewOffer } from './fileListViewMenuModel';
 import { FileListViewMenu } from './FileListViewMenu';
-import { changeFilterPlaceholder, countTones, filtersNothing, matchesChangeFilter, offeredTones, TONE_LABELS } from './changeFilter';
+import { changeChipsFilter, changeFilterPlaceholder, changeTextsOf, countTones, offeredTones, TONE_LABELS } from './changeFilter';
 import { STATUS_LETTERS, StatusLetter, type StatusTone } from './StatusBadge';
 import styles from './useChangeFilter.module.css';
 
@@ -38,9 +39,9 @@ const NO_TONE_LABELS: Partial<Record<StatusTone, string>> = {};
 const BY_STATUS: FileListViewOffer = { statusGroups: true, dates: false };
 
 export interface ChangeFilterResult<T> {
-  visible: T[];
-  /** The text typed, for highlighting matches. */
-  query: string;
+  visible: readonly T[];
+  /** The text `visible` was filtered by (`useListFilter`), for highlighting matches: it lags the field on a big list. */
+  shownQuery: string;
   /** Empties the text and turns every status chip off. */
   clear: () => void;
   /** The filter field followed by one toggle chip per status, the view menu (`FileListViewMenu`) and the list's `actions`. */
@@ -53,7 +54,7 @@ export interface ChangeFilterResult<T> {
  * changed files shares, at the same place in each.
  */
 export function useChangeFilter<T>(
-  items: T[],
+  items: readonly T[],
   pathOf: (item: T) => string,
   tonesOf: (item: T) => readonly StatusTone[],
   { isViewFilter = false, toneLabels = NO_TONE_LABELS, actions, reading = false, viewOffer = BY_STATUS, onChangelistsChange, flag }: ChangeFilterOptions<T> = {},
@@ -70,12 +71,10 @@ export function useChangeFilter<T>(
   const flaggedCount = useMemo(() => (holds ? items.filter(holds).length : 0), [items, holds]);
   // The chip goes with the flag (another diff, no review); never keep filtering by it then.
   const onlyFlagged = chosenFlag && holds !== undefined;
-  const visible = useMemo(() => {
-    const filter = { query, tones: activeTones, onlyFlagged };
-    // Nothing to filter by keeps the very list: what is worked out from it isn't worked out again.
-    if (filtersNothing(filter)) return items;
-    return items.filter((item) => matchesChangeFilter(pathOf(item), tonesOf(item), filter, holds?.(item) ?? false));
-  }, [items, pathOf, tonesOf, query, activeTones, onlyFlagged, holds]);
+  const textsOf = useMemo(() => changeTextsOf(pathOf), [pathOf]);
+  const byChips = useMemo(() => changeChipsFilter({ tones: activeTones, onlyFlagged }, tonesOf, holds), [activeTones, onlyFlagged, tonesOf, holds]);
+  // Nothing to filter by keeps the very list: what is worked out from it isn't worked out again.
+  const { shown: visible, shownQuery } = useListFilter(items, textsOf, query, byChips);
 
   const clear = (): void => {
     setQuery('');
@@ -119,7 +118,7 @@ export function useChangeFilter<T>(
     </div>
   );
 
-  return { visible, query, clear, bar };
+  return { visible, shownQuery, clear, bar };
 }
 
 interface FlagChipProps {

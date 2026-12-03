@@ -1,6 +1,5 @@
 import type { BranchExplorerData } from '@shared/domain/branchExplorer';
 import type { UserColor, UserColors } from '@shared/domain/branchExplorerSettings';
-import { matchesWordFilter } from '../../../lib/matchesAllWords';
 import { displayName, userFilterTexts } from '../../../lib/userName';
 import { BRANCH_HUES } from './branchHue';
 import type { RuleColors } from './ruleColors';
@@ -52,9 +51,9 @@ export function changesetColorsTabBody(colors: UserColors, on: boolean): Changes
   return colors.users.length === 0 ? { state: 'empty' } : { state: 'list', dimmed: !on };
 }
 
-/** The people "Add people" lists: those it offers (`usersToAdd`) whose name or user matches every word searched. */
-export function peopleMatching(offered: readonly string[], search: string): readonly string[] {
-  return offered.filter((user) => matchesWordFilter(userFilterTexts(user), search));
+/** What "Add people"'s search looks through in someone it offers (`usersToAdd`): the name shown and the user as stored. */
+export function addPeopleTexts(user: string): readonly string[] {
+  return userFilterTexts(user);
 }
 
 /** Why "Add people" lists no one: everyone already has a color, or no one matches what was searched. */

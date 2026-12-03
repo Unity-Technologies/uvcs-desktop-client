@@ -1,22 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkspaceSummary } from '@shared/domain/workspace';
-import type { WorkspaceEntry } from '../home/recentWorkspaces';
+import { workspaceEntryTexts, type WorkspaceEntry } from '../home/recentWorkspaces';
+import { filteredNow } from '../../testing/filteredNow';
 import { highlightedRow, workspaceSwitcherList } from './workspaceSwitcherList';
 
 const workspace = (name: string): WorkspaceSummary => ({ name, path: `/work/${name}`, guid: name });
 const all = [workspace('zeta'), workspace('game'), workspace('alpha'), workspace('tools')];
-const names = (entries: WorkspaceEntry[]) => entries.map((entry) => entry.workspace.name);
+const names = (entries: readonly WorkspaceEntry[]) => entries.map((entry) => entry.workspace.name);
 const undescribed = (entry: WorkspaceEntry): WorkspaceEntry => entry;
 
 describe('workspaceSwitcherList', () => {
   it('puts the recent workspaces first, in the order they were used, then the rest by name, without the open one', () => {
-    const list = workspaceSwitcherList(all, ['/work/game', '/work/tools', '/work/zeta'], [], '/work/game', undescribed, '');
+    const list = workspaceSwitcherList(all, ['/work/game', '/work/tools', '/work/zeta'], [], '/work/game', undescribed);
     expect(names(list.recent)).toEqual(['tools', 'zeta']);
     expect(names(list.others)).toEqual(['alpha']);
   });
 
   it('keeps recent workspaces whose folder is missing, flagged', () => {
-    const list = workspaceSwitcherList(all, ['/work/old-game', '/work/tools'], ['/work/old-game'], '', undescribed, '');
+    const list = workspaceSwitcherList(all, ['/work/old-game', '/work/tools'], ['/work/old-game'], '', undescribed);
     expect(list.recent.map((entry) => [entry.workspace.name, entry.missing])).toEqual([
       ['old-game', true],
       ['tools', false],
@@ -26,9 +27,10 @@ describe('workspaceSwitcherList', () => {
   it('filters by name, folder, repository or branch', () => {
     const described = (entry: WorkspaceEntry): WorkspaceEntry =>
       entry.workspace.name === 'tools' ? { ...entry, repository: 'pipeline@cloud', selector: { kind: 'branch', name: '/main/fix-export' } } : entry;
-    expect(names(workspaceSwitcherList(all, [], [], '', described, 'pipe').others)).toEqual(['tools']);
-    expect(names(workspaceSwitcherList(all, [], [], '', described, 'export').others)).toEqual(['tools']);
-    expect(names(workspaceSwitcherList(all, [], [], '', undescribed, 'work alp').others)).toEqual(['alpha']);
+    const othersFound = (describe: typeof described, filter: string) => names(filteredNow(workspaceSwitcherList(all, [], [], '', describe).others, workspaceEntryTexts, { query: filter }));
+    expect(othersFound(described, 'pipe')).toEqual(['tools']);
+    expect(othersFound(described, 'export')).toEqual(['tools']);
+    expect(othersFound(undescribed, 'work alp')).toEqual(['alpha']);
   });
 });
 

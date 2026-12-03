@@ -447,7 +447,7 @@ what is typed once it settles, from two letters (`searchPeople`: one `cm listuse
 changes, so a name found never blinks out at the next key. Each list is read into an index once per read and ranked
 at each key (`rankCandidates`: the name typed, then names starting with it, then names holding it, then the rest),
 the best eight shown. What matches is what the kind's view keeps for the same words: its filter's own test (`holdsEveryWord`,
-`matchesWordFilter`) over the texts its row shows (`changesetFilterTexts`, `branchFilterTexts`, `labelFilterTexts`,
+`ListFilter`) over the texts its row shows (`changesetFilterTexts`, `branchFilterTexts`, `labelFilterTexts`,
 `shelveFilterTexts`, `reviewFilterTexts`, `userFilterTexts`), so "accelerator" finds a changeset after `cs:` exactly
 when the Changesets list keeps it (`suggestionMatching.test.ts`; a changeset's labels are the list's alone). Each row
 marks the words as the lists do (`HighlightQuery`, `Highlight`), and a summary whose first match would fall past the

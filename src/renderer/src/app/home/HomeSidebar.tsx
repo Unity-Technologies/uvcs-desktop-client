@@ -2,6 +2,7 @@ import { House, Layers, Settings } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import type { ServerProfile } from '@shared/domain/repository';
 import { ServerIcon } from '../../components/ServerIcon';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { describeServer } from '../../lib/servers';
 import { NavFooter, NavGroups, NavItem, Sidebar, type NavSection, type NavSectionItem } from '../../ui/nav/SidebarNav';
 import { HighlightQuery } from '../../ui/Highlight';
@@ -19,7 +20,7 @@ import { isSameSection, WELCOME, type HomeSection } from './homeSection';
 import { OrganizationEntry } from './OrganizationEntry';
 import { OrganizationFilter } from './OrganizationFilter';
 import { noOrganizationMatches, sidebarFilter, typedFilterFor, type TypedFilter } from './sidebarFilter';
-import { canBeFavorite, serverEntryDetail, serverGroups } from './serverGroups';
+import { canBeFavorite, filterableServers, organizationTexts, serverEntryDetail, serverGroups, serversFound } from './serverGroups';
 import { useHomeAccount } from './useHomeAccount';
 import { ServerMonogram } from './ServerMonogram';
 
@@ -58,12 +59,14 @@ export function HomeSidebar({ section, onSelect }: HomeSidebarProps) {
     const entry = item({ kind: 'server', server }, icon, label, { railLabel, detail: serverEntryDetail(profile, rail) });
     if (!canBeFavorite(server)) return entry;
     // Marked by the filter, which looks only at organizations' names (this computer and the servers are never marked).
-    const element = <HighlightQuery query={filter.text}>{entry.element}</HighlightQuery>;
+    const element = <HighlightQuery query={organizationQuery}>{entry.element}</HighlightQuery>;
     return { ...entry, element: <OrganizationEntry server={server}>{element}</OrganizationEntry> };
   };
-  const servers = homeServersOf(accounts, shown);
+  const servers = useMemo(() => homeServersOf(accounts, shown), [accounts, shown]);
   const filter = sidebarFilter({ servers, reading, rail, account, typed });
-  const groups = serverGroups(servers, { favorites: favoriteOrganizations, filter: filter.text });
+  const organizations = useMemo(() => filterableServers(servers), [servers]);
+  const { shown: organizationsFound, shownQuery: organizationQuery } = useListFilter(organizations, organizationTexts, filter.text);
+  const groups = serverGroups(serversFound(servers, organizationsFound), { favorites: favoriteOrganizations });
   const serverSections: NavSection[] = reading
     ? [{ label: 'Servers', items: [{ key: 'loading', element: <CenteredSpinner /> }] }]
     : groups.map((group) => ({ label: group.label, items: group.servers.map(serverItem) }));

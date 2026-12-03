@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { isInPlace, matchingPlaces, organizationsOf, placeChoices, placeLabel, placeOf, samePlace, workspacesShown } from './workspacePlaces';
+import { filteredNow } from '../../testing/filteredNow';
+import { workspaceEntryTexts } from './recentWorkspaces';
+import { isInPlace, organizationsOf, placeChoices, placeFilter, placeLabel, placeOf, placesShown, placeTexts, samePlace, type PlaceChoice, type WorkspacePlace } from './workspacePlaces';
 import { projectGuidFor } from '@shared/testing/stableIdsFor';
 
 const GAME = { repository: 'Racing/Game@studio@unity' };
@@ -58,7 +60,11 @@ describe('placeChoices', () => {
   });
 });
 
-describe('matchingPlaces', () => {
+function matchingPlaces(choices: readonly PlaceChoice[], search: string): PlaceChoice[] {
+  return placesShown(choices, filteredNow(choices, placeTexts, { query: search }));
+}
+
+describe("the place picker's search", () => {
   it("finds a project by its own name or its organization's, under its organization", () => {
     const choices = placeChoices([GAME, EDITOR, LEGACY]);
 
@@ -74,6 +80,11 @@ describe('matchingPlaces', () => {
 
   it('finds an organization alone by its name', () => {
     expect(matchingPlaces(placeChoices([LEGACY, GAME]), 'codice').map((choice) => choice.label)).toEqual(['codice']);
+  });
+
+  it('shows every place for a blank search', () => {
+    const choices = placeChoices([GAME, EDITOR, LEGACY]);
+    expect(matchingPlaces(choices, '  ')).toEqual(choices);
   });
 });
 
@@ -97,18 +108,20 @@ describe('isInPlace', () => {
   });
 });
 
-describe('workspacesShown', () => {
+describe("All workspaces' filters", () => {
   const entry = (name: string, repository: string) => ({ workspace: { name, path: `/wk/${name}`, guid: name }, missing: false, repository });
   const entries = [entry('game', GAME.repository), entry('art', ART.repository), entry('editor', EDITOR.repository), entry('codice', LEGACY.repository)];
+  const workspacesShown = (search: string, place: WorkspacePlace | null) => filteredNow(entries, workspaceEntryTexts, { query: search, alsoMatches: placeFilter(place) });
 
   it('shows the workspaces the search finds in the place picked', () => {
-    expect(workspacesShown(entries, 'a', { server: 'studio@unity', project: 'Racing' }).map((shown) => shown.workspace.name)).toEqual(['game', 'art']);
-    expect(workspacesShown(entries, 'art', { server: 'studio@unity', project: 'Racing' }).map((shown) => shown.workspace.name)).toEqual(['art']);
+    expect(workspacesShown('a', { server: 'studio@unity', project: 'Racing' }).map((shown) => shown.workspace.name)).toEqual(['game', 'art']);
+    expect(workspacesShown('art', { server: 'studio@unity', project: 'Racing' }).map((shown) => shown.workspace.name)).toEqual(['art']);
   });
 
   it('shows every workspace the search finds, everywhere', () => {
-    expect(workspacesShown(entries, '', null)).toEqual(entries);
-    expect(workspacesShown(entries, 'codice', null).map((shown) => shown.workspace.name)).toEqual(['codice']);
+    expect(workspacesShown('', null)).toEqual(entries);
+    expect(placeFilter(null)).toBeUndefined();
+    expect(workspacesShown('codice', null).map((shown) => shown.workspace.name)).toEqual(['codice']);
   });
 });
 

@@ -1,7 +1,21 @@
 import '../../../testing/fakeWindow';
 import { describe, expect, it } from 'vitest';
-import { keymapOf } from '@shared/shortcuts/keymap';
-import { findKey, findTakesEscape, keyboardPaneState, keyboardRows, pressOutcome, recordedKey, resetOutcome, type KeyboardRow } from './keyboardRows';
+import { keymapOf, type CustomShortcuts, type Keymap } from '@shared/shortcuts/keymap';
+import { filteredNow } from '../../../testing/filteredNow';
+import {
+  byArea,
+  findKey,
+  findTakesEscape,
+  keyboardPaneState,
+  keyboardRows,
+  pressOutcome,
+  recordedKey,
+  resetOutcome,
+  shortcutFilterTexts,
+  shortcutFindRequest,
+  type KeyboardFilter,
+  type KeyboardRow,
+} from './keyboardRows';
 
 const MAC = true;
 const defaults = keymapOf({}, MAC);
@@ -11,12 +25,17 @@ const VIEWS = [
   { id: 'incoming', label: 'Incoming', shortcut: 'mod+2' },
 ];
 
-const rowsOf = (sheet: ReturnType<typeof keyboardRows>) => sheet.flatMap(([, rows]) => rows);
+/** Settings ▸ Keyboard as it shows: the rows its find keeps (as `useFoundShortcuts` finds them), by area. */
+function rowsFound(keymap: Keymap, custom: CustomShortcuts, views: typeof VIEWS, filter: KeyboardFilter, mac: boolean) {
+  return byArea(filteredNow(keyboardRows(keymap, custom, views), (shortcut) => shortcutFilterTexts(shortcut, mac), shortcutFindRequest(filter)));
+}
+
+const rowsOf = (sheet: ReturnType<typeof rowsFound>) => sheet.flatMap(([, rows]) => rows);
 const nameOf = (row: KeyboardRow) => (row.kind === 'changeable' ? row.id : row.rowKey);
 
 describe('keyboardRows', () => {
   it('lists every shortcut, area by area, the views under Go to: every key the app shows is here', () => {
-    const rows = keyboardRows(defaults, {}, VIEWS, { by: 'words', text: '' }, MAC);
+    const rows = rowsFound(defaults, {}, VIEWS, { by: 'words', text: '' }, MAC);
     expect(rows.map(([area]) => area).slice(0, 3)).toEqual(['General', 'Go to', 'Lists']);
     const all = rowsOf(rows);
     expect(all.find((row) => nameOf(row) === 'newBranch')).toEqual({ kind: 'changeable', id: 'newBranch', label: 'New branch', keys: ['mod+b'], changed: false, removable: true });
@@ -28,20 +47,20 @@ describe('keyboardRows', () => {
 
   it('shows the keys a person chose, and marks the shortcuts they changed', () => {
     const custom = { newBranch: ['mod+shift+b'], commandLog: [] };
-    const all = rowsOf(keyboardRows(keymapOf(custom, MAC), custom, [], { by: 'words', text: '' }, MAC));
+    const all = rowsOf(rowsFound(keymapOf(custom, MAC), custom, [], { by: 'words', text: '' }, MAC));
     expect(all.find((row) => nameOf(row) === 'newBranch')).toMatchObject({ keys: ['mod+shift+b'], changed: true });
     expect(all.find((row) => nameOf(row) === 'commandLog')).toMatchObject({ keys: [], changed: true, removable: false });
   });
 
   it('finds shortcuts by the words of their names and areas, and by their keys as the screen writes them', () => {
-    const names = (text: string) => rowsOf(keyboardRows(defaults, {}, VIEWS, { by: 'words', text }, MAC)).map(nameOf);
+    const names = (text: string) => rowsOf(rowsFound(defaults, {}, VIEWS, { by: 'words', text }, MAC)).map(nameOf);
     expect(names('switch branch')).toEqual(['switchBranch']);
     expect(names('⇧⌘W')).toEqual(['switchBranch']);
     expect(names('incoming')).toContain('view:incoming');
   });
 
   it('finds every shortcut a key pressed runs, those that can\'t change too, and all while none is pressed yet', () => {
-    const names = (key: string | null) => rowsOf(keyboardRows(defaults, {}, VIEWS, { by: 'key', key }, MAC)).map(nameOf);
+    const names = (key: string | null) => rowsOf(rowsFound(defaults, {}, VIEWS, { by: 'key', key }, MAC)).map(nameOf);
     expect(names('alt+down')).toEqual(['nextChange', 'annotateNextBlock', 'nextConflict']);
     expect(names('mod+c')).toEqual(['listCopy', 'textCopy']);
     expect(names(null).length).toBeGreaterThan(100);

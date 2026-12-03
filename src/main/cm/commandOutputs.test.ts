@@ -9,6 +9,8 @@ describe('cmOutputKind', () => {
     [['annotate', 'a.cs'], 'list'],
     [['listusers', 'local', '--onlyusers'], 'list'],
     [['history', 'a.cs', '--xml'], 'list'],
+    [['fileinfo', '/wk/a.cs', '--format={ServerPath}'], 'list'],
+    [['fileinfo', '/wk/a.cs'], 'list'],
     [['lock', 'list'], 'list'],
     [['profile', 'list'], 'list'],
     [['repository', 'list'], 'list'],
@@ -50,7 +52,7 @@ describe('cmOutputKind', () => {
     expect(cmOutputKind(['merge', 'br:/main/task'])).toBe('operation');
   });
 
-  it.each([['whoami'], ['version'], ['fileinfo', 'a.cs', '--xml'], ['getworkspacefrompath', '/wk'], ['wi', '/wk'], ['showacl', 'rep:game'], ['showowner', 'rep:game'], ['checkconnection']])(
+  it.each([['whoami'], ['version'], ['getworkspacefrompath', '/wk'], ['wi', '/wk'], ['showacl', 'rep:game'], ['showowner', 'rep:game'], ['checkconnection']])(
     'reads %j as an answer',
     (...args) => {
       expect(cmOutputKind(args)).toBe('answer');

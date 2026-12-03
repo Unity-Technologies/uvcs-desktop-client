@@ -18,7 +18,7 @@ parsing a command's output or building its arguments.
     `MAX_ITEM_BYTES` (16 MB, far past any real record or line) the reader fails the command with a `CmError`
     (`CmItemTooLargeError`). `cm` asking which system to sign in with, its input closed, asks again and again without
     a line break, which a process stops sooner (ARCHITECTURE.md "No external tool opens by itself": `RepeatedPromptWatch`);
-  - an **answer** (one small object: `whoami`, a workspace's header, an item's details) is read whole by
+  - an **answer** (one small object: `whoami`, a workspace's header, an xlink's rules) is read whole by
     `query`/`execute`, and stopped past `MAX_TEXT_OUTPUT_LENGTH` (4 MB);
   - an **operation** (a write: undo, add, checkin, update, merge, cat...) may print a line per item, so `query`/`execute`
     keep only its start and end (`TextLimit` `keepEnds`, `OutputBuffer`, the middle marked `leftOutMarker`), where
@@ -32,9 +32,9 @@ parsing a command's output or building its arguments.
   before it runs once. No code parses a whole output as records: `RecordReader` is the one way records are read, and a
   test reads an output string through it (`recordsIn`).
 - **Records, not XML.** A command that has `--format` is read as records: a `RecordLayout` names the fields it prints
-  (`layoutFormat`, `recordFormat`: the control characters 0x1F and 0x1E as separators. Names and paths never hold
-  them; comments may hold control characters, but none of 209,437 history records of a large repository held these
-  two, and one would split its record in two) and
+  (`layoutFormat`, `recordFormat`: the control characters 0x1F and 0x1E as separators. Names, paths and comments
+  may hold control characters, but none of 209,437 history records of a large repository held these two, and one
+  would split its record in two) and
   `layoutReader` reads each by name. Values arrive as printed with CRLF turned into LF (`RecordReader`); a layout trims the free text it shows (comments, titles, attribute
   values), as XML parsing did, and leaves the rest as printed: names, paths, and the Branch Explorer's, annotate's and
   diff's records, where whitespace matters. Only `cm diff` quotes some values (`unquoted`). Each layout is declared
@@ -87,14 +87,20 @@ parsing a command's output or building its arguments.
   header (`readStatusHeader`, the switcher's `readWorkspaceGlance`) can't: `--compact` prints the legacy text, and
   `--cset` drops the `<WkConfigName>` the selector is read from, so each costs that round trip.
 - **XML remains** only where `--format` can't say it: the `cm status` header (`parseWorkspaceStatus`: a local read,
-  under a KB) and `cm fileinfo` of one item or two (`parseItemDetails`, `removedItemSpec`), answers that stay small.
-  XML goes through `parseXml`.
+  under a KB). XML goes through `parseXml`.
 - **`cm history` is read as records** (`HISTORY_RECORDS`), never `--xml`: its XML writer fails on the first comment
   holding a control character ("'␐', hexadecimal value 0x10, is an invalid character"), which old repositories have,
   and the whole history fails with it. A move or a removal is the record with no `{datastatus}` and no `{itemid}`,
   whose `{branch}` says what it did; `--format` has no revision type, which the `cm find revision` the history runs
   anyway for revision ids prints (`itemRevisionsArgs`: `{type}`, `txt`, `bin` or `dir`). About 250 bytes a revision
   (a repository's root folder with 209,437 records: 51 MB).
+- **`cm fileinfo` is read as records**, never `--xml`, even for one item: its XML writer fails the whole command on a
+  value holding a control character ("'␐', hexadecimal value 0x10, is an invalid character"). An item's details
+  (`ITEM_DETAILS`) and a removed file's folder and itself (`removedItemArgs`, `removedItemsArgs`) print their values as
+  `--xml` does, but for booleans: `True` and `False` (`readRemovedItemInfo` reads `{IsXlink}` either way). Its
+  placeholders are PascalCase (`{ServerPath}`), and its `--encoding` sets only `--xml`'s output: on Windows the records
+  come in UTF-8 from a `cm shell` (`printsInConsoleCodePage`). A name holding the record separator splits its record:
+  a read that gets more records than the items it asked about fails, saying so (`theItemDetails`, `removedItemSpec`).
 - **The merge preview streams too**: `cm merge --machinereadable` ends its records with `--endlineseparator`
   (`MERGE_PREVIEW_RECORD_ARGS`), as `cm status` and `cm lock list` do, and in that mode prints nothing else.
 - Never parse human-readable output when a machine format exists.

@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { FilterChecklist } from '../../ui/FilterChecklist';
 import { Highlight } from '../../ui/Highlight';
 import { useBranchExplorerPreferences } from './branchExplorerStore';
-import { branchChooser, setBranchesChosen } from './model/branchChoice';
+import { branchChoiceTexts, branchChooser, setBranchesChosen } from './model/branchChoice';
 import styles from './BranchChecklist.module.css';
 
 /**
@@ -14,17 +14,18 @@ export function BranchChecklist({ branches }: { branches: readonly string[] }) {
   const { set, visibleBranches } = useBranchExplorerPreferences();
   const [search, setSearch] = useState('');
 
-  const matching = useMemo(() => (search.trim() ? branches.filter((name) => matchesWordFilter([name], search)) : branches), [branches, search]);
+  const { shown: matching, shownQuery } = useListFilter(branches, branchChoiceTexts, search);
   const isChosen = useMemo(() => branchChooser(visibleBranches), [visibleBranches]);
   const chosenCount = useMemo(() => (visibleBranches === null ? branches.length : branches.filter(isChosen).length), [branches, visibleBranches, isChosen]);
 
   const choose = (names: readonly string[], checked: boolean): void => set({ visibleBranches: setBranchesChosen(visibleBranches, branches, names, checked) });
-  const scope = search.trim() ? 'matching' : 'all';
+  const scope = shownQuery.trim() ? 'matching' : 'all';
 
   return (
     <FilterChecklist
       rows={matching}
       search={search}
+      shownQuery={shownQuery}
       onSearchChange={setSearch}
       placeholder="Filter branches"
       label="Branches"
@@ -51,7 +52,7 @@ export function BranchChecklist({ branches }: { branches: readonly string[] }) {
           </span>
         </>
       }
-      empty={<>No branch matches “{search.trim()}”</>}
+      empty={<>No branch matches “{shownQuery.trim()}”</>}
     />
   );
 }

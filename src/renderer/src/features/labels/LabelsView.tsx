@@ -14,14 +14,14 @@ import { usePlaceUser } from '../../app/account/accounts';
 import { PeopleFilter } from '../../components/people/PeopleFilter';
 import { usePeopleSeen } from '../../components/people/usePeopleSeen';
 import { DateRangePicker } from '../../components/dateRange/DateRangePicker';
-import { matchesPeople, PICKING_PAUSE_MS } from '../../lib/peopleFilter';
+import { peopleRowFilter, PICKING_PAUSE_MS } from '../../lib/peopleFilter';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { longerRangeHint } from '../../lib/longerRangeHint';
 import { isFiltering } from '../../lib/viewFilters';
 import { FilterBar } from '../../ui/FilterBar';
 import { FilterField } from '../../ui/FilterField';
 import { NoMatches } from '../../ui/NoMatches';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
 import type { Column } from '../../ui/table/column';
 import { commentFilter, dateFilter, textFilter, userFilter } from '../../ui/table/columnFilterKinds';
 import { labelFilterTexts, labelsQuery } from './labelFilters';
@@ -105,15 +105,13 @@ export function LabelsView() {
   const offered = usePeopleSeen('labels', labels, ownerOf);
   const [selection, setSelection] = useViewSelection('labels');
 
-  const visible = useMemo(
-    () => (labels ?? []).filter((label) => matchesPeople(people, me, label.owner) && matchesWordFilter(labelFilterTexts(label), search)),
-    [labels, people, me, search],
-  );
+  const byPeople = useMemo(() => peopleRowFilter(people, me, ownerOf), [people, me]);
+  const { shown: visible, shownQuery } = useListFilter(labels ?? NO_LABELS, labelFilterTexts, search, byPeople);
   const selected = visible.find((label) => labelKey(label) === selection.anchor);
   useShowInFollowingWindow(selected ? labelDiffPage(selected) : null);
   useRenameCommand('Labels', 'label', selection.selected.size === 1 ? selected : undefined, (label) => void renameLabel(place, label));
   useCopyCommand('Labels', 'Label', selection.selected.size === 1 && selected ? labelCopyTexts(place, selected) : undefined);
-  const filtering = isFiltering(filters);
+  const filtering = isFiltering({ ...filters, text: shownQuery });
 
   return (
     <>
@@ -156,7 +154,7 @@ export function LabelsView() {
             />
           )
         }
-        query={search}
+        query={shownQuery}
         rows={visible}
         columns={COLUMNS}
         rowKey={labelKey}
@@ -172,6 +170,8 @@ export function LabelsView() {
 }
 
 const ownerOf = (label: Label): string => label.owner;
+
+const NO_LABELS: Label[] = [];
 
 /** By id, so a renamed label stays selected. */
 function labelKey(label: Label): string {

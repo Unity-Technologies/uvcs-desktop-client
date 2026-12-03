@@ -64,6 +64,11 @@ export interface PermissionGroup {
   permissions: PermissionName[];
 }
 
+/** What the "Filter permissions" field looks through in a permission: its plain words, then its name as `cm` knows it. */
+export function permissionTexts(permission: PermissionName): readonly string[] {
+  return [PERMISSION_INFO[permission].label, permission];
+}
+
 /** `permissions` under their groups, in the groups' order, each group in the catalog's order; empty groups left out. */
 export function groupPermissions(permissions: readonly PermissionName[]): PermissionGroup[] {
   const order = Object.keys(PERMISSION_INFO) as PermissionName[];

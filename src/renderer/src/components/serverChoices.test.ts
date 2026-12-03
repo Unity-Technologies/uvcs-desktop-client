@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ServerProfile } from '@shared/domain/repository';
-import { matchingServers, serverChoices, serverRow, serverTrigger, startingServer } from './serverChoices';
+import { filteredNow } from '../testing/filteredNow';
+import { serverChoices, serverChoiceTexts, serverRow, serverTrigger, startingServer, type ServerChoice } from './serverChoices';
 
 const profiles = (...servers: string[]): ServerProfile[] => servers.map((server) => ({ server, user: 'dev', workingMode: 'SSOWorkingMode' }));
 
@@ -28,8 +29,9 @@ describe('serverChoices', () => {
   });
 });
 
-describe('matchingServers', () => {
+describe("a server picker's search", () => {
   const choices = serverChoices(profiles('plastictechnologies@unity', 'codice@cloud', 'codice_admin@cloud', 'local'), []);
+  const matchingServers = (shown: readonly ServerChoice[], query: string) => filteredNow(shown, serverChoiceTexts, { query });
 
   it('keeps every server for an empty search', () => {
     expect(matchingServers(choices, '  ')).toHaveLength(4);
