@@ -84,9 +84,8 @@ const MAIN_STEP_LABELS: Record<MainStartupStep, string> = {
 };
 
 const PAGE_STEP_LABELS: Record<PageStartupStep, string> = {
-  scriptsRun: 'page scripts run',
+  codeStarted: 'page code started',
   firstRender: 'first render',
-  themeApplied: 'theme applied',
   firstPaint: 'first paint',
   firstContentfulPaint: 'first contentful paint',
   firstScreenRead: 'first screen data read',

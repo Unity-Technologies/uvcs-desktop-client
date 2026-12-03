@@ -5,14 +5,14 @@
 export type FirstScreen = 'workspace' | 'repository' | 'home' | 'cmSetup';
 
 /**
- * The page's start-up steps, in the order they usually come. `firstScreenRead` is when the first screen's data arrived
- * (`prefetchStartupQueries` settled), `firstScreenPainted` the frame after it, the first one showing that data. The
- * setup screen reads nothing, so it has neither.
+ * The page's start-up steps, in the order they usually come. `codeStarted` is when the page's own code began to run, its
+ * bundle loaded and parsed; `firstRender` when it rendered its first screen, the theme applied with it (`useTheme`).
+ * `firstScreenRead` is when the first screen's data arrived (`prefetchStartupQueries` settled), `firstScreenPainted`
+ * the frame after it, the first one showing that data. The setup screen reads nothing, so it has neither.
  */
 export const PAGE_STARTUP_STEPS = [
-  'scriptsRun',
+  'codeStarted',
   'firstRender',
-  'themeApplied',
   'firstPaint',
   'firstContentfulPaint',
   'firstScreenRead',

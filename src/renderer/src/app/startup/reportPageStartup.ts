@@ -1,6 +1,7 @@
 import type { FirstScreen } from '@shared/domain/startup';
 import { api } from '../../api/client';
-import { pageStartupReport, type PageMarks } from './pageStartupReport';
+import { markPageStartup, pageStartupMarks } from './pageStartupMarks';
+import { pageStartupReport } from './pageStartupReport';
 
 /**
  * How long the page waits for a frame after its first screen's data arrived: a window hidden or covered paints none
@@ -9,27 +10,6 @@ import { pageStartupReport, type PageMarks } from './pageStartupReport';
 const PAINT_WAIT_MS = 500;
 /** How long the report waits for the page to be idle before it goes anyway. */
 const IDLE_WAIT_MS = 1000;
-
-const marks: PageMarks = {};
-
-/** The page reached `step` now; only its first time counts. Reading the clock is all it costs. */
-export function markPageStartup(step: keyof PageMarks): void {
-  marks[step] ??= performance.now();
-}
-
-/**
- * Marks when the theme first applies (`useTheme` sets `data-theme` on the document as it renders): from the page's
- * first lines, so the first render's is caught.
- */
-export function followPageStartup(): void {
-  const root = document.documentElement;
-  const themed = new MutationObserver(() => {
-    if (!root.dataset.theme) return;
-    markPageStartup('themeApplied');
-    themed.disconnect();
-  });
-  themed.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-}
 
 /**
  * Once the first screen showed its data (`firstScreenRead`, the page's `prefetchStartupQueries`; the setup screen reads
@@ -51,8 +31,7 @@ export function reportPageStartupOnceShown(firstScreen: FirstScreen, firstScreen
     const report = pageStartupReport({
       timeOrigin: performance.timeOrigin,
       firstScreen,
-      marks,
-      navigation: performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined,
+      marks: pageStartupMarks(),
       paints: performance.getEntriesByType('paint'),
     });
     await api.system.reportPageStartup(report);

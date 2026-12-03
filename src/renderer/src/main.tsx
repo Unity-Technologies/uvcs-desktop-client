@@ -1,3 +1,5 @@
+// First: when the page's own code started (the start-up record's `codeStarted`).
+import { markPageStartup } from './app/startup/pageStartupMarks';
 import { StrictMode } from 'react';
 import type { FirstScreen } from '@shared/domain/startup';
 import { flushSync } from 'react-dom';
@@ -12,7 +14,7 @@ import { releaseDownloadsOfClosedPages } from './app/navigation/releaseDownloads
 import { isSettingUpCm, useCmRuntimeStore } from './app/cmSetup/cmRuntimeStore';
 import { prefetchStartupQueries } from './app/startup/prefetchStartupQueries';
 import { firstScreenOf } from './app/startup/pageStartupReport';
-import { followPageStartup, markPageStartup, reportPageStartupOnceShown } from './app/startup/reportPageStartup';
+import { reportPageStartupOnceShown } from './app/startup/reportPageStartup';
 import { openPageWindowFromAddress } from './app/pageWindow/openPageWindowFromAddress';
 import { openPlaceFromAddress } from './app/workspace/openPlaceFromAddress';
 import { useSession } from './app/workspace/sessionStore';
@@ -26,8 +28,6 @@ import './styles/global.css';
 
 // First, so an error of the steps below is told too.
 reportUnexpectedErrors();
-// Before the first render, which applies the theme: the launch's start-up record times it.
-followPageStartup();
 
 // Warm up the syntax highlighter in the background so the first diff renders without a delay.
 setTimeout(() => {
@@ -65,6 +65,8 @@ flushSync(() =>
   ),
 );
 markPageStartup('firstRender');
+// Every window reports, as only the main process knows which opened at launch: it keeps the first report of those, and
+// ignores the rest.
 if (firstScreen) reportPageStartupOnceShown(firstScreen.shown, firstScreen.read);
 
 /**
