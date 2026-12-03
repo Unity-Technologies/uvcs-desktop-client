@@ -1,5 +1,6 @@
 /* The picture on its own line, as wide as the text at most: `max-width` alone, so a small one is never blown up.
-   Centered, so one held narrower by its height stands under the text, not against its left edge. A button, so a click enlarges it (`PictureViewer`), and disabled when it already shows at its own size. */
+   Centered, so one held narrower by its height stands under the text, not against its left edge. A button, so a
+   click enlarges it (`PictureViewer`), and disabled when it already shows at its own size. */
 .frame {
   display: block;
   padding: 0;
