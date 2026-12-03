@@ -1,16 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { EVERYONE, isEveryone, MAX_PICKED_PEOPLE, MINE, offeredPeople, onlyPerson, togglePerson, withMine, type PeoplePick } from '../../lib/peopleFilter';
 import { pluralize } from '../../lib/text';
-import { displayName, userFilterTexts } from '../../lib/userName';
 import { FilterChecklist } from '../../ui/FilterChecklist';
 import { Highlight } from '../../ui/Highlight';
+import { EVERYONE_ROW, ME_ROW, peoplePickerRows, peoplePickerTextsOf } from './peoplePickerRows';
 import { PersonRow } from './PersonRow';
 import styles from './PeopleFilter.module.css';
-
-/** The rows that aren't people by name; no user name holds a control character. */
-const EVERYONE_ROW = '\u0000everyone';
-const ME_ROW = '\u0000me';
 
 interface PeoplePickerProps {
   value: PeoplePick;
@@ -27,13 +23,9 @@ export function PeoplePicker({ value, onChange, people, me }: PeoplePickerProps)
   const [search, setSearch] = useState('');
   const pickedOnOpen = useRef(value).current;
   const offered = useMemo(() => offeredPeople(people, pickedOnOpen, me), [people, pickedOnOpen, me]);
-  const meTexts = useMemo(() => ['You', ...(me ? [displayName(me)] : [])], [me]);
-
-  const rows = useMemo(() => {
-    if (!search.trim()) return [EVERYONE_ROW, ME_ROW, ...offered];
-    const matching = offered.filter((user) => matchesWordFilter(userFilterTexts(user), search));
-    return matchesWordFilter(meTexts, search) ? [ME_ROW, ...matching] : matching;
-  }, [offered, search, meTexts]);
+  const allRows = useMemo(() => peoplePickerRows(offered), [offered]);
+  const textsOf = useMemo(() => peoplePickerTextsOf(me), [me]);
+  const { shown: rows, shownQuery } = useListFilter(allRows, textsOf, search);
 
   const isChecked = (row: string): boolean => (row === EVERYONE_ROW ? isEveryone(value) : row === ME_ROW ? value.mine : value.others.includes(row));
   const toggle = (row: string): void => {
@@ -48,6 +40,7 @@ export function PeoplePicker({ value, onChange, people, me }: PeoplePickerProps)
     <FilterChecklist
       rows={rows}
       search={search}
+      shownQuery={shownQuery}
       onSearchChange={setSearch}
       placeholder="Find people"
       label="People"
@@ -73,7 +66,7 @@ export function PeoplePicker({ value, onChange, people, me }: PeoplePickerProps)
           </>
         ) : undefined
       }
-      empty={<>No one matches “{search.trim()}”</>}
+      empty={<>No one matches “{shownQuery.trim()}”</>}
       footer={offered.length === 0 && !search.trim() && !isEveryone(value) ? 'Others show here once the list shows everyone’s rows.' : undefined}
     />
   );
