@@ -9,6 +9,20 @@ export const EARLY_ANSWER_MS = 5000;
 
 type Schedule = (drop: () => void, ms: number) => void;
 
+/** Who follows the early calls: the start-up record (`StartupTimeline`), which times each one. */
+export interface EarlyCallWatch {
+  started(method: string, answer: Promise<unknown>): void;
+  /** The page made the same call and took the answer. */
+  taken(method: string): void;
+  /** Nobody took the answer in time, and it went. */
+  expired(method: string): void;
+}
+
+interface EarlyAnswer {
+  method: string;
+  answer: Promise<unknown>;
+}
+
 const unrefTimeout: Schedule = (drop, ms) => void setTimeout(drop, ms).unref();
 
 /**
@@ -18,12 +32,13 @@ const unrefTimeout: Schedule = (drop, ms) => void setTimeout(drop, ms).unref();
  * `EARLY_ANSWER_MS` after the window opened (`expireUntaken`), however long Electron took to get ready before.
  */
 export class EarlyCalls {
-  private readonly answers = new Map<string, Promise<unknown>>();
+  private readonly answers = new Map<string, EarlyAnswer>();
   private expiring = false;
 
   constructor(
     private readonly methods: Map<string, ApiMethod>,
     private readonly schedule: Schedule = unrefTimeout,
+    private readonly watch?: EarlyCallWatch,
   ) {}
 
   /** Calls `method` (`<area>.<method>`) now, for a page to take its answer. */
@@ -34,18 +49,24 @@ export class EarlyCalls {
     const answer = (async () => call(...args))();
     // A failure is the page's to see when it asks, as if it had made the call; until then it is no unhandled one.
     answer.catch(() => {});
-    this.answers.set(key, answer);
-    if (this.expiring) this.expire(key, answer);
+    const early = { method, answer };
+    this.answers.set(key, early);
+    this.watch?.started(method, answer);
+    if (this.expiring) this.expire(key, early);
   }
 
   /** The window whose page takes the answers opened: each one not taken goes `EARLY_ANSWER_MS` from now. */
   expireUntaken(): void {
     this.expiring = true;
-    for (const [key, answer] of this.answers) this.expire(key, answer);
+    for (const [key, early] of this.answers) this.expire(key, early);
   }
 
-  private expire(key: string, answer: Promise<unknown>): void {
-    this.schedule(() => this.answers.get(key) === answer && this.answers.delete(key), EARLY_ANSWER_MS);
+  private expire(key: string, early: EarlyAnswer): void {
+    this.schedule(() => {
+      if (this.answers.get(key) !== early) return;
+      this.answers.delete(key);
+      this.watch?.expired(early.method);
+    }, EARLY_ANSWER_MS);
   }
 
   /**
@@ -59,9 +80,11 @@ export class EarlyCalls {
   /** The answer of the early call with this method and arguments, once; undefined when there is none. */
   take(method: string, args: unknown[]): Promise<unknown> | undefined {
     const key = callKey(method, args);
-    const answer = this.answers.get(key);
+    const early = this.answers.get(key);
+    if (!early) return undefined;
     this.answers.delete(key);
-    return answer;
+    this.watch?.taken(method);
+    return early.answer;
   }
 }
 
