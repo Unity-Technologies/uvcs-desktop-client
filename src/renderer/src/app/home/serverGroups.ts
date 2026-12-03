@@ -1,7 +1,6 @@
 import { isFavoriteOrganization } from '@shared/domain/favoriteOrganizations';
 import { serverKind, type ServerKind } from '@shared/domain/organizations';
 import type { ServerProfile } from '@shared/domain/repository';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
 import { describeServer } from '../../lib/servers';
 
 /** A group of the home sidebar's places to browse: one kind of server, by name. */
@@ -29,18 +28,15 @@ export const ORGANIZATION_FILTER_MIN = 10;
 interface ServerGroupOptions {
   /** The servers of the organizations marked as favorites (`AppSettings.favoriteOrganizations`). */
   favorites?: readonly string[];
-  /** The sidebar's filter: every word of it, in any order and case, in an organization's name. */
-  filter?: string;
 }
 
 /**
  * The servers the sidebar lists, grouped: the favorite organizations, then the other Unity organizations, the cloud
  * organizations from before them, then this computer and on-premises servers. Each by name, this computer first among
- * the servers; a group with none is left out. A favorite shows only under Favorites. With a filter, only the
- * organizations whose name holds it; this computer and the servers, few, always show.
+ * the servers; a group with none is left out. A favorite shows only under Favorites.
  */
-export function serverGroups(servers: readonly ServerProfile[], { favorites = [], filter = '' }: ServerGroupOptions = {}): ServerGroup[] {
-  const shown = servers.filter((profile) => matchesFilter(profile.server, filter)).sort(byPlace);
+export function serverGroups(servers: readonly ServerProfile[], { favorites = [] }: ServerGroupOptions = {}): ServerGroup[] {
+  const shown = [...servers].sort(byPlace);
   const isFavorite = (profile: ServerProfile): boolean => isFavoriteOrganization(favorites, profile.server) && canBeFavorite(profile.server);
   const groups = [
     { label: 'Favorites', servers: shown.filter(isFavorite) },
@@ -64,9 +60,20 @@ export function favoriteButtonLabel(name: string, favorite: boolean): string {
   return favorite ? `Remove ${name} from favorites` : `Add ${name} to favorites`;
 }
 
-/** Every list's filter rule (docs/architecture/lists.md "Filters"), on the name shown, which `HighlightQuery` marks. */
-function matchesFilter(server: string, filter: string): boolean {
-  return !canBeFavorite(server) || matchesWordFilter([describeServer(server).label], filter);
+/** The servers the sidebar's filter looks through: the organizations. This computer and the servers, few, always show. */
+export function filterableServers(servers: readonly ServerProfile[]): ServerProfile[] {
+  return servers.filter((profile) => canBeFavorite(profile.server));
+}
+
+/** What the sidebar's filter looks through in an organization: the name shown, which `HighlightQuery` marks. */
+export function organizationTexts(profile: ServerProfile): string[] {
+  return [describeServer(profile.server).label];
+}
+
+/** The servers the sidebar lists, in their order: the organizations its filter found (`organizationTexts`), and every other server. */
+export function serversFound(servers: readonly ServerProfile[], organizationsFound: readonly ServerProfile[]): ServerProfile[] {
+  const found = new Set(organizationsFound);
+  return servers.filter((profile) => !canBeFavorite(profile.server) || found.has(profile));
 }
 
 /**
