@@ -2,7 +2,7 @@ import type { CmOutputKind } from './commandOutputs';
 
 /**
  * The most characters of a command's text output that are kept (`TextLimit`). Text is what answers (`whoami`, a
- * workspace's header, an item's details: a few KB) and operations print; every list is streamed (`cmOutputKind`), so
+ * workspace's header, an xlink's rules: a few KB) and operations print; every list is streamed (`cmOutputKind`), so
  * no text gets near it but a write's line per item, of which only the ends are kept.
  */
 export const MAX_TEXT_OUTPUT_LENGTH = 4 * 1024 * 1024;

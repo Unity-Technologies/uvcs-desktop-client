@@ -18,7 +18,7 @@ parsing a command's output or building its arguments.
     `MAX_ITEM_BYTES` (16 MB, far past any real record, line or element) the reader fails the command with a `CmError`
     (`CmItemTooLargeError`). `cm` asking which system to sign in with, its input closed, asks again and again without
     a line break, which a process stops sooner (ARCHITECTURE.md "No external tool opens by itself": `RepeatedPromptWatch`);
-  - an **answer** (one small object: `whoami`, a workspace's header, an item's details) is read whole by
+  - an **answer** (one small object: `whoami`, a workspace's header, an xlink's rules) is read whole by
     `query`/`execute`, and stopped past `MAX_TEXT_OUTPUT_LENGTH` (4 MB);
   - an **operation** (a write: undo, add, checkin, update, merge, cat...) may print a line per item, so `query`/`execute`
     keep only its start and end (`TextLimit` `keepEnds`, `OutputBuffer`, the middle marked `leftOutMarker`), where
@@ -85,10 +85,15 @@ parsing a command's output or building its arguments.
   header (`readStatusHeader`, the switcher's `readWorkspaceGlance`) can't: `--compact` prints the legacy text, and
   `--cset` drops the `<WkConfigName>` the selector is read from, so each costs that round trip.
 - **XML remains** only where `--format` can't say it: the `cm status` header (`parseWorkspaceStatus`: a local read,
-  under a KB) and `cm fileinfo` of one item or two (`parseItemDetails`, `removedItemSpec`), answers that stay small;
-  and `cm history`, whose `--format` has no revision type, which tells text from binary from a directory, and a
+  under a KB), and `cm history`, whose `--format` has no revision type, which tells text from binary from a directory, and a
   revision from a move or a removal (`itemHistoryArgs`: about 600 bytes a revision), read element by element as it
   arrives (`queryXmlElements`, `HISTORY_RECORD`). XML goes through `parseXml`.
+- **`cm fileinfo` is read as records**, never `--xml`, even for one item: its XML writer fails the whole command on a
+  value holding a control character ("'␐', hexadecimal value 0x10, is an invalid character"). An item's details
+  (`ITEM_DETAILS`) and a removed file's folder and itself (`removedItemArgs`, `removedItemsArgs`) print their values as
+  `--xml` does, but for booleans: `True` and `False` (`readRemovedItemInfo` reads `{IsXlink}` either way). Its
+  placeholders are PascalCase (`{ServerPath}`), and its `--encoding` sets only `--xml`'s output: on Windows the records
+  come in UTF-8 from a `cm shell` (`printsInConsoleCodePage`).
 - **The merge preview streams too**: `cm merge --machinereadable` ends its records with `--endlineseparator`
   (`MERGE_PREVIEW_RECORD_ARGS`), as `cm status` and `cm lock list` do, and in that mode prints nothing else.
 - Never parse human-readable output when a machine format exists.

@@ -145,7 +145,7 @@ Each rule in full, with the quirks of each command: architecture/cm-output.md "P
   item by item), an answer (read whole, refused past 4 MB) or an operation (its start and end kept, never stopped for its size).
   `query` and `execute` refuse a list, in `CmClient` and `fakeCmClient` alike.
 - **Records, not XML**: a command that has `--format` is read as records, through a `RecordLayout` and `RecordReader`.
-  XML remains only where `--format` can't say it (the `cm status` header, `cm fileinfo`, `cm history`). Never parse
+  XML remains only where `--format` can't say it (the `cm status` header, `cm history`). Never parse
   human-readable output when a machine format exists.
 - **Text**: UTF-8 on every OS, CRLF turned into LF before any parser sees it. On Windows a process that prints text
   runs as a `cm shell` of its own (`printsInConsoleCodePage`); on macOS local paths go to `cm` decomposed
