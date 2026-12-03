@@ -58,6 +58,8 @@ export interface StartupFacts {
   /** What every step's time counts from (`processStartOf`): when the OS created the process, or when Node started. */
   processStart: ProcessStart;
   launch: LaunchKind;
+  /** Starting the first screen's reads ahead failed, so the page read it as it opened. */
+  readAheadFailed: boolean;
   /** The settings were opened for the first time, and the official client's imported (`importLegacySettings`). */
   firstRun: boolean;
   mainSteps: Partial<Record<MainStartupStep, number>>;
@@ -128,11 +130,14 @@ const COMPILE_CACHE_WORDS: Record<CompileCacheState, string> = {
   off: 'no compile cache',
 };
 
-/** How the launch started (`LaunchKind`), from what the main module knew as it read the first screen ahead. */
-export function launchKindOf({ cmReady, namesAFolder, readAheadWorkspace }: { cmReady: boolean; namesAFolder: boolean; readAheadWorkspace: string | undefined }): LaunchKind {
+/**
+ * How the launch started (`LaunchKind`), from what the main module read ahead, or tried to (`readFirstScreenAhead`:
+ * null when the launch names a folder or `cm` isn't set up).
+ */
+export function launchKindOf({ cmReady, namesAFolder, readAhead }: { cmReady: boolean; namesAFolder: boolean; readAhead: { workspacePath: string | undefined; failed?: boolean } | null }): LaunchKind {
   if (!cmReady) return 'cmSetup';
   if (namesAFolder) return 'namedFolder';
-  return readAheadWorkspace ? 'lastWorkspace' : 'homeScreen';
+  return readAhead?.workspacePath ? 'lastWorkspace' : 'homeScreen';
 }
 
 interface TimedStep {
@@ -149,7 +154,7 @@ interface TimedStep {
 export function startupRecordText(facts: StartupFacts, context: StartupContext): string {
   const steps = timedSteps(facts);
   return [
-    `${headline(facts, steps)} · ${LAUNCH_WORDS[facts.launch]}`,
+    `${headline(facts, steps)} · ${LAUNCH_WORDS[facts.launch]}${facts.readAheadFailed ? ' (reading it ahead failed)' : ''}`,
     STEPS_HEADING[facts.processStart.from],
     ...steps.map((step) => `${column(step.at)}  ${step.label}`),
     ...cmLines(facts),

@@ -42,7 +42,7 @@ describe('StartupTimeline', () => {
     startup.mark('appCodeStarted');
     at(52);
     startup.settingsOpened(true);
-    startup.launched('lastWorkspace');
+    startup.launched('lastWorkspace', false);
     at(185);
     startup.launchWindow(FIRST_WINDOW);
     startup.mark('windowCreated');
@@ -57,6 +57,7 @@ describe('StartupTimeline', () => {
       {
         processStart: { at: START, from: 'process' },
         launch: 'lastWorkspace',
+        readAheadFailed: false,
         firstRun: true,
         mainSteps: { appCodeStarted: START + 48, settingsOpened: START + 52, windowCreated: START + 185 },
         page: REPORT,

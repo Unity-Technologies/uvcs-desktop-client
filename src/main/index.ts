@@ -267,7 +267,7 @@ if (isTheRunningApp()) {
   const namesAFolder = launchNamesAFolder();
   const cmReady = cmRuntime.isReady();
   const readAhead = cmReady ? readFirstScreenAhead({ cm, windows, early, settings }, namesAFolder) : null;
-  launchTimeline.launched(launchKindOf({ cmReady, namesAFolder, readAheadWorkspace: readAhead?.workspacePath }));
+  launchTimeline.launched(launchKindOf({ cmReady, namesAFolder, readAhead }), readAhead?.failed === true);
   void app.whenReady().then(() => start(launched, readAhead, links));
 } else {
   app.quit();

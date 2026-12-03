@@ -37,6 +37,7 @@ export class StartupTimeline implements EarlyCallWatch {
   private readonly earlyCalls = new Map<string, EarlyCallTiming>();
   private readonly shellStarts: ShellStartTiming[] = [];
   private launch: LaunchKind = 'homeScreen';
+  private readAheadFailed = false;
   private firstRun = false;
   /** The windows opened at launch (`launchWindow`) and not closed since. */
   private readonly launchWindows = new Set<number>();
@@ -60,9 +61,10 @@ export class StartupTimeline implements EarlyCallWatch {
     this.mark('settingsOpened');
   }
 
-  /** How the launch started (`launchKindOf`). */
-  launched(kind: LaunchKind): void {
+  /** How the launch started (`launchKindOf`), and whether starting its first screen's reads ahead failed. */
+  launched(kind: LaunchKind, readAheadFailed: boolean): void {
     this.launch = kind;
+    this.readAheadFailed = readAheadFailed;
   }
 
   starting({ key, method, args }: EarlyCall): (answer: Promise<unknown>) => void {
@@ -133,6 +135,7 @@ export class StartupTimeline implements EarlyCallWatch {
     this.options.write({
       processStart: this.options.processStart,
       launch: this.launch,
+      readAheadFailed: this.readAheadFailed,
       firstRun: this.firstRun,
       mainSteps: { ...this.mainSteps },
       page,
