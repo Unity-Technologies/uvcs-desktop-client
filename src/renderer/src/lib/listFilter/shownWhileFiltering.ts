@@ -8,12 +8,13 @@ export interface Shown<T> {
 }
 
 /**
- * What a list shows while `run` filters it: the rows the run found once it's done; until then, the rows the same list
- * showed last, so typing over a big list never flashes it; and a list that's new (read again, or another list) shows
- * unfiltered, never another list's rows, whose objects it may no longer hold.
+ * What a list shows while `run` filters it: the rows the run found once it's done; until then, what it showed last
+ * while that's the same list, so typing over a big list never flashes it, or the same query over the list read again,
+ * so a refresh never flashes the whole list (the rows kept may be the objects read before, for the few frames the
+ * pass takes); and otherwise the new list unfiltered, never the rows another query found.
  */
 export function shownWhileFiltering<T>(run: FilterRun<T>, filter: ListFilter<T>, query: string, lastShown: Shown<T> | undefined): Shown<T> {
   if (run.done) return { rows: run.shown(), query, filter };
-  if (lastShown?.filter === filter) return lastShown;
+  if (lastShown && (lastShown.filter === filter || lastShown.query === query)) return lastShown;
   return { rows: filter.rows, query: '', filter };
 }
