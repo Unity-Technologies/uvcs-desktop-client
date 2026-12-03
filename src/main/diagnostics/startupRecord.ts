@@ -116,6 +116,14 @@ const SHOWN_WORDS: Record<FirstScreen, string> = {
   cmSetup: 'the setup screen showed',
 };
 
+/** What showed when the page took the answer of a read that failed (its line in the cm list says which). */
+const SHOWN_WITH_A_FAILED_READ: Record<FirstScreen, string> = {
+  workspace: 'the workspace showed, but a read for it failed',
+  repository: "the repository's window showed, but a read for it failed",
+  home: 'the home screen showed, but a read for it failed',
+  cmSetup: 'the setup screen showed, but a read for it failed',
+};
+
 const LAUNCH_WORDS: Record<LaunchKind, string> = {
   cmSetup: "setting up the app's own cm",
   namedFolder: 'opening a folder named at launch',
@@ -191,7 +199,8 @@ function headline(facts: StartupFacts, steps: TimedStep[]): string {
   const { page } = facts;
   const shownAt = firstScreenShownAt(facts);
   if (facts.ending === 'shown' && shownAt !== undefined && page) {
-    return `Start-up took ${whole(shownAt)} ms: ${SHOWN_WORDS[page.firstScreen]}`;
+    const shown = tookAFailedRead(facts) ? SHOWN_WITH_A_FAILED_READ[page.firstScreen] : SHOWN_WORDS[page.firstScreen];
+    return `Start-up took ${whole(shownAt)} ms: ${shown}`;
   }
   const read = page?.steps.firstScreenRead;
   if (facts.ending === 'shown' && page && read !== undefined) {
@@ -203,6 +212,14 @@ function headline(facts: StartupFacts, steps: TimedStep[]): string {
   if (facts.ending === 'timedOut') return `Start-up didn't finish within ${endedAt} ms: ${lastStep}`;
   if (facts.ending === 'windowClosed') return `Start-up ended at ${endedAt} ms as the window closed: ${lastStep}`;
   return `Start-up ended at ${endedAt} ms without its first screen's data: ${lastStep}`;
+}
+
+/**
+ * Whether the page took the answer of a read ahead that failed: its first screen shows an error, not its data. A failed
+ * answer nobody took doesn't count: the page read that again.
+ */
+function tookAFailedRead({ earlyCalls }: StartupFacts): boolean {
+  return earlyCalls.some((call) => call.failed && call.taken !== undefined);
 }
 
 /**
