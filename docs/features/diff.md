@@ -823,8 +823,8 @@ docs/features/find-in-files.md.
   match shown is scrolled to when the search moves to another (a step, the text searched for, an option, a
   replacement), never because typing moved it, and only when it isn't in view (`rowNeedsScroll`), unfolding the
   collapsed lines that hold it; a long line scrolls sideways to it (`sidewaysScrollBy`). A read-only line past 1,000
-  characters, which Pierre shows cut with its "Show full line" button, is shown whole first when the match is past the
-  cut (`showLineWhole`, `cutLineExpansion`). The text typed into is searched
+  characters, which Pierre shows cut (see Long lines), is shown whole first when the match is past the cut
+  (`showLineWhole`, `cutLineExpansion`). The text typed into is searched
   again in a render after each keystroke shows, which further typing can skip (`useDeferredValue`), so a big file's
   search never holds up the text typed.
 
@@ -959,6 +959,11 @@ methods that recognize line endings (`crAgainstLf`); a file mixing both can't te
 
 ## Long lines
 
+Pierre (1.7) shows a read-only line longer than `tokenizeMaxLineLength` (1,000 characters) cut: its first 1,000
+characters and a "Show full line" button, in diffs, the merge page's texts and Annotate alike; a line typed into is
+never cut. Find in the code shows the line whole when it goes to a match past the cut (see Find in the code); Find in
+files' marks on such a line wait until it's shown whole. A line shown whole follows the rules below.
+
 Chromium draws nothing of a line of text past some 1,300,000 characters (measured: 1.3M drawn, 1.4M blank, at any font
 size), so the one line of a minified file of 1.6 MB showed as an empty row. A text with a line longer than
 `LONGEST_DRAWN_LINE` (1,000,000 characters, `features/diff/viewer/longLines`) has its lines wrapped wherever they can
@@ -978,8 +983,9 @@ the middle of an edit, unsaved text and all, would be worse than a slow keystrok
 
 Everything else a long line costs is already bounded: Pierre highlights no line past `tokenizeMaxLineLength` (1,000
 characters, its default) and marks no words in lines past `maxLineDiffLength` (`WORD_MARKS`), and comparisons of moved
-code are bounded by their work (`MOVE_WORK_BUDGET`, "Moved code"). Opening a pending diff of a 3.9 MB one-line file
-takes about 2 s, most of it Chromium laying out the wrapped line; 1.6 MB, about 1 s.
+code are bounded by their work (`MOVE_WORK_BUDGET`, "Moved code"). On Pierre 1.6, which showed such a line whole,
+opening a pending diff of a 3.9 MB one-line file took about 2 s, most of it Chromium laying out the wrapped line;
+1.6 MB, about 1 s.
 
 ## Images
 
