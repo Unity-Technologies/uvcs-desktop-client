@@ -5,7 +5,8 @@ import type { EditorHandle } from './editorHandle';
 import { MAX_WAIT_FOR_COLORS_MS } from './editorAttachment';
 import { isTypingIn } from './pierreDom';
 import { createAppEditor, type CreateEditor } from './appEditor';
-import { replacementEdit } from './replacementEdit';
+import { insertingLineBreaks } from './pierreLineBreaks';
+import { replacementEdits } from './replacementEdit';
 
 
 interface Attachment {
@@ -77,8 +78,10 @@ export function usePierreEditor(editorRef: RefObject<EditorHandle | null> | unde
     editorRef,
     () => ({
       setText: (text) => {
-        const edit = editor.current && replacementEdit(editor.current.getText(), shownText(text));
-        if (edit) editor.current!.applyEdits([edit]);
+        if (!editor.current) return;
+        const edits = replacementEdits(editor.current.getText(), shownText(text));
+        // The lines put back keep their own line breaks (`pierreLineBreaks`).
+        if (edits.length > 0) insertingLineBreaks(edits.map((edit) => edit.newText), () => editor.current!.applyEdits(edits));
       },
       undo: () => editor.current?.undo(),
       focus: () => {

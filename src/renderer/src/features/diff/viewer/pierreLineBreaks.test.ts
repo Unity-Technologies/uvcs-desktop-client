@@ -2,7 +2,8 @@ import { DiffModel } from '@pierre/diffs';
 import { TextDocument } from '@pierre/diffs/edit';
 import { describe, expect, it } from 'vitest';
 import { lineDiff } from './lineDiff';
-import { installPierreLineBreaks, textToType } from './pierreLineBreaks';
+import { insertingLineBreaks, installPierreLineBreaks, textToType } from './pierreLineBreaks';
+import { replacementEdits } from './replacementEdit';
 
 installPierreLineBreaks();
 
@@ -33,17 +34,17 @@ describe('a document of a text mixing line breaks', () => {
     expect(document.getText()).toBe('a\r\nbX\nc\r\nd\n');
   });
 
-  it("gives a new line the file's most common line break, the line it follows keeping its own", () => {
+  it("gives a line break typed the file's most common line break, the line's own going on to the end of what follows it", () => {
     const document = documentOf('a\r\nb\nc\r\nd\r\n');
     typeAt(document, 1, 1, '\nnew');
-    expect(document.getText()).toBe('a\r\nb\nnew\r\nc\r\nd\r\n');
+    expect(document.getText()).toBe('a\r\nb\r\nnew\nc\r\nd\r\n');
   });
 
-  it("keeps a line typed into its own line break, and gives a line Enter opens after it the file's most common", () => {
+  it('splits a line typed into as an editor does: its own line break ends what follows the Enter', () => {
     const document = documentOf('a\r\nb\nc\r\nd\r\n');
     typeAt(document, 1, 1, ' // typed');
     typeAt(document, 1, 10, '\nint y;');
-    expect(document.getText()).toBe('a\r\nb // typed\nint y;\r\nc\r\nd\r\n');
+    expect(document.getText()).toBe('a\r\nb // typed\r\nint y;\nc\r\nd\r\n');
   });
 
   it('gives the lines an undo brings back the line breaks they had, and a redo the ones it takes away', () => {
@@ -54,6 +55,17 @@ describe('a document of a text mixing line breaks', () => {
     expect(document.getText()).toBe(MIXED);
     document.redo();
     expect(document.getText()).toBe('a\r\nd\n');
+  });
+
+  it('gives the lines the app puts back (a discard) their own line breaks, and leaves the lines between alone', () => {
+    const document = documentOf('a\r\nB\r\nc\nd\r\nE\r\n');
+    const original = 'a\r\nb\nc\nd\r\ne\n';
+    const edits = replacementEdits(document.getText(), original);
+    insertingLineBreaks(
+      edits.map((edit) => edit.newText),
+      () => document.applyEdits(edits.map(({ range, newText }) => ({ range, newText: document.normalizeEol(newText) }))),
+    );
+    expect(document.getText()).toBe(original);
   });
 
   it('keeps them when typed into before it was first read', () => {

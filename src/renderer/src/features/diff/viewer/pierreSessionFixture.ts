@@ -3,7 +3,8 @@ import { TextDocument, type Position } from '@pierre/diffs/edit';
 import { shownText } from '../../../lib/lineBreaks';
 import type { ComparisonMethod } from './comparisonMethod';
 import { lineDiff, lineDiffOptions } from './lineDiff';
-import { installPierreLineBreaks, textToType } from './pierreLineBreaks';
+import { insertingLineBreaks, installPierreLineBreaks, textToType } from './pierreLineBreaks';
+import { replacementEdits } from './replacementEdit';
 import { installPierreLineComparison } from './pierreLineComparison';
 import { renderedWordMarks, type RenderedNode, type WordMarks } from './renderedWordMarks';
 import { shownDiff, type DiffSides } from './shownDiff';
@@ -114,18 +115,18 @@ export async function typedIntoPierre(
       edit(lineRange(index), typed, new Map(lines.map((text, offset): [number, HighlightedToken[]] => [index + offset, [[0, '', text]]])));
     },
     /**
-     * The editor's text is now `text` (lone CRs shown as LFs), as one edit from the first character that changed to
-     * the last, the way typing or a paste changes it.
+     * The editor's text is now `text` (lone CRs shown as LFs), put in as the viewer puts a text in (`setText`): one
+     * change, an edit for each run of lines that differ, each line with its own line break.
      */
     replace(text: string): void {
-      const before = document.getText();
-      const after = document.normalizeEol(shownText(text));
-      const was = document.normalizeEol(before);
-      let start = 0;
-      while (start < was.length && start < after.length && was[start] === after[start]) start++;
-      let end = 0;
-      while (end < was.length - start && end < after.length - start && was[was.length - 1 - end] === after[after.length - 1 - end]) end++;
-      edit({ start: document.positionAt(start), end: document.positionAt(was.length - end) }, after.slice(start, after.length - end));
+      // As the viewer puts a text in (`setText`): only the runs of lines that differ, with their own line breaks.
+      const edits = replacementEdits(document.getText(), shownText(text));
+      if (edits.length === 0) return;
+      const change = insertingLineBreaks(
+        edits.map((edit) => edit.newText),
+        () => document.applyEdits(edits.map(({ range, newText }) => ({ range, newText: document.normalizeEol(newText) })), true, undefined, undefined, true),
+      );
+      if (change) renderer.applyChange(change, document);
     },
     /** Undoes the last edit, as the editor's ⌘Z does. */
     undo(): void {
