@@ -954,7 +954,7 @@ endings.
 Lines end with LF, CRLF or the lone CR of classic Mac files (`lib/lineBreaks`). Pierre and `diff`
 break lines only at LF, so everything they get (diffs, the editors, conflicts, whole versions) shows each lone CR as
 a LF (`shownText`), with the same lines. Everything else keeps the files' own text: the editor's text goes back to
-the file's line breaks as it's typed (`diskText`, `pierreLineBreaks`: kept lines keep theirs, and so does a line typed into, new ones take the file's most common, an undo gives lines back the ones they had),
+the file's line breaks as it's typed (`pierreLineBreaks`, then `diskText` against the file on disk: kept lines keep theirs, a line typed into its own, a line break typed takes the file's most common, an undo gives lines back the ones they had),
 discards and merges split lines at all three, and one side of lone CRs against one of LFs still differs under the
 methods that recognize line endings (`crAgainstLf`); a file mixing both can't tell which of its LFs were CRs.
 
@@ -1200,9 +1200,15 @@ own, checked with these tests and on screen, with Pierre's skills reinstalled fr
   row's text nodes, which hold its line in order (`rowTextRange`). Checked on screen too.
 - `pierreLineComparison`: typing re-diffs under the comparison method (see Comparison method).
 - `pierreLineBreaks`: a file mixing CRLF and LF keeps each line's own line break while typed into, in Pierre's
-  `TextDocument` (`getText`, `getLineText`) and the edit session it starts (`DiffModel.startEditSession`). Pierre's
-  editor doesn't say which document it made of which text: the viewer hands the text (`textToType`), and a document of
-  the same lines starting with the same line break takes it, the last handed winning (see Comparison method).
+  `TextDocument` (`getText`, `getLineText`) and the edit session it starts (`DiffModel.startEditSession`). It keeps
+  no text: only the lines whose line break isn't the file's most common (`lineBreakExceptions`), moved by each edit
+  Pierre reports as an editor moves them (an edit's last line keeps the line break of the last line it replaced, a
+  line break typed or pasted takes the most common), one set a version for undo and redo. The viewer's own edits
+  (`setText`, a discard) replace only the runs of lines that differ (`replacementEdits`), and the lines they put back
+  keep their line breaks (`insertingLineBreaks`). Pierre's editor doesn't say which document it made of which text:
+  the viewer hands the text (`textToType`), and the document whose text has the same fingerprint and first line break
+  takes its exceptions, the last handed winning (see Comparison method). Upstream, `TextDocument` would keep them
+  itself (pierrecomputer/pierre#1358); this goes once it does.
 - `pierreSessionEndRefresh`: a diff typed into isn't highlighted again as it goes away (see Editing in the diff).
 - `pierreSearchKeys`: Pierre's editor would open its own search panel from its keymap (`openSearchPanel`,
   `openSearchReplacePanel`), with no option to turn it off; the code takes those keys first and opens the app's search
