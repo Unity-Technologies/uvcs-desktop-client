@@ -1,9 +1,9 @@
 {
-  "version": "11.0.16.10740",
+  "version": "11.0.16.10784",
   "bundles": {
-    "win32-x64": { "file": "client-windows.zip", "sha256": "d6d2923421cca46b506c254f0a70b993998a0e33a30403972dc520ec7b56fe34" },
-    "darwin-x64": { "file": "client-macos.tar.gz", "sha256": "14cfa6d7da66286e654ef3ab2d508b4034a61677dfbcff5c7098f1007466dafe" },
-    "darwin-arm64": { "file": "client-macos-arm64.tar.gz", "sha256": "26bb754dcd66b3ecd15f5d22051b78fff982e53505c7f717574e8e89f7e27222" },
-    "linux-x64": { "file": "client-linux.tar.gz", "sha256": "82e5a8ffd2daa2a9f4808f0c1385fc66853fbd407b695e04435e52e7a7692810" }
+    "win32-x64": { "file": "client-windows.zip", "sha256": "b72d3510667353147d7f636293e61674cc07a77982ee3551e0d0fb5f163878b5" },
+    "darwin-x64": { "file": "client-macos.tar.gz", "sha256": "7fce66afa740eb8a616d23625f28024abd5630b2f83ea1865043dbd4073baf76" },
+    "darwin-arm64": { "file": "client-macos-arm64.tar.gz", "sha256": "13a668d1ebe6dccc7c516a88c48069f8c558ad67b0123901cfdc6dba1480ee8b" },
+    "linux-x64": { "file": "client-linux.tar.gz", "sha256": "04b02de3e0e2ceffcebae06a85e229f90275bdb30680d82b3a9921bcaaeec5e7" }
   }
 }
