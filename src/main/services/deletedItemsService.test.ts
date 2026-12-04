@@ -20,13 +20,13 @@ function deletedItems(answers: Record<string, CmAnswer>) {
 }
 
 describe('deleted items', () => {
-  it("lists a workspace's deletions with one quick cm find, by their paths in the repository", async () => {
+  it("lists a workspace's deletions with one cm find in a process of its own, by their paths in the repository", async () => {
     const printed = recordsOutput(FOUND_DELETED_ITEMS, { ...DOCS, path: join(WORKSPACE, 'docs') }, { ...ENEMY, path: join(WORKSPACE, 'src', 'Enemy.cs') });
     const { service, commands } = deletedItems({ 'find removed': printed });
 
     const listed = await service.list(workspacePlace(WORKSPACE), { owners: ['me'], limit: 5001 });
 
-    expect(commands).toMatchObject([{ via: 'query', args: findQueryArgs(FOUND_DELETED_ITEMS, "where owner = 'me' limit 5001"), options: { cwd: WORKSPACE } }]);
+    expect(commands).toMatchObject([{ via: 'execute', args: findQueryArgs(FOUND_DELETED_ITEMS, "where owner = 'me' limit 5001"), options: { cwd: WORKSPACE } }]);
     expect(listed).toEqual([
       { id: 98, itemId: 48, path: 'docs', changesetId: 2, branch: '/main', owner: 'ana@acme.com', date: '2026-12-03T11:56:05+01:00', repository: 'game@local' },
       { id: 99, itemId: 87, path: 'src/Enemy.cs', changesetId: 2, branch: '/main', owner: 'ana@acme.com', date: '2026-12-03T11:56:05+01:00', repository: 'game@local' },
@@ -39,7 +39,7 @@ describe('deleted items', () => {
 
     const listed = await service.list(repositoryPlace('game@local'), {});
 
-    expect(commands).toMatchObject([{ via: 'query', args: findQueryArgs(FOUND_DELETED_ITEMS, '', 'game@local'), options: { outsideWorkspaces: true } }]);
+    expect(commands).toMatchObject([{ via: 'execute', args: findQueryArgs(FOUND_DELETED_ITEMS, '', 'game@local'), options: { outsideWorkspaces: true } }]);
     expect(listed).toMatchObject([{ id: 99, path: 'src/Enemy.cs' }]);
   });
 });

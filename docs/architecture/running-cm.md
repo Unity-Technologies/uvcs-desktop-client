@@ -29,7 +29,7 @@ command in a few ms:
   session (`--username`, `--server`, `-path`…: `STICKY_SHELL_OPTIONS`; docs/features/accounts.md "Options that stick
   to a shell").
 - `execute()` for long or cancellable work (update, switch, checkin, shelve, merge, sync; the Branch Explorer's
-  merges `find`, the slowest query on big repositories): a dedicated process that streams progress lines.
+  merges `find`, the slowest query on big repositories; `cm find removed`, seconds on a big one): a dedicated process that streams progress lines.
 - A command that takes a process runs in a `cm shell` of its own, which reads its command line and exits after
   it (`processCommand`), for one of three reasons; anything else starts `cm` as it is:
   - It is an operation (`isOperation`: what changes the workspace, a shelve, a sync, a push or a pull), on every
