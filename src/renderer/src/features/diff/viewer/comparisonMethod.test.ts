@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { listChangeBlocks } from './changeBlocks';
-import { comparedPart, type ComparisonMethod } from './comparisonMethod';
+import { COMPARISON_METHODS, comparedPart, methodComparedUnder, type ComparisonMethod } from './comparisonMethod';
 import { lineDiff } from './lineDiff';
 
 const blocksUnder = (method: ComparisonMethod, original: string, modified: string) => listChangeBlocks(lineDiff(original, modified, method, 'a.cs').meta);
@@ -95,5 +95,21 @@ describe('the diff of texts with lone CRs, shown as LFs', () => {
 
   it('keeps a missing final line break apart from the line endings that changed', () => {
     expect(shownBlocksUnder('recognizeAll', 'a\rb', 'a\nb')).toEqual([{ index: 0, oldStart: 1, oldLines: 1, newStart: 1, newLines: 1 }]);
+  });
+});
+
+describe('methodComparedUnder', () => {
+  it('ignores line endings too in a diff typed into whose file mixes them', () => {
+    expect(methodComparedUnder('recognizeAll', true, true)).toBe('ignoreEol');
+    expect(methodComparedUnder('ignoreWhitespace', true, true)).toBe('ignoreEolAndWhitespace');
+    expect(methodComparedUnder('ignoreEol', true, true)).toBe('ignoreEol');
+    expect(methodComparedUnder('ignoreEolAndWhitespace', true, true)).toBe('ignoreEolAndWhitespace');
+  });
+
+  it('keeps the method chosen in a read-only diff, or a file with one kind of line break', () => {
+    for (const { value } of COMPARISON_METHODS) {
+      expect(methodComparedUnder(value, false, true)).toBe(value);
+      expect(methodComparedUnder(value, true, false)).toBe(value);
+    }
   });
 });

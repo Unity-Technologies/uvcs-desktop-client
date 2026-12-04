@@ -943,13 +943,16 @@ Every line diff (`diff`'s, Pierre's too) compares lines by id, each line's key r
 only within a budget (`boundedLineDiff`, `boundedDiff`): past it, lines found once in each text anchor them (patience
 diff) and what's between is diffed on its own, so a rewritten or much-changed file takes linear time, not minutes.
 While the file is typed into, Pierre re-diffs it itself, with the same `parseDiffOptions`: `pierreLineComparison`
-patches the places Pierre 1.6.2 doesn't (a keystroke's shortcut takes lines equal only when they're the same
-text, and text typed back to the original's shows no change), re-renders the diff whole when a keystroke leaves rows the diff doesn't have, and its
-test fails when a Pierre update moves them. `pierreTyping.test.ts` types into diffs of every kind of text (line
-breaks, final line breaks, whitespace, empty sides) under every method, checking after each keystroke that Pierre's
-diff is `lineDiff`'s and that the rows on screen are the diff's (`pierreSessionFixture`, which hands Pierre each
-keystroke as its editor does, with the line typed into and the document's line count). `cm` commands keep their own
-comparison: merges don't change with it.
+patches the places Pierre 1.7.2 doesn't (a keystroke's shortcut takes lines equal only when they're the same
+text, and text typed back to the original's shows no change), and its test fails when a Pierre update moves them.
+`pierreTyping.test.ts` types into diffs of every kind of text (line breaks, final line breaks, whitespace, empty sides)
+under every method through Pierre's own `TextDocument`, checking after each keystroke that Pierre's diff is
+`lineDiff`'s, that the rows it renders are the ones a render of that diff shows, and that what the editor's text saves
+is the file's (`pierreSessionFixture`, which hands Pierre each change as its editor does). Pierre's editor keeps one
+line break, the file's first, and its diff reads every line typed into with it: a diff typed into whose file mixes
+CRLF and LF compares lines whatever line break ends them (`methodComparedUnder`; under Recognize all a line ending
+with the other one showed as changed, though nothing changed on disk), and is saved with each line's own (`diskText`).
+`cm` commands keep their own comparison: merges don't change with it.
 
 ## Line breaks
 

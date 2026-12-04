@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import type { Place } from '@shared/domain/place';
 import { openFile } from '../../../components/externalApps/externalAppOperations';
 import { lazyComponent } from '../../../lib/lazyComponent';
+import { mixesLineBreaks, shownText } from '../../../lib/lineBreaks';
 import { hotkey } from '../../../lib/shortcutRegistry';
 import { useShortcut } from '../../../lib/useShortcut';
 import { useTypingPause } from './useTypingPause';
@@ -12,6 +13,7 @@ import { CenteredSpinner } from '../../../ui/Spinner';
 import { absolutePath } from '../../pendingChanges/pendingChangeOperations';
 import { extensionOf } from '../../../lib/text';
 import { editedFileIn, typesIntoDiff } from './canEditInPlace';
+import { methodComparedUnder } from './comparisonMethod';
 import { DiffFrameHostContext, diffContentsKey, type DiffFrameHost } from './diffFrameHost';
 import type { ChangeView } from './changeView';
 import { diffBodyOf, stepsCanCome } from './diffBody';
@@ -123,7 +125,9 @@ export function LoadedFileDiff({ place, contents, fileName, identicalDescription
   const editable = useMemo(() => isText && typesIntoDiff(editableInPlace, [left.text ?? '', right.text ?? '']), [isText, editableInPlace, left.text, right.text]);
   // A workspace file shown read-only all the same says why, with the way to edit it elsewhere.
   const tooLongToType = isText && editableInPlace && !editable;
-  const diffs = useLineDiffs({ isText, original: left.text ?? '', saved: right.text, current, comparisonMethod, fileName });
+  // Typed into, a file mixing line breaks compares lines whatever line break ends them (`methodComparedUnder`).
+  const comparedUnder = useMemo(() => methodComparedUnder(comparisonMethod, editable, mixesLineBreaks(shownText(right.text ?? ''))), [comparisonMethod, editable, right.text]);
+  const diffs = useLineDiffs({ isText, original: left.text ?? '', saved: right.text, current, comparisonMethod: comparedUnder, fileName });
   const wholeFile = typedIntoWhole(editable, diffs.saved);
   // Nothing to view differently in an empty or unchanged file that only says so, nor in a .meta shown as its model.
   const viewControls = !metaAsModel && showsLines(presentation, editable);
@@ -200,7 +204,7 @@ export function LoadedFileDiff({ place, contents, fileName, identicalDescription
         diffedText={diffs.diffedText}
         wholeFile={wholeFile}
         fileName={fileName}
-        comparisonMethod={comparisonMethod}
+        comparisonMethod={comparedUnder}
         sides={sides}
         editable={editable}
         editorRef={buffer.editor}
