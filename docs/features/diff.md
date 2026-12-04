@@ -1203,9 +1203,10 @@ own, checked with these tests and on screen, with Pierre's skills reinstalled fr
   `TextDocument` (`getText`, `getLineText`) and the edit session it starts (`DiffModel.startEditSession`). It keeps
   no text: only the lines whose line break isn't the file's most common (`lineBreakExceptions`), moved by each edit
   Pierre reports as an editor moves them (an edit's last line keeps the line break of the last line it replaced, a
-  line break typed or pasted takes the most common), one set a version for undo and redo. The viewer's own edits
+  line break typed or pasted takes the most common), one set a version that moved lines, for undo and redo. The viewer's own edits
   (`setText`, a discard) replace only the runs of lines that differ (`replacementEdits`), and the lines they put back
-  keep their line breaks (`insertingLineBreaks`). Pierre's editor doesn't say which document it made of which text:
+  keep their line breaks (`insertingLineBreaks`). A file read anew while its document is open gives it its line
+  breaks again (`adoptLineEnding`). Pierre's editor doesn't say which document it made of which text:
   the viewer hands the text (`textToType`), and the document whose text has the same fingerprint and first line break
   takes its exceptions, the last handed winning (see Comparison method). Upstream, `TextDocument` would keep them
   itself (pierrecomputer/pierre#1358); this goes once it does.
