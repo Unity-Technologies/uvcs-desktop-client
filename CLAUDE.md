@@ -349,7 +349,10 @@ A Claude Code hook refusing local writes to `main` was tried and dropped: GitHub
 them on the server, and reading shell command lines cost more to keep right than it saved.
 
 1. **Branch first.** Before the first edit: `git pull --ff-only` then `git switch -c <kind>/<topic>` in the main
-   checkout, or rename a worktree's generated branch (see "Commits"). One task, one branch, one pull request. A change
+   checkout, or rename a worktree's generated branch (see "Commits"). One task, one branch, one pull request. A
+   feature built in several steps is still one pull request: each step on its own local branch, merged into the
+   feature's branch with `git merge --no-ff` (the history keeps the steps) once its tests, app check and clean-context
+   review pass; a step that needs an earlier one branches from the feature's branch. A change
    users will see: decide its release note's picture now (the `release-notes` skill, "Pictures"), since a "before"
    can only be taken before the change.
 2. **Build it** in small commits (see "Commits"), adjusting every place the change reaches: callers, other views that
@@ -385,7 +388,8 @@ them on the server, and reading shell command lines cost more to keep right than
    (`misplacedPicture`).
 7. **Stop there**, and report the pull request's link to the user, with what to try in the app for anything visible.
    A person approves and merges it: don't approve or merge it yourself. Comments on the pull request are answered
-   with new commits on the same branch, never a force push.
+   with new commits on the same branch, never a force push; a conflict with `main` is solved by merging `main` into
+   the branch, never by rebasing it.
 
 Only when the user asks you to merge it: `gh pr merge --auto --merge` puts it in the merge queue, which tests it on
 top of the latest `main` and joins it with a merge commit, never squashed or rebased; never update a branch just to
