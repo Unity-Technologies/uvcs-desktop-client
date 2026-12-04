@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds a repository whose changesets delete files and folders, to restore them from a diff or Deleted items: a
+# Builds a repository whose changesets delete files and folders, to restore them from a diff or Restore deleted files: a
 # file, a folder with files and a subfolder in it, a name with spaces and accents, a file whose path a new file took
 # afterwards, and 25 files deleted one by one (more than are restored without asking).
 # Usage: scripts/sandboxes/deletes.sh [repo-name [workspace-folder]]   → repo undelete-demo@local, workspace /tmp/uvcs-undelete
