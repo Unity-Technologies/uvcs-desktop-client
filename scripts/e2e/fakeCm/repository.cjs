@@ -3,7 +3,7 @@
 // diff, are longer than the window (`LONGER_THAN_THE_WINDOW`), so content that can't scroll is cut off and the
 // smoke test's cut-off check fails (scripts/e2e/README.md "Cut-off content").
 
-const { join, sep } = require('node:path');
+const { join } = require('node:path');
 
 const REPOSITORY = 'demo';
 const SERVER = 'local';
@@ -251,12 +251,9 @@ const DELETIONS = [
   ...numbered(LONGER_THAN_THE_WINDOW).map((level) => ({ id: 400 + level, itemid: 400 + level, path: `levels/level${level}.txt`, changeset: 4, branch: 'br:/main/task-001', date: daysAgo(6), ...common })),
 ];
 
-/** The deletions as `cm` prints them: where each would be in the workspace, or outside one its server path, with the OS's separator. */
-function deletedItems(outsideWorkspace) {
-  return DELETIONS.map(({ path: repositoryPath, ...deletion }) => {
-    const parts = repositoryPath.split('/');
-    return { ...deletion, path: outsideWorkspace ? sep + parts.join(sep) : join(WORKSPACE.path, ...parts) };
-  });
+/** The deletions as `cm` prints them in a workspace: where each would be on disk. */
+function deletedItems() {
+  return DELETIONS.map(({ path, ...deletion }) => ({ ...deletion, path: join(WORKSPACE.path, ...path.split('/')) }));
 }
 
 /** An absolute path's place in the workspace, with forward slashes, or undefined for one outside it. */

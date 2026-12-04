@@ -23,6 +23,7 @@ const FINDABLE = {
   changeset: repository.CHANGESETS,
   label: repository.LABELS,
   merge: repository.MERGES,
+  removed: repository.deletedItems(),
   review: repository.REVIEWS,
   revision: REVISIONS_FOUND,
   shelve: repository.SHELVES,
