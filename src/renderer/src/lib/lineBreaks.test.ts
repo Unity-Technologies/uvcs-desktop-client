@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crAgainstLf, diskText, dominantLineBreak, endsWithLineBreak, hasLoneCr, lineBreakOf, shownText, splitLines } from './lineBreaks';
+import { crAgainstLf, diskText, dominantLineBreak, endsWithLineBreak, hasLoneCr, lineBreakOf, mixesLineBreaks, shownText, splitLines } from './lineBreaks';
 
 const mac = (...lines: string[]) => lines.map((line) => `${line}\r`).join('');
 const unix = (...lines: string[]) => lines.map((line) => `${line}\n`).join('');
@@ -66,6 +66,15 @@ describe('line breaks of lines', () => {
   });
 });
 
+describe('mixesLineBreaks', () => {
+  it('tells a text ending its lines with more than one kind of line break', () => {
+    expect(mixesLineBreaks('a\r\nb\n')).toBe(true);
+    expect(mixesLineBreaks('a\rb\r\n')).toBe(true);
+    expect(mixesLineBreaks('a\r\nb\r\nc')).toBe(false);
+    expect(mixesLineBreaks('')).toBe(false);
+  });
+});
+
 describe('diskText', () => {
   it('writes texts without lone CRs as shown', () => {
     expect(diskText(unix('a', 'X'), unix('a', 'b'))).toBe(unix('a', 'X'));
@@ -88,9 +97,21 @@ describe('diskText', () => {
     expect(diskText('a\r\nb\nnew\nc\nd\r\ne\nf\n', MIXED)).toBe('a\r\nb\nnew\nc\rd\r\ne\nf\r');
   });
 
-  it('keeps lines apart that edits in two places leave in between', () => {
+  it('keeps lines apart that edits in two places leave in between, each line typed into its own line break', () => {
     const disk = 'a\rb\nc\rd\re\rf\n';
-    expect(diskText('A\nb\nc\nd\ne\nF\n', disk)).toBe('A\rb\nc\rd\re\rF\r');
+    expect(diskText('A\nb\nc\nd\ne\nF\n', disk)).toBe('A\rb\nc\rd\re\rF\n');
+  });
+
+  it("keeps a mixed file's line breaks as Pierre's editor writes it, every line with the first's", () => {
+    const disk = 'a\r\nb\nc\r\nd\n';
+    expect(diskText('a\r\nB\r\nc\r\nd\r\n', disk)).toBe('a\r\nB\nc\r\nd\n');
+    expect(diskText('a\r\nb\r\nnew\r\nc\r\nd\r\n', disk)).toBe('a\r\nb\nnew\r\nc\r\nd\n');
+    expect(diskText('a\r\nb\r\nc\r\nd\r\n', disk)).toBe(disk);
+  });
+
+  it('keeps a final line break added or taken away', () => {
+    expect(diskText('a\r\nb\r\nc', 'a\r\nb\nc\n')).toBe('a\r\nb\nc');
+    expect(diskText('a\nb\nc\n', 'a\r\nb\nc')).toBe('a\r\nb\nc\n');
   });
 
   it('turns lines the editor ended with a LF into the file line break, CRLFs typed stay', () => {

@@ -777,8 +777,8 @@ menu takes. What it holds depends on the side right-clicked (`codeMenuTarget`):
   Copy and Paste are Pierre's own, as ⌘X, ⌘C and ⌘V (`runEditorClipboard`): the editor is focused and the page runs
   `document.execCommand('cut' | 'copy')`, and since Chromium refuses a page's paste, the window pastes
   (`windows.pasteClipboard`, Electron's `webContents.paste`). So several carets copy and paste their own pieces, a bare
-  caret's Cut and Copy take its whole line, and a paste takes the file's line breaks (Pierre's `TextDocument` keeps the
-  first one it reads: a CRLF file stays CRLF, which `diskText` wouldn't repair). Delete removes what every selection
+  caret's Cut and Copy take its whole line, and a paste takes the file's line breaks (Pierre's `TextDocument` keeps every
+  line break as a LF and writes the first one it read: a CRLF file stays CRLF). Delete removes what every selection
   holds (`deletionEdits`), Pierre's `applyEdits` moving the carets; Select all selects the whole text.
 - **Read-only** (every other side): only what reads it. Copy copies the text selected in the page, read from its rows
   (`pageTextSelection`, `copiedPageText`), or from a review comment shown among them; lines picked by their numbers have
@@ -956,7 +956,7 @@ comparison: merges don't change with it.
 Lines end with LF, CRLF or the lone CR of classic Mac files (`lib/lineBreaks`). Pierre and `diff`
 break lines only at LF, so everything they get (diffs, the editors, conflicts, whole versions) shows each lone CR as
 a LF (`shownText`), with the same lines. Everything else keeps the files' own text: the editor's text goes back to
-the file's line breaks as it's typed (`diskText`: kept lines keep theirs, new ones take the file's most common),
+the file's line breaks as it's typed (`diskText`: kept lines keep theirs, and so does a line typed into, new ones take the file's most common; Pierre's editor writes every line with the file's first line break, so a file mixing CRLF and LF needs it too),
 discards and merges split lines at all three, and one side of lone CRs against one of LFs still differs under the
 methods that recognize line endings (`crAgainstLf`); a file mixing both can't tell which of its LFs were CRs.
 
