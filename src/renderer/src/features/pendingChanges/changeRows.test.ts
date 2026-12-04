@@ -10,7 +10,7 @@ import { fileListOrder, rankedOrder } from '../../components/fileListOrder';
 import { changeTreeArrowRows, LEVEL_INDENT, rowIndent, rowLevel, rowLevelsOf, topLevelCheckboxInset, treeLevel } from './changeRowLevels';
 import { changeTone } from './changeTone';
 import { sortChanges } from './changeOrder';
-import { changesUnderRow, collapseRows, layoutChangeRows, menuTargetOf, type ChangeRow, type ChangesGrouping } from './changeRows';
+import { changesUnderRow, collapseRows, layoutChangeRows, menuTargetOf, rowHasMenu, type ChangeRow, type ChangesGrouping } from './changeRows';
 
 vi.mock('@shared/pathOrder', async (original) => {
   const actual = await original<typeof import('@shared/pathOrder')>();
@@ -40,6 +40,13 @@ const base = {
 };
 
 describe('buildChangeRows', () => {
+  it('lists a deleted item and the item now at its path in rows of their own, under their statuses', () => {
+    const deleted: PendingChange = { ...change('README.md', ['deleted']), pathTaken: true };
+    const rows = buildChangeRows({ ...base, changes: [deleted, change('README.md', ['private'])], groupByStatus: true });
+
+    expect(rows.map((row) => row.key)).toEqual(['status:all:deleted', 'change://deleted/README.md', 'status:all:private', 'change:README.md']);
+  });
+
   it('lists every change without a header, by path', () => {
     const rows = buildChangeRows(base);
     expect(rows.map((row) => row.key)).toEqual(['change:new.txt', 'change:src/a.ts', 'change:src/b.ts', 'change:src/lib/c.ts']);
@@ -239,6 +246,20 @@ describe('menuTargetOf', () => {
   it("opens the selection's menu on a file", () => {
     expect(menuTargetOf(row('change:src/b.ts'))).toEqual({ kind: 'selection' });
     expect(menuTargetOf(null)).toEqual({ kind: 'selection' });
+  });
+});
+
+describe('rowHasMenu', () => {
+  const rows = buildChangeRows({ ...base, layout: 'tree', grouping: 'changelist', changelists: [{ name: 'UI', description: '' }] });
+  const row = (key: string) => rows.find((candidate) => candidate.key === key)!;
+  const onlyUI = (changelist: { name: string } | null) => changelist?.name === 'UI';
+
+  it('gives every file and folder a menu', () => {
+    expect([rowHasMenu(row('change:src/b.ts'), onlyUI), rowHasMenu(row('folder:changelist::src'), onlyUI)]).toEqual([true, true]);
+  });
+
+  it("gives a changelist's header one only when something in its menu applies", () => {
+    expect([rowHasMenu(row('changelist:UI'), onlyUI), rowHasMenu(row('changelist:'), onlyUI)]).toEqual([true, false]);
   });
 });
 

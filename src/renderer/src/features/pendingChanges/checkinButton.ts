@@ -16,12 +16,14 @@ interface CheckinButtonState {
   uploadBytes: number;
   /** A merge is pending: checking in completes it. */
   merging: boolean;
-  /** Changesets on the branch the workspace doesn't have yet: the button updates first. */
-  behindCount: number;
+  /** The branch has what the workspace doesn't yet (`behindBranch`): the button updates first. */
+  behind: boolean;
   /** Review mode is on and every change checked in is reviewed. */
   allReviewed: boolean;
   /** Shelving keeps the changes in the workspace instead of undoing them. */
   keepShelved?: boolean;
+  /** Checked changes the filter hides, which stay out until it shows them. */
+  hiddenIncludedCount: number;
 }
 
 /** One wording of the button: the action, then the upload size and "to task", dimmed. */
@@ -36,33 +38,46 @@ interface CheckinButtonLabel {
   forms: CheckinButtonText[];
   /** The tooltip while the button can be used, naming the whole branch. */
   tip: string;
+  /** "Leaves out 8 checked changes the filter hides", while it hides some and others go in; else null. */
+  hiddenNote: string | null;
 }
 
 /**
  * What the check-in button says, e.g. "Check in 4 changes (1.1 MB) to task": the branch by its own name
  * (`branchLabel`), whole in the tooltip. As it narrows, the branch goes first, then the words ("Check in 4"), and the
  * size last: the top bar names the branch, while nothing else tells what the check-in uploads. Behind the branch head it updates first
- * ("Update & check in 4 changes"); once every change is reviewed, "Check in reviewed changes".
+ * ("Update & check in 4 changes"); once every change is reviewed, "Check in reviewed changes". While the filter hides
+ * checked changes, it counts out of every checked one ("Check in 1 of 9 changes") and `hiddenNote` says what stays
+ * out: filtering to check in only some files is meant, so it's said, never asked.
  */
-export function checkinButtonLabel({ mode, listedCount, includedCount, workingOn, uploadBytes, merging, behindCount, allReviewed, keepShelved }: CheckinButtonState): CheckinButtonLabel {
+export function checkinButtonLabel({ mode, listedCount, includedCount, workingOn, uploadBytes, merging, behind, allReviewed, keepShelved, hiddenIncludedCount }: CheckinButtonState): CheckinButtonLabel {
   const branchName = branchWorkedOn(workingOn) ?? '';
   const size = includedCount > 0 && uploadBytes > 0 ? formatSize(uploadBytes) : null;
+  const leavesHidden = listedCount !== undefined && includedCount > 0 && hiddenIncludedCount > 0;
+  const hiddenNote = leavesHidden ? `Leaves out ${pluralize(hiddenIncludedCount, 'checked change')} the filter hides` : null;
+  const count = leavesHidden ? `${formatCount(includedCount)} of ${formatCount(includedCount + hiddenIncludedCount)}` : formatCount(includedCount);
+  const changes = leavesHidden ? `${count} changes` : pluralize(includedCount, 'change');
   if (mode === 'shelve') {
     const tip = keepShelved ? 'Shelve a copy; the changes stay here' : 'Shelve, then undo the changes here';
-    if (listedCount === undefined) return { forms: [{ action: 'Shelve', size: null, target: null }], tip };
-    if (includedCount === 0) return { forms: [{ action: 'Nothing to shelve', size: null, target: null }], tip };
-    return { forms: shorterForms(`Shelve ${pluralize(includedCount, 'change')}`, `Shelve ${formatCount(includedCount)}`, '', size), tip };
+    if (listedCount === undefined) return { forms: [{ action: 'Shelve', size: null, target: null }], tip, hiddenNote };
+    if (includedCount === 0) return { forms: [{ action: 'Nothing to shelve', size: null, target: null }], tip, hiddenNote };
+    return { forms: shorterForms(`Shelve ${changes}`, `Shelve ${count}`, '', size), tip, hiddenNote };
   }
-  if (listedCount === undefined) return { forms: [{ action: 'Check in', size: null, target: null }], tip: 'Check in' };
-  if (includedCount === 0) return { forms: [{ action: 'Nothing to check in', size: null, target: null }], tip: 'Check in' };
+  if (listedCount === undefined) return { forms: [{ action: 'Check in', size: null, target: null }], tip: 'Check in', hiddenNote };
+  if (includedCount === 0) return { forms: [{ action: 'Nothing to check in', size: null, target: null }], tip: 'Check in', hiddenNote };
   const tip = branchName ? `Check in to ${branchName}` : 'Check in';
-  if (merging) return { forms: shorterForms('Check in merge', null, branchName, size), tip };
-  if (behindCount > 0) {
+  if (merging) return { forms: shorterForms('Check in merge', null, branchName, size), tip, hiddenNote };
+  if (behind) {
     const behindTip = branchName ? `Update, then check in to ${branchName}` : 'Update, then check in';
-    return { forms: shorterForms(`Update & check in ${pluralize(includedCount, 'change')}`, `Update & check in ${formatCount(includedCount)}`, branchName, size), tip: behindTip };
+    return { forms: shorterForms(`Update & check in ${changes}`, `Update & check in ${count}`, branchName, size), tip: behindTip, hiddenNote };
   }
-  if (allReviewed) return { forms: shorterForms('Check in reviewed changes', `Check in ${formatCount(includedCount)}`, branchName, size), tip };
-  return { forms: shorterForms(`Check in ${pluralize(includedCount, 'change')}`, `Check in ${formatCount(includedCount)}`, branchName, size), tip };
+  if (allReviewed && !leavesHidden) return { forms: shorterForms('Check in reviewed changes', `Check in ${count}`, branchName, size), tip, hiddenNote };
+  return { forms: shorterForms(`Check in ${changes}`, `Check in ${count}`, branchName, size), tip, hiddenNote };
+}
+
+/** The button tooltip's dimmed lines: what the filter leaves out, then what the check-in uploads (`describeUpload`). */
+export function checkinButtonTipSub(hiddenNote: string | null, uploadDescription: string | null): string | undefined {
+  return [hiddenNote, uploadDescription].filter(Boolean).join('\n') || undefined;
 }
 
 function shorterForms(action: string, shortAction: string | null, branchName: string, size: string | null): CheckinButtonText[] {

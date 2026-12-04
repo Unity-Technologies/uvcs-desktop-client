@@ -197,6 +197,10 @@ describe('shortcutWhileExpanded', () => {
     expect(shortcutWhileExpanded('checkin')).toBe('collapseFirst');
   });
 
+  it('collapses before Find in files opens: it takes the files column, which the expanded diff stows, and never searches out of sight', () => {
+    expect(shortcutWhileExpanded('findInFiles')).toBe('collapseFirst');
+  });
+
   it('only collapses for Toggle Sidebar: the sidebar the user asked for comes back as it was', () => {
     expect(shortcutWhileExpanded('toggleSidebar')).toBe('collapseOnly');
   });

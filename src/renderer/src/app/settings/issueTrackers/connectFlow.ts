@@ -1,4 +1,4 @@
-import type { IssueTrackerKind, IssueTrackerSetup, SignInFailure, SignInMethodKind, SignInOutcome, TrackerConnection } from '@shared/domain/issueTrackers';
+import type { IssueTrackerKind, IssueTrackerSetup, SignInFailure, SignInMethodKind, SignInOutcome, TrackerConnection, BranchNameRule } from '@shared/domain/issueTrackers';
 import type { RepositoryGuid } from '@shared/domain/stableIds';
 import { coveringConnection, needsSignIn, ownerOf } from '@shared/issueTrackers/connections';
 import { isGitHubCloud } from '@shared/issueTrackers/grammars/github';
@@ -195,6 +195,8 @@ export interface ConnectedTracker {
   connection: TrackerConnection;
   /** The bound projects' keys, or GitHub's `owner/repo`. */
   projectKeys: string[];
+  /** How its branch names number one project's issues (`scm1234`), when the repository keeps a rule. */
+  branchNames?: BranchNameRule;
   /** Its credential stopped working: "Sign in again", with why. */
   signInAgain?: string;
   /** No keyring on this computer: the sign-in lasts until the app quits. */
@@ -334,6 +336,7 @@ export function connectedTrackerOf(setup: IssueTrackerSetup | undefined, reposit
   return {
     connection,
     projectKeys: binding.projects,
+    ...(binding.branchNames && { branchNames: binding.branchNames }),
     ...(connection.credential === 'refused' && { signInAgain: `${name} stopped accepting this sign-in.` }),
     ...(connection.credential === 'missing' && { signInAgain: `This computer no longer has the ${name} sign-in.` }),
     ...(connection.credential === 'session' && { sessionOnly: 'Kept until you quit: this computer has no keyring.' }),
@@ -389,7 +392,7 @@ export function connectFailureWords(failure: SignInFailure, context: { trackerNa
   }
 }
 
-/** A link the branch comments already read point to, offered (never filled in) when the field is empty. */
+/** A link the branch comments point to, offered (never filled in) when the field is empty. */
 export interface SuggestedLink {
   link: string;
   words: string;
@@ -403,8 +406,8 @@ export interface SuggestedLink {
 const ADDRESS = /https?:\/\/[^\s<>()[\]"'`]+/g;
 
 /**
- * The tracker the branch comments link to most (`recognizeTrackerLink` on every address in them), from the lists the
- * window already read: no command. None when they link to none.
+ * The tracker the branch comments link to most (`recognizeTrackerLink` on every address in them). None when they
+ * link to none.
  */
 export function suggestedTrackerLink(comments: readonly string[]): SuggestedLink | null {
   const seen = new Map<string, { link: string; reading: RecognizedLink; count: number }>();

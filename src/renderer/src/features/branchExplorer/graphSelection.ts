@@ -1,11 +1,14 @@
 import { pluralize } from '../../lib/text';
 import type { GraphTarget } from './canvas/graphTargets';
 import type { GraphLayout } from './model/layoutGraph';
+import type { RevealHit } from './model/revealTarget';
+import type { SearchHit } from './model/searchGraph';
 
 /**
- * What the details panel shows. Labels and merge links select the changeset they point to (a label naming itself, so
- * the details show the label's); merges in progress, where they come from. The workspace's pending changes are
- * selected as the changeset they will become.
+ * What the details panel shows. A label is selected as itself: a changeset naming the label, so the details, the menu,
+ * the following window and links are the label's, while the keys walk on from its changeset. Merge links select the
+ * changeset they point to; merges in progress, where they come from. The workspace's pending changes are selected as
+ * the changeset they will become.
  */
 export type GraphSelection = { kind: 'changeset'; id: number; label?: string } | { kind: 'branch'; name: string } | { kind: 'pending' };
 
@@ -25,6 +28,18 @@ export function selectionFor(target: GraphTarget | null): GraphSelection | null 
       return { kind: 'pending' };
     default:
       return null;
+  }
+}
+
+/** What going to a search hit, or revealing an object from another view, selects: a label itself, as a click on it does. */
+export function selectionOfHit(hit: SearchHit | RevealHit): GraphSelection {
+  switch (hit.kind) {
+    case 'label':
+      return { kind: 'changeset', id: hit.changeset, label: hit.name };
+    case 'changeset':
+      return { kind: 'changeset', id: hit.id };
+    case 'branch':
+      return { kind: 'branch', name: hit.name };
   }
 }
 
@@ -131,25 +146,36 @@ export function selectionsLaidOut(selections: GraphSelections, layout: GraphLayo
   return kept.length === selections.length ? selections : kept;
 }
 
-/** What the graph draws as selected: the lead, and every selected changeset and branch, all in the same selection color. */
+/**
+ * What the graph draws as selected: the lead, and every selected changeset, branch and label, all in the same
+ * selection color. A selected label's changeset isn't selected: it is only marked as where the label is
+ * (`labeledChangesets`), so the label reads as what a click or a right-click picked.
+ */
 export interface SelectionHighlights {
-  /** The lead's, when it is a changeset (a label's is its changeset). */
+  /** The lead's changeset: a changeset's, or a label's own. Merge links on it light up, and the graph keeps it in place. */
   selectedChangeset: number | null;
   selectedBranch: string | null;
   selectedPending: boolean;
-  /** Every changeset selected, the lead's included; labels select theirs. */
+  /** Every changeset selected as itself, the lead's included. */
   selectedChangesets: ReadonlySet<number>;
   selectedBranches: ReadonlySet<string>;
+  /** Every label selected, by name. */
+  selectedLabels: ReadonlySet<string>;
+  /** The changesets the selected labels are on. */
+  labeledChangesets: ReadonlySet<number>;
 }
 
 export function selectionHighlights(selections: GraphSelections): SelectionHighlights {
   const lead = leadOf(selections);
+  const changesets = selections.flatMap((selection) => (selection.kind === 'changeset' ? [selection] : []));
   return {
     selectedChangeset: lead?.kind === 'changeset' ? lead.id : null,
     selectedBranch: lead?.kind === 'branch' ? lead.name : null,
     selectedPending: lead?.kind === 'pending',
-    selectedChangesets: new Set(selections.flatMap((selection) => (selection.kind === 'changeset' ? [selection.id] : []))),
+    selectedChangesets: new Set(changesets.flatMap((selection) => (selection.label === undefined ? [selection.id] : []))),
     selectedBranches: new Set(selections.flatMap((selection) => (selection.kind === 'branch' ? [selection.name] : []))),
+    selectedLabels: new Set(changesets.flatMap((selection) => (selection.label === undefined ? [] : [selection.label]))),
+    labeledChangesets: new Set(changesets.flatMap((selection) => (selection.label === undefined ? [] : [selection.id]))),
   };
 }
 

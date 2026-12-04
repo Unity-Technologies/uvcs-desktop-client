@@ -7,7 +7,7 @@ import { askSwitchWithChanges } from '../../features/branches/SwitchWithChangesD
 import { planSwitch } from '../../features/branches/switchOptions';
 import { knownIncomingSummary } from '../../features/incoming/incomingChipState';
 import { incomingCount } from '../../features/incoming/incomingCount';
-import { explainUpdateConflicts, showUpdatedMoment } from '../../features/incoming/updateOperations';
+import { explainUpdateConflicts, offerFilesNotUpdated, showUpdatedMoment, updateToBranchHead } from '../../features/incoming/updateOperations';
 import { incomingChangesFor, incomingChangesKey } from '../../features/incoming/incomingChangesRead';
 import { recheckIncoming } from '../../features/incoming/useIncomingSummary';
 import { askWholeBranchDownload } from '../../features/partialWorkspace/WholeBranchDialog';
@@ -26,19 +26,20 @@ export async function updateWorkspace(workspacePath: string): Promise<boolean> {
     workspacePath,
     kind: 'update',
     affects: isAffectedByCheckinOrUpdate,
-    run: async (operationId) => {
-      await api.workspaces.update(workspacePath, operationId);
-      return true;
-    },
-    success: () => ({ title: 'Workspace is up to date' }),
+    run: (operationId) => api.workspaces.update(workspacePath, operationId),
+    success: ({ notUpdated }) => (notUpdated.length > 0 ? null : { title: 'Workspace is up to date' }),
     onFailure: explainUpdateConflicts,
   });
-  return updated === true;
+  if (!updated) return false;
+  await offerFilesNotUpdated(workspacePath, updated.notUpdated);
+  return true;
 }
 
 /** Updates the workspace, after asking the server whether there is anything new; says so when there isn't. */
 export async function updateUnlessUpToDate(workspacePath: string): Promise<void> {
   const checked = await recheckIncoming(workspacePath).catch(() => undefined);
+  // Nothing downloaded yet: the update brings the whole branch, never "already up to date".
+  if (checked && 'nothingDownloaded' in checked) return void (await updateToBranchHead(workspacePath, checked));
   // The success moment counts as the chip did: further than the check once the incoming changes were read.
   const readFor = incomingChangesFor(checked, false);
   const read = readFor && queryClient.getQueryData<IncomingChanges>(incomingChangesKey(workspacePath, readFor));
@@ -71,6 +72,7 @@ export async function switchWorkspace(
     cancellable: !action,
     success: (switched) => switchToast(switched, displayName),
   });
+  await offerFilesNotUpdated(workspacePath, result?.notUpdated);
   return Boolean(result);
 }
 
@@ -90,6 +92,7 @@ export async function downloadWholeBranch(workspacePath: string, selector: Works
     cancellable: wholeBranchCancellable(confirmation),
     success: (downloaded) => wholeBranchToast(downloaded, selector.name),
   });
+  await offerFilesNotUpdated(workspacePath, result?.notUpdated);
   return Boolean(result);
 }
 

@@ -16,7 +16,7 @@ import { useDetailsLayoutStore } from '../../ui/detailsLayoutStore';
 import { DetailsEmpty, DetailsSkeleton } from '../../ui/DetailsSection';
 import { HighlightQuery } from '../../ui/Highlight';
 import { ActionContextMenu } from '../../ui/menu/ActionContextMenu';
-import { diffEntryKey } from '../diff/DiffEntryList';
+import { diffEntryKey } from '../diff/diffEntryKey';
 import { diffEntryMenu } from '../diff/diffEntryMenu';
 import { listedEntries } from '../diff/listedEntries';
 import { pairDiffMetas } from '../diff/diffMetaPairs';
@@ -36,7 +36,7 @@ interface ChangedFilesSectionProps {
   /** For a branch, its head: the list is reused until the branch moves. */
   branchHead?: number;
   /** Opens the full diff, focused on the file. */
-  onOpen: (focusPath: string) => void;
+  onOpen: (focusKey: string) => void;
 }
 
 /** A details panel's short list is never grouped: its view menu offers the layout and the order. */
@@ -46,7 +46,7 @@ const NO_GROUPINGS = viewOfferFor(DIFF_ENTRY_FACTS, { statusGroups: false });
  * The changes pane of a details panel: what a changeset, branch, label, shelve or code review changed.
  * Selecting an object never runs `cm diff` (it is heavy on big changes and servers): the list loads when asked
  * for, and stays cached, so it shows right away when that object is selected again. Its title hides and shows it again
- * (from the cache, no second `cm diff`), and every panel keeps it hidden, as More details keeps its state, until shown.
+ * (from the cache, no second `cm diff`), and every panel keeps it hidden, as the details' properties keep theirs, until shown.
  */
 export function ChangedFilesSection({ target, branchHead, onOpen }: ChangedFilesSectionProps) {
   const [requested, setRequested] = useState(false);
@@ -60,13 +60,13 @@ export function ChangedFilesSection({ target, branchHead, onOpen }: ChangedFiles
   const entries = pairs?.shown;
   const metaOf = (entry: DiffEntry) => pairs?.metaOf(entry);
   // "Open .meta diff" opens the diff on the meta, which shows it on its asset's row (`pairedFocus`).
-  const { visible, query, bar } = useChangeFilter(entries ?? [], diffEntryKey, diffEntryTones, { viewOffer: NO_GROUPINGS });
+  const { visible, shownQuery, bar } = useChangeFilter(entries ?? NO_ENTRIES, diffEntryKey, diffEntryTones, { viewOffer: NO_GROUPINGS });
   const { rows, tree, toggleCollapsed } = useFileTree(visible, entries ?? NO_ENTRIES, diffEntryKey, folderListScope(placeId(place), `details:${JSON.stringify(target)}`), DIFF_ENTRY_FACTS);
   const listed = useMemo(() => firstFilesOf(rows, MAX_LISTED_FILES), [rows]);
   const listRef = useRef<HTMLDivElement>(null);
   // The same menu as in the diff, review marks included, read once the files are asked for or shown from the cache.
   const review = useDiffReview(target, entries ?? NO_ENTRIES, requested || entries !== undefined);
-  const menuOptions = { review, workspaceRepository, diffEntries, metaOf, onMetaDiff: (meta: DiffEntry) => onOpen(meta.path) };
+  const menuOptions = { review, workspaceRepository, diffEntries, metaOf, onMetaDiff: (meta: DiffEntry) => onOpen(diffEntryKey(meta)) };
   const view = changedFilesView({ listedCount: entries?.length, matchingCount: visible.length, requested, failed: Boolean(error), collapsed });
 
   const onListKeyDown = (event: KeyboardEvent): void => {
@@ -114,7 +114,7 @@ export function ChangedFilesSection({ target, branchHead, onOpen }: ChangedFiles
         {view.noMatches && <DetailsEmpty>No files match the filter.</DetailsEmpty>}
       </div>
       {view.listsFiles && (
-        <HighlightQuery query={query}>
+        <HighlightQuery query={shownQuery}>
           <div ref={listRef} className={styles.files} onKeyDown={onListKeyDown}>
             {listed.rows.map((row) =>
               row.type === 'folder' ? (
@@ -125,7 +125,7 @@ export function ChangedFilesSection({ target, branchHead, onOpen }: ChangedFiles
                 </ActionContextMenu>
               ) : (
                 <ActionContextMenu key={row.key} entries={() => diffEntryMenu(place, target, [row.item], menuOptions)}>
-                  <button className={styles.file} onClick={() => onOpen(row.item.path)} {...ROVING_ITEM}>
+                  <button className={styles.file} onClick={() => onOpen(diffEntryKey(row.item))} {...ROVING_ITEM}>
                     <DiffEntryRow row={row} tree={tree} hasMeta={metaOf(row.item) !== undefined} />
                   </button>
                 </ActionContextMenu>

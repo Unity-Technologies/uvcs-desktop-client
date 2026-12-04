@@ -105,7 +105,17 @@
   white-space: nowrap;
 }
 
+/* The meta row, and the details' chevron at its end (`MoreDetailsToggle`), kept on the first line as the row wraps. */
+.metaLine {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
 .metaRow {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   /* Room for a chip's or a copy button's focus ring (`--focus-ring-reach`), which the clip, there for the dots, cut. On
      the left it uncovers that much of a line's first dot box, whose dot sits at its middle, out of sight. */

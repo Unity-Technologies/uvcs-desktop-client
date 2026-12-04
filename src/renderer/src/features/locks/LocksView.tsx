@@ -12,13 +12,14 @@ import { UserLabel } from '../../ui/Avatar';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { Highlight } from '../../ui/Highlight';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import type { Column } from '../../ui/table/column';
+import { dateFilter, textFilter, userFilter } from '../../ui/table/columnFilterKinds';
 import { lockFilterTexts, readsOnlyMyLocks } from './lockFilters';
 import { usePlaceUser } from '../../app/account/accounts';
 import { PeopleFilter } from '../../components/people/PeopleFilter';
 import { usePeopleSeen } from '../../components/people/usePeopleSeen';
-import { isOnlyMine, matchesPeople } from '../../lib/peopleFilter';
+import { isOnlyMine, peopleRowFilter } from '../../lib/peopleFilter';
 import { isFiltering } from '../../lib/viewFilters';
 import { FilterBar } from '../../ui/FilterBar';
 import { FilterField } from '../../ui/FilterField';
@@ -39,7 +40,14 @@ const RULES = "Files matching the server's lock rules are locked when someone ch
 
 const COLUMNS: Column<Lock>[] = [
   // Only files are locked, and a lock names no item type: the icon goes by the name.
-  { id: 'path', header: 'Item', grow: 3, render: (lock) => <ItemPathRow path={lock.path.replace(/^\//, '')} itemType="file" />, sortValue: (lock) => lock.path },
+  {
+    id: 'path',
+    header: 'Item',
+    grow: 3,
+    render: (lock) => <ItemPathRow path={lock.path.replace(/^\//, '')} itemType="file" />,
+    sortValue: (lock) => lock.path,
+    filter: textFilter((lock) => lock.path),
+  },
   {
     id: 'status',
     header: 'Status',
@@ -51,15 +59,57 @@ const COLUMNS: Column<Lock>[] = [
       </span>
     ),
     sortValue: (lock) => lock.status,
+    filter: textFilter((lock) => lock.status),
   },
-  { id: 'owner', header: 'Owner', grow: 1, render: (lock) => <UserLabel user={lock.owner} />, sortValue: (lock) => lock.owner },
-  { id: 'holder', header: 'Held on', grow: 1, secondary: true, render: (lock) => <PathLabel path={lock.holderBranch} />, sortValue: (lock) => lock.holderBranch },
-  { id: 'destination', header: 'Released on', width: 120, secondary: true, hideBelow: 900, render: (lock) => <Highlight text={lock.destinationBranch} /> },
-  { id: 'workspace', header: 'Workspace', grow: 1, secondary: true, hideBelow: 1000, render: (lock) => <Highlight text={lock.workspace} /> },
-  { id: 'date', header: 'Locked', width: 120, secondary: true, render: (lock) => <RelativeTime date={lock.date} />, sortValue: (lock) => lock.date },
+  {
+    id: 'owner',
+    header: 'Owner',
+    grow: 1,
+    render: (lock) => <UserLabel user={lock.owner} />,
+    sortValue: (lock) => lock.owner,
+    filter: userFilter((lock) => lock.owner),
+  },
+  {
+    id: 'holder',
+    header: 'Held on',
+    grow: 1,
+    secondary: true,
+    render: (lock) => <PathLabel path={lock.holderBranch} />,
+    sortValue: (lock) => lock.holderBranch,
+    filter: textFilter((lock) => lock.holderBranch),
+  },
+  {
+    id: 'destination',
+    header: 'Released on',
+    width: 120,
+    secondary: true,
+    hideBelow: 900,
+    render: (lock) => <Highlight text={lock.destinationBranch} />,
+    filter: textFilter((lock) => lock.destinationBranch),
+  },
+  {
+    id: 'workspace',
+    header: 'Workspace',
+    grow: 1,
+    secondary: true,
+    hideBelow: 1000,
+    render: (lock) => <Highlight text={lock.workspace} />,
+    filter: textFilter((lock) => lock.workspace),
+  },
+  {
+    id: 'date',
+    header: 'Locked',
+    width: 120,
+    secondary: true,
+    render: (lock) => <RelativeTime date={lock.date} />,
+    sortValue: (lock) => lock.date,
+    filter: dateFilter((lock) => lock.date),
+  },
 ];
 
 const ownerOf = (lock: Lock): string => lock.owner;
+
+const NO_LOCKS: Lock[] = [];
 
 /** Exclusive checkouts on the repository: who holds what, and releasing them. */
 export function LocksView() {
@@ -74,10 +124,8 @@ export function LocksView() {
   useLockRulesCommand(lockRules);
 
   // The same rows while only the selection changes: the table sorts them again only when they change.
-  const visible = useMemo(
-    () => (locks ?? []).filter((lock) => matchesPeople(people, me, lock.owner) && matchesWordFilter(lockFilterTexts(lock), filter)),
-    [locks, people, me, filter],
-  );
+  const byPeople = useMemo(() => peopleRowFilter(people, me, ownerOf), [people, me]);
+  const { shown: visible, shownQuery } = useListFilter(locks ?? NO_LOCKS, lockFilterTexts, filter, byPeople);
   const selected = visible.filter((lock) => selection.selected.has(lockKey(lock)));
   const releasable = selected.filter(isReleasable);
   const focused = visible.find((lock) => lockKey(lock) === selection.anchor);
@@ -119,10 +167,10 @@ export function LocksView() {
         loading={isPending}
         error={error}
         errorTitle="Couldn't read the locks"
-        filtering={isFiltering(filters)}
-        noMatches={<NoMatches icon={<LockIcon size={22} />} noun="locks" hint={isOnlyMine(people) && !filter.trim() ? 'You hold no locks.' : undefined} onClear={filters.clear} />}
+        filtering={isFiltering({ ...filters, text: shownQuery })}
+        noMatches={<NoMatches icon={<LockIcon size={22} />} noun="locks" hint={isOnlyMine(people) && !shownQuery.trim() ? 'You hold no locks.' : undefined} onClear={filters.clear} />}
         emptyState={<EmptyState icon={<LockIcon size={22} />} title="Nothing is locked" description={RULES} />}
-        query={filter}
+        query={shownQuery}
         rows={visible}
         columns={COLUMNS}
         rowKey={lockKey}

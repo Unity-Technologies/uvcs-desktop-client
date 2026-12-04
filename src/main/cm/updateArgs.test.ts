@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readPartialUpdateProgress } from './progress/partialUpdateProgress';
 import { readUpdateProgress } from './progress/updateProgress';
 import { fitsCommandLine } from './commandLineLimit';
-import { partialUpdateCommands, switchCommand, updateCommand } from './updateArgs';
+import { fileUpdateCommand, partialUpdateCommands, switchCommand, updateCommand } from './updateArgs';
 
 describe('updateCommand', () => {
   it('updates a standard or dynamic workspace with cm update, its detailed progress kept', () => {
@@ -14,6 +14,12 @@ describe('updateCommand', () => {
   // cm partial update refuses --forcedetailedprogress and --noinput: it always prints its progress line and never asks.
   it('updates a partial workspace with cm partial update, read by its own progress reader', () => {
     expect(updateCommand('partial')).toEqual({ args: ['partial', 'update', '--dontmerge'], readProgress: readPartialUpdateProgress });
+  });
+});
+
+describe('fileUpdateCommand', () => {
+  it('updates one file of a standard workspace with cm update, its detailed progress kept', () => {
+    expect(fileUpdateCommand('Art/Ship.png')).toEqual({ args: ['update', 'Art/Ship.png', '--forcedetailedprogress', '--noinput', '--dontmerge'], readProgress: readUpdateProgress });
   });
 });
 

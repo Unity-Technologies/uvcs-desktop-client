@@ -4,8 +4,12 @@ import type { RevisionRef } from './revision';
 export type ContentSource =
   | { kind: 'empty' }
   | { kind: 'workspaceFile'; path: string }
-  /** The revision the workspace has loaded for a path, before local changes. */
-  | { kind: 'workspaceBase'; path: string }
+  /**
+   * The revision the workspace has loaded for a path, before local changes. `of` names the workspace file it is the
+   * loaded revision of, where that is at another path: a file moved on disk, its revision at its old path
+   * (`loadedPathOf`).
+   */
+  | { kind: 'workspaceBase'; path: string; of?: string }
   /** The text of a workspace file when it was marked as reviewed. */
   | { kind: 'reviewSnapshot'; path: string }
   /** `fileName` is used to recognize images and pick syntax highlighting. */

@@ -13,16 +13,17 @@ import { PathLabel } from '../../components/PathLabel';
 import { usePlaceUser } from '../../app/account/accounts';
 import { PeopleFilter } from '../../components/people/PeopleFilter';
 import { usePeopleSeen } from '../../components/people/usePeopleSeen';
-import { SincePicker } from '../../components/SincePicker';
-import { matchesPeople, PICKING_PAUSE_MS } from '../../lib/peopleFilter';
+import { DateRangePicker } from '../../components/dateRange/DateRangePicker';
+import { peopleRowFilter, PICKING_PAUSE_MS } from '../../lib/peopleFilter';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { longerRangeHint } from '../../lib/longerRangeHint';
 import { isFiltering } from '../../lib/viewFilters';
 import { FilterBar } from '../../ui/FilterBar';
 import { FilterField } from '../../ui/FilterField';
 import { NoMatches } from '../../ui/NoMatches';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
 import type { Column } from '../../ui/table/column';
+import { commentFilter, dateFilter, textFilter, userFilter } from '../../ui/table/columnFilterKinds';
 import { labelFilterTexts, labelsQuery } from './labelFilters';
 import { UserLabel } from '../../ui/Avatar';
 import { Button } from '../../ui/Button';
@@ -44,13 +45,53 @@ const COLUMNS: Column<Label>[] = [
     header: 'Name',
     grow: 2,
     sortValue: (label) => label.name,
+    filter: textFilter((label) => label.name),
     render: (label) => <ObjectName icon={Tag} name={label.name} />,
   },
-  { id: 'changeset', header: 'Changeset', width: 100, sortValue: (label) => label.changeset, render: (label) => <span className="mono">{label.changeset}</span> },
-  { id: 'branch', header: 'Branch', grow: 1, secondary: true, sortValue: (label) => label.branch, render: (label) => <PathLabel path={label.branch} /> },
-  { id: 'comment', header: 'Comment', grow: 2, secondary: true, hideBelow: 640, render: (label) => <CommentLine comment={label.comment} /> },
-  { id: 'owner', header: 'Created by', width: 180, hideBelow: 760, sortValue: (label) => label.owner, render: (label) => <UserLabel user={label.owner} /> },
-  { id: 'date', header: 'Created', width: 130, secondary: true, sortValue: (label) => label.date, render: (label) => <RelativeTime date={label.date} /> },
+  {
+    id: 'changeset',
+    header: 'Changeset',
+    width: 100,
+    sortValue: (label) => label.changeset,
+    filter: textFilter((label) => label.changeset),
+    render: (label) => <span className="mono">{label.changeset}</span>,
+  },
+  {
+    id: 'branch',
+    header: 'Branch',
+    grow: 1,
+    secondary: true,
+    sortValue: (label) => label.branch,
+    filter: textFilter((label) => label.branch),
+    render: (label) => <PathLabel path={label.branch} />,
+  },
+  {
+    id: 'comment',
+    header: 'Comment',
+    grow: 2,
+    secondary: true,
+    hideBelow: 640,
+    filter: commentFilter((label) => label.comment),
+    render: (label) => <CommentLine comment={label.comment} />,
+  },
+  {
+    id: 'owner',
+    header: 'Created by',
+    width: 180,
+    hideBelow: 760,
+    sortValue: (label) => label.owner,
+    filter: userFilter((label) => label.owner),
+    render: (label) => <UserLabel user={label.owner} />,
+  },
+  {
+    id: 'date',
+    header: 'Created',
+    width: 130,
+    secondary: true,
+    sortValue: (label) => label.date,
+    filter: dateFilter((label) => label.date),
+    render: (label) => <RelativeTime date={label.date} />,
+  },
 ];
 
 export function LabelsView() {
@@ -64,15 +105,13 @@ export function LabelsView() {
   const offered = usePeopleSeen('labels', labels, ownerOf);
   const [selection, setSelection] = useViewSelection('labels');
 
-  const visible = useMemo(
-    () => (labels ?? []).filter((label) => matchesPeople(people, me, label.owner) && matchesWordFilter(labelFilterTexts(label), search)),
-    [labels, people, me, search],
-  );
+  const byPeople = useMemo(() => peopleRowFilter(people, me, ownerOf), [people, me]);
+  const { shown: visible, shownQuery } = useListFilter(labels ?? NO_LABELS, labelFilterTexts, search, byPeople);
   const selected = visible.find((label) => labelKey(label) === selection.anchor);
   useShowInFollowingWindow(selected ? labelDiffPage(selected) : null);
   useRenameCommand('Labels', 'label', selection.selected.size === 1 ? selected : undefined, (label) => void renameLabel(place, label));
   useCopyCommand('Labels', 'Label', selection.selected.size === 1 && selected ? labelCopyTexts(place, selected) : undefined);
-  const filtering = isFiltering(filters);
+  const filtering = isFiltering({ ...filters, text: shownQuery });
 
   return (
     <>
@@ -93,7 +132,7 @@ export function LabelsView() {
         <FilterBar
           text={<FilterField value={search} onChange={(text) => update({ text })} placeholder="Filter labels" />}
           people={<PeopleFilter value={people} onChange={(value) => update({ people: value })} people={offered} mineTip="Labels you created" />}
-          time={<SincePicker value={since} onChange={(value) => update({ since: value })} />}
+          time={<DateRangePicker value={since} onChange={(value) => update({ since: value })} />}
         />
       </ViewHeader>
       <ObjectListView
@@ -115,7 +154,7 @@ export function LabelsView() {
             />
           )
         }
-        query={search}
+        query={shownQuery}
         rows={visible}
         columns={COLUMNS}
         rowKey={labelKey}
@@ -131,6 +170,8 @@ export function LabelsView() {
 }
 
 const ownerOf = (label: Label): string => label.owner;
+
+const NO_LABELS: Label[] = [];
 
 /** By id, so a renamed label stays selected. */
 function labelKey(label: Label): string {

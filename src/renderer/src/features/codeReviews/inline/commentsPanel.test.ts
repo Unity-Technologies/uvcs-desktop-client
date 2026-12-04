@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ReviewComment } from '@shared/domain/reviewConversation';
 import { threadsOf } from '../conversation/reviewThreads';
-import type { LineThread } from './fileThreads';
+import { filteredNow } from '../../../testing/filteredNow';
+import type { FileThread, LineThread } from './fileThreads';
 import {
   MIN_READABLE_DIFF_WIDTH,
   diffWidthBesidePanel,
@@ -18,7 +19,9 @@ import {
   toggledFold,
   unfoldedFor,
   knownCommentsOrder,
+  commentsListFilter,
   commentsPanelThreads,
+  commentThreadFilterTexts,
   emptyCommentsText,
   initialCommentsFilter,
   isSearching,
@@ -28,14 +31,23 @@ import {
   threadKindChipLabel,
   threadKindCounts,
   threadKindOf,
+  type CommentsFilter,
+  type CommentsOrder,
   type CommentsSearch,
+  type NewThreads,
 } from './commentsPanel';
+import type { ReviewThread } from '../conversation/reviewThreads';
 
 function comment(id: number, fields: Partial<ReviewComment> = {}): ReviewComment {
   return { id, guid: `g${id}`, author: 'ana', date: `2026-11-06T10:${String(id).padStart(2, '0')}:00Z`, text: '', kind: 'changeRequest', anchor: { kind: 'review' }, ...fields };
 }
 
 const onLine = (id: number, path: string, line: number, fields: Partial<ReviewComment> = {}) => comment(id, { anchor: { kind: 'line', revisionId: 1, itemId: 1, path, firstLine: line, lastLine: line }, ...fields });
+
+/** What the panel lists: its threads in the order chosen, those its filters keep (as `useListFilter` filters them). */
+function listedThreads(threads: readonly ReviewThread[], filter: CommentsFilter, search: CommentsSearch = NO_COMMENTS_SEARCH, order: CommentsOrder = 'code', newIds: NewThreads = undefined): readonly FileThread[] {
+  return filteredNow(commentsPanelThreads(threads, order), commentThreadFilterTexts, { query: search.query, alsoMatches: commentsListFilter(filter, search.kinds, newIds) });
+}
 
 const THREADS = threadsOf([
   comment(1, { kind: 'general' }),
@@ -48,47 +60,47 @@ const THREADS = threadsOf([
 
 describe('commentsPanelThreads', () => {
   it('lists every thread on a line, files as the diff lists them, each by line', () => {
-    expect(commentsPanelThreads(THREADS, 'all').map((thread) => thread.root.id)).toEqual([4, 3, 5, 2]);
+    expect(listedThreads(THREADS, 'all').map((thread) => thread.root.id)).toEqual([4, 3, 5, 2]);
   });
 
   it('lists a range where the code shows it: under its last line, before a line below it', () => {
     const onRange = (id: number, firstLine: number, lastLine: number) => comment(id, { anchor: { kind: 'line', revisionId: 1, itemId: 1, path: '/a.cs', firstLine, lastLine } });
     const threads = threadsOf([onRange(1, 2, 9), onRange(2, 5, 5), onRange(3, 7, 9), onRange(4, 10, 10)]);
-    expect(commentsPanelThreads(threads, 'all').map((thread) => thread.root.id)).toEqual([2, 1, 3, 4]);
+    expect(listedThreads(threads, 'all').map((thread) => thread.root.id)).toEqual([2, 1, 3, 4]);
   });
 
   it('lists only what is still open', () => {
-    expect(commentsPanelThreads(THREADS, 'open').map((thread) => thread.root.id)).toEqual([2]);
+    expect(listedThreads(THREADS, 'open').map((thread) => thread.root.id)).toEqual([2]);
   });
 
   // Thread 3 was answered last (reply 6), after 5 and 4 were written; 2 is the oldest.
   it('lists newest first by the latest comment or reply in each thread, a reply bringing an old thread up', () => {
-    expect(commentsPanelThreads(THREADS, 'all', undefined, 'newest').map((thread) => thread.root.id)).toEqual([3, 5, 4, 2]);
+    expect(listedThreads(THREADS, 'all', undefined, 'newest').map((thread) => thread.root.id)).toEqual([3, 5, 4, 2]);
   });
 
   it('lists oldest first by the same latest comment or reply', () => {
-    expect(commentsPanelThreads(THREADS, 'all', undefined, 'oldest').map((thread) => thread.root.id)).toEqual([2, 4, 5, 3]);
+    expect(listedThreads(THREADS, 'all', undefined, 'oldest').map((thread) => thread.root.id)).toEqual([2, 4, 5, 3]);
   });
 
   it('orders by when, not by which was written first: a thread started later can have moved earlier', () => {
     const early = '2026-11-06T09:00:00Z';
     const late = '2026-11-06T11:00:00Z';
     const byDate = threadsOf([onLine(1, '/a.cs', 1, { date: late }), onLine(2, '/a.cs', 2, { date: early })]);
-    expect(commentsPanelThreads(byDate, 'all', undefined, 'newest').map((thread) => thread.root.id)).toEqual([1, 2]);
-    expect(commentsPanelThreads(byDate, 'all', undefined, 'oldest').map((thread) => thread.root.id)).toEqual([2, 1]);
+    expect(listedThreads(byDate, 'all', undefined, 'newest').map((thread) => thread.root.id)).toEqual([1, 2]);
+    expect(listedThreads(byDate, 'all', undefined, 'oldest').map((thread) => thread.root.id)).toEqual([2, 1]);
   });
 
   it('lists threads that last moved at the same moment as they were started, in either direction', () => {
     const date = '2026-11-06T10:00:00Z';
     const sameTime = threadsOf([onLine(8, '/a.cs', 1, { date }), onLine(7, '/b.cs', 1, { date })]);
-    expect(commentsPanelThreads(sameTime, 'all', undefined, 'newest').map((thread) => thread.root.id)).toEqual([7, 8]);
-    expect(commentsPanelThreads(sameTime, 'all', undefined, 'oldest').map((thread) => thread.root.id)).toEqual([7, 8]);
+    expect(listedThreads(sameTime, 'all', undefined, 'newest').map((thread) => thread.root.id)).toEqual([7, 8]);
+    expect(listedThreads(sameTime, 'all', undefined, 'oldest').map((thread) => thread.root.id)).toEqual([7, 8]);
   });
 });
 
 describe('commentsByFile', () => {
   it('groups the code order under each file, named once, in the order listed', () => {
-    const groups = commentsByFile(commentsPanelThreads(THREADS, 'all'), 'code');
+    const groups = commentsByFile(listedThreads(THREADS, 'all'), 'code');
     expect(groups?.map(({ path, folder, file, threads }) => ({ path, folder, file, ids: threads.map((thread) => thread.root.id) }))).toEqual([
       { path: 'a.cs', folder: '', file: 'a.cs', ids: [4] },
       { path: 'src/b.cs', folder: 'src', file: 'b.cs', ids: [3, 5, 2] },
@@ -97,12 +109,12 @@ describe('commentsByFile', () => {
 
   it('names a deep folder without the slashes around it', () => {
     const deep = threadsOf([onLine(1, '/01plastic/bin/client/localization/cm-help.en.txt', 1790)]);
-    expect(commentsByFile(commentsPanelThreads(deep, 'all'), 'code')?.[0]).toMatchObject({ folder: '01plastic/bin/client/localization', file: 'cm-help.en.txt' });
+    expect(commentsByFile(listedThreads(deep, 'all'), 'code')?.[0]).toMatchObject({ folder: '01plastic/bin/client/localization', file: 'cm-help.en.txt' });
   });
 
   it('groups nothing in a time order, where one file\'s comments are apart', () => {
-    expect(commentsByFile(commentsPanelThreads(THREADS, 'all', undefined, 'newest'), 'newest')).toBeNull();
-    expect(commentsByFile(commentsPanelThreads(THREADS, 'all', undefined, 'oldest'), 'oldest')).toBeNull();
+    expect(commentsByFile(listedThreads(THREADS, 'all', undefined, 'newest'), 'newest')).toBeNull();
+    expect(commentsByFile(listedThreads(THREADS, 'all', undefined, 'oldest'), 'oldest')).toBeNull();
   });
 
   it('has no group with nothing listed', () => {
@@ -111,7 +123,7 @@ describe('commentsByFile', () => {
 });
 
 describe('folding files', () => {
-  const groups = commentsByFile(commentsPanelThreads(THREADS, 'all'), 'code');
+  const groups = commentsByFile(listedThreads(THREADS, 'all'), 'code');
 
   it('folds a file and unfolds it again, its name clicked', () => {
     const folded = toggledFold(NO_FOLDED_FILES, 'src/b.cs');
@@ -172,7 +184,7 @@ describe('the filter row', () => {
     comment(3, { parentId: 2, kind: 'comment', text: 'It reads better', author: 'ana' }),
     onLine(4, '/src/Enemy.cs', 9, { kind: 'comment', text: 'Nice ÑANDÚ fix' }),
   ]);
-  const search = (query: string, kinds: CommentsSearch['kinds'] = new Set()) => commentsPanelThreads(words, 'all', { query, kinds }).map((thread) => thread.root.id);
+  const search = (query: string, kinds: CommentsSearch['kinds'] = new Set()) => listedThreads(words, 'all', { query, kinds }).map((thread) => thread.root.id);
 
   it('finds threads by every word typed, in what was said, replies too, in any case', () => {
     expect(search('rename FIELD')).toEqual([1]);
@@ -269,7 +281,7 @@ describe('emptyCommentsText', () => {
 });
 
 describe('steppedThread', () => {
-  const listed = commentsPanelThreads(THREADS, 'all');
+  const listed = listedThreads(THREADS, 'all');
   const ids = listed.map((thread) => thread.root.id);
   const step = (current: number | undefined, direction: 1 | -1, among = listed) => steppedThread(among, listed, current, direction)?.root.id ?? null;
 
@@ -298,7 +310,7 @@ describe('steppedThread', () => {
 });
 
 describe('commentPosition', () => {
-  const listed = commentsPanelThreads(THREADS, 'all');
+  const listed = listedThreads(THREADS, 'all');
 
   it('says where the comment gone to is among those listed, and how many there are when none is', () => {
     expect(commentPosition(listed, listed[1]!.root.id)).toBe(`2 of ${listed.length}`);
@@ -357,7 +369,7 @@ describe('New', () => {
   const newIds = new Set([1, 3, 4]);
 
   it("lists the threads on code new to the user since their last review, and counts them", () => {
-    expect(commentsPanelThreads(threads, 'new', NO_COMMENTS_SEARCH, 'code', newIds).map((thread) => thread.root.id)).toEqual([1, 3]);
+    expect(listedThreads(threads, 'new', NO_COMMENTS_SEARCH, 'code', newIds).map((thread) => thread.root.id)).toEqual([1, 3]);
     expect(commentsPanelCounts(threads, newIds)).toEqual({ open: 1, new: 2, all: 3 });
     expect(threadKindCounts(threads, 'new', newIds)).toEqual({ changeRequest: 1, question: 0, comment: 1 });
   });
@@ -384,7 +396,7 @@ describe('threads on 3D models in the panel', () => {
 
   it("lists them with the threads on lines, by file, a model's in the order they were started", () => {
     const threads = threadsOf([onModel(5, '/Art/Car.fbx'), onLine(1, '/src/Player.cs', 9), onModel(3, '/Art/Car.fbx'), comment(7)]);
-    expect(commentsPanelThreads(threads, 'all').map((thread) => thread.root.id)).toEqual([3, 5, 1]);
+    expect(listedThreads(threads, 'all').map((thread) => thread.root.id)).toEqual([3, 5, 1]);
   });
 
   it('counts them under each filter', () => {
@@ -399,7 +411,7 @@ describe('threads on images in the panel', () => {
 
   it('lists them with the threads on lines, by file, an image\'s in the order they were started', () => {
     const threads = threadsOf([onImage(5, '/Art/Hero.png'), onLine(1, '/src/Player.cs', 9), onImage(3, '/Art/Hero.png'), comment(7)]);
-    expect(commentsPanelThreads(threads, 'all').map((thread) => thread.root.id)).toEqual([3, 5, 1]);
+    expect(listedThreads(threads, 'all').map((thread) => thread.root.id)).toEqual([3, 5, 1]);
   });
 
   it('counts them under each filter', () => {

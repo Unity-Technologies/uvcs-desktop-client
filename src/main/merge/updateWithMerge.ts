@@ -1,15 +1,17 @@
 import { copyFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import type { UpdateConflict, UpdateResolutions, UpdateResult } from '@shared/domain/incoming';
+import type { FileNotUpdated } from '@shared/domain/filesNotUpdated';
+import type { PartialMergeUpdate, UpdateConflict, UpdateResolutions, UpdateResult } from '@shared/domain/incoming';
 import { spec } from '@shared/domain/specs';
 import type { WorkspaceKind } from '@shared/domain/workspace';
 import { catArgs, catBatchesOf, type CatRead } from '../cm/catBatches';
 import type { CmClient } from '../cm/CmClient';
-import { updateCommand } from '../cm/updateArgs';
+import { partialUpdateCommands, updateCommand, type ProgressingCommand } from '../cm/updateArgs';
 import { waitForNextSecond } from '../files/nextSecond';
 import { withTempDirectory } from '../files/tempFile';
 import { retryWhileBusy } from '../files/whileBusy';
 import type { OperationContext } from '../operations/OperationTracker';
+import { runUpdating } from '../workspace/runUpdating';
 import { readChangesetIncomingChanges } from './incoming';
 import { checkOutAgain, copyInto, putLocalVersionsBack, saveLocalVersions, type LocalVersions } from './localVersions';
 
@@ -32,29 +34,45 @@ export async function updateWithMerge(
 ): Promise<UpdateResult> {
   const { conflicts, blockedPaths } = await readChangesetIncomingChanges(cm, workspacePath);
   if (blockedPaths.length > 0) throw new Error(`Check in, shelve or undo your changes to ${blockedPaths.join(', ')} first: the branch deleted or moved them.`);
-  return updateMergingConflicts(cm, workspacePath, kind, conflicts, resolutions, backupsRoot, context);
+  return updateMergingConflicts(cm, workspacePath, [updateCommand(kind)], conflicts, resolutions, backupsRoot, context);
+}
+
+/**
+ * Updates a partial workspace on a branch, merging `conflicts` as `updateWithMerge` does: its incoming items were
+ * compared already (`readPartialIncomingItems`), so they aren't read again. `paths` are the ones `cm partial update`
+ * takes, relative to the workspace; none updates everything it loads.
+ */
+export async function updatePartialWithMerge(
+  cm: CmClient,
+  workspacePath: string,
+  { paths, conflicts, resolutions }: PartialMergeUpdate,
+  backupsRoot: string,
+  context: OperationContext,
+): Promise<UpdateResult> {
+  const commands = paths ? partialUpdateCommands(paths) : [updateCommand('partial')];
+  return updateMergingConflicts(cm, workspacePath, commands, conflicts, resolutions, backupsRoot, context);
 }
 
 /**
  * `updateWithMerge` once what comes in was read, and nothing blocks the update: `conflicts` are the files changed both
- * locally and on the branch.
+ * locally and on the branch, and `commands` update the workspace, one after the other.
  */
 export async function updateMergingConflicts(
   cm: CmClient,
   workspacePath: string,
-  kind: WorkspaceKind,
+  commands: readonly ProgressingCommand[],
   conflicts: UpdateConflict[],
   resolutions: UpdateResolutions,
   backupsRoot: string,
   context: OperationContext,
 ): Promise<UpdateResult> {
-  const { args, readProgress } = updateCommand(kind);
-  const update = (): Promise<string> => cm.execute(args, { cwd: workspacePath, signal: context.signal, onOutputLine: context.progressOf(readProgress) });
+  const update = async (): Promise<FileNotUpdated[]> => {
+    const notUpdated: FileNotUpdated[] = [];
+    for (const command of commands) notUpdated.push(...(await runUpdating(cm, workspacePath, command, context)));
+    return notUpdated;
+  };
 
-  if (conflicts.length === 0) {
-    await update();
-    return { backupDirectory: null };
-  }
+  if (conflicts.length === 0) return { backupDirectory: null, notUpdated: await update() };
 
   const unresolved = unresolvedConflicts(conflicts, resolutions);
   if (unresolved.length > 0) throw new Error(`Resolve ${unresolved.map((conflict) => conflict.path).join(', ')} before updating.`);
@@ -63,10 +81,11 @@ export async function updateMergingConflicts(
     context.reportProgress('Saving your local versions');
     const local = await saveLocalVersions(cm, workspacePath, conflicts, backupsRoot);
     let bases: ReadonlyMap<string, string>;
+    let notUpdated: FileNotUpdated[];
     try {
       await cm.query(['undo', ...local.files.map((file) => file.path)], { cwd: workspacePath });
       bases = await saveBasesKept(cm, workspacePath, local, resolutions, basesDirectory, context);
-      await update();
+      notUpdated = await update();
     } catch (error) {
       await putLocalVersionsBack(cm, workspacePath, local);
       throw new Error(`${error instanceof Error ? error.message : String(error)} Your local changes were put back; nothing was lost.`);
@@ -75,7 +94,7 @@ export async function updateMergingConflicts(
     context.reportProgress('Writing resolved files');
     await writeResolutions(local, resolutions, bases);
     await checkOutAgain(cm, workspacePath, local);
-    return { backupDirectory: local.directory };
+    return { backupDirectory: local.directory, notUpdated };
   });
 }
 

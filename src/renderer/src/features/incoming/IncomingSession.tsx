@@ -23,7 +23,7 @@ import { fileRowKeys } from '../../components/fileRowKeys';
 import { ChangesetDetails } from '../changesets/ChangesetDetails';
 import { changesetMenu } from '../changesets/changesetMenu';
 import { changesetDiffPage } from '../changesets/changesetOperations';
-import { diffEntryKey } from '../diff/DiffEntryList';
+import { diffEntryKey, pathOfDiffEntryKey } from '../diff/diffEntryKey';
 import { useDiffMetaShownFor } from '../diff/useDiffMetaShownFor';
 import { FileStepsContext, selectNow, useFileSteps, usePendingArrival } from '../diff/viewer/fileSteps';
 import { StepsAroundEmptyState } from '../diff/viewer/StepsAroundEmptyState';
@@ -138,7 +138,7 @@ export function IncomingSession({ workspacePath, incoming, header }: IncomingSes
   const fileKeys = useMemo(() => fileRowKeys(rows), [rows]);
   // Every row in list order: from a folder or group selected, the arrows go on to the files around it (`adjacentKey`).
   const rowOrder = useMemo(() => rows.map((row) => row.key), [rows]);
-  const fileSteps = useFileSteps({ keys: fileKeys, rowOrder, current: selection.anchor, select: (key, selected) => selectNow(selected, () => selectFiles(singleSelection(key))), pathOf: (key) => key, pending: arrival });
+  const fileSteps = useFileSteps({ keys: fileKeys, rowOrder, current: selection.anchor, select: (key, selected) => selectNow(selected, () => selectFiles(singleSelection(key))), pathOf: pathOfDiffEntryKey, pending: arrival });
   const conflictStates = new Map(states.map((state) => [state.file.key, { status: fileConflictStatus(state), tool: fileConflictTool(state) }]));
   const resolutions = updateResolutionsOf(states);
 
@@ -273,7 +273,7 @@ export function IncomingSession({ workspacePath, incoming, header }: IncomingSes
               tree={tree}
               toggleCollapsed={toggleFolder}
               folding={folding}
-              query={filter.query}
+              query={filter.shownQuery}
               filterBar={filter.bar}
               noMatches={hidesAll && <NoMatches noun="files" onClear={filter.clear} />}
               selection={selection}

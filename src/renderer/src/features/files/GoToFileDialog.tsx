@@ -97,6 +97,7 @@ function GoToFileDialog({ workspacePath, initialQuery, finish }: GoToFileDialogP
         }}
         actions={(path) => (
           <RowActionsButton
+            shortcut={hotkey('rowActions')}
             entries={actionsFor?.path === path ? () => actions(actionsFor) : []}
             open={actionsFor?.path === path}
             onOpenChange={(open) => (open ? void openActions(path) : setActionsFor(null))}

@@ -15,8 +15,8 @@ const isFolder = (part: PathPart): boolean => /[/\\]$/.test(part.text);
 const NAME_SHARE = 1 / 3;
 
 /**
- * The parts give way in this order, each stage only as much as the line still needs: unchanged folders (whole
- * folders from their middle, `src/…/merge/`, then their last folder cut, `src/…itclient/`: `trimFolderToFit`),
+ * The parts give way in this order, each stage only as much as the line still needs: unchanged folders (folders from
+ * their middle, their room filled with their end, `src/…itclient/merge/`, then their last folder cut: `trimFolderToFit`),
  * unchanged names down to a third of the line, then what the move changed (the same way, from the middle of changed
  * folders, `tools/…/runtime-adapters/`), and last the names again.
  */
@@ -54,7 +54,7 @@ function shrink(parts: PathPart[], { shrinks, floor }: Stage, excess: number, ma
 }
 
 /**
- * Folders lose whole folders from their middle, then their last folder is cut (`trimFolderToFit`); a changed folder
+ * Folders lose folders from their middle, as much of their end kept as fits (`trimFolderToFit`); a changed folder
  * too short for that (one folder, or nothing but `…/` left) and anything else is cut in its middle.
  */
 function cutToFit(part: PathPart, width: number, measure: Measure): string {

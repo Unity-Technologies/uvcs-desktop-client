@@ -5,7 +5,8 @@ import { openFile } from '../../components/externalApps/externalAppOperations';
 import { runAction } from '../../app/operations/runOperation';
 import { isAffectedByPendingChangeEdit } from '../../app/refresh/refreshScopes';
 import { fileNameOf } from '../../lib/text';
-import { confirm } from '../../ui/dialog/confirm';
+import { TRASH_NAME } from '../../lib/platform';
+import { choose } from '../../ui/dialog/choose';
 import { prompt } from '../../ui/dialog/prompt';
 import { absolutePath, deletePrivateFiles } from '../pendingChanges/pendingChangeOperations';
 import { listedItems } from './directoryListing';
@@ -36,22 +37,47 @@ export function checkoutItems(workspacePath: string, items: TreeItem[]): Promise
   );
 }
 
-/** Deletes controlled items from version control (`cm remove`) and moves private ones to the trash. */
+/**
+ * Deletes controlled items from version control (`cm remove`), from disk too unless the user keeps them there, and
+ * moves private ones to the trash. An item moved on disk is removed where the workspace's tree holds it
+ * (`loadedPath`), which leaves it on disk, then sent to the trash when deleted from disk.
+ */
 export async function deleteItems(workspacePath: string, items: TreeItem[]): Promise<void> {
   const privateItems = items.filter((item) => item.isPrivate);
   const controlled = items.filter((item) => !item.isPrivate);
+  const movedOnDisk = controlled.filter((item) => item.loadedPath !== undefined);
   if (privateItems.length > 0) await deletePrivateFiles(workspacePath, privateItems);
   if (controlled.length === 0) return;
 
-  const confirmed = await confirm({
-    title: controlled.length === 1 ? `Delete ${controlled[0]!.name}?` : `Delete ${controlled.length} items?`,
-    message: 'They are removed from disk and marked as deleted. Undo the change before checking in to get them back.',
-    confirmLabel: 'Delete',
+  const choice = await choose({
+    ...deleteQuestion(controlled, movedOnDisk),
+    choices: [{ value: 'fromDisk', label: 'Delete from disk' }, { value: 'keepOnDisk', label: 'Keep on disk' }],
     danger: true,
   });
-  if (!confirmed) return;
+  if (!choice) return;
 
-  await runAction(workspacePlace(workspacePath), "Couldn't delete the items", () => api.pendingChanges.remove(workspacePath, controlled.map((item) => item.path)), isAffectedByPendingChangeEdit);
+  const keepOnDisk = choice === 'keepOnDisk';
+  await runAction(workspacePlace(workspacePath), "Couldn't delete the items", async () => {
+    await api.pendingChanges.remove(workspacePath, controlled.map((item) => item.loadedPath ?? item.path), { keepOnDisk });
+    if (keepOnDisk) return;
+    const trashed = movedOnDisk.filter((item) => !movedOnDisk.some((other) => item.path.startsWith(`${other.path}/`)));
+    if (trashed.length > 0) await api.system.moveToTrash(trashed.map((item) => absolutePath(workspacePath, item.path)));
+  }, isAffectedByPendingChangeEdit);
+}
+
+/** What Delete asks about the controlled items, `movedOnDisk` (renamed outside the app) among them. */
+export function deleteQuestion(items: TreeItem[], movedOnDisk: TreeItem[]): { title: string; message: string } {
+  const message = 'They are marked as deleted. Undo the change before checking in to get them back.';
+  return {
+    title: items.length === 1 ? `Delete ${items[0]!.name}?` : `Delete ${items.length} items?`,
+    message: [message, movedToTrash(movedOnDisk)].filter(Boolean).join(' '),
+  };
+}
+
+function movedToTrash(movedOnDisk: TreeItem[]): string | undefined {
+  if (movedOnDisk.length === 0) return undefined;
+  if (movedOnDisk.length === 1) return `Deleting from disk sends ${movedOnDisk[0]!.name} to the ${TRASH_NAME}.`;
+  return `Deleting from disk sends the items renamed outside the app to the ${TRASH_NAME}.`;
 }
 
 export async function renameItem(workspacePath: string, item: TreeItem): Promise<void> {

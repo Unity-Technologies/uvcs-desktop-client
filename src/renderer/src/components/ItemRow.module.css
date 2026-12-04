@@ -35,13 +35,15 @@
   color: var(--text-tertiary);
 }
 
+/* A deleted item: quieter text and a thin line in the theme's `--strikethrough-line` (its folder part too). */
 .label[data-deleted] {
-  text-decoration: line-through;
-  text-decoration-color: var(--text-tertiary);
+  color: var(--text-secondary);
+  text-decoration: line-through 1px var(--strikethrough-line);
 }
 
 /* The extras, then the status: the status is the row's last column, at the same place on every row. */
 .trailing {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;

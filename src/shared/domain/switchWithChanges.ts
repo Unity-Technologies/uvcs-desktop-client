@@ -1,3 +1,4 @@
+import type { FileNotUpdated } from './filesNotUpdated';
 import type { ShelveGuid } from './stableIds';
 import type { SelectorKind } from './workspace';
 
@@ -63,7 +64,7 @@ export type SwitchResult = (
    * false in a partial workspace, which can't take a merge: the shelve merges in a standard workspace.
    */
   | { kind: 'bringPending'; shelveId: number; conflictCount: number; mergesHere: boolean }
-) & { renamedPrivates?: RenamedPrivateFile[] };
+) & { renamedPrivates?: RenamedPrivateFile[]; notUpdated?: FileNotUpdated[] };
 
 /** A private file in the way of a file the switch wrote: `cm` kept it next to it, under another name. */
 export interface RenamedPrivateFile {

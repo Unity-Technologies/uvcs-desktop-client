@@ -1,4 +1,5 @@
 import type { QueryFilter } from '@shared/domain/query';
+import { addDays } from '@shared/calendarDays';
 import { type FoundObjects } from './foundObjects';
 import { layoutFormat } from './formatRecords';
 
@@ -91,6 +92,7 @@ export function caseTolerantPattern(text: string): string {
 export function whereClause(filter: QueryFilter, extraConditions: string[] = []): string {
   const conditions = [...extraConditions];
   if (filter.sinceDate) conditions.push(`date >= '${roundTripDate(filter.sinceDate)}'`);
+  if (filter.untilDate) conditions.push(`date < '${roundTripDate(addDays(filter.untilDate, 1))}'`);
   if (filter.owners?.length) conditions.push(ownersCondition(filter.owners));
   if (filter.branch) conditions.push(equalsCondition('branch', filter.branch));
   return conditions.length > 0 ? `where ${conditions.join(' and ')}` : '';

@@ -1,5 +1,5 @@
 import type { Place, RepositoryPlace } from '../domain/place';
-import type { DeletedItemRestore, FoundPath, ItemDetails, RestoreOutcome, ItemMove, RepositoryTreePoint, RevisionType, TreeItem } from '../domain/explorer';
+import type { DeletedItemRestore, FoundPath, ItemDetails, ItemMove, PathMatching, RepositoryTreePoint, RestoreOutcome, RevisionType, TreeItem } from '../domain/explorer';
 
 export interface ExplorerApi {
   /** Children of a workspace directory (`''` is the root), including private items. */
@@ -11,8 +11,9 @@ export interface ExplorerApi {
    * (docs/features/explore-repository.md, "Finding a file"): the first search of a changeset lists its tree from the
    * server, which every later one reads from a file of the session's. The best ones found meanwhile come as
    * `repositoryPathsFound` events with `searchId`. Fails as the listing does; a search stopped resolves what it found.
+   * `matching` says which paths it keeps (`PathMatching`): the best ranked, by default, or those matching every word.
    */
-  findRepositoryPaths(place: RepositoryPlace, changesetId: number, query: string, searchId: string): Promise<FoundPath[]>;
+  findRepositoryPaths(place: RepositoryPlace, changesetId: number, query: string, searchId: string, matching?: PathMatching): Promise<FoundPath[]>;
   /**
    * Starts listing a repository's tree at a changeset for `findRepositoryPaths`, unless it is listed or listing: Go to
    * file opened, so the listing runs while the query is typed. Resolves at once; the searches meet its failure.

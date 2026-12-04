@@ -1,7 +1,9 @@
 # Changes
 
 What the Changes view does with pending changes that the rest of the app doesn't show. The list itself (rows, order,
-List or Tree, groups) follows docs/architecture/lists.md "Lists of changed files" and "Item rows".
+List or Tree, groups) follows docs/architecture/lists.md "Lists of changed files" and "Item rows". Find in files (⇧⌘F)
+searches the text of the changes listed, the files on disk and the revisions loaded: docs/features/find-in-files.md
+"In Changes".
 
 ## The check-in's comment
 
@@ -14,15 +16,48 @@ repository" below), a pick filling the summary and the description (`recentComme
 (`DESCRIPTION_FOOTER_HEIGHT`), so it takes none of the room to type. With neither, there's no footer and the description is
 as it always was.
 
-## Nothing pending: the task's next step
+## Nothing pending: the next step
 
-On a clean workspace on a task branch with changesets of its own, the empty state offers the task's next step
-(`MergeTaskSuggestion`, decided by `taskNextStepOf` and `taskNextStepView`): create its merge request, where the request
-stands and its next move, merge it once reviewed, then what to do once merged. One line and at most two buttons, as calm
-as the empty state. After a check-in (`SuccessEmptyState`), under its Copy link, the line and only the step's most
-useful button (`besideAnotherAction`), so that screen keeps two buttons too. Under a list holding only files never
-checked in, the most useful action alone, quiet. What each case shows and what it costs: docs/features/merge.md
-"Finishing a task" › "The next step, in Changes".
+With nothing pending, the pane beside the empty list reads as a page (`NothingPending`): a heading on the left, "No
+pending changes" (after a check-in or an update, "Checked in cs:4" with its summary and Copy link: `SuccessHeading`),
+then one list of what to do next (`SuggestionList`, `SuggestionRow`). Every row reads in two lines, what it does and a
+soft line under it, with its buttons on the right.
+
+- **The next step, one at most, first** (`changesNextStepOf`, its words `nextStepCardOf`). In order:
+  1. **New changesets on the branch**, with Update: nothing more checks in until the workspace is updated. Who checked
+     them in shows as faces and names; a partial workspace counts its items, and one that has downloaded nothing says
+     nothing has been downloaded from the branch yet (docs/features/incoming.md "A workspace with nothing downloaded").
+  2. **The task's own step** (docs/features/merge.md "The next step, in Changes"): create its merge request, get it
+     ready, apply its change requests, merge it, and once merged, where it landed (`FinishedTaskCard`).
+  3. **A shelve of the user's made on the very changeset loaded** (`shelveToResume`), with Apply (the shelve stays) and
+     View. Changes a switch or an update left are "Welcome back"'s (`LeftChangesBanner`), not offered here. Its ✕ stops
+     offering that shelve in this repository (`RepositorySettings.dismissedShelves`).
+  4. **A merge request waiting for its reviewers**: last, as there's nothing to do but watch.
+  5. **Off a branch** (a changeset, a label, a shelve), a switch to one: nothing new comes in there.
+- **Tinted only when it holds the user back** (`holdsBack`): new changesets, as nothing more checks in until the
+  workspace is updated, take the accent's lightest wash, as the top bar's incoming chip does (`IncomingChip`). The other
+  steps stay plain: their primary button says what to do first, and a tint on every step would say nothing.
+- **No row shows only to be replaced**: while something ranked higher is still read, the list waits (`reading`;
+  `taskStepSettled` says when the task's step is final), then shows whole, so no row slides in above one the user may
+  be about to click. What ranks lower never waits for what ranks higher, and a read that failed holds nothing back
+  (`incomingInputOf`, `shelveInputOf`).
+- **Always under it**: start a new task on a branch (`newBranchFromWorkspace`), open the workspace in the user's editor
+  (when it opens folders) and in the file manager (`workspaceShortcutRowsOf`, drawn by `WorkspaceShortcuts`). Their second line says where else it's done,
+  with the shortcut as key caps: "Branch menu or ⌘B", "File menu or ⇧⌘A", "File menu or ⇧⌘R"; the next step shows
+  its own (Update's ⇧⌘U), and every button's tooltip too.
+- **What it reads** (`useChangesNextStep`): the task's step is `useTaskNextStep`'s reads, what came in the incoming
+  check's (`useKnownIncomingSummary`), the shelves the header's "Your shelves" (`useMyShelves`), what the workspace is
+  on its info. Its one read of its own is the repository's GUID (`useRepositoryGuidRead`), which keeps the shelves the
+  user dismissed, asked for only while a shelve made here could be offered: free once a listing taught it, else one
+  listing of the server. One that can't be read lets the shelve show. Only a button runs anything else.
+
+Rejected: suggesting the reviews that wait for the user (they aren't Changes' business, and there can be many: a "My
+work" page is the place); locks the user holds and shelves from elsewhere on the branch (each would cost a server read
+on every visit); saying the step as the empty state's sentence (a long title in a sentence reads badly, and a lone
+"Open" says nothing); a card under a centered "No pending changes" (three kinds of thing on one screen read as clutter).
+
+Under a list holding only files never checked in, the task's step shows alone, its most useful action quiet
+(`MergeTaskSuggestion`).
 
 ## Changelists and status groups in the list
 
@@ -38,13 +73,21 @@ checked in, the most useful action alone, quiet. What each case shows and what i
   chevrons under its checkbox, their checkboxes under its icon. A flat list without groups stays flush. The summary's checkbox
   lines up with the top-level ones (`topLevelCheckboxInset`).
 
+A file checked out and left as it was keeps the C of every checkout and adds a small "No edits" tag (`showsNoEdits`,
+`NoEditsTag`), and its C's tooltip, wherever the C shows, reads "Checked out, No edits" beside an edited file's
+"Checked out, Changed" (`changeStatus`): with many checkouts, hovering each C to tell them apart doesn't scale.
+It stays ticked and in the Changed group, since checking it in releases it; "Undo unchanged checkouts" in the summary's
+menu releases them all. A checked-out folder never has the tag: its checkout comes with what changed under it; nor
+does a file a merge checked out, since checking it in records the merge. A
+separate badge for these files was dropped: two kinds of C read alike in a long list.
+
 A Unity asset and its `.meta` are one row (docs/architecture/lists.md "Lists of changed files", "A Unity asset with its `.meta`"): checking, undoing, adding, checking out, moving
 to a changelist and the filter rules take the meta along; "Open .meta" and "Open .meta diff" open the meta alone.
 
 ## Changelist menus
 
 Grouped by changelists, every changelist's header offers one menu (`changelistMenu`), by right-click, the menu key or
-its "…" button, the default changelist's included (`menuTargetOf` gives it `changelist: null`): "Check in this
+its "…" on hover (lists.md "Row actions"), the default changelist's included (`menuTargetOf` gives it `changelist: null`): "Check in this
 changelist" and "Shelve this changelist" (shelves-and-switching.md, "A changelist at a time"), "Move to changelist ▸"
 and "Undo N changes…", which act on all its changes, those the filters hide too (`changesByChangelist`, the default
 changelist's under `null`). A user changelist adds "Rename…", "Edit description…" and "Delete changelist…"; the default
@@ -55,7 +98,7 @@ only as it opens).
 
 "Move to changelist ▸" on a header clears Changes' filters first, as readying a check-in does: the changes they hide
 move too, and the list then shows every one that moved ("New changelist…" clears them once a name is given, so
-cancelling leaves them). As every move to a changelist (`moveToChangelist`), it checks out the changed files that
+canceling leaves them). As every move to a changelist (`moveToChangelist`), it checks out the changed files that
 aren't yet (only checked-out and added items live in a changelist), then moves them all in one
 `cm changelist <name> add`, however many: `CmClient` runs it as a process of its own past a few paths (`runsLong`),
 which is a `cm shell` of its own like every operation (`processCommand`). Only the default changelist's header can need that
@@ -67,6 +110,31 @@ What acts on some of a changelist's files (Include or Exclude, Add to version co
 rules) isn't in it: the header's checkbox includes or excludes them all, and the rest is the files' own menu, on the
 files selected or a folder right-clicked. Opening the files' menu on the default changelist's header was dropped: the
 same kind of row offered two different menus.
+
+## Deleting a file
+
+"Delete…" is one entry for every change it can delete, as in Files, asked about once (`deleteChanges`). A private item
+goes to the OS's trash (`TRASH_NAME`), where it can be restored. Every other change a checkin can delete
+(`canBeDeleted`) goes through one `cm remove` of every path: an added, edited, checked-out or moved file goes off the
+disk and becomes a delete, and one deleted outside the app has its delete recorded. A folder goes with everything in
+it, edits included. The `cm remove` runs first and the trash last, so a failed `cm remove` leaves every file where
+it was. The question says what can't come back (`deleteQuestion`): a private item is in the trash, an added one was
+never checked in, so it's gone for good, and undoing the delete of an edited one brings back the checked-in
+version, without the edits.
+
+An asset's `.meta` goes with it only when it's listed joined to the asset (`withMetas`): an edited texture whose
+`.meta` didn't change leaves its `.meta`, as Files' Delete does.
+
+A locally moved item, a move only the disk knows (a file renamed outside the app), is deleted in two steps
+(`changesToDelete`): `cm remove` refuses its new path, so it runs on the old path, which records the delete and
+leaves the file at the new path as private; that file then goes to the trash, edits and all.
+
+An item already deleted has nothing to delete. What a pending merge brought (a replaced item, or any change with
+`mergeInfo`) gets no Delete: deleting it was never tried.
+
+Delete takes the key Files deletes with (`deleteFile`, one key for both views, under "Lists" in Settings ▸
+Keyboard): `deleteChangesCommand` runs it on the selected changes that can be deleted (`changesToDelete`, which the
+menu shares). With none selected the key does nothing.
 
 ## Ignore, cloak or hide
 

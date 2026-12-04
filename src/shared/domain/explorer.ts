@@ -40,6 +40,11 @@ export interface TreeItem {
   xlink?: XlinkTarget;
   /** Set for a symbolic link in the workspace: the path it points to, as written in the link. */
   symlinkTarget?: string;
+  /**
+   * Set for an item moved on disk, outside the app (or inside a folder that was): the path where the workspace's tree
+   * still holds it. `cm` refuses its new path until the move is recorded.
+   */
+  loadedPath?: string;
 }
 
 /** Where an xlinked directory points: a changeset (and path) of another repository. */
@@ -112,7 +117,19 @@ export interface RestoreOutcome {
 export interface FoundPath {
   path: string;
   isDirectory: boolean;
+  /** An xlink, which `cm` lists as a folder and walks into: a folder chooser downloads it whole. */
+  xlink?: true;
 }
+
+/**
+ * How a search of a repository's paths matches: `best`, Go to file's, ranks the paths by how well their letters match
+ * and keeps the best few; `words`, a folder chooser's, keeps the paths that hold every word as list filters do
+ * (`pathMatchesWords`), in the tree's order, the first `WORD_MATCHES_SHOWN` and one more to tell there are more.
+ */
+export type PathMatching = 'best' | 'words';
+
+/** How many paths a search by words shows at most: what it finds is drawn as a tree, a row per match and folder above. */
+export const WORD_MATCHES_SHOWN = 200;
 
 /** Where a repository's paths a search found came from: the server, listing the tree the first time, or its file since. */
 export type FoundPathsSource = 'server' | 'disk';

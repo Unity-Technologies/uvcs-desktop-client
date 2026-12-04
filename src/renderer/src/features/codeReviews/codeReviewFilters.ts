@@ -1,15 +1,15 @@
 import type { CodeReview, CodeReviewFilter, CodeReviewSummary } from '@shared/domain/codeReview';
-import { isEveryone, isOnlyMine, pickedOwners, type PeoplePick } from '../../lib/peopleFilter';
-import { sinceDateFor, type SincePreset } from '../../lib/sincePresets';
+import { isEveryone, isOnlyMine, matchesPeople, pickedOwners, type PeoplePick } from '../../lib/peopleFilter';
+import { dateBoundsOf, type DateRange } from '../../lib/dateRange';
 import { sameUser, userFilterTexts } from '../../lib/userName';
 import type { ReviewKindFilter, StatusFilter } from './codeReviewsViewStore';
 import { isActiveMergeRequest } from './mergeRequestState';
-import { EVERY_STATE, serverStateOf, type MergeRequestStates } from './mergeRequestStatesFilter';
+import { EVERY_STATE, matchesStates, serverStateOf, type MergeRequestStates } from './mergeRequestStatesFilter';
 import { describeTarget } from './reviewTarget';
 import { waitingForMe } from './waitingForMe';
 
 interface CodeReviewsQueryFilters {
-  since: SincePreset;
+  since: DateRange;
   /** Who created them, once picking paused (`PICKING_PAUSE_MS`). */
   people: PeoplePick;
   status: StatusFilter;
@@ -30,7 +30,7 @@ interface CodeReviewsQueryFilters {
  * (`matchesStates`), as `cm find` takes one state, so they all share one query key.
  */
 export function codeReviewsQuery({ since, people, status, mergeRequestStates, reviewers }: CodeReviewsQueryFilters, today = new Date()): CodeReviewFilter {
-  return { owners: pickedOwners(people), reviewerIsMe: isOnlyMine(reviewers), status: status === 'any' ? undefined : status, mergeRequestState: serverStateOf(mergeRequestStates), sinceDate: sinceDateFor(since, today) };
+  return { owners: pickedOwners(people), reviewerIsMe: isOnlyMine(reviewers), status: status === 'any' ? undefined : status, mergeRequestState: serverStateOf(mergeRequestStates), ...dateBoundsOf(since, today) };
 }
 
 /**
@@ -83,6 +83,38 @@ export function matchesOpenedByMe(review: Pick<CodeReviewSummary, 'owner' | 'sta
   if (!on) return true;
   if (user === undefined || !sameUser(review.owner, user)) return false;
   return review.mergeRequest ? isActiveMergeRequest(review) : review.status !== 'Reviewed';
+}
+
+/** The Merge requests view's chips, as they narrow the reviews read. */
+export interface ReviewsShownFilters {
+  /** Who created them. */
+  people: PeoplePick;
+  kind: ReviewKindFilter;
+  /** The states under the Kind chip (`statesUnderKind`). */
+  mergeRequestStates: MergeRequestStates;
+  reviewers: PeoplePick;
+  waitingForMe: boolean;
+  openedByMe: boolean;
+  /** The user, whom "Mine", I'm a reviewer, Waiting for me and Opened by me go by. */
+  me: string | undefined;
+}
+
+/**
+ * The view's filters besides the text, for `useListFilter`: the reviews by the people picked, of the kind and states
+ * picked, asked of the reviewers picked, waiting for the user or opened by them. None while every chip keeps every
+ * review, so a blank filter keeps the very list.
+ */
+export function reviewsShownFilter(filters: ReviewsShownFilters): ((review: CodeReviewSummary) => boolean) | undefined {
+  const { people, kind, mergeRequestStates, reviewers, waitingForMe, openedByMe, me } = filters;
+  const keepsEvery = isEveryone(people) && kind === 'any' && mergeRequestStates.length === EVERY_STATE.length && isEveryone(reviewers) && !waitingForMe && !openedByMe;
+  if (keepsEvery) return undefined;
+  return (review) =>
+    matchesPeople(people, me, review.owner) &&
+    matchesKind(review, kind) &&
+    matchesStates(review, mergeRequestStates) &&
+    matchesReviewers(review, reviewers, me) &&
+    matchesWaiting(review, waitingForMe, me) &&
+    matchesOpenedByMe(review, openedByMe, me);
 }
 
 /**

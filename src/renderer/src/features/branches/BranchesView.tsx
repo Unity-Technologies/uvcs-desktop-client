@@ -1,4 +1,5 @@
 import { EyeOff, GitBranch, GitBranchPlus, List, ListTree } from 'lucide-react';
+import { useIssueReferences } from '../../components/issues/useIssueTrackers';
 import { useMemo } from 'react';
 import type { Branch } from '@shared/domain/branch';
 import { useRenameCommand } from '../../app/commands/useRenameCommand';
@@ -10,16 +11,17 @@ import { ObjectListView } from '../../components/ObjectListView';
 import { usePlaceUser } from '../../app/account/accounts';
 import { PeopleFilter } from '../../components/people/PeopleFilter';
 import { usePeopleSeen } from '../../components/people/usePeopleSeen';
-import { SincePicker } from '../../components/SincePicker';
+import { DateRangePicker } from '../../components/dateRange/DateRangePicker';
 import { branchWorkedOn } from '../../components/workingObject';
-import { matchesPeople, PICKING_PAUSE_MS } from '../../lib/peopleFilter';
+import { peopleRowFilter, PICKING_PAUSE_MS } from '../../lib/peopleFilter';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { longerRangeHint } from '../../lib/longerRangeHint';
 import { isFiltering } from '../../lib/viewFilters';
 import { FilterBar } from '../../ui/FilterBar';
 import { FilterField } from '../../ui/FilterField';
 import { NoMatches } from '../../ui/NoMatches';
-import { branchesQuery, filterBranches } from './branchFilters';
+import { branchesQuery, branchFilterTexts } from './branchFilters';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { SegmentedControl } from '../../ui/SegmentedControl';
@@ -31,7 +33,7 @@ import { branchColumns } from './branchColumns';
 import { branchMenu } from './branchMenu';
 import { branchDiffPage, diffBranch, renameBranch } from './branchOperations';
 import { useBranchesViewStore, type BranchesLayout } from './branchesViewStore';
-import { buildBranchTree, sortBranchesByName, type BranchTreeRow } from './branchTree';
+import { BRANCH_FILTER_TREE, buildBranchTree, sortBranchesByName, type BranchTreeRow } from './branchTree';
 import { useCollapsedBranches } from './useCollapsedBranches';
 import { openCreateBranchDialog } from './CreateBranchDialog';
 import { newBranchFromWorkspace } from './newBranchFromWorkspace';
@@ -54,10 +56,13 @@ export function BranchesView() {
   const [selection, setSelection] = useViewSelection('branches');
 
   const currentBranch = branchWorkedOn(workspace?.selector);
-  const menuPlace = { place, workspaceKind: workspace?.kind, currentBranch };
+  const issues = useIssueReferences();
+  const menuPlace = { place, workspaceKind: workspace?.kind, currentBranch, issues };
   // The tree lists siblings by name: sorted once per read, so typing a filter only filters.
-  const listed = useMemo(() => (layout === 'tree' ? sortBranchesByName(branches ?? []) : (branches ?? [])), [layout, branches]);
-  const matching = useMemo(() => filterBranches(listed, search, (owner) => matchesPeople(people, me, owner)), [listed, search, people, me]);
+  const listed = useMemo(() => (layout === 'tree' ? sortBranchesByName(branches ?? NO_BRANCHES) : (branches ?? NO_BRANCHES)), [layout, branches]);
+  // The people too, so a new pick narrows the rows shown at once, while their own are read.
+  const byPeople = useMemo(() => peopleRowFilter(people, me, ownerOf), [people, me]);
+  const { shown: matching, shownQuery } = useListFilter(listed, branchFilterTexts, search, byPeople);
   const selected = matching.find((branch) => branchKey(branch) === selection.anchor);
   useShowInFollowingWindow(selected ? branchDiffPage(selected) : null);
   const { collapsed, toggle: toggleCollapsed } = useCollapsedBranches(matching, selected, setSelection, branchKey);
@@ -102,7 +107,7 @@ export function BranchesView() {
         <FilterBar
           text={<FilterField value={search} onChange={(text) => update({ text })} placeholder="Filter branches" />}
           people={<PeopleFilter value={people} onChange={(value) => update({ people: value })} people={offered} mineTip="Branches you created" />}
-          time={<SincePicker value={since} onChange={(value) => update({ since: value })} />}
+          time={<DateRangePicker value={since} onChange={(value) => update({ since: value })} />}
           kinds={
             <ToggleChip pressed={showHidden} onChange={(value) => update({ showHidden: value })} icon={<EyeOff size={13} />}>
               Hidden
@@ -125,12 +130,13 @@ export function BranchesView() {
         loading={isPending}
         error={error}
         errorTitle="Couldn't load branches"
-        filtering={isFiltering(filters)}
+        filtering={isFiltering({ ...filters, text: shownQuery })}
         noMatches={<NoMatches icon={<GitBranch size={22} />} noun="branches" hint={longerRangeHint(since, true)} onClear={filters.clear} />}
         emptyState={<EmptyState icon={<GitBranch size={22} />} title="No branches" description={longerRangeHint(since, false)} />}
-        query={search}
+        query={shownQuery}
         rows={rows}
         columns={columns}
+        filterTree={layout === 'tree' ? BRANCH_FILTER_TREE : undefined}
         rowKey={rowKey}
         selection={selection}
         onSelectionChange={setSelection}
@@ -151,4 +157,6 @@ function branchKey(branch: Branch): string {
 const rowKey = (row: BranchTreeRow): string => branchKey(row.branch);
 
 const ownerOf = (branch: Branch): string => branch.owner;
+
+const NO_BRANCHES: Branch[] = [];
 

@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 await vi.hoisted(async () => (await import('../testing/fakeWindow')).setPlatform('win32'));
 
-import { holdBackMenuKeyRelease, isListMenuKey, isRowMenuKey, showsRowActions } from './rowMenu';
+import { holdBackMenuKeyRelease, isListMenuKey, isRowMenuKey, listRowActionsShown, rowActionsShown, selectionForRowActions, rowShowingSelectionActions, showsRowActions } from './rowMenu';
+import type { SelectionState } from './selection';
 
 /** A key press as React hands it to a list's handler. */
 function press(key: string, modifiers: { shiftKey?: boolean } = {}): ReactKeyboardEvent & { defaultPrevented: boolean } {
@@ -48,5 +49,53 @@ describe('the "…" on a row of a list driven from its filter', () => {
     expect(showsRowActions({ highlighted: true, menuOpen: false })).toBe(true);
     expect(showsRowActions({ highlighted: false, menuOpen: true })).toBe(true);
     expect(showsRowActions({ highlighted: false, menuOpen: false })).toBe(false);
+  });
+});
+
+describe('the "…" of a table', () => {
+  const selection = (selected: string[], anchor: string | null = selected[0] ?? null): SelectionState => ({ selected: new Set(selected), anchor });
+
+  it('shows on the selected row the keyboard is on', () => {
+    expect(rowShowingSelectionActions(selection(['a', 'b', 'c'], 'a'), 'c', null)).toBe('c');
+  });
+
+  it('shows on the anchor while the focused row is not selected (⌘-clicked out of the selection)', () => {
+    expect(rowShowingSelectionActions(selection(['a', 'b'], 'a'), 'c', null)).toBe('a');
+  });
+
+  it('shows on no row while nothing is selected', () => {
+    expect(rowShowingSelectionActions(selection([]), 'c', null)).toBeNull();
+    expect(rowShowingSelectionActions(selection(['b'], 'a'), null, null)).toBeNull();
+  });
+
+  it('stays on the row whose menu is open', () => {
+    expect(rowShowingSelectionActions(selection(['a']), 'a', 'b')).toBe('b');
+  });
+});
+
+describe('how a row says when its "…" shows', () => {
+  it('marks the row only when it has one', () => {
+    expect(rowActionsShown('always')).toEqual({ 'data-row-actions': 'always' });
+    expect(rowActionsShown('onHover')).toEqual({ 'data-row-actions': 'onHover' });
+    expect(rowActionsShown(null)).toEqual({});
+  });
+});
+
+describe('when a row of a table or a list of files shows its "…"', () => {
+  it('always on the row the selection\'s actions stand on, on hover on the others', () => {
+    expect(listRowActionsShown(true)).toBe('always');
+    expect(listRowActionsShown(false)).toBe('onHover');
+  });
+});
+
+describe('the selection a row\'s "…" acts on', () => {
+  const selection = { selected: new Set(['a', 'b']), anchor: 'a' };
+
+  it('becomes the row when it is outside the selection, as a right click on it makes it', () => {
+    expect(selectionForRowActions(selection, 'c')).toEqual({ selected: new Set(['c']), anchor: 'c' });
+  });
+
+  it('stays the whole selection when the row is in it', () => {
+    expect(selectionForRowActions(selection, 'b')).toBeNull();
   });
 });

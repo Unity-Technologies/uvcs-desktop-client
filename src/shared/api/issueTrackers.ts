@@ -1,5 +1,5 @@
 import type { RepositoryGuid } from '../domain/stableIds';
-import type { BoundProjectsAnswer, DeviceSignIn, IssueRead, IssueSearch, IssueSearchAnswer, IssueTrackerSetup, SignInFailure, SignInOutcome } from '../domain/issueTrackers';
+import type { BoundProjectsAnswer, BranchNameRule, DeviceSignIn, IssueRead, IssueSearch, IssueSearchAnswer, IssueTrackerSetup, SignInFailure, SignInOutcome } from '../domain/issueTrackers';
 
 /**
  * A sign-in from a link to one of its tracker's issues, main reading the link itself: for a repository, which it binds
@@ -55,6 +55,11 @@ export interface IssueTrackersApi {
   addProject(request: RepositorySignIn): Promise<SignInOutcome>;
   /** Takes a project off the repository's binding; its last one stays (Disconnect removes the binding). */
   removeProject(repository: RepositoryGuid, project: string): Promise<void>;
+  /**
+   * Reads the repository's branches named `<prefix><number>` (`scm1234`) as issues of one of its projects, or stops
+   * (`null`): docs/features/issue-trackers.md, "A branch's issue".
+   */
+  setBranchNames(repository: RepositoryGuid, rule: BranchNameRule | null): Promise<void>;
   /** The repository's bound projects with their names and counts, as Settings shows them: one proof per project. */
   readProjects(repository: RepositoryGuid): Promise<BoundProjectsAnswer>;
   /** The repository stops using its tracker; the connection stays for others. */

@@ -168,6 +168,10 @@
   opacity: 0.75;
   font-weight: 400;
 }
+.hiddenByFilter {
+  flex: none;
+  opacity: 0.75;
+}
 
 .size {
   font-variant-numeric: tabular-nums;

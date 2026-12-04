@@ -1,10 +1,8 @@
-import { MoreHorizontal } from 'lucide-react';
 import type { RepositoryGuid } from '@shared/domain/stableIds';
 import { api } from '../../../api/client';
 import { SEPARATOR, type MenuEntry } from '../../../lib/actions';
 import { Avatar } from '../../../ui/Avatar';
 import { confirm } from '../../../ui/dialog/confirm';
-import { IconButton } from '../../../ui/IconButton';
 import { ActionDropdownMenu } from '../../../ui/menu/ActionDropdownMenu';
 import { ProjectsSection } from './ProjectsSection';
 import { SignInAgain } from './SignInAgain';
@@ -16,6 +14,7 @@ import { Button } from '../../../ui/Button';
 import { TrackerIcon } from './TrackerIcon';
 import { useBoundProjects } from './useBoundProjects';
 import styles from './IssueTrackerPane.module.css';
+import { MoreActionsButton } from '../../../ui/menu/MoreActionsButton';
 
 interface TrackerCardProps {
   repository: RepositoryGuid;
@@ -63,7 +62,7 @@ export function TrackerCard({ repository, connected, onChange }: TrackerCardProp
         </div>
         <StatusPill status={status} />
         <ActionDropdownMenu entries={entries}>
-          <IconButton size="small" icon={<MoreHorizontal size={15} />} label="More" />
+          <MoreActionsButton size="small" label="More" />
         </ActionDropdownMenu>
       </header>
       {connected.signInAgain && (
@@ -97,7 +96,7 @@ export function TrackerCard({ repository, connected, onChange }: TrackerCardProp
         </div>
         {connected.sessionOnly && <p className={styles.note}>{connected.sessionOnly}</p>}
       </div>
-      <ProjectsSection repository={repository} kind={connection.kind} projects={connected.projectKeys} answer={projects.data} />
+      <ProjectsSection repository={repository} kind={connection.kind} projects={connected.projectKeys} answer={projects.data} branchNames={connected.branchNames} />
     </section>
   );
 }

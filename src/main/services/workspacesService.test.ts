@@ -8,7 +8,7 @@ import { loadedItemsArgs } from '../cm/loadedItems';
 import { statusRecordsArgs } from '../cm/pendingChangesRecords';
 import { change, formatOutput, machineReadableStatusHeader, pendingStatus, statusHeader, UNITY_ORGANIZATION } from '../cm/testing/cmOutput';
 import { cmFails, fakeCmClient, runsUntilCancelled, type CmAnswer } from '../cm/testing/fakeCmClient';
-import { updateCommand } from '../cm/updateArgs';
+import { fileUpdateCommand, updateCommand } from '../cm/updateArgs';
 import { runForCaller } from '../ipc/caller';
 import { memorySettings } from '../settings/testing/memorySettings';
 import type { WorkspaceWatchers } from '../watch/WorkspaceWatchers';
@@ -161,39 +161,12 @@ describe('creating a workspace', () => {
     expect(commands[0]).toMatchObject({ via: 'execute', args: ['workspace', 'create', 'game', path, '--dynamic', '--tree=br:/main@game@local'] });
   });
 
-  it('creates a partial workspace with nothing loaded: a regular one, then an empty partial update run in it', async () => {
-    const path = await emptyFolder();
-    const { service, commands } = workspaces({ 'workspace create': '', 'partial update': '', 'workspace list': formatOutput(['game', path, 'g1']) });
-
-    expect(await service.create({ name: 'game', path, repository: 'game@local', kind: 'partial' })).toEqual({ name: 'game', path, guid: 'g1' });
-    expect(commands.slice(0, 2)).toMatchObject([
-      { via: 'query', args: ['workspace', 'create', 'game', path, 'game@local'] },
-      { via: 'execute', args: ['partial', 'update', '--silent'], options: { cwd: path } },
-    ]);
-  });
-
   it('fails as cm reported when a dynamic workspace is not created, and lists nothing after it', async () => {
     const path = await emptyFolder();
     const { service, lines } = workspaces({ 'workspace create': cmFails('Error: The workspace could not be mounted.') });
 
     await expect(service.create({ name: 'game', path, repository: 'game@local', kind: 'dynamic' })).rejects.toThrow('The workspace could not be mounted.');
     expect(lines()).toEqual([`workspace create game ${path} --dynamic --tree=br:/main@game@local`]);
-  });
-
-  it("removes a partial workspace whose partial update failed, and the folder it made, so creating it again works", async () => {
-    const path = await emptyFolder();
-    const { service, lines } = workspaces({
-      'workspace create': async () => {
-        await mkdir(path);
-        return '';
-      },
-      'partial update': cmFails('Error: The server is not reachable.'),
-      'workspace delete': '',
-    });
-
-    await expect(service.create({ name: 'game', path, repository: 'game@local', kind: 'partial' })).rejects.toThrow('The server is not reachable.');
-    expect(lines().at(-1)).toBe(`workspace delete ${path}`);
-    expect(existsSync(path)).toBe(false);
   });
 
   it("fails when the new workspace isn't listed", async () => {
@@ -234,6 +207,103 @@ describe('creating a workspace', () => {
   });
 });
 
+describe('creating a partial workspace', () => {
+  async function emptyFolder(): Promise<string> {
+    return join(await mkdtemp(join(tmpdir(), 'uvcs-partial-')), 'game');
+  }
+
+  const request = (path: string) => ({ name: 'game', path, repository: 'game@local', downloads: ['Code', 'Audio/engine.wav'] });
+
+  it('creates a regular workspace in a pooled shell, then downloads what was picked with one cm partial configure of its own process', async () => {
+    const path = await emptyFolder();
+    const { service, commands } = workspaces({ 'workspace create': '', 'partial configure': '', 'workspace list': formatOutput(['game', path, 'g1']) });
+
+    expect(await service.createPartial(request(path), 'op-1')).toEqual({ name: 'game', path, guid: 'g1' });
+    expect(commands.map(({ via, args }) => ({ via, args: args.slice(0, 2) }))).toEqual([
+      { via: 'query', args: ['workspace', 'create'] },
+      { via: 'execute', args: ['partial', 'configure'] },
+      { via: 'query', args: ['workspace', 'list'] },
+    ]);
+    expect(commands[0]!.args).toEqual(['workspace', 'create', 'game', path, 'game@local']);
+    expect(commands[1]).toMatchObject({ args: ['partial', 'configure', '+/Code', '+/Audio/engine.wav', '--silent'], options: { cwd: path } });
+  });
+
+  it('removes the workspace, and the folder it made, when the download fails, so creating it again works', async () => {
+    const path = await emptyFolder();
+    const { service, lines } = workspaces({
+      'workspace create': async () => {
+        await mkdir(path);
+        return '';
+      },
+      'partial configure': cmFails('The path /Code was not found.'),
+      'workspace delete': '',
+    });
+
+    await expect(service.createPartial(request(path), 'op-1')).rejects.toThrow('The path /Code was not found.');
+    expect(lines().at(-1)).toBe(`workspace delete ${path}`);
+    expect(existsSync(path)).toBe(false);
+  });
+
+  it('removes the workspace when the download is stopped', async () => {
+    const path = await emptyFolder();
+    const stopDownload: { run?: () => void } = {};
+    const stopped = runsUntilCancelled('Error: Operation cancelled.') as Extract<CmAnswer, (...args: never[]) => unknown>;
+    const { service, operations, lines } = workspaces({
+      'workspace create': '',
+      'partial configure': (call) => {
+        stopDownload.run?.();
+        return stopped(call);
+      },
+      'workspace delete': '',
+    });
+    stopDownload.run = () => operations.cancel('op-2');
+
+    const creating = service.createPartial(request(path), 'op-2');
+
+    await expect(creating).rejects.toThrow('Operation cancelled.');
+    expect(lines().at(-1)).toBe(`workspace delete ${path}`);
+  });
+
+  it('removes the workspace without downloading when stopped while it was being created', async () => {
+    const path = await emptyFolder();
+    let created!: () => void;
+    let creatingStarted!: () => void;
+    const started = new Promise<void>((resolve) => (creatingStarted = resolve));
+    const { service, operations, lines } = workspaces({
+      'workspace create': () => {
+        creatingStarted();
+        return new Promise<string>((resolve) => (created = () => resolve('')));
+      },
+      'partial configure': '',
+      'workspace delete': '',
+    });
+
+    const creating = service.createPartial(request(path), 'op-3');
+    await started;
+    operations.cancel('op-3');
+    created();
+
+    await expect(creating).rejects.toThrow('Creating the workspace was stopped.');
+    expect(lines()).toEqual([`workspace create game ${path} game@local`, `workspace delete ${path}`]);
+  });
+
+  it('refuses to create a partial workspace with nothing to download, before asking cm anything', async () => {
+    const path = await emptyFolder();
+    const { service, lines } = workspaces({});
+
+    await expect(service.createPartial({ ...request(path), downloads: [] }, 'op-4')).rejects.toThrow('Pick at least one folder or file to download.');
+    expect(lines()).toEqual([]);
+  });
+
+  it('leaves nothing to remove when the workspace itself could not be created', async () => {
+    const path = await emptyFolder();
+    const { service, lines } = workspaces({ 'workspace create': cmFails('Error: The workspace name is already in use.') });
+
+    await expect(service.createPartial(request(path), 'op-1')).rejects.toThrow('The workspace name is already in use.');
+    expect(lines()).toEqual([`workspace create game ${path} game@local`]);
+  });
+});
+
 describe('update', () => {
   it('updates with one cm update of its own process that never opens a merge tool', async () => {
     const { service, commands } = workspaces({ ...WORKSPACE_NAMES, update: '' });
@@ -253,22 +323,35 @@ describe('update', () => {
   });
 
   it('updates only the items asked for in a partial workspace, with one cm partial update for them', async () => {
-    const { service, commands } = workspaces({ partial: '' });
+    const { service, commands } = workspaces({ getworkspacefrompath: formatOutput(['game', 'a0411612', 'partial', 'static']), partial: '' });
 
     await service.update(WORKSPACE, 'op-1', ['Code/Ship.cs', 'Code']);
 
-    expect(commands).toMatchObject([{ via: 'execute', args: ['partial', 'update', 'Code/Ship.cs', 'Code', '--dontmerge'], options: { cwd: WORKSPACE } }]);
+    expect(commands.slice(1)).toMatchObject([{ via: 'execute', args: ['partial', 'update', 'Code/Ship.cs', 'Code', '--dontmerge'], options: { cwd: WORKSPACE } }]);
+  });
+
+  // `cm update` takes one path per command, and `cm partial update` would make the workspace partial.
+  it('updates only the files asked for in a standard workspace, with one cm update for each', async () => {
+    const { service, commands } = workspaces({ ...WORKSPACE_NAMES, update: '' });
+
+    await service.update(WORKSPACE, 'op-1', ['Art/Ship.png', 'Docs/README.md']);
+
+    expect(commands.slice(1)).toMatchObject([
+      { via: 'execute', args: fileUpdateCommand('Art/Ship.png').args, options: { cwd: WORKSPACE } },
+      { via: 'execute', args: fileUpdateCommand('Docs/README.md').args, options: { cwd: WORKSPACE } },
+    ]);
   });
 
   it('updates the items asked for in as many cm partial updates as their paths need', async () => {
-    const { service, commands } = workspaces({ partial: '' });
+    const { service, commands } = workspaces({ getworkspacefrompath: formatOutput(['game', 'a0411612', 'partial', 'static']), partial: '' });
     const paths = Array.from({ length: 2_000 }, (_, index) => `Assets/Folder number ${index}/Texture.png`);
 
     await service.update(WORKSPACE, 'op-1', paths);
 
-    expect(commands.length).toBeGreaterThan(1);
-    expect(commands.every((command) => command.via === 'execute' && command.args.at(-1) === '--dontmerge')).toBe(true);
-    expect(commands.flatMap((command) => command.args.slice(2, -1))).toEqual(paths);
+    const updates = commands.slice(1);
+    expect(updates.length).toBeGreaterThan(1);
+    expect(updates.every((command) => command.via === 'execute' && command.args.at(-1) === '--dontmerge')).toBe(true);
+    expect(updates.flatMap((command) => command.args.slice(2, -1))).toEqual(paths);
   });
 
   it('explains an update stopped by local changes that collide with incoming ones', async () => {
@@ -284,6 +367,16 @@ describe('update', () => {
     expect(error).toMatchObject({
       message: 'Some of your local changes collide with incoming ones. Open Incoming to merge them while updating.',
       command: { commandLine: 'cm update --forcedetailedprogress --noinput --dontmerge' },
+    });
+  });
+
+  it('names the files it couldn’t write, as an update that did the rest', async () => {
+    const held = join(WORKSPACE, 'Art', 'Ship.png');
+    const inUse = `The process cannot access the file '${held}' because it is being used by another process.`;
+    const { service } = workspaces({ ...WORKSPACE_NAMES, update: cmFails(`Unity VCS is updating your workspace. Wait a moment, please...\nError updating '${held}': ${inUse}\n`) });
+
+    expect(await service.update(WORKSPACE, 'op-1')).toEqual({
+      notUpdated: [{ path: 'Art/Ship.png', reason: 'inUse', message: 'The process cannot access the file because it is being used by another process.' }],
     });
   });
 

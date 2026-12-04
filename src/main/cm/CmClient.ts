@@ -9,7 +9,7 @@ import { CmStoppedAtPromptError, WaitingForInputError } from './consolePrompts';
 import { clipForLog, MAX_LOGGED_COMMAND_LINE, MAX_LOGGED_OUTPUT } from '@shared/clipForLog';
 import { inCmPathForm } from './cmPathForm';
 import type { CmResult } from './CmResult';
-import { CmShellPool } from './CmShellPool';
+import { CmShellPool, type ShellStarting, type ShellStartingListener } from './CmShellPool';
 import { textOutputKind } from './commandOutputs';
 import { extractErrorMessage } from './errorMessage';
 import { RecordReader, type ReadRecord } from './formatRecords';
@@ -26,7 +26,6 @@ import { refuseStickyShellOptions } from './stickyShellOptions';
 import { LineReader, type ReadLine } from './LineReader';
 import { isShellResultLine, shellCommandResult } from './shellResultLine';
 import { withUtf8Output } from './utf8Output';
-import { XmlElementReader, type ReadElement } from './XmlElementReader';
 
 export interface CmRunOptions {
   /** Working directory; `cm` resolves the workspace and repository from it. */
@@ -71,10 +70,11 @@ type ShellPool = Pick<CmShellPool, 'run' | 'isReady' | 'shownDirectory' | 'show'
 /** What `CmClient` runs commands with: a process of their own, and pooled `cm shell` sessions. Tests pass fakes. */
 export interface CmRunners {
   runProcess: typeof runCmProcess;
-  createShellPool: (cmPath: string) => ShellPool;
+  /** `sessionStarting` hears of each session the pool starts (`onShellStarting`). */
+  createShellPool: (cmPath: string, sessionStarting: ShellStartingListener) => ShellPool;
 }
 
-const CM_RUNNERS: CmRunners = { runProcess: runCmProcess, createShellPool: (cmPath) => new CmShellPool(cmPath) };
+const CM_RUNNERS: CmRunners = { runProcess: runCmProcess, createShellPool: (cmPath, sessionStarting) => new CmShellPool(cmPath, { sessionStarting }) };
 /** Long enough for a slow machine's first window to watch its workspace; a page that never does stops counting after. */
 export const OPENING_SHOW_MS = 30_000;
 
@@ -119,6 +119,9 @@ export class CmClient {
   private shellPool: ShellPool;
   private readonly logListeners = new Set<CommandLogListener>();
   private readonly startListeners = new Set<CommandStartedListener>();
+  private readonly shellStartingListeners = new Set<ShellStartingListener>();
+  /** What every pool tells of the sessions it starts, the pools made for another `cm` (`relocate`) included. */
+  private readonly shellStarting = (starting: ShellStarting): void => this.shellStartingListeners.forEach((listener) => listener(starting));
   private nextCommandId = 1;
   private signInGate: SignInGate | null = null;
   /** While the installed `cm` is updated (`hold`): what waits to start, and how many holds are still on. */
@@ -139,7 +142,7 @@ export class CmClient {
     private readonly runners: CmRunners = CM_RUNNERS,
   ) {
     this.cmPath = locate();
-    this.shellPool = runners.createShellPool(this.cmPath);
+    this.shellPool = runners.createShellPool(this.cmPath, this.shellStarting);
   }
 
   /** Where `cm` was found: the official GUI and its merge tool are installed next to it. */
@@ -160,7 +163,7 @@ export class CmClient {
     }
     this.shellPool.disposeAll();
     this.cmPath = cmPath;
-    this.shellPool = this.runners.createShellPool(cmPath);
+    this.shellPool = this.runners.createShellPool(cmPath, this.shellStarting);
   }
 
   /**
@@ -189,6 +192,12 @@ export class CmClient {
   onCommandLogged(listener: CommandLogListener): () => void {
     this.logListeners.add(listener);
     return () => this.logListeners.delete(listener);
+  }
+
+  /** Hears of each `cm shell` session started, and whether it answered its first command: the start-up record times them. */
+  onShellStarting(listener: ShellStartingListener): () => void {
+    this.shellStartingListeners.add(listener);
+    return () => this.shellStartingListeners.delete(listener);
   }
 
   onCommandStarted(listener: CommandStartedListener): () => void {
@@ -228,17 +237,6 @@ export class CmClient {
   /** Runs a long or cancellable command that prints `--format` records in its own process, reading them as `queryRecords` does. */
   executeRecords<T>(args: string[], readRecord: ReadRecord<T>, options: CmRecordsOptions = {}): Promise<T[]> {
     return this.runStreamed(args, new RecordReader(readRecord), { ...this.placed(options), operation: true }, () => false);
-  }
-
-  /**
-   * Runs a quick command whose list only `--xml` prints (`cm history`), where `query` would, and reads each element
-   * named `element` as it arrives (`XmlElementReader`) into what `readElement` builds of it, as `queryRecords` reads
-   * records.
-   */
-  async queryXmlElements<T>(args: string[], element: string, readElement: ReadElement<T>, options: CmRecordsOptions = {}): Promise<T[]> {
-    refuseStickyShellOptions(args);
-    const placed = this.placed(options);
-    return this.runStreamed(args, new XmlElementReader(element, readElement), placed, () => this.runsInPooledShell(args, placed));
   }
 
   /**

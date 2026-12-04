@@ -178,7 +178,7 @@ is false), and the windows wait as they do for a setup.
 - **A failure** says "Couldn't update Unity Version Control", why in plain words (`UPDATE_FAILURE_REASONS`: no newer
   version yet, the download failed, not signed by Unity, the permission declined, or the installer ended and the
   version is the same: "Close the other Unity Version Control apps, then try again. This computer may also not allow
-  installing programs."; on macOS, where Installer.app closes the same whether it was cancelled or finished,
+  installing programs."; on macOS, where Installer.app closes the same whether it was canceled or finished,
   `notFinished`: "The update wasn’t installed. Try again, and finish every step it asks for."), "You can keep working with the version included with the app.", and offers Try Again and
   Use the Included Version for Now, the error under Details. A failure of the download in the background shows nothing: the
   click tries it all again, and says why then.
@@ -227,7 +227,11 @@ Settings' Update link or an app update that needs a newer one ("Updates bring th
    download in the background, and a launch where a `cm` runs deletes what an earlier one left (`CmRuntime.pruneOnce`);
    one an app update downloaded for Restart & Install stays for this launch. Development builds share the folder with
    the packaged app, as they share the store, so they only stop their own download (`discardDeletes`). The Windows uninstaller removes it with the store, but not
-   on an update (`installer.nsh`). macOS's zip is unpacked with the system's `tar` (`unpackBundle`) to its one `.pkg`.
+   on an update (`installer.nsh`). macOS's zip is unpacked with the system's `tar` (`unpackBundle`) to its one `.pkg`,
+   into `<zip>.unpacking`, renamed `<zip>.unpacked` once whole. A later try at the same version, in this launch or
+   the next, keeps that `.pkg` as it is (`OfficialClientUpdate.unpackedPackage`): Installer.app outlives the app and
+   may still have it open, and a package replaced under it ends the install with "there was no software found to
+   install". **Known limit**: a drop (`discard`) or a newer version found meanwhile still deletes it.
 5. **Signature**, checked on the click, right before it runs (no checksum is published; `installerSignature.ts`):
    Windows, `Get-AuthenticodeSignature` through System32's PowerShell (`authenticodeCheck`; its scripts go on
    PowerShell's input, `-Command -`, as one line, so no quote meets Windows' command-line quoting) must say `Valid` and name

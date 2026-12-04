@@ -5,7 +5,7 @@ import type { ItemPresence } from '../../components/ItemRow';
 import type { StatusMark } from '../../components/ItemStatusMark';
 import type { StatusTone } from '../../components/StatusBadge';
 import { parsedDate } from '../../lib/parsedDate';
-import { categoryOf, describeKindList, describeKinds, isContentKind, isMovedAndChanged, type ChangeCategory } from './changeCategories';
+import { categoryOf, describeKindList, describeKinds, isContentKind, isMovedAndChanged, showsNoEdits, type ChangeCategory } from './changeCategories';
 
 const TONES: Record<ChangeCategory, StatusTone> = {
   changed: 'changed',
@@ -37,9 +37,11 @@ export function changeTones(change: PendingChange): readonly StatusTone[] {
 
 /**
  * The status letter of a pending change, and what it means for its tooltip. A moved file that changed gets a C before
- * its M, each letter's tooltip naming its own kinds ("Changed"; "Checked out, Moved").
+ * its M, each letter's tooltip naming its own kinds ("Changed"; "Checked out, Moved"). A file checked out and left as
+ * it was says so beside its edited peers' "Checked out, Changed", as its row's "No edits" tag does (`showsNoEdits`).
  */
 export function changeStatus(change: PendingChange): StatusMark {
+  if (showsNoEdits(change)) return { tone: changeTone(change), label: `${describeKinds(change)}, No edits` };
   if (!isMovedAndChanged(change)) return { tone: changeTone(change), label: describeKinds(change) };
   return {
     tone: 'moved',

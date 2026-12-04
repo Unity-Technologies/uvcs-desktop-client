@@ -6,20 +6,22 @@ import type { Label } from '@shared/domain/label';
 import { compactFilter } from '../../lib/compactFilter';
 import { EVERYONE, MINE } from '../../lib/peopleFilter';
 import { isFiltering, rememberedFilters } from '../../lib/viewFilters';
+import { filteredNow } from '../../testing/filteredNow';
 import {
   ALL_BRANCHES,
   branchOf,
   branchScopeIn,
   type BranchScope,
   CHANGESET_SESSION_FILTERS,
-  changesetChoices,
+  changesetChoices as choicesOf,
   changesetChoicesEmptyText,
+  changesetRowTexts,
   changesetsCap,
   CLEARED_CHANGESET_FILTERS,
   CURRENT_BRANCH,
   DEFAULT_CHANGESET_FILTERS,
   isFilteringChangesets,
-  matchesSearch,
+  changesetsTextsOf,
   noChangesetsHint,
   pickedBranchFilters,
   shownFilters,
@@ -50,6 +52,16 @@ describe('toQueryFilter', () => {
   it('applies mine and a branch, and caps "any time"', () => {
     const filter = toQueryFilter({ since: 'anyTime', people: MINE }, '/main/ui', today);
     expect(filter).toEqual({ sinceDate: undefined, owners: ['me'], branch: '/main/ui', limit: 2000 });
+  });
+
+  it('caps picked days, which can span years, and bounds them on both ends', () => {
+    expect(toQueryFilter({ since: { from: '2015-01-01', to: '2026-09-03' }, people: EVERYONE }, undefined, today)).toEqual({
+      sinceDate: '2015-01-01',
+      untilDate: '2026-09-03',
+      owners: undefined,
+      branch: undefined,
+      limit: 2000,
+    });
   });
 
   it('asks for the people picked, so "any time" reaches their newest', () => {
@@ -139,7 +151,7 @@ describe("Changesets' remembered filters", () => {
   });
 });
 
-describe('matchesSearch', () => {
+describe("the Changesets view's filter", () => {
   const changeset: Changeset = {
     id: 42,
     guid: 'g',
@@ -150,20 +162,28 @@ describe('matchesSearch', () => {
     parent: 41,
     repository: 'r@s',
   };
+  const matchesSearch = (search: string, labels: readonly Label[] = []) =>
+    filteredNow([changeset], changesetsTextsOf(new Map([[42, labels]])), { query: search }).length === 1;
 
   it('matches the id, comment, author and branch case-insensitively', () => {
-    expect(['42', 'LOGIN BUTTON', 'jane', 'main/login'].every((search) => matchesSearch(changeset, search))).toBe(true);
-    expect(matchesSearch(changeset, 'checkout')).toBe(false);
+    expect(['42', 'LOGIN BUTTON', 'jane', 'main/login'].every((search) => matchesSearch(search))).toBe(true);
+    expect(matchesSearch('checkout')).toBe(false);
   });
 
   it('matches the author as the table shows it', () => {
-    expect(matchesSearch(changeset, 'Jane Doe')).toBe(true);
+    expect(matchesSearch('Jane Doe')).toBe(true);
   });
 
   it('takes each word on its own, in any order, labels too', () => {
-    expect(matchesSearch(changeset, 'button jane')).toBe(true);
-    expect(matchesSearch(changeset, 'button rocket')).toBe(false);
-    expect(matchesSearch(changeset, 'bl042 login', [{ name: 'BL042' } as Label])).toBe(true);
+    expect(matchesSearch('button jane')).toBe(true);
+    expect(matchesSearch('button rocket')).toBe(false);
+    expect(matchesSearch('bl042 login', [{ name: 'BL042' } as Label])).toBe(true);
+  });
+
+  it('looks through the labels of each changeset, and only its own', () => {
+    const other = { ...changeset, id: 43, comment: 'Other' };
+    const textsOf = changesetsTextsOf(new Map([[43, [{ name: 'BL043' } as Label]]]));
+    expect(filteredNow([changeset, other], textsOf, { query: 'bl043' }).map((shown) => shown.id)).toEqual([43]);
   });
 });
 
@@ -186,6 +206,10 @@ describe('changesetsCap', () => {
     expect(changesetsCap(12, 40, 'anyTime')).toBeUndefined();
     expect(changesetsCap(2000, 2000, 'lastMonth')).toBeUndefined();
   });
+
+  it('says when picked days stopped at the cap too', () => {
+    expect(changesetsCap(2000, 2000, { from: '2015-01-01', to: '2026-09-03' })).toBe('The newest 2,000');
+  });
 });
 
 describe('changesetChoicesEmptyText', () => {
@@ -207,6 +231,9 @@ describe('changesetChoices', () => {
   const recent = [changeset(50, 'Fix the menu'), changeset(42, 'Add the menu\nWith its icons', '/main/ui'), changeset(41, 'Ship 42 levels')];
   /** More than the three read: the read stopped at its limit, so older changesets exist. */
   const NOT_REACHED = 10;
+  /** What the picker offers, its search filtering the changesets read as the picker's list filter does. */
+  const changesetChoices = (read: readonly Changeset[] | undefined, limit: number | undefined, exclude: number | undefined, search: string) =>
+    choicesOf(filteredNow(read ?? [], changesetRowTexts, { query: search }), read, limit, exclude, search);
   const choices = (search: string, read: readonly Changeset[] = recent, limit = NOT_REACHED) => changesetChoices(read, limit, 50, search);
   const ids = (search: string) => choices(search).map((choice) => choice.id);
 

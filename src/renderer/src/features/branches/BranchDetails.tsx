@@ -15,6 +15,8 @@ import { DetailsPanel } from '../../ui/DetailsPanel';
 import type { Property } from '../../ui/PropertyList';
 import { AttributesDetailsSection } from '../attributes/AttributesDetailsSection';
 import { ChangedFilesSection } from '../changesets/ChangedFilesSection';
+import { IssueDetailsSection } from '../../components/issues/IssueDetailsSection';
+import { useBranchIssue } from '../../components/issues/useBranchIssue';
 import { BranchChip } from './BranchChip';
 import { MergeRequestDetailsSection } from './MergeRequestDetailsSection';
 import { diffBranch, saveBranchComment } from './branchOperations';
@@ -32,6 +34,7 @@ export function BranchDetails({ branch, menu, links = PLAIN_LINKS, relations = [
   const { data: workspace } = useWorkspaceInfo();
   const place = usePlace();
   const isCurrent = branchWorkedOn(workspace?.selector) === branch.name;
+  const issue = useBranchIssue(branch.name);
 
   return (
     <DetailsPanel
@@ -74,6 +77,7 @@ export function BranchDetails({ branch, menu, links = PLAIN_LINKS, relations = [
       ]}
       changes={<ChangedFilesSection target={{ kind: 'branch', branch: branch.name }} branchHead={branch.headChangeset} onOpen={(path) => diffBranch(branch, path)} />}
     >
+      {issue && <IssueDetailsSection issue={issue} shownAbove={branch.comment} />}
       <MergeRequestDetailsSection branch={branch} />
       <AttributesDetailsSection objectSpec={spec.branch(branch.name)} />
     </DetailsPanel>

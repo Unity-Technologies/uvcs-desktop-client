@@ -38,3 +38,41 @@ describe('lists whose results have actions', () => {
     expect(inconsistent).toEqual([]);
   });
 });
+
+/** The app's sources, each with the app files it imports, read once for the rules below. */
+const appSources = filesUnder(__dirname, isAppSource)
+  .filter((file) => !file.endsWith('.test.ts'))
+  .map((file) => ({ name: basename(file), source: readFileSync(file, 'utf8'), file }));
+
+/**
+ * Where a "…" icon may be drawn apart from the two buttons that are the "…": a sidebar item named More, which opens a
+ * list of views and is no object's actions; a merge conflict's status while it is read or applied, a status icon.
+ */
+const ICON_NOT_A_MENU = ['SidebarNav.tsx', 'ConflictStatusChip.tsx'];
+
+/**
+ * One "…" in every list, card and header (docs/architecture/lists.md "Row actions"): a row's is `RowActionsButton`,
+ * which takes no room and shows as its row says; a card's or a header's is `MoreActionsButton`, always shown.
+ */
+describe('the "…" of rows, cards and headers', () => {
+  it('is drawn only by RowActionsButton and MoreActionsButton', () => {
+    const drawnElsewhere = appSources
+      .filter(({ name }) => !['RowActionsButton.tsx', 'MoreActionsButton.tsx', ...ICON_NOT_A_MENU].includes(name))
+      .filter(({ source }) => /\b(Lucide)?(MoreHorizontal|MoreVertical|Ellipsis|EllipsisVertical)(Icon)?\b/.test(source.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '')))
+      .map(({ name }) => name);
+    expect(drawnElsewhere).toEqual([]);
+  });
+
+  // A guard against a row forgetting its marks, not a proof they're on that row: it reads the file and what it imports.
+  it('on a row, comes with the row saying when it shows and what fades under it', () => {
+    const unmarked = appSources
+      .filter(({ name, source }) => name !== 'RowActionsButton.tsx' && /<RowActionsButton\b/.test(source))
+      .filter(({ file }) => {
+        const source = sourceWithItsImports(file);
+        const overTheRow = [...readFileSync(file, 'utf8').matchAll(/<RowActionsButton\b[\s\S]*?\/>/g)].some(([element]) => !/\bplace=/.test(element) || /\bplace="overContent"/.test(element));
+        return !/\.\.\.rowActionsShown\(/.test(source) || (overTheRow && !/(\.\.\.|\? )ROW_CONTENT\b/.test(source));
+      })
+      .map(({ name }) => name);
+    expect(unmarked).toEqual([]);
+  });
+});

@@ -40,6 +40,7 @@ export function createCodeReviewsService({ cm }: ServiceContext, { branchNames }
     return findReviews(place, conditions, {
       owners: filter.owners,
       sinceDate: filter.sinceDate,
+      untilDate: filter.untilDate,
       text: filter.text,
       limit: filter.limit,
     });

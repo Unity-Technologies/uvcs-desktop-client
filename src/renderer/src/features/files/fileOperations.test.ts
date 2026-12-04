@@ -4,13 +4,14 @@ import { workspacePlace } from '@shared/domain/place';
 
 vi.mock('../../ui/dialog/confirm', () => import('../../testing/fakeDialogs'));
 vi.mock('../../ui/dialog/prompt', () => import('../../testing/fakeDialogs'));
+vi.mock('../../ui/dialog/choose', () => import('../../testing/fakeDialogs'));
 
 import type { TreeItem } from '@shared/domain/explorer';
 import { queryClient } from '../../app/queryClient';
-import { answerConfirms, answerPrompts, askedDialogs } from '../../testing/fakeDialogs';
+import { answerChoices, answerPrompts, askedDialogs } from '../../testing/fakeDialogs';
 import { shownToasts, watchRefreshes } from '../../testing/operationOutcome';
 import { directoryListingKey } from './directoryListing';
-import { addItems, checkoutItems, createItem, deleteItems, renameItem, targetDirectoryFor } from './fileOperations';
+import { addItems, checkoutItems, createItem, deleteItems, deleteQuestion, renameItem, targetDirectoryFor } from './fileOperations';
 import { useFilesViewStore } from './filesViewStore';
 
 const ws = '/ws';
@@ -52,12 +53,18 @@ describe('deleting items', () => {
     expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Move notes.txt to the trash?', 'Delete 2 items?']);
     expect(fakeApi.calls()).toEqual([
       { method: 'system.moveToTrash', args: [['/ws/notes.txt']] },
-      { method: 'pendingChanges.remove', args: [ws, ['src/a.ts', 'old']] },
+      { method: 'pendingChanges.remove', args: [ws, ['src/a.ts', 'old'], { keepOnDisk: false }] },
     ]);
   });
 
+  it('keeps the controlled items on disk when the user chooses to', async () => {
+    answerChoices('keepOnDisk');
+    await deleteItems(ws, [item('src/a.ts'), folder('old')]);
+    expect(fakeApi.calls()).toEqual([{ method: 'pendingChanges.remove', args: [ws, ['src/a.ts', 'old'], { keepOnDisk: true }] }]);
+  });
+
   it('deletes nothing the user said no to', async () => {
-    answerConfirms(false);
+    answerChoices(undefined);
     await deleteItems(ws, [item('src/a.ts')]);
     expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Delete a.ts?']);
     expect(fakeApi.calls()).toEqual([]);
@@ -66,6 +73,57 @@ describe('deleting items', () => {
   it('asks once when every item is private', async () => {
     await deleteItems(ws, [item('a.log', { isPrivate: true }), item('b.log', { isPrivate: true })]);
     expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Move 2 files to the trash?']);
+  });
+
+  describe('an item renamed outside the app', () => {
+    const gun = item('src/Gun.cs', { loadedPath: 'src/Weapon.cs' });
+
+    it('is deleted at its old name, then sent to the trash from its new one', async () => {
+      await deleteItems(ws, [gun, item('src/a.ts')]);
+      expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Delete 2 items?']);
+      expect(fakeApi.calls()).toEqual([
+        { method: 'pendingChanges.remove', args: [ws, ['src/Weapon.cs', 'src/a.ts'], { keepOnDisk: false }] },
+        { method: 'system.moveToTrash', args: [['/ws/src/Gun.cs']] },
+      ]);
+    });
+
+    it('stays where it is when the user keeps the items on disk', async () => {
+      answerChoices('keepOnDisk');
+      await deleteItems(ws, [gun]);
+      expect(fakeApi.calls()).toEqual([{ method: 'pendingChanges.remove', args: [ws, ['src/Weapon.cs'], { keepOnDisk: true }] }]);
+    });
+
+    it('is said to go to the trash when deleted from disk', () => {
+      const map = item('src/Map.cs', { loadedPath: 'src/Level.cs' });
+      const intro = 'They are marked as deleted. Undo the change before checking in to get them back.';
+      expect(deleteQuestion([item('src/a.ts')], []).message).toBe(intro);
+      expect(deleteQuestion([item('src/a.ts'), gun], [gun]).message).toBe(`${intro} Deleting from disk sends Gun.cs to the trash.`);
+      expect(deleteQuestion([gun, map], [gun, map]).message).toBe(`${intro} Deleting from disk sends the items renamed outside the app to the trash.`);
+    });
+
+    it('is asked about with the controlled items, after the private ones go to the trash', async () => {
+      await deleteItems(ws, [item('notes.txt', { isPrivate: true }), gun]);
+      expect(askedDialogs().map((dialog) => dialog.title)).toEqual(['Move notes.txt to the trash?', 'Delete Gun.cs?']);
+      expect(fakeApi.calls()).toEqual([
+        { method: 'system.moveToTrash', args: [['/ws/notes.txt']] },
+        { method: 'pendingChanges.remove', args: [ws, ['src/Weapon.cs'], { keepOnDisk: false }] },
+        { method: 'system.moveToTrash', args: [['/ws/src/Gun.cs']] },
+      ]);
+    });
+
+    it('goes to the trash with its folder when both are selected, the folder holding it', async () => {
+      await deleteItems(ws, [folder('Folder2', { loadedPath: 'Folder' }), item('Folder2/A.cs', { loadedPath: 'Folder/A.cs' })]);
+      expect(fakeApi.calls()).toEqual([
+        { method: 'pendingChanges.remove', args: [ws, ['Folder', 'Folder/A.cs'], { keepOnDisk: false }] },
+        { method: 'system.moveToTrash', args: [['/ws/Folder2']] },
+      ]);
+    });
+
+    it('stays on disk when the delete fails', async () => {
+      fakeApi.answer('pendingChanges.remove', () => { throw new Error('The item is locked'); });
+      await deleteItems(ws, [gun]);
+      expect(fakeApi.calls().map((call) => call.method)).toEqual(['pendingChanges.remove']);
+    });
   });
 });
 

@@ -2,6 +2,7 @@ import { Database, DatabasePlus, RefreshCw, ServerCog, Trash2 } from 'lucide-rea
 import { useMemo, useRef, useState } from 'react';
 import type { RepositorySummary, UnityProject } from '@shared/domain/repository';
 import { openServerPermissions } from '../../features/permissions/openPermissions';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { describeServer } from '../../lib/servers';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
@@ -16,10 +17,10 @@ import { openCreateWorkspaceDialog } from './dialogs/CreateWorkspaceDialog';
 import { deletedRepositoriesTip, repositoriesShown } from './deletedRepositories';
 import { FavoriteOrganizationButton } from './FavoriteOrganizationButton';
 import { useDeletedRepositoriesStore } from './deletedRepositoriesStore';
-import { noRepositoriesState, projectChoices, repositoriesInProject } from './repositoryProjects';
+import { noRepositoriesState, projectChoices, projectFilter } from './repositoryProjects';
 import { ProjectFilter } from './ProjectFilter';
 import { RepositoryList, type RepositoryListHandle } from './RepositoryList';
-import { matchingRepositories, repositoryListRows, workspaceKindsByPath, workspacesByRepository } from './repositoryListRows';
+import { repositoryListRows, repositoryTexts, workspaceKindsByPath, workspacesByRepository } from './repositoryListRows';
 import { useHomeProject } from './useHomeProject';
 import { useWorkspaceEntries } from './useWorkspaceEntries';
 
@@ -39,23 +40,23 @@ export function RepositoriesPanel({ server, onOpen }: RepositoriesPanelProps) {
   const { shown: withDeleted, setShown: setWithDeleted } = useDeletedRepositoriesStore();
   const { shown: shownOne, pick: pickProject } = useHomeProject(server, projects);
   const project = shownOne?.name ?? null;
-  const { all: workspaceEntries } = useWorkspaceEntries('');
+  const { all: workspaceEntries } = useWorkspaceEntries();
   const choices = useMemo(() => projectChoices(projects, repositories ?? []), [projects, repositories]);
   // Named as in the sidebar: "This computer", an organization's name.
   const place = describeServer(server);
 
   const listed = useMemo(() => repositories && repositoriesShown(repositories, deleted, withDeleted), [repositories, deleted, withDeleted]);
-  const shown = useMemo(() => matchingRepositories(repositoriesInProject(listed ?? [], project), filter), [listed, project, filter]);
+  const inProject = useMemo(() => projectFilter(project), [project]);
+  const { shown, shownQuery } = useListFilter(listed ?? NO_REPOSITORIES, repositoryTexts, filter, inProject);
   const workspaceKinds = useMemo(() => workspaceKindsByPath(workspaceEntries), [workspaceEntries]);
   const rows = repositoryListRows(shown, workspacesByRepository(workspaceEntries), expanded);
-  const empty = noRepositoriesState(filter, project);
+  const empty = noRepositoriesState(shownQuery, project);
   const toggle = (repository: RepositorySummary): void => setExpanded((open) => toggled(open, repository.spec));
   const createWorkspace = (repository: RepositorySummary): void => openCreateWorkspaceDialog({ repository, onCreated: onOpen });
 
   return (
     <>
       <ViewHeader
-        inTitleBar
         title={place.label}
         subtitle={place.detail}
         count={repositories && shown.length}
@@ -93,7 +94,7 @@ export function RepositoriesPanel({ server, onOpen }: RepositoriesPanelProps) {
         ref={listRef}
         rows={rows}
         workspaceKinds={workspaceKinds}
-        query={filter}
+        query={shownQuery}
         project={project}
         onToggle={toggle}
         onOpen={onOpen}

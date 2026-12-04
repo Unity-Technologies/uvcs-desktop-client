@@ -54,7 +54,7 @@ describe('checkinItems', () => {
 
     expect(steps.askedCounts).toEqual([1]);
     expect(steps.checkins).toEqual([
-      { workspacePath: ws, changes: [newFile], paths: ['notes.txt'], addsPrivate: true, comment: 'Add notes', quiet: false, again: expect.any(Function) },
+      { workspacePath: ws, changes: [newFile], paths: ['notes.txt'], addsPrivate: true, addsFirst: [], comment: 'Add notes', quiet: false, again: expect.any(Function) },
     ]);
   });
 

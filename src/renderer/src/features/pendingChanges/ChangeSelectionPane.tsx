@@ -8,6 +8,7 @@ import { FileStepsContext, type FileSteps } from '../diff/viewer/fileSteps';
 import { StepsAroundEmptyState } from '../diff/viewer/StepsAroundEmptyState';
 import { ChangeDiffPanel } from './ChangeDiffPanel';
 import type { ChangeRow } from './changeRows';
+import type { FoundLine } from './changesLineFocus';
 import type { ReviewMarks } from './review/pendingReviewStatus';
 
 interface ChangeSelectionPaneProps {
@@ -24,10 +25,12 @@ interface ChangeSelectionPaneProps {
   /** The row the selection is anchored on, as the list names it: with no diff shown, the arrows step on from it. */
   anchorKey: string | null;
   reviewMarks: ReviewMarks;
+  /** A line Find in files found: the diff of its change opens on it. */
+  found: FoundLine | null;
 }
 
 /** Beside the list of changes: the diff of the change selected, or what the selection holds instead. */
-export function ChangeSelectionPane({ workspacePath, selectedCount, diffChange, diffMeta, focusedFolder, fileSteps, anchorKey, reviewMarks }: ChangeSelectionPaneProps) {
+export function ChangeSelectionPane({ workspacePath, selectedCount, diffChange, diffMeta, focusedFolder, fileSteps, anchorKey, reviewMarks, found }: ChangeSelectionPaneProps) {
   // A row selected with no diff (several files, a folder, a group) shows under a diff's header, its arrows going on to
   // the files around it; with nothing selected there is no row to step from.
   const besideSteps = (state: ReactNode) => (
@@ -41,7 +44,7 @@ export function ChangeSelectionPane({ workspacePath, selectedCount, diffChange, 
   if (diffChange) {
     return (
       <FileStepsContext.Provider value={fileSteps}>
-        <ChangeDiffPanel workspacePath={workspacePath} change={diffChange} meta={diffMeta} reviewMark={reviewMarks.get(diffChange.path)} />
+        <ChangeDiffPanel workspacePath={workspacePath} change={diffChange} meta={diffMeta} reviewMark={reviewMarks.get(diffChange.path)} found={found} />
       </FileStepsContext.Provider>
     );
   }

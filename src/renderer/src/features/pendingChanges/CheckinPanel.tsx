@@ -1,4 +1,4 @@
-import { ArrowDownToLine, GitMerge } from 'lucide-react';
+import { ArrowDownToLine, Filter, GitMerge } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { WorkspaceSelector } from '@shared/domain/workspace';
 import type { RecentCommentsOffer } from '@shared/domain/recentComments';
@@ -13,7 +13,7 @@ import { useShortcut } from '../../lib/useShortcut';
 import { Button } from '../../ui/Button';
 import { Checkbox } from '../../ui/Checkbox';
 import { ResizeHandle } from '../../ui/ResizeHandle';
-import { canChangeCheckinMode, checkinButtonLabel, checkinDisabledReason, type CheckinMode } from './checkinButton';
+import { canChangeCheckinMode, checkinButtonLabel, checkinButtonTipSub, checkinDisabledReason, type CheckinMode } from './checkinButton';
 import { CheckinButtonWording } from './CheckinButtonWording';
 import { CheckinModeMenu, describeMode } from './CheckinModeMenu';
 import { DescriptionFooter } from './DescriptionFooter';
@@ -48,8 +48,8 @@ interface CheckinPanelProps {
   workingOn: WorkspaceSelector | undefined;
   /** A merge is pending: checking in completes it. */
   merging: boolean;
-  /** Changesets on the branch the workspace doesn't have: checking in updates first. */
-  behindCount: number;
+  /** The branch has what the workspace doesn't (`behindBranch`): checking in updates first. */
+  behind: boolean;
   /** Under the button while behind, e.g. "1 new changeset from Ana on this branch". */
   behindDescription: string | null;
   /** Says which changelist's files alone are checked ("Check in this changelist"): "Changelist ui"; or null. */
@@ -79,7 +79,7 @@ export function CheckinPanel({
   shelvable,
   workingOn,
   merging,
-  behindCount,
+  behind,
   behindDescription,
   preparedChangelistNote,
   allReviewed,
@@ -119,11 +119,12 @@ export function CheckinPanel({
     workingOn,
     uploadBytes: uploaded.bytes,
     merging,
-    behindCount,
+    behind,
     allReviewed,
     keepShelved,
+    hiddenIncludedCount,
   });
-  const updatesFirst = mode === 'checkin' && includedCount > 0 && behindCount > 0 && !merging;
+  const updatesFirst = mode === 'checkin' && includedCount > 0 && behind && !merging;
 
   // A shelve is a detour: once it's done, the panel is back to checking in, and keeping the changes is asked for each time.
   const act = async (): Promise<void> => {
@@ -209,12 +210,13 @@ export function CheckinPanel({
           icon={merging && mode === 'checkin' ? <GitMerge size={14} /> : updatesFirst ? <ArrowDownToLine size={14} /> : <ModeIcon size={14} />}
           aria-disabled={!canAct}
           data-tip={disabledReason ?? label.tip}
-          data-tip-sub={canAct ? (describeUpload(uploaded) ?? undefined) : undefined}
+          data-tip-sub={canAct ? checkinButtonTipSub(label.hiddenNote, describeUpload(uploaded)) : undefined}
           data-tip-shortcut={canAct ? hotkey('checkin') : undefined}
           loading={busy}
           onClick={() => void act()}
         >
           <CheckinButtonWording forms={label.forms} />
+          {label.hiddenNote !== null && <Filter size={12} className={styles.hiddenByFilter} aria-hidden />}
         </Button>
         <CheckinModeMenu mode={mode} disabled={!canChangeCheckinMode(listedCount, busy)} onChange={setMode} />
       </div>

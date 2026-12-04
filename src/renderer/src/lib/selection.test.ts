@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_SELECTION, focusedKeyOf, selectOnArrow, selectOnClick, successorKey } from './selection';
+import { EMPTY_SELECTION, focusedKeyOf, selectOnArrow, selectOnClick, successorKey, selectionWithout } from './selection';
 
 describe('focusedKeyOf', () => {
   const shown = (key: string): boolean => ['a', 'b', 'c'].includes(key);
@@ -81,5 +81,22 @@ describe('successorKey', () => {
 
   it('selects nothing when no row is left', () => {
     expect(successorKey(['a'], [], 'a')).toBeUndefined();
+  });
+});
+
+describe('selectionWithout', () => {
+  const state = { selected: new Set(['a', 'b', 'c']), anchor: 'b' };
+
+  it('drops the hidden rows and keeps the anchor while it shows', () => {
+    expect(selectionWithout(state, new Set(['c']))).toEqual({ selected: new Set(['a', 'b']), anchor: 'b' });
+  });
+
+  it('moves a hidden anchor to a row still selected, or to none', () => {
+    expect(selectionWithout(state, new Set(['b']))).toEqual({ selected: new Set(['a', 'c']), anchor: 'a' });
+    expect(selectionWithout(state, new Set(['a', 'b', 'c']))).toEqual({ selected: new Set(), anchor: null });
+  });
+
+  it('keeps the same selection when nothing selected is hidden', () => {
+    expect(selectionWithout(state, new Set(['x']))).toBe(state);
   });
 });

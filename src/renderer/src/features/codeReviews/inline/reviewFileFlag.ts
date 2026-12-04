@@ -20,6 +20,8 @@ export function reviewFileFlag(threads: readonly ReviewThread[], review: CodeRev
       const view = reviewDiffViewOf(review, target);
       const byPath = threadsByPath(threads);
       return (entry) => {
+        // The deleted item of a replaced path shares its path, so its comments show on the item put there.
+        if (entry.replaced && entry.status === 'deleted') return null;
         const candidates = [...(byPath.get(entry.path) ?? []), ...(entry.oldPath === undefined || entry.oldPath === entry.path ? [] : (byPath.get(entry.oldPath) ?? []))];
         const count = candidates.length === 0 ? 0 : fileThreadCount(candidates, review, view, entry);
         return count > 0 ? pluralize(count, 'comment') : null;

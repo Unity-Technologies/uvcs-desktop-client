@@ -23,11 +23,10 @@ import { SplitButton } from '../../ui/SplitButton';
 import { useSelectCreated } from './useSelectCreated';
 import { useCodeReviewsListFilter } from './useCodeReviewsListFilter';
 import { useCodeReviews } from './useCodeReviews';
-import { SincePicker } from '../../components/SincePicker';
+import { DateRangePicker } from '../../components/dateRange/DateRangePicker';
 import { usePlaceUser } from '../../app/account/accounts';
 import { PeopleFilter } from '../../components/people/PeopleFilter';
 import { usePeopleSeen } from '../../components/people/usePeopleSeen';
-import { matchesPeople } from '../../lib/peopleFilter';
 import { longerRangeHint } from '../../lib/longerRangeHint';
 import { isFiltering } from '../../lib/viewFilters';
 import { FilterBar } from '../../ui/FilterBar';
@@ -38,15 +37,16 @@ import { codeReviewCopyTexts } from './codeReviewMenu';
 import { reviewNoun } from './mergeRequestState';
 import { useCopyCommand } from '../../app/commands/useCopyCommand';
 import { useShowInFollowingWindow } from '../../app/pageWindow/useShowInFollowingWindow';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { waitingCount } from './waitingForMe';
-import { isNarrowed, matchesKind, matchesOpenedByMe, matchesReviewers, matchesWaiting, showsStateChip, statesUnderKind, openedByMeCount, openedChipLabel, reviewFilterTexts, waitingChipLabel } from './codeReviewFilters';
+import { isNarrowed, reviewsShownFilter, showsStateChip, statesUnderKind, openedByMeCount, openedChipLabel, reviewFilterTexts, waitingChipLabel } from './codeReviewFilters';
 import { ToggleChip } from '../../ui/ToggleChip';
 import { MergeRequestStatesChip } from './MergeRequestStatesChip';
-import { isFilteringStates, matchesStates } from './mergeRequestStatesFilter';
+import { isFilteringStates } from './mergeRequestStatesFilter';
 
 const ownerOf = (review: CodeReview): string => review.owner;
 const itself = (name: string): string => name;
+const NO_REVIEWS: CodeReview[] = [];
 
 /** The Kind chip's choices: both kinds together is where it rests. */
 const KIND_CHOICES: { value: ReviewKindFilter; label: string }[] = [
@@ -70,20 +70,11 @@ export function CodeReviewsView() {
   const offeredReviewers = usePeopleSeen('codeReviewReviewers', reviewerNames, itself);
 
   // The same rows while only the selection changes: the table sorts them again only when they change.
-  const visible = useMemo(
-    () =>
-      (reviews ?? []).filter(
-        (review) =>
-          matchesPeople(people, me, review.owner) &&
-          matchesKind(review, kind) &&
-          matchesStates(review, mergeRequestStates) &&
-          matchesReviewers(review, reviewers, me) &&
-          matchesWaiting(review, waitingForMe, me) &&
-          matchesOpenedByMe(review, openedByMe, me) &&
-          matchesWordFilter(reviewFilterTexts(review), search),
-      ),
-    [reviews, people, me, kind, mergeRequestStates, reviewers, waitingForMe, openedByMe, search],
+  const shownFilter = useMemo(
+    () => reviewsShownFilter({ people, kind, mergeRequestStates, reviewers, waitingForMe, openedByMe, me }),
+    [people, me, kind, mergeRequestStates, reviewers, waitingForMe, openedByMe],
   );
+  const { shown: visible, shownQuery } = useListFilter(reviews ?? NO_REVIEWS, reviewFilterTexts, search, shownFilter);
   // The reviews read that wait for the user: Waiting for me counts them.
   const waiting = useMemo(() => waitingCount(reviews ?? [], me), [reviews, me]);
   const opened = useMemo(() => openedByMeCount(reviews ?? [], me), [reviews, me]);
@@ -131,7 +122,7 @@ export function CodeReviewsView() {
       <FilterBar
         text={<FilterField value={search} onChange={(text) => update({ text })} placeholder="Filter merge requests" />}
         people={<PeopleFilter value={people} onChange={(value) => update({ people: value })} people={offered} mineTip="Reviews you created" />}
-        time={<SincePicker value={since} onChange={(value) => update({ since: value })} />}
+        time={<DateRangePicker value={since} onChange={(value) => update({ since: value })} />}
         kinds={
           <>
             <ToggleChip pressed={waitingForMe} icon={<Inbox size={13} />} onChange={(value) => update({ waitingForMe: value })}>
@@ -183,7 +174,7 @@ export function CodeReviewsView() {
         loading={isPending}
         error={error}
         errorTitle="Couldn't read the merge requests"
-        filtering={isNarrowed(isFiltering(filters, CLEARED_CODE_REVIEW_FILTERS), reviews?.length ?? 0, visible.length)}
+        filtering={isNarrowed(isFiltering({ ...filters, text: shownQuery }, CLEARED_CODE_REVIEW_FILTERS), reviews?.length ?? 0, visible.length)}
         noMatches={<NoMatches icon={<GitPullRequest size={22} />} noun="merge requests" hint={longerRangeHint(since, true)} onClear={filters.clear} />}
         emptyState={
           <EmptyState
@@ -197,7 +188,7 @@ export function CodeReviewsView() {
             }
           />
         }
-        query={search}
+        query={shownQuery}
         rows={visible}
         columns={columns}
         rowKey={reviewKey}

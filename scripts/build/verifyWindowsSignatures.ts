@@ -1,5 +1,6 @@
 /**
- * Checks, on Windows, that every .exe of a release passes the check the app's updater makes before installing it
+ * Checks, on Windows, that every .exe of a release, and the native workspace watcher it loads (a .node DLL), passes the
+ * check the app's updater makes before installing it
  * (electron-updater's `verifySignature`, windowsExecutableCodeSignatureVerifier): a valid Authenticode signature whose
  * signer is the publisher electron-builder.windows-signed.yml names. The signing repo's Sign workflow runs it on the
  * installers, on what they install and on what they carry for the other architecture, and fails the release on any
@@ -21,6 +22,9 @@ export interface FileSignature {
   /** The signer certificate's subject (a distinguished name), or null when the file isn't signed. */
   Subject: string | null;
 }
+
+/** What electron-builder signs: its executables, and what electron-builder.windows-signed.yml's `signExts` adds. */
+const SIGNED_EXTENSIONS = ['.exe', '.node'];
 
 /** Get-AuthenticodeSignature's `Status` for a valid signature (`SignatureStatus.Valid`). */
 const VALID_SIGNATURE = 0;
@@ -123,11 +127,11 @@ export function parseSignatures(json: string): FileSignature[] {
   return Array.isArray(parsed) ? parsed : [parsed];
 }
 
-/** Every .exe under the given files and folders, sorted. */
-export function executablesIn(paths: string[]): string[] {
+/** Every file signed with the app under the given files and folders, sorted: each .exe, and each .node (`signExts`). */
+export function signedFilesIn(paths: string[]): string[] {
   return paths
-    .flatMap((path) => (statSync(path).isDirectory() ? executablesIn(readdirSync(path).map((name) => join(path, name))) : [path]))
-    .filter((path) => path.toLowerCase().endsWith('.exe'))
+    .flatMap((path) => (statSync(path).isDirectory() ? signedFilesIn(readdirSync(path).map((name) => join(path, name))) : [path]))
+    .filter((path) => SIGNED_EXTENSIONS.some((extension) => path.toLowerCase().endsWith(extension)))
     .sort();
 }
 
@@ -162,7 +166,7 @@ function signaturesOf(files: string[]): FileSignature[] {
 function main(paths: string[]): void {
   const root = resolve(import.meta.dirname, '..', '..');
   const publisherNames = publisherNamesOf(readFileSync(join(root, 'electron-builder.windows-signed.yml'), 'utf8'));
-  const files = executablesIn(paths);
+  const files = signedFilesIn(paths);
   if (publisherNames.length === 0) throw new Error('electron-builder.windows-signed.yml names no publisher.');
   if (files.length === 0) throw new Error(`No .exe under ${paths.join(', ')}.`);
 

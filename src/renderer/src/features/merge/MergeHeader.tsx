@@ -3,16 +3,16 @@ import { useMemo, type ReactNode, type Ref } from 'react';
 import type { MergeOperation, MergePlan } from '@shared/domain/merge';
 import { shortBranchName } from '@shared/domain/specs';
 import { usePageShown } from '../../app/navigation/pageShown';
-import { updateWorkspace } from '../../app/shell/workspaceOperations';
+import { updateUnlessUpToDate } from '../../app/shell/workspaceOperations';
 import { CommentField } from '../../components/commentEditor/CommentField';
 import { oneLineText } from '../../components/commentEditor/commentFieldText';
 import { useWorkspacePath } from '../../app/workspace/useWorkspace';
 import { hotkey } from '../../lib/shortcutRegistry';
-import { pluralizeAtLeast } from '../../lib/text';
 import { useShortcut } from '../../lib/useShortcut';
 import { Button } from '../../ui/Button';
 import { Kbd } from '../../ui/Kbd';
 import { useKnownIncomingSummary } from '../incoming/useKnownIncomingSummary';
+import { behindHeadNotice } from './behindHeadNotice';
 import { MergeContributors } from './MergeContributors';
 import { mergeTitle, type MergeLabels } from './mergeDescription';
 import { MergeHeading } from './MergeHeading';
@@ -140,15 +140,14 @@ export function MergeHeader({
 /** Merging into an outdated workspace works, but checking in the result will need an update first. */
 function BehindHeadNotice() {
   const workspacePath = useWorkspacePath();
-  const incoming = useKnownIncomingSummary();
-  if (!incoming?.branch || 'partial' in incoming || !incoming.changesetCount) return null;
+  const notice = behindHeadNotice(useKnownIncomingSummary());
+  if (!notice) return null;
 
   return (
     <div className={styles.notice}>
       <ArrowDownToLine size={13} />
-      Your workspace is {pluralizeAtLeast(incoming.changesetCount, incoming.countCapped, 'changeset')} behind {incoming.branch}. Update first
-      to merge into the latest version.
-      <Button size="small" onClick={() => void updateWorkspace(workspacePath)}>
+      {notice}
+      <Button size="small" onClick={() => void updateUnlessUpToDate(workspacePath)}>
         Update
       </Button>
     </div>

@@ -59,6 +59,8 @@ export interface WorkspaceScenario {
     switchTo?: string;
     /** Switching back to the source fails too. */
     switchBack?: boolean;
+    /** Switching moves the workspace but can't write this file (relative, forward slashes): another program holds it. */
+    switchCantWrite?: string;
     /** Merging a shelve into the workspace finds this many directory conflicts. */
     shelveConflicts?: number;
     /** Merging a shelve into the workspace fails. */
@@ -160,6 +162,10 @@ export function playAlongWorkspace(workspacePath: string, scenario: WorkspaceSce
     }
     branch = target;
     if (scenario.privateInTheWay) privatePaths.add(`${scenario.privateInTheWay}.private.0`);
+    if (fail.switchCantWrite) {
+      const held = join(workspacePath, fail.switchCantWrite);
+      return cmFails(`Error updating '${held}': The process cannot access the file '${held}' because it is being used by another process.`);
+    }
     return '';
   };
 

@@ -32,6 +32,11 @@ export interface PendingChange {
   similarityPercent?: number;
   /** The changelist the change belongs to; undefined for the default changelist. */
   changelist?: string;
+  /**
+   * A deleted item whose path another pending item now has: kept on disk and private, or a new item added there.
+   * They are different items, so each is a change of its own.
+   */
+  pathTaken?: true;
 }
 
 /** A file deleted from disk and a new one that could be one moved file, by their workspace paths. */
@@ -88,11 +93,37 @@ export const DEFAULT_PENDING_CHANGES_FILTER: PendingChangesFilter = {
 };
 
 /**
+ * What tells a change from the others: its path, but for a deleted item whose path another change has (`pathTaken`).
+ * No workspace path starts with `/`.
+ */
+export function changeIdOf(change: PendingChange): string {
+  return change.pathTaken ? `//deleted/${change.path}` : change.path;
+}
+
+/**
+ * The changes by path. Where a deleted item shares its path with another change (`pathTaken`), the path is the other's:
+ * what a path opens or names is the item that is there.
+ */
+export function changesByPath(changes: readonly PendingChange[]): Map<string, PendingChange> {
+  const byPath = new Map<string, PendingChange>();
+  for (const change of changes) if (!change.pathTaken || !byPath.has(change.path)) byPath.set(change.path, change);
+  return byPath;
+}
+
+/**
  * A checkout without edits (`cm status --iscochanged` reads it `CO`, not `CO+CH`): checking it in or undoing it only
  * releases the item.
  */
 export function isUnchangedCheckout(change: PendingChange): boolean {
   return change.kinds.length > 0 && change.kinds.every((kind) => kind === 'checkedOut');
+}
+
+/**
+ * Where the workspace's tree holds the revision a change was loaded from: a file moved on disk (`locallyMoved`) at its
+ * old path, as `cm` hasn't moved it; one moved with `cm mv` at its new one, like any other change.
+ */
+export function loadedPathOf(change: Pick<PendingChange, 'path' | 'oldPath' | 'kinds'>): string {
+  return change.kinds.includes('locallyMoved') ? (change.oldPath ?? change.path) : change.path;
 }
 
 export interface CheckinRequest {
@@ -101,6 +132,8 @@ export interface CheckinRequest {
   comment: string;
   /** Private items go in (`--private`, every one under the paths): only when the user checked one. */
   addsPrivate: boolean;
+  /** Private items added (`cm add -R`) before the checkin, in place of `--private`. */
+  addsFirst?: string[];
 }
 
 /**

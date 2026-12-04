@@ -1,5 +1,6 @@
 import type { NodeLayout } from '../model/layoutGraph';
-import { DIMMED_ALPHA, isChangesetDimmed, type DrawContext } from './drawContext';
+import { DIMMED_ALPHA, isChangesetDimmed, labelsDrawn, type DrawContext } from './drawContext';
+import { changesetSelectionMark } from './drawNodeSelection';
 import { fitText, summaryOf, textWidth } from './fitText';
 import { captionLeft, captionMiddle, captionRoom } from './captionPlacement';
 import { rowY } from './geometry';
@@ -58,7 +59,8 @@ function drawCaption(draw: DrawContext, node: NodeLayout): void {
   const metrics = captionMetrics(palette.fonts.caption, palette.captionFontSize);
   const baseline = snap(captionMiddle(node, viewport) + metrics.middleToBaseline, pixelRatio);
   ctx.globalAlpha = detail.captions * (isChangesetDimmed(scene, node.changeset) ? DIMMED_ALPHA : 1);
-  ctx.fillStyle = scene.selectedChangesets.has(node.changeset.id) ? palette.textPrimary : palette.textSecondary;
+  // A selected label's changeset is where the label is: its comment reads as a selected one's.
+  ctx.fillStyle = changesetSelectionMark(scene, node.changeset.id, labelsDrawn(detail)) !== null ? palette.textPrimary : palette.textSecondary;
   // A halo in the background color keeps the text readable where links cross it.
   ctx.strokeText(text, left, baseline);
   ctx.fillText(text, left, baseline);

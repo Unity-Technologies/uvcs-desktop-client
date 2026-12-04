@@ -11,7 +11,8 @@ dialog never shows.
 - **Expected failures** reach the window as the API call's rejection (`registerApi`: a `CmError` keeps its command,
   clipped as the command log clips it, both ends of its output kept: `clipForLog`), and the renderer tells them as
   error toasts (`runOperation`, `runAction`) whose Details open `ErrorDialog`, with "Report an Issue".
-- **Main, nothing caught**: `main/index.ts` imports `errors/installUnexpectedErrorHandlers` first, so before any other
+- **Main, nothing caught**: `main/index.ts` imports `errors/installUnexpectedErrorHandlers` first (after only
+  `startup/appCodeStarted`, which imports nothing and reads the clock for the start-up record), so before any other
   module runs `handleUnexpectedErrors` listens to `uncaughtException` and `unhandledRejection` (a listener of the app's
   own is what keeps Electron's dialog away, and Node from ending the process on a rejection). Each one is logged to the
   console with its stack, secrets hidden (`textForLog`), and, once per message, written to the log file ("The log
@@ -32,8 +33,8 @@ dialog never shows.
   shows whole and the toast stays until dismissed (`autoDismissMsOf`). The action sits under the text, so the message
   has the card's whole width (`ToastCard`). An error toast's Copy puts its title and message on the clipboard
   (`errorCopyTextOf`).
-- `unexpectedErrors.test.ts` checks that the handlers are main's first import, installed in one place, and that every
-  timer of `CmShellSession` goes through `guarded`.
+- `unexpectedErrors.test.ts` checks that the handlers are main's first import (but for `appCodeStarted`, which imports
+  nothing), installed in one place, and that every timer of `CmShellSession` goes through `guarded`.
 
 ## The log file
 
@@ -47,11 +48,13 @@ for it (`.github/ISSUE_TEMPLATE/bug_report.yml`, `log-file`). It never leaves th
 - **What it holds**, one timed record each (`logRecord`: local time and offset from UTC, as `cm`'s own log, so the two
   read side by side; later lines indented): the launch (app version, OS, architecture, Electron: `startedText`), the
   `cm` that answered (`cmFoundText`, written by `system.cmVersion`, which already runs `cm version`: no command of its
-  own), every command-log entry (`commandText`: its line, folder and time; how a failure ended, `entryEnding`, and the
-  output the command log kept), errors nothing caught in main (`handleUnexpectedErrors`' `record`) and in a window
+  own), the launch's start-up record (where its time went: "The start-up record" below), every command-log entry
+  (`commandText`: its line, folder and time; how a failure ended, `entryEnding`, and the output the command log kept),
+  errors nothing caught in main (`handleUnexpectedErrors`' `record`) and in a window
   (`system.logUnexpectedError`, `unexpectedErrorTeller`; a render error with its components, `renderError`), each
   once per message as it's told, so one that repeats doesn't rotate away what led to it,
-  pages and processes that ended unexpectedly and windows that stop responding (`logAppHealth`), and failed updates.
+  pages and processes that ended unexpectedly and windows that stop responding (`logAppHealth`), the workspace
+  watcher's process and what stops its watches ("Watching a workspace"), and failed updates.
 - **What it doesn't**: levels, categories or tracing. A new record is an event a bug report needs, written with
   `DiagnosticWriter.write`; anything that repeats per item, frame or keystroke stays out.
 - **Secrets**: every record goes through `textForLog` ("Secrets"); the command lines are already hidden as the command
@@ -67,6 +70,23 @@ for it (`.github/ISSUE_TEMPLATE/bug_report.yml`, `log-file`). It never leaves th
 - **No crash dumps**: Electron's `crashReporter` stays off. A minidump holds the process's memory, where a password or
   a token can be, and reading one needs symbols and tools no user has; the log's `render-process-gone` and
   `child-process-gone` records tell that a process crashed and why.
+
+## Worker threads
+
+CPU work on user input that can't be interrupted runs in a `node:worker_threads` worker: Find in files' matching
+(`WorkerLineMatcher`, `matchWorker`; docs/features/find-in-files.md "Matching"). JavaScript can't stop a regular
+expression mid-run, so on the main process one that backtracks without end would hold every window's commands; in a
+worker, ending the work is ending the worker (`terminate`).
+
+- **Bundled on its own**: the worker's entry is imported as `./matchWorker?modulePath` (`startMatchWorker`), which
+  electron-vite bundles beside `out/main/index.js`; it runs from inside `app.asar`, with no `asarUnpack`. Only that
+  one module imports the `?modulePath` path, so tests never load it: they run the engine in the process
+  (`inProcessMatcher`) and the worker's lifetime with workers of their own (`patternWorker`). The smoke test runs the
+  bundle in both builds ("Find in files, as one types").
+- **Main keeps the rest**: every `cm` call, every read and every rule about them stays on the main process; the worker
+  gets plain data (strings) and answers plain data.
+- **One kept, ended when its work is**: one worker is kept across uses and ended only when the work it's doing stops
+  or runs past its budget; the next use starts another. A worker that fails is logged once and fails its work plainly.
 
 ## Profile pictures (Gravatar)
 
@@ -252,21 +272,32 @@ belong to it and aren't workspace windows: `features/page-windows.md`.
 - A new workspace (the New workspace dialog: `createWorkspaceAndUpdate`) opens as soon as `cm workspace create` makes
   it, then gets the latest files of /main through the workspace's own Update (`updateWorkspace`: `cm update` in a process
   of its own, its progress card, its refreshes). `cm workspace create` already puts it on /main with nothing loaded, so
-  there is no switch. A failed update leaves the workspace created and open, reported as any failed update. Recreating a
+  there is no switch. A failed update leaves the workspace created and open, reported as any failed update. Until it
+  has downloaded something, Incoming counts and lists nothing (docs/features/incoming.md "A workspace with nothing
+  downloaded"). Recreating a
   missing workspace downloads its files the same way; a new repository's workspace isn't updated: it has nothing yet.
+  A partial one opens only once the folders picked in the dialog are downloaded (`createPartialWorkspace`;
+  docs/features/partial-workspaces.md "Creating one").
   On Windows, where the UVCS tray runs (its file system mounts dynamic workspaces), the dialog offers to make the
   workspace dynamic (`workspaces.canCreateDynamic`, which lists local processes with `tasklist`: never a server, and
   never `cm`'s own files; `newWorkspaceFormOf`'s `offersDynamic`). A dynamic one is created with `cm workspace create
   --dynamic --tree=br:/main@<repository>` (`workspaceCreateArgs`) in a process of its own, as it waits for the mount,
   and opens without an Update: its files download as they're first opened.
-  The New workspace dialog can create its repository too: its Repository field is editable, suggesting the server's
-  repositories (`ui/Combobox`: lists.md "Big lists render only the rows in view"); a name the server has is that repository,
+  The dialog starts on the server the window is at (`serverAtHand`: the repository explored, the workspace shown, the
+  organization the home screen shows, else the workspace the window left), when the user is signed in to it; else on
+  the first favorite organization, the only organization or server, then this computer (`startingServer`). It reads no
+  repositories until the servers are read: a guess's list would be a command thrown away.
+  The New workspace dialog can create its repository too: its Repository field lists the server's repositories, and
+  the list's last row offers to create the name searched for when none has it (`repositoryChoices`: lists.md "Big lists
+  render only the rows in view"); a name the server has is that repository,
   any other (by case, as `cm` tells them apart) is created with the workspace (`newWorkspaceFormOf`,
   `createNewWorkspace`). As a slip would create a repository on a shared server, the button then says "Create
   repository and workspace", and a name that differs from a repository's only by case names it
   (`repositoryNamedButForCase`). It creates with the same steps as the New repository dialog's workspace
   (`createNewRepository`): `cm repository create`, then `cm workspace create`, and no update. A workspace that fails
   after its repository was made keeps it: trying again creates only the workspace (`createRepositoryWithWorkspace`).
+  The New repository dialog names that workspace after the repository until the user types another name, in a folder
+  of that name until they choose one (`newRepositoryWorkspace`).
 - "New workspace for a task" (`features/taskWorkspace`) creates a child of /main at its head (or takes an existing branch),
   a workspace next to the current one, and switches it (a plain `cm switch`: it's empty); a failure removes the new
   workspace and keeps the branch. The switcher shows the branch and pending changes of the other workspaces of the same
@@ -283,14 +314,76 @@ belong to it and aren't workspace windows: `features/page-windows.md`.
   are, shows none, and its details' Type line says it (`workspaceKindWords`). In the switcher's narrow rows the server
   gives way first, down to its icon, then the branch's name.
 
+## Watching a workspace
+
+A workspace is a developer's working folder: tests, builds and IDEs create, rename and delete folders in it all the
+time. Watching it must never get in their way: it never keeps another program from renaming or deleting what changed.
+`WorkspaceWatcher` makes sense of the changes (`classifyChange`, `ChangeBatcher`, own writes) and knows nothing of how a
+platform watches; each platform's way is one `TreeWatch` implementation, chosen in one place (`treeWatchOf`):
+
+| Platform | `TreeWatch` | How it watches |
+|---|---|---|
+| Windows, macOS | `NativeTreeWatch` | One native recursive watch, `@parcel/watcher` (ReadDirectoryChangesW, FSEvents), in a utility process of its own |
+| Linux | `FolderTreeWatch` | One inotify watch per folder, at most `MAX_WATCHED_FOLDERS`, walked `FOLDERS_PER_STEP` at a time |
+| Any, as a last resort | `ShallowTreeWatch` | The top folder and `.plastic` only, when `NativeTreeWatch` can't start: partial |
+
+- **Why not Node's `fs.watch` on Windows.** libuv looks up the long name of every created or changed path it reports
+  (`GetLongPathNameW`), which briefly opens each folder on the path. A program renaming a folder it just filled then
+  fails with "Access to the path is denied", 28 to 42 times in 500 renames when measured, against none with no watch or
+  with `@parcel/watcher`. `NativeTreeWatch` never asks for a long name either: a path that may be an 8.3 short name
+  (`PROGRA~1`) refreshes everything instead (`treeChangeOf`).
+- **Why not `@parcel/watcher` on Linux.** Measured on 20,000 and 50,000 folders: it lists and keeps every file (about
+  340 bytes each, 292 MB for a million files, against 94 MB for a watch per folder), starts about 5 times slower, fails
+  whole once inotify runs out of watches (`FolderTreeWatch` keeps what it has and says it's partial), and misses the
+  folders created inside a new folder before it watches it (`mkdir -p`, an update), and what's inside a renamed one.
+- **Why not Node's recursive `fs.watch` on Linux.** It adds an inotify watch per file, not per folder, and loses a file
+  for good once an editor saves it by replacing it.
+- **The watcher process.** `@parcel/watcher` is native code, so it runs in an Electron utility process
+  (`main/watch/native/host/watcherProcess.ts`, `UtilityNativeWatcher`), started when a Windows or macOS workspace is first
+  watched and stopped once none is: a crash there ends that process, never the app. Each of its subscriptions hears that
+  it ended, and its `NativeTreeWatch` subscribes again, starting a new one. The OS shows it as one more of the app's own processes, the
+  one with `--utility-sub-type=node.mojom.NodeService` (its `serviceName`, "Workspace watcher", appears in Electron's
+  metrics alone), and the log names its process id as it starts (`startWatcherProcess`). Its lines in the log (it
+  started, it ended, a watch that can't start or stopped for good) go through the `log` the watchers are given.
+- **Starting.** The native watch is in place once the watcher process has started and subscribed, a few hundred ms
+  after a window shows the workspace; an edit in that moment shows with the next change or on focus. Reading
+  everything again once it's in place (`mayHaveMissedEdits`) would cost a second `cm status` on every open for that
+  rare case. Where the native watch can't start at all, `ShallowTreeWatch` watches for the rest of the session, the
+  windows say the workspace is partly watched, and the log says why. The smoke test saves a file two folders deep and
+  waits for the refresh it causes, so a build whose native watch can't start fails it on Windows and macOS; on Linux it
+  checks the watch per folder.
+- **Lost events.** A burst that overflows what the platform keeps is `lost`: the windows refresh everything. FSEvents
+  asking for a re-scan keeps watching, and its subscription is kept. A watch that stopped (any Windows error, such as a
+  buffer overflow, or the watcher process ending: `NativeProblem.stopped`) is subscribed again `RESTART_DELAY_MS`
+  later, at most `MAX_RESTARTS` times in `RESTART_WINDOW_MS`, before it stops for good and says so (`broken`, and the
+  log). On Linux, Node reports no inotify queue overflow: those events are lost unseen.
+- **Ignored folders.** The folders `ignore.conf` names (`IgnoreRules`) are left out natively on Windows and macOS
+  (`nativeIgnoreOf`, matching exactly what `isIgnored` ignores) and never walked on Linux; an edit of `ignore.conf`
+  resubscribes, or rewalks, with the new rules (`followIgnoreRules`).
+- **Parcel's own pitfalls**, each handled where named: its default backend is Watchman wherever Watchman is installed
+  (`parcelBackendOf` names the platform's own); FSEvents reports the real path of a folder reached through a link
+  (`/private/var` for `/var`: `NativeTreeWatch` subscribes to the real path); a watch at a drive's root doubles the
+  separator (`treeChangeOf`); Windows stops a watch whose buffer overflowed (the restart above).
+- **Packaging.** Parcel's prebuilt binary comes in one package per platform and architecture, and npm installs only the
+  machine's own. electron-builder's `afterExtract` hook (`scripts/build/watcherBinary.ts`) stages the one being packed,
+  as package-lock.json pins it, and electron-builder.yml copies it outside `app.asar` (`parcelBindingPath`). Windows
+  releases sign it with the app (docs/features/updates.md, "Windows").
+
 ## Start-up
 
-What a launch does, in order (measure it with `scripts/perf/startup.mjs`; `--timeline` shows what waits for what):
+What a launch does, in order (measure it with `scripts/perf/startup.mjs`, on each OS: its header says how on Windows and
+Linux; `--timeline` shows what waits for what; a user's own launches are in their log file, "The start-up record"
+below):
 
 1. The main process's entry (`main/boot.ts`, package.json's `main`) turns Node's compile cache on, in the user data
-   folder (`compile-cache`), then loads the app's bundle (`main/index.ts`), which V8 then compiles from what the
-   previous launch cached: 5-10 ms sooner. It works from inside app.asar (Node reads the source through Electron's
-   file system and keys each entry by its path and content), and the cache is skipped when it can't be used.
+   folder, in a folder of the running version's own (`compile-cache/<key>`, `compileCacheFolder`), then loads the
+   app's bundle (`main/index.ts`), which V8 then compiles from what the previous launch cached: 5-10 ms sooner. It
+   works from inside app.asar (Node reads the source through Electron's file system and keys each entry by its path and
+   content), and the cache is skipped when it can't be used. Node writes the cache only when the app quits normally.
+   The folder is per version of the app and of Electron (`compileCacheKey`), so the start-up record can tell a warm
+   launch without dates, which an installer and app.asar don't keep. The installed app removes the folders other
+   versions left once the start-up record is written, whether the first screen showed or not
+   (`removeOtherCompileCaches`); a build run from the repository, which shares the user data folder, removes none.
 2. The main module opens the settings (the first run imports the official client's, `importLegacySettings`: a few
    ms), wires the services and, as it loads, before Electron is ready (`cm` needs neither that nor a window), starts
    the `cm shell`s of the workspace the first window reopens (or of the home folder, for the home screen) and that
@@ -357,3 +450,64 @@ Tried and dropped, so they aren't proposed again:
 - Preloading the Changes view's chunk before the first render, when views loaded lazily: 10 ms sooner with the fake
   `cm` only; with the real one `cm status` answers later and hides it. Bundling the views (step 4) was chosen for
   their first frame, not for the time.
+
+### The start-up record
+
+Every launch writes one record of its start-up to the log file, so a slow start on a machine nobody can reach is
+read from that user's log. A developer reads it from its first line: how long the app took to load, or where a
+start-up that never got there ended and why. The app is loaded once its window shows with its first screen painted
+(window shown and first contentful paint, whichever came last: `loadedAt`), which is when its user sees it ready. No
+`cm` time counts: what `cm` takes to start or to answer (a large workspace's `cm status` takes seconds) depends on the
+`cm`, the server and the workspace, and is told apart, in the record's `cm` lines and on its second line, when the
+first screen's data showed (`dataLine`): the workspace's changes or the home screen's workspaces, a read that failed,
+or the data read while a hidden or covered window painted no frame. The setup screen reads nothing and what a
+repository's window reads first is the home screen's lists (`isTimedByItsData`), so those have no second line. The
+first line ends with how the launch started: reopening a workspace, no workspace to reopen, a folder named at launch,
+setting up the app's own `cm`, and whether reading the first screen ahead failed.
+
+Then every step in the order it came. The main process's: Node.js started, the app's code started (`appCodeStarted`,
+the main module's first import, which imports nothing), the settings opened (and whether this is the first run, the
+one that imports the official client's settings), the main module evaluated, Electron ready, the window created, ready
+to show, shown. The page's: its load started, its own code started (its
+bundle loaded and parsed: `pageStartupMarks` is the first module the entry chunk runs, and the build gives that chunk
+no static import of another, so nothing else loads first), its first render (the theme applies in it), its first paint
+and first contentful paint, its first screen's data read, and the frame painted after it.
+
+Times are in ms after the OS created the process (`process.getCreationTime`) on macOS and Windows, which tell it to the
+microsecond, so seconds an antivirus or a cold disk held the process before Node started show as Node's late start.
+Linux tells it only to the second, which would shift every step by up to one, so there the record counts from Node's
+start and says so (`processStartOf`). It does the same, saying why, where the OS gave no usable time.
+
+Then the `cm` reads for the first screen made before its page asked (`EarlyCalls`), each with what it read (the
+workspace), when it started (before its command started a process) and ended, and when the page asked for it (an
+answer that came after the page asked is time the page waited) or that it expired untaken; and the `cm shell`s started
+meanwhile, from before their process started until each answered its first command (about a second, longer where `cm`
+starts slowly). Last, the launch and the machine. For the installed app, a launch is warm when this version's compile
+cache folder already holds entries (`compileCacheStateOf`, `readCompileCacheState`); cold when it holds none, which
+other versions' folders beside it say is the first launch after an update, and after launches that were killed, as
+Node writes the cache only when the app quits normally. A build run from the repository isn't judged ("compile cache
+not judged"): its bundle changes with every build under one version. Then the first run, packaged or not; and the
+machine (`machineText`): the processor (counted where the OS
+names no model, as on Arm Linux), the architecture, memory and uptime, the graphics features drawn in software or off,
+which makes every frame cost the CPU, an x64 build translated on Arm, and on Linux the session's display variables and
+the sandbox that packages it. The command lines and their times are the command-log records around it.
+
+How it costs the start-up nothing: each step only reads the clock (`StartupTimeline.mark`, `markPageStartup`); a page
+sends its steps in one call, `system.reportPageStartup`, once its first screen painted what it's timed by and the page
+is idle (`reportPageStartupOnceShown`); the machine and the compile cache are read only then, and the record goes
+through the log's asynchronous write (`launchTimeline`, `startupRecordText`). It runs no `cm` command. A launch may
+reopen several windows, a repository's too, in any order, so the first report of the windows opened at launch counts
+(`launchWindow`), and a page window (none opens before the launch's windows: links wait for them) sends none. A
+start-up that never reports (its windows closed first, a page stuck) writes what it got when the last of them closes
+or `STARTUP_RECORD_WAIT_MS` after the app's code started. A window hidden or covered paints no frame: its record says
+when the data was read and that no frame followed, or, for a screen timed by its first paint, that it reported
+without painting. Records still waiting as the app quits are lost ("The log file"),
+so a window closed at once on Windows or Linux, which quits the app, may leave none.
+
+Tried and dropped for the record, so they aren't proposed again:
+- DOMContentLoaded as when the page's code started: it fires after the page's script ran, its first render included.
+- A step for the theme: it applies within the first render.
+- Matching a read ahead to the page's call by its method: a folder opened from Finder reads one method twice, for two
+  workspaces.
+- Telling a warm launch by the cache's file dates: an installer keeps its build times, and inside app.asar a file's
+  dates are the archive's.

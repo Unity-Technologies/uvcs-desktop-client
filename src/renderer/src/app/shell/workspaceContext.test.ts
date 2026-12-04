@@ -78,3 +78,13 @@ describe('workspaceContext', () => {
     expect(workspaceContext(info({ kind: 'shelve', name: '3' }, null), undefined)).toEqual({ changeset: null, repository: 'game@local', sync: null });
   });
 });
+
+describe('workspaceContext of a workspace that has downloaded nothing', () => {
+  it('says nothing was downloaded yet, leading to Incoming, rather than counting the whole history', () => {
+    expect(workspaceContext(info({ kind: 'branch', name: '/main' }, 0), { branch: '/main', nothingDownloaded: true, headChangeset: 432654 }).sync).toEqual({
+      kind: 'notDownloaded',
+      label: 'Nothing downloaded',
+      tip: 'Nothing downloaded from main yet: update in Incoming',
+    });
+  });
+});

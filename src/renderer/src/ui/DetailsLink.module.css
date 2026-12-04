@@ -6,6 +6,7 @@
   font: inherit;
   text-align: left;
   overflow-wrap: anywhere;
+  cursor: pointer;
 }
 
 .link:hover {

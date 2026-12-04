@@ -40,6 +40,13 @@ describe('filesCheckinChanges', () => {
     expect(pathsOf(filesCheckinChanges([item('notes.txt', { isPrivate: true })], pending))).toEqual(['notes.txt']);
   });
 
+  it('checks in a file kept on disk after its delete with the delete: cm adds it only with it', () => {
+    const deleted = change('notes.txt', ['deleted'], { pathTaken: true });
+    const nowPrivate = change('notes.txt', ['private']);
+
+    expect(filesCheckinChanges([item('notes.txt', { isPrivate: true })], [nowPrivate, deleted])).toEqual([nowPrivate, deleted]);
+  });
+
   it('checks in a private file the Changes filter hides, as a private change', () => {
     const changes = filesCheckinChanges([item('notes.txt', { isPrivate: true, size: 7 })], [change('app.ts', ['changed'])]);
     expect(changes).toEqual([{ path: 'notes.txt', kinds: ['private'], itemType: 'file', size: 7, lastModified: '' }]);

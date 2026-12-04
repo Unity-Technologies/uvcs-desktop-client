@@ -6,8 +6,14 @@ The Files view, Browse repository, a file's history and annotations (`features/f
 ## Files
 
 The tree keeps its width (400 px at first; on a narrow window it gives way first, keeping 480 px for the
-diff: `FILE_TREE_WIDTH`) and shows names only, with Modified once it's wider than 420 px: size, changeset, author
-and comment are the selected item's, above its diff. A file shows one diff, the most telling for its status
+diff: `FILE_TREE_WIDTH`) and shows names only, with Modified once it's wider than 420 px. Widened (up to 1400 px,
+or the whole view with the details hidden), it shows Size, Type, Status, Changeset, Branch and Created by, in that
+order as it grows (each column's `hideBelow` in `FileTreeTable`); the comment is the selected item's, above its diff.
+A changed file's size and date are on disk; Type names a file by its extension ("PNG file"); Status leaves an
+unchanged item's cell empty, so the few that changed stand out, though its filter offers Unchanged (`fileColumns`).
+A repository's tree has no Status (`fileTreeColumnsShown`). Each column filters from its title
+(docs/architecture/lists.md "Column filters"), the name by its first letter; folders not yet unfolded stay while
+filtering, as they may hold a match (`FILE_TREE_FILTER`). A file shows one diff, the most telling for its status
 (`itemComparison`), its toolbar saying what it compares: a pending change against the loaded revision as in Changes
 ("Your changes · vs cs:12": editable, discards), an up-to-date file's last change against its parent revision (the
 listing names it, as History's `parentRevision` finds first: "Last change · cs:12 on /main by Ana · 2 days ago ·
@@ -32,7 +38,8 @@ changeset (docs/features/explore-repository.md "Files").
 
 This is a workspace's Files; a repository explored without a workspace, and Browse repository, search the server's
 tree instead (docs/features/explore-repository.md). One way to find a file, Go to file (⌘P anywhere; in Files also ⌘F or Ctrl+F, where the legacy
-client finds files, and / from the tree: `filesGoToFile`; the header's search button): a fuzzy search (`fuzzyIndex`)
+client finds files, and / from the tree: `goToFile`, its command running ⌘P and the view the rest, `alternativeKeys`;
+the header's search button): a fuzzy search (`fuzzyIndex`)
 over every path on disk (`useWorkspacePaths`, read once, no `cm`), its results as the tree's rows. The one picked is
 revealed in the tree, its folders expanded, and selected with its diff. A reveal (Go to file, the palette's Show in
 Files, a new, renamed or moved item) is taken once, by the Files view of the workspace it was asked in
@@ -55,6 +62,9 @@ revision" in place), on the workspace's revision unless it names one; only a vie
 Two selected revisions are compared with each other (`comparedRevisions`). The header follows the selection at once; the pane waits for
 it to settle (`useSettledValue`), and every revision's contents and annotation are cached as immutable. The list
 keeps the keyboard; ⌘E goes into the pane and Esc back.
+A changeset comment may hold a control character, which `cm history --xml` can't print: the history is read as records
+(docs/architecture/cm-output.md "`cm history` is read as records"), and `scripts/sandboxes/control-characters.sh` builds
+such comments.
 
 ## Annotate
 
@@ -97,6 +107,30 @@ selected file's (`pastePlan`, pure): never into themselves, a private folder (co
 folder has in any case (those stay, after asking); items already there are left. `explorer.moveItems` runs it as one
 operation, a `cm move` per controlled item and a rename on disk per private one, refusing any existing target
 (`cm move` onto a folder moves inside it); then the moved items are selected, with Undo.
+
+## Items renamed outside the app
+
+`cm ls` lists a file or folder renamed on disk outside the app (`locallyMoved`) twice: at its old path, as the
+controlled item it was, though nothing is there, and at its new path as private, with everything inside a renamed
+folder. Files shows it once, at its new path, with the revision it was loaded from (`withLocalMoves`,
+`features/files/localMoves.ts`): the old path's row goes, and the new path's takes that revision and keeps where the
+tree holds it (`TreeItem.loadedPath`). The revision is found in the old folder's listing, so Files lists that folder
+too while the new one is shown (`directoriesHoldingMoved`); until it is read, the item shows as private. That costs one
+`cm ls` more for each such old folder, only while a folder holding a moved item is shown: what `cm status` reads holds
+no revision. `cm` takes neither path for such an item until the move is recorded, so its history is read by its
+revision (`historyPageOf`), Delete removes it at `loadedPath`, and what `cm` runs on its path (Annotate, Check out,
+Set type, Rename, Permissions, Cut) is off for it (`isAtItsPath`); Undo and Check in act on the move, which `cm`
+records at the new path.
+
+## Deleting items
+
+Delete… (the menu, the Delete key) runs `deleteItems`: private items go to the trash after one question
+(`deletePrivateFiles`), controlled ones are removed with `cm remove` after another (`deleteQuestion`). That question
+offers Delete from disk, the default, and Keep on disk (`cm remove --nodisk`), which records the delete and leaves the
+items on disk as private items. An item renamed outside the app is removed at its `loadedPath`, which `cm` records as
+a delete and leaves the item on disk, then sent to the trash unless kept on disk. Trashing runs after `cm remove`, so a
+failed remove leaves the item on disk; a failed trash leaves the delete recorded and the item private, ready to delete
+again.
 
 ## Checking in
 

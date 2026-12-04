@@ -6,8 +6,8 @@ describe('shortenBranch', () => {
     expect(shortenBranch('/main/task')).toBe('/main/task');
   });
 
-  it('drops whole folders from the middle of long ones, keeping the name', () => {
-    expect(shortenBranch('/main/child-br-cr-sample/empty-branch2/child_1/subtask/merge-test')).toBe('/main/…/child_1/subtask/merge-test');
+  it('drops folders from the middle of long ones, filling their room with their end, keeping the name', () => {
+    expect(shortenBranch('/main/child-br-cr-sample/empty-branch2/child_1/subtask/merge-test')).toBe('/main/…ranch2/child_1/subtask/merge-test');
   });
 
   it('cuts a long parent in its middle rather than dropping it', () => {

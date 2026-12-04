@@ -6,7 +6,7 @@ import { itemsUnderRows, type PathTreeRow } from '../lib/pathTree';
 import type { SelectionState } from '../lib/selection';
 import { HighlightQuery } from '../ui/Highlight';
 import { ListSkeleton } from '../ui/Skeleton';
-import type { Column } from '../ui/table/column';
+import type { HeaderlessColumn } from '../ui/table/column';
 import { DataTable } from '../ui/table/DataTable';
 import { FileTreeCell, RowGuidesContext } from './FileTreeCell';
 import { FileTreeFoldingContext, type FileTreeFolding } from './fileTreeFolding';
@@ -84,10 +84,11 @@ export function FileTreeList<T, G>({
   const groupLevels = groupLevelsOf(rows);
   const levelOf = (row: GroupedTreeRow<T, G>): number => groupedRowLevel(row, groupLevels);
   const rowGuides = useMemo(() => ({ chevronColumn: hasChevronColumn(groupLevels, tree) }), [groupLevels, tree]);
-  const columns: Column<GroupedTreeRow<T, G>>[] = [
+  const columns: HeaderlessColumn<GroupedTreeRow<T, G>>[] = [
     {
       id: 'path',
       header: 'File',
+      holdsRowActions: true,
       render: (row) => (
         <RowGuidesContext.Provider value={rowGuides}>
           {row.type === 'group' ? (

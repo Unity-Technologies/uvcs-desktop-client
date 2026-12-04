@@ -25,9 +25,10 @@ interface FirstWindow extends FirstScreenSources {
 
 /**
  * The first screen read ahead (`readFirstScreenAhead`): the workspace's, undefined for the home screen's; null when
- * none was, as the launch names a folder.
+ * none was, as the launch names a folder. `failed`: starting its reads failed, so the window reads its screen as it
+ * opens; `workspacePath` is then the one it tried to read, as far as it got.
  */
-export type FirstScreenRead = { workspacePath: string | undefined } | null;
+export type FirstScreenRead = { workspacePath: string | undefined; failed?: boolean } | null;
 
 /**
  * Starts what the first window shows on its way as the main module loads, before Electron is ready (50-60 ms later)
@@ -42,17 +43,19 @@ export type FirstScreenRead = { workspacePath: string | undefined } | null;
  * (`EARLY_ANSWER_MS`) while the window opens on the named one (`openFirstWindow`).
  */
 export function readFirstScreenAhead({ cm, windows, early, settings }: FirstScreenSources, namesAFolder: boolean): FirstScreenRead {
+  let workspacePath: string | undefined;
   try {
+    // Known before any read starts, so a read that fails still says what it was for (the start-up record).
+    workspacePath = namesAFolder ? undefined : windows.firstWorkspace();
     early.start('system.cmVersion', []);
     if (namesAFolder) return null;
-    const workspacePath = windows.firstWorkspace();
     readScreenOf(workspacePath, { cm, early, settings });
     return { workspacePath };
   } catch (error) {
     // Reading ahead only saves time: the window still opens, and reads its screen then. One that failed partway may
     // start some of those reads again, on this failure path only.
     console.warn('[start-up] Reading the first screen ahead failed:', error);
-    return null;
+    return { workspacePath, failed: true };
   }
 }
 
@@ -63,7 +66,7 @@ export function readFirstScreenAhead({ cm, windows, early, settings }: FirstScre
  */
 export function openFirstWindow({ cm, windows, early, settings, commandLog, cmReady }: FirstWindow, readAhead: FirstScreenRead): void {
   const workspacePath = windows.firstWorkspace();
-  const readNow = readAhead === null || readAhead.workspacePath !== workspacePath;
+  const readNow = readAhead === null || readAhead.failed === true || readAhead.workspacePath !== workspacePath;
   if (readNow && cmReady()) readScreenOf(workspacePath, { cm, early, settings });
   void windows.openFirst();
   early.expireUntaken();

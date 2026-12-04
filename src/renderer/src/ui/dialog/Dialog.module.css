@@ -60,6 +60,12 @@
   flex: none;
 }
 
+/* Beside a picture as large as the app's mark, the usual title would look small: it takes the picture's weight. */
+.header[data-icon] .title {
+  font-size: var(--text-xl);
+  line-height: 1.3;
+}
+
 .eyebrow {
   display: flex;
   align-items: center;

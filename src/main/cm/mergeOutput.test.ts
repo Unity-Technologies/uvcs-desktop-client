@@ -101,6 +101,27 @@ describe('parseMergePlan', () => {
     });
   });
 
+  it('reads where each side of an xlink conflict points the xlink, in plain words', () => {
+    const xlinked = parseMergePlan(
+      output(
+        'DIR_CONFLICT|XLINK|Xlink conflict|A Xlink has been changed on source and destination.|Changed Xlink to: xlink:Shaders:/@2@xlink-conflicts-shaders@local|Changed Xlink to: xlink:Shaders:/@3@xlink-conflicts-shaders@local|8f51a15c-9207-4d94-aaa1-3d83aa54d7b9|True|CHG|/Packages/Shaders|CHG|/Packages/Shaders',
+      ),
+    );
+    expect(xlinked.directoryConflicts[0]).toMatchObject({
+      type: 'xlink',
+      title: 'Xlink changed on both sides',
+      isDirectory: true,
+      source: { operation: 'changed', path: '/Packages/Shaders', xlink: { repository: 'xlink-conflicts-shaders@local', folder: '/', changeset: 2 } },
+      destination: { operation: 'changed', path: '/Packages/Shaders', xlink: { repository: 'xlink-conflicts-shaders@local', folder: '/', changeset: 3 } },
+    });
+  });
+
+  it("keeps cm's words for a kind of directory conflict it doesn't know", () => {
+    const unknown = parseMergePlan(output('DIR_CONFLICT|NEW_KIND|New conflict|Something new.|Did this|Did that|7|False|CHG|/a.txt|CHG|/a.txt'));
+    expect(unknown.directoryConflicts[0]).toMatchObject({ title: 'New conflict', explanation: 'Something new.' });
+    expect(unknown.directoryConflicts[0]!.source.xlink).toBeUndefined();
+  });
+
   it('only warns about what needs attention', () => {
     expect(plan.warnings).toEqual(['/src/a.txt will be renamed to /src/a-renamed.txt to avoid a name clash.']);
   });

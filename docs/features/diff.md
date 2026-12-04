@@ -28,6 +28,10 @@ the files and the diff stay in sight. A short comment shows whole, with no link.
 the target, so another changeset folds its own comment afresh. Indented lines in a comment (commands pasted in) read as
 code, one per line (`parseMarkdown`).
 
+Over each file, its title (`DiffFileTitle`) names its status and its path. A moved or renamed file reads as its
+hover does (`PathMoveLines`): "from" where it was, then "to" where it is, what the move changed tinted red in the old
+path and green in the new (`movedTitleMarks`); a rename within its folder names only the old name (`movedFrom`).
+
 ## A branch's diff
 
 A branch's diff shows what the branch brings to its parent, as a pull request does: `cm diff br:<branch>
@@ -206,15 +210,21 @@ reader of the diff needs.
 
 ## A path replaced
 
-A changeset can delete a file and put another item at its path: a file added on a branch, then made a move of the
-older file it replaces so its history follows that one's. `cm diff` prints that path twice, `A` (the new item, no
-base revision) and `D` (the deleted one). Every list of files keys its rows by path, so `mergedDiffEntries` reads the
-two as one entry (`replacedEntry`): changed, from the deleted item's last revision to the new one's, marked
-`DiffEntry.replaced`, since its two sides are different items. Reading only the first, the delete was dropped and the
-file showed as added. Only two items with contents to compare merge so (two files, two folders: `sameKind`); a folder
-replaced by a file, or anything by an xlink, reads as the added item alone. A replaced file offers no "Revert file to
-before this change…" (`canRevertFromDiff`): its older side is another item. Such a fix usually keeps the contents, so the diff reads "No content changes"; a review's
-"How it was applied" shows it as the move it made instead (docs/features/code-reviews.md, "Comments in the code", See in context).
+A changeset can delete an item and put a different one (another item id) at its path: a file added on a branch, then
+made a move of the older file it replaces so its history follows that one's. `cm diff` prints that path twice, `A` (the
+new item, no base revision) and `D` (the deleted one). Different items never share a row: `mergedDiffEntries` keeps two
+entries, the deleted one first, each marked `DiffEntry.replaced`, whatever their kinds. The Deleted group shows the old
+item (its last revision against nothing) and the Added group the new one (nothing against its content). Only a moved and
+changed item (M and C) is one entry, as it is one item.
+
+Rows are keyed by path, so the deleted entry of a replaced path takes another key (`diffEntryKey`, `pathOfDiffEntryKey`).
+A list row opens the diff of its own item: the details panels pass the row's key as the page's `focusPath`, which
+`entryAt` resolves. A path asked for by name, as a link or a review's comment does, finds the item now at it, the added
+one (`entryWithPath`), as do the Find in files hits (`diffSearchedFiles`). The deleted item has no review mark
+(`diffReviewStatusOf`), no comment count (`reviewFileFlag`) and no Restore (`restoredEntries`): all are kept by path and
+the added item holds them, and the path is taken. A review's "How it was applied" for a file a changeset replaced shows
+the move that made it continue the older file when the review's diff has it, else the added item as a whole, since it
+has no older side (docs/features/code-reviews.md, "Comments in the code", See in context).
 
 ## Dates
 
@@ -222,7 +232,7 @@ A diff's list sorts by date (docs/architecture/lists.md, "One sort, chosen") fro
 rest of `cm diff` (`diffCommand`, `--dateformat=o`, the round-trip format `cm find` uses too): no other command, no
 extra cost on the server. `{date}` is when the revision `{revid}` names was made, so only an item the change gave a new
 revision is dated by it (`madeARevision`, `DiffEntry.date`): an added file, a content change, a moved file that changed
-(its content change's), a path replaced (the new item's). A deleted file's revision is its last one, and a pure move's
+(its content change's), a path replaced (the added item's). A deleted file's revision is its last one, and a pure move's
 or a change of permissions alone's is the one it had: all from before the change, so they get no date and go last, as a
 deleted file does in Changes. `cm` prints `0001-01-01T00:00:00.0000000` for a revision it has no details of, read as no
 date too (`revisionDate`).
@@ -707,7 +717,8 @@ so: "Full screen" names the OS's.
   docs/architecture/renderer.md "Focus").
 - **Keys of what is out of sight** never act on it unseen (`shortcutWhileExpanded`, `runWhileDiffExpanded`): ⌘↩ gives
   the window back, then checks in (an empty summary takes the caret); Toggle Sidebar only gives the window back, the
-  sidebar showing as it was; Go to file acts, the file picked showing in the diff, as choosing another file does;
+  sidebar showing as it was; Find in files' ⇧⌘F gives the window back, then opens in the files column it takes, in
+  sight; Go to file acts, the file picked showing in the diff, as choosing another file does;
   Incoming's Esc that stops a resolve run is off (`useShortcutOnWhileExpanded`), so Esc collapses the diff instead.
 - **What ends it** (`diffExpansion.ts`): the button pressed again, the shortcut, Esc, the navigation leaving the diff
   (another view, a page opened over it or gone back from: `leavesExpandedDiff`), the window leaving the place, or the
@@ -719,7 +730,7 @@ so: "Full screen" names the OS's.
   object (a page replaced at the same depth). It belongs to the window and is never remembered.
 - **Esc** collapses only once nothing else took it (`escapeCollapsesDiff`): a menu, the palette or a dialog closing, the
   picked change dropped, the editor leaving the text, a field typed into, a command bound to Esc (a pending cut in Files
-  cancelled). History's and Files' "Esc back to the list" give way to it while expanded (`escapeBackToList`): the list
+  canceled). History's and Files' "Esc back to the list" give way to it while expanded (`escapeBackToList`): the list
   is out of sight.
 - With no diff in front, the shortcut does nothing (`expandedAfterToggle`) and the palette greys the command out
   (`expandDiffOffered`). View ▸ Expand Diff stays enabled in every place (the native menu knows only the place shown,
@@ -770,9 +781,9 @@ menu takes. What it holds depends on the side right-clicked (`codeMenuTarget`):
   first one it reads: a CRLF file stays CRLF, which `diskText` wouldn't repair). Delete removes what every selection
   holds (`deletionEdits`), Pierre's `applyEdits` moving the carets; Select all selects the whole text.
 - **Read-only** (every other side): only what reads it. Copy copies the text selected in the page, read from its rows
-  (`pageTextSelection`, `copiedPageText`); lines picked by their numbers have "Copy lines 40–52" instead. Select all selects
-  every line of the side, as Shift+click would, where lines are selected for links. Undo, Redo, Cut, Paste and Delete
-  aren't offered, nor Replace: there's nothing to replace in. Find opens the search ("Find in the code", below), where a
+  (`pageTextSelection`, `copiedPageText`), or from a review comment shown among them; lines picked by their numbers have
+  "Copy lines 40–52" instead. Select all selects every line of the side, as Shift+click would, where lines are selected
+  for links. Undo, Redo, Cut, Paste and Delete aren't offered, nor Replace: there's nothing to replace in. Find opens the search ("Find in the code", below), where a
   place has one; Annotate and a merge's conflicts have none.
 - Entries that need a selection are off without one, their tooltip saying so (Delete, Compare with clipboard, a
   read-only side's Copy; `codeMenuState`); Paste never waits on the clipboard.
@@ -789,7 +800,8 @@ next there) and Ctrl+G elsewhere (where F3 is Find next), from anywhere in the c
 (Ctrl+H) finds and replaces in the text typed into. Every side has the same search, the app's own (`useCodeFind`,
 `CodeFindBar`, every decision in `codeFind`). A click in the code and ⌘F search the side clicked, from the line clicked
 (`findOpening`, `firstMatchFrom`); a diff of one side searches it. ⌘F there never reaches the view's filter of files.
-Find and Replace in the code's menu open it on the side right-clicked.
+Find and Replace in the code's menu open it on the side right-clicked. ⇧⌘F (Ctrl+Shift+F) searches every file of the diff instead:
+docs/features/find-in-files.md.
 
 - **One search.** Pierre's editor has a search panel of its own, over the text typed into only, opened by its keymap.
   The code takes the keys that would open it on their way down, before the editor sees them (`searchKeyMode`, which
@@ -1073,7 +1085,7 @@ docs/features/code-reviews.md "Comments in the code"):
 - `EntryFlagContext`: what a place flags among a `DiffBrowser`'s files (`EntryFlag`): an icon by the status letter of
   each flagged file's row (`ItemMark`, after the review mark, its words in the tooltip), and, where the place names
   one (`filterLabel`), a chip after the status chips showing only those files (`useChangeFilter`'s `flag`,
-  `matchesChangeFilter`'s `onlyFlagged`): a review's files with comments, "Commented".
+  `changeChipsFilter`): a review's files with comments, "Commented".
 - A `DiffBrowser` in a dialog (See in context's) names nothing for Copy link or a new window (`publishes={false}`: the
   page behind keeps its file and lines named) and offers no Expand Diff (`DiffBrowserLayout`'s `expandable={false}`:
   the window isn't the dialog's to lay out).
@@ -1175,7 +1187,9 @@ release that installs.
 
 - `pierreDom`: where Pierre renders (the `diffs-container` shadow root, its rows' `data-line-type`, `data-line` and
   `data-column-number`), the gutter button slot moved to the hovered line, hovering anew under a still pointer, and
-  the text selected in the page (`pageTextSelection`, through Chromium's `ShadowRoot.getSelection`).
+  the text selected in the page (`pageTextSelection`, through Chromium's `ShadowRoot.getSelection`, which reports a
+  selection outside the shadow root as collapsed: a review comment's text, the host's own slotted children, is read
+  from the document's selection instead).
   The tests run without a page, so this one is checked on screen. Wrapping lines, a pane (`data-code`) has no box of
   its own (`display: contents`), and its code column stands for it (`paneRect`).
 - `movedCodeCss`, `MovedCode`, `useWordMarks`: moved code recolored through Pierre's `--diffs-deletion-base` and

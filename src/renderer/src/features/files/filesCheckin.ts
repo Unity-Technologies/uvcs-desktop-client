@@ -1,5 +1,5 @@
 import type { TreeItem } from '@shared/domain/explorer';
-import type { PendingChange } from '@shared/domain/pendingChanges';
+import { changeIdOf, type PendingChange } from '@shared/domain/pendingChanges';
 import { parentOf } from '../../lib/paths';
 import { indexPending, neededWith } from '../pendingChanges/checkinDependencies';
 import { isCheckinCandidate, isControlled } from '../pendingChanges/changeCategories';
@@ -20,7 +20,8 @@ const OUTSIDE: InsideSelected = { privateFolder: false, controlledFolder: false 
  * since it is added whole. Ignored, cloaked and hidden changes never go in.
  */
 export function filesCheckinChanges(items: TreeItem[], pending: PendingChange[]): PendingChange[] {
-  const byPath = new Map(pending.map((change) => [change.path, change]));
+  // The item on disk at each path: not a deleted one whose path it has, which `neededWith` brings.
+  const byPath = new Map(pending.filter((change) => !change.pathTaken).map((change) => [change.path, change]));
   const unlisted = items.filter((item) => item.isPrivate && !byPath.has(item.path)).map(unlistedPrivateChange);
   for (const change of unlisted) byPath.set(change.path, change);
   const all = unlisted.length === 0 ? pending : [...pending, ...unlisted];
@@ -31,7 +32,7 @@ export function filesCheckinChanges(items: TreeItem[], pending: PendingChange[])
     return privateFolder || (controlledFolder && isControlled(change));
   });
   const selected = new Map<string, PendingChange>();
-  for (const change of [...own, ...inside]) if (change && isCheckinCandidate(change)) selected.set(change.path, change);
+  for (const change of [...own, ...inside]) if (change && isCheckinCandidate(change)) selected.set(changeIdOf(change), change);
   return neededWith([...selected.values()], indexPending(all));
 }
 

@@ -15,6 +15,7 @@ import { ReviewSideRail } from './ReviewSideRail';
 import { ReviewThreadCard } from './ReviewThreadCard';
 import { openThreads, threadsOf, type ReviewThread } from './reviewThreads';
 import { conversationLaidOut, openItemsOf, pickedBehaviorOf, pickedElementId, pickOnFocus, pickThread, threadMarkOf } from './threadPick';
+import { pillContextView } from '../inline/commentContext';
 import { isLineThread } from '../inline/fileThreads';
 import { useCommentContext } from '../inline/useCommentContext';
 import { openItemsIn } from '../mergeCard';
@@ -56,7 +57,7 @@ export function ReviewConversationTab({ review, focusThread, focusReply, onPicke
   const seeInContext = useCommentContext(review);
   // "Applied" shows how the change request was applied, in context, as in the code.
   const seeAppliedOf = (thread: ReviewThread): (() => void) | undefined =>
-    seeInContext && isLineThread(thread) ? () => seeInContext(thread, { startsOn: 'since', steps }) : undefined;
+    seeInContext && isLineThread(thread) ? () => seeInContext(thread, { startsOn: pillContextView(thread), steps }) : undefined;
   const { data: conversation, isPending, error } = useReviewConversation(review.id);
   // A branch's changesets place its check-ins and say where each reviewer left off (`conversationBlocksOf`).
   const { changesets, checkpoint, statusChangesets, settled: changesetsSettled } = useReviewCheckpoint(review);

@@ -16,7 +16,9 @@ shelves them with the official automatic-shelve comment (`createAutomaticShelve`
 added files aside (`moveNewItemsAside`, until the shelve brings them back: `putBack`, which never overwrites another
 item that took a file's place meanwhile; that file stays in the app's data folder and the window says so, naming it,
 with a way to reveal it: `filesKeptAside`, `noteKeptAside`), switches, and merges the shelve on the target (bring,
-`applyShelveCleanly`). Stopping is honoured only until the changes are shelved. Failures put the changes back
+`applyShelveCleanly`). Stopping is honoured only until the changes are shelved. A switch that landed but couldn't
+write some files counts as done, and names them (docs/features/incoming.md "Files an update couldn't write"). The switch
+back of a rollback doesn't: a file it can't write keeps the target's content until the next update brings it. Failures put the changes back
 (`rollBackSwitch`), switching back first if the switch moved the workspace halfway; when that isn't possible the error
 says which shelve holds them and where to restore them. Every flow that shelves changes out of the workspace (switch,
 shelve away, update, loading an xlink's files: docs/features/xlinks.md) puts them back the same way
@@ -154,7 +156,7 @@ Changes put aside, whoever put them there, are in one place: "N shelves" in the 
   saving, a new `.meta`) stays out, and checking files by hand adds or takes them there. While it lasts, a quiet
   "Changelist ui" under the panel's button says why only its files are checked. It ends, and the files the user had left
   out before are the only ones left out again, in three ways: a successful check-in or shelve (`endPrepared`; a failed
-  or cancelled one keeps it, and so does one while a filter typed since hides some of its checked files, still to go
+  or canceled one keeps it, and so does one while a filter typed since hides some of its checked files, still to go
   in: `endPreparedUnlessHidden`); no pending change left in the changelist (undone, shelved away by a switch, checked in
   from outside the app: `preparedStillPending`, `currentChoice`; an added file undone stays on disk, private, but is no
   longer the changelist's), or else every change made later would stay unchecked; and checking every file with the

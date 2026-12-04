@@ -1,9 +1,9 @@
 import type { WorkspaceKind } from '@shared/domain/workspace';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '../../../api/client';
-import { splitRepositorySpec } from '../../../lib/servers';
 import { Button } from '../../../ui/Button';
 import { Checkbox } from '../../../ui/Checkbox';
+import { DetailsDisclosure } from '../../../ui/DetailsDisclosure';
 import { Dialog } from '../../../ui/dialog/Dialog';
 import { openDialog } from '../../../ui/dialog/dialogStore';
 import { OptionCards } from '../../../ui/OptionCards';
@@ -11,13 +11,21 @@ import { TextField } from '../../../ui/TextField';
 import { toast } from '../../../ui/toast/toastStore';
 import { useCanCreateDynamicWorkspaces, useRepositories, useWorkspaceList } from '../../workspace/workspaceQueries';
 import { useDefaultWorkspaceRoot } from '../useDefaultWorkspaceRoot';
-import { createNewWorkspace } from './createNewWorkspace';
+import { createNewWorkspace, type NewWorkspace } from './createNewWorkspace';
 import styles from './HomeDialogs.module.css';
 import { LocationField } from './LocationField';
-import { RepositoryNameCombobox } from './RepositoryNameCombobox';
+import { RepositoryNamePicker } from './RepositoryNamePicker';
+import { PickFoldersPage } from './PickFoldersPage';
+import { canCreatePicked, pickPageDescription, pickPageHeight, picksFor, type FolderPicks } from './pickFolders';
+import { useNewWorkspaceFolders } from './useNewWorkspaceFolders';
+import { useStartingServer } from './useStartingServer';
 import {
   DYNAMIC_WORKSPACES_URL,
+  dialogServer,
   downloadCards,
+  downloadSummary,
+  firstPageButton,
+  newWorkspaceStep,
   initialRepositoryName,
   kindForDownloads,
   newWorkspaceFormOf,
@@ -25,6 +33,7 @@ import {
   serverToList,
   toggledKind,
   type NamedRepository,
+  type NewWorkspaceStep,
 } from './newWorkspaceForm';
 
 interface CreateWorkspaceOptions {
@@ -38,23 +47,41 @@ export function openCreateWorkspaceDialog(options: CreateWorkspaceOptions): void
   openDialog((close) => <CreateWorkspaceDialog {...options} onClose={close} />);
 }
 
+const DESCRIPTION = "A workspace is a folder on your computer where you work with a repository's files.";
+
+/**
+ * Two pages: what to create, and, for a workspace that downloads only the folders picked, the folders. Nothing is
+ * created until the last page's Create workspace: Back and Cancel leave nothing behind, and Back keeps everything as it
+ * was on both pages.
+ */
 function CreateWorkspaceDialog({ repository: initialRepository, path: initialPath, onCreated, onClose }: CreateWorkspaceOptions & { onClose: () => void }) {
   const { data: workspaces } = useWorkspaceList();
   const root = useDefaultWorkspaceRoot();
 
-  const [server, setServer] = useState(() => (initialRepository ? splitRepositorySpec(initialRepository.spec).server : 'local'));
+  const startingServer = useStartingServer();
+  // Undefined until picked: the dialog starts on the server at hand, once the servers are read.
+  const [pickedServer, setServer] = useState<string>();
+  const server = dialogServer(initialRepository, pickedServer, startingServer);
   const [repositoryName, setRepositoryName] = useState(() => initialRepositoryName(initialRepository, initialPath));
   const [created, setCreated] = useState<string>();
   const [typedName, setTypedName] = useState<string>();
   const [chosenPath, setChosenPath] = useState(initialPath);
   const [kindChosen, setKindChosen] = useState<WorkspaceKind>('standard');
   const [creating, setCreating] = useState(false);
+  // Folded: most people take the whole branch, and the line says what's chosen (`downloadSummary`).
+  const [downloadsOpen, setDownloadsOpen] = useState(false);
   const { data: dynamicAvailable = false } = useCanCreateDynamicWorkspaces();
   const { data: listed, error } = useRepositories(serverToList(server, initialRepository));
   const repositories = repositoriesToName(initialRepository, listed);
 
+  // The folder page: what's picked there is kept while the user goes back and forth.
+  const [page, setPage] = useState<'details' | 'folders'>('details');
+  const [kept, setPicks] = useState<FolderPicks>();
+  const firstPage = useRef<HTMLDivElement>(null);
+  const [firstPageHeight, setFirstPageHeight] = useState<number>();
+
   const form = newWorkspaceFormOf({
-    server,
+    server: server ?? '',
     repositoryName,
     repositories,
     repositoriesFailed: Boolean(error),
@@ -68,76 +95,131 @@ function CreateWorkspaceDialog({ repository: initialRepository, path: initialPat
     kindChosen,
     creating,
   });
+  const spec = form.folderRepository ?? '';
+  const picks = picksFor(kept, spec);
+  const changePicks = (update: (current: FolderPicks) => FolderPicks): void => setPicks((current) => update(picksFor(current, spec)));
+  const folders = useNewWorkspaceFolders(spec, picks, picks.query, page === 'folders');
 
-  const create = async (): Promise<void> => {
-    if (!form.canCreate || !form.repository) return;
+  const create = async (workspace: NewWorkspace): Promise<void> => {
     setCreating(true);
-    const outcome = await createNewWorkspace({ name: form.workspaceName.trim(), path: form.path, repository: form.repository, kind: form.kind }, (createdPath) => {
+    const outcome = await createNewWorkspace(workspace, (createdPath) => {
       onClose();
       onCreated(createdPath);
     });
+    if (outcome.kind === 'opened') return;
     if (outcome.kind === 'failed') {
       if (outcome.createdRepository) setCreated(outcome.createdRepository);
       toast.error(outcome.title, outcome.error);
-      setCreating(false);
     }
+    setCreating(false);
   };
 
+  const run = (step: NewWorkspaceStep | null): void => {
+    if (step?.kind === 'create') return void create(step.workspace);
+    if (step?.kind !== 'pickFolders') return;
+    setFirstPageHeight(firstPage.current?.offsetHeight);
+    setPicks(picks);
+    setPage('folders');
+  };
+  // Closing while creating wouldn't stop it (`canClose`): the dialog stays until the workspace opens or fails.
+  const close = (): void => {
+    if (form.canClose) onClose();
+  };
+
+  const pickedStep = newWorkspaceStep(form, folders.paths);
+
+  // One dialog for both pages, so moving between them changes what it shows, never the dialog itself.
+  const onFolders = page === 'folders';
   return (
     <Dialog
       title="New workspace"
-      description="A workspace is a folder on your computer where you work with a repository's files."
+      description={onFolders ? pickPageDescription(repositoryName) : DESCRIPTION}
       width={540}
-      onClose={onClose}
-      onSubmit={() => void create()}
+      onClose={close}
+      onSubmit={onFolders ? undefined : () => run(newWorkspaceStep(form))}
       footer={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="primary" disabled={!form.canCreate} loading={creating}>
-            {form.createsRepository ? 'Create repository and workspace' : 'Create workspace'}
-          </Button>
-        </>
+        onFolders ? (
+          <>
+            <Button className={styles.backButton} onClick={() => setPage('details')} disabled={creating}>
+              Back
+            </Button>
+            <Button onClick={close} disabled={!form.canClose}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!canCreatePicked(pickedStep, folders.awaitingReads)}
+              loading={creating}
+              onClick={() => run(pickedStep)}
+            >
+              Create workspace
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button onClick={close} disabled={!form.canClose}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={!form.canCreate} loading={creating}>
+              {firstPageButton(form)}
+            </Button>
+          </>
+        )
       }
     >
-      {initialRepository ? (
-        <TextField label="Repository" value={initialRepository.spec} readOnly />
-      ) : (
-        <RepositoryNameCombobox
-          server={server}
-          onServerChange={setServer}
-          name={repositoryName}
-          onNameChange={setRepositoryName}
-          repositories={repositories}
-          error={error?.message}
-          form={form}
+      {onFolders ? (
+        <PickFoldersPage
+          folders={folders}
+          picks={picks}
+          onPicksChange={changePicks}
+          height={pickPageHeight(firstPageHeight)}
         />
-      )}
-      <TextField
-        label="Workspace name"
-        value={form.workspaceName}
-        onChange={(event) => setTypedName(event.target.value)}
-        error={form.workspaceNameTaken ? 'There is already a workspace with this name.' : undefined}
-        autoFocus={Boolean(initialRepository)}
-      />
-      <LocationField path={form.path} onChange={setChosenPath} pickerTitle="Choose the workspace folder" pickerFolder={root} />
-      <OptionCards
-        label="What to download"
-        heading
-        cards={downloadCards(form)}
-        value={form.downloads}
-        onChange={(choice) => setKindChosen((current) => kindForDownloads(current, choice))}
-      />
-      {form.offersDynamic && (
-        <div className={styles.choiceRow}>
-          <Checkbox
-            label="Make this workspace dynamic (alpha)"
-            checked={form.dynamic}
-            disabled={form.dynamicDisabled}
-            onChange={(checked) => setKindChosen((current) => toggledKind(current, 'dynamic', checked))}
+      ) : (
+        <div ref={firstPage} className={styles.page}>
+          <RepositoryNamePicker
+            server={server}
+            onServerChange={setServer}
+            name={repositoryName}
+            onNameChange={setRepositoryName}
+            listed={listed}
+            fixed={initialRepository}
+            error={error?.message}
+            form={form}
           />
-          <Button variant="ghost" size="small" onClick={() => void api.system.openExternal(DYNAMIC_WORKSPACES_URL)}>
-            Learn more
-          </Button>
+          <TextField
+            label="Workspace name"
+            value={form.workspaceName}
+            onChange={(event) => setTypedName(event.target.value)}
+            error={form.workspaceNameTaken ? 'There is already a workspace with this name.' : undefined}
+            autoFocus={Boolean(initialRepository)}
+          />
+          <LocationField path={form.path} onChange={setChosenPath} pickerTitle="Choose the workspace folder" pickerFolder={root} />
+          <DetailsDisclosure open={downloadsOpen} onToggle={() => setDownloadsOpen((open) => !open)}>
+            What to download: {downloadSummary(form)}
+          </DetailsDisclosure>
+          {downloadsOpen && (
+            <>
+              <OptionCards
+                label="What to download"
+                cards={downloadCards(form)}
+                value={form.downloads}
+                onChange={(choice) => setKindChosen((current) => kindForDownloads(current, choice))}
+              />
+              {form.offersDynamic && (
+                <div className={styles.choiceRow}>
+                  <Checkbox
+                    label="Make this workspace dynamic (alpha)"
+                    checked={form.dynamic}
+                    disabled={form.dynamicDisabled}
+                    onChange={(checked) => setKindChosen((current) => toggledKind(current, 'dynamic', checked))}
+                  />
+                  <Button variant="ghost" size="small" onClick={() => void api.system.openExternal(DYNAMIC_WORKSPACES_URL)}>
+                    Learn more
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
     </Dialog>

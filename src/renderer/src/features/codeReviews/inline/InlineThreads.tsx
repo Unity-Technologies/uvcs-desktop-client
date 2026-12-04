@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { pluralize } from '../../../lib/text';
 import { ReviewThreadCard, type ThreadInCode } from '../conversation/ReviewThreadCard';
 import { earlierTagOf } from './earlierTag';
-import type { ContextView } from './commentContext';
+import { pillContextView, type ContextView } from './commentContext';
 import { outdatedOpensFor } from './fileAnnotation';
 import type { EarlierThread, LineThread, VersionText } from './fileThreads';
 import { snippetLabel, snippetOf } from './outdatedSnippet';
@@ -132,7 +132,7 @@ interface ThreadInRowProps {
  */
 function ThreadInRow({ comments, thread, focus, inCode, onSeeInContext }: ThreadInRowProps) {
   const { highlight, selected } = cardFocusOf(focus, thread.root.id);
-  const onSeeApplied = onSeeInContext && (() => onSeeInContext(thread, 'since'));
+  const onSeeApplied = onSeeInContext && (() => onSeeInContext(thread, pillContextView(thread)));
   const select = (): void => comments.selectThread(thread);
   return (
     <div className={styles.thread} onClickCapture={select} onFocusCapture={select}>

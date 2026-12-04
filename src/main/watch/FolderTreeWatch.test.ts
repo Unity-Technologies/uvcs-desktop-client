@@ -3,13 +3,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FOLDERS_PER_STEP, FolderTreeWatch, listSubfoldersOnDisk, type ListSubfolders } from './FolderTreeWatch';
+import { NO_IGNORE_RULES, type IgnoreRules } from './ignoreRules';
 import { fakeFolderWatches } from './testing/fakeFolderWatches';
 import type { WatchFolder } from './watchFolder';
 
 interface Options {
   /** The tree's folders, `/`-separated (src/deep and Library/Cache by default). */
   folders?: string[];
-  skip?: (folder: string) => boolean;
+  /** The ignore.conf rules, read each time the watch asks. */
+  ignoreRules?: () => IgnoreRules;
   maxFolders?: number;
   unwatchable?: string[];
   /** Listings answer only when the test says (`listings`), else as the disk does. */
@@ -72,11 +74,11 @@ function setUp(options: Options = {}) {
   for (const folder of options.folders ?? ['src/deep', 'Library/Cache']) mkdirSync(join(root, ...folder.split('/')), { recursive: true });
   const at = (folder: string): string => (folder ? join(root, ...folder.split('/')) : root);
   const relative = (path: string): string => (path === root ? '' : path.slice(root.length + 1).split(/[\\/]/).join('/'));
-  const watches = fakeFolderWatches((options.unwatchable ?? []).map((folder) => ({ path: at(folder) })));
+  const watches = fakeFolderWatches((options.unwatchable ?? []).map(at));
   const everWatched: string[] = [];
-  const watch: WatchFolder = (path, recursive, onEvent) => {
+  const watch: WatchFolder = (path, onEvent) => {
     if (!existsSync(path)) throw Object.assign(new Error(`ENOENT: no such file or directory, watch '${path}'`), { code: 'ENOENT' });
-    const folderWatch = watches.watch(path, recursive, onEvent);
+    const folderWatch = watches.watch(path, onEvent);
     everWatched.push(relative(path));
     return folderWatch;
   };
@@ -84,10 +86,14 @@ function setUp(options: Options = {}) {
   const events: string[] = [];
   let broken = 0;
   const tree = new FolderTreeWatch(
-    root,
-    options.skip ?? (() => false),
-    (event, path) => events.push(`${event} ${path}`),
-    () => broken++,
+    {
+      root,
+      ignoreRules: options.ignoreRules ?? (() => NO_IGNORE_RULES),
+      listener: {
+        changed: (change) => events.push(change.kind === 'lost' ? 'lost' : `${change.listingChanged ? 'rename' : 'change'} ${change.path}`),
+        broken: () => broken++,
+      },
+    },
     options.maxFolders ?? 100,
     watch,
     options.holdListings ? listings.list : listSubfoldersOnDisk,
@@ -98,7 +104,7 @@ function setUp(options: Options = {}) {
     events,
     listings,
     /** The watched folders, workspace-relative and sorted. */
-    watched: (): string[] => [...watches.watched().keys()].map(relative).sort(),
+    watched: (): string[] => watches.watched().map(relative).sort(),
     /** Every folder that was ever watched, even if it isn't anymore. */
     everWatched: (): string[] => [...everWatched].sort(),
     at,
@@ -108,13 +114,17 @@ function setUp(options: Options = {}) {
   };
 }
 
+/** Rules ignoring folders by name. */
+function ignoring(names: string[]): IgnoreRules {
+  return { names: new Set(names), rootedPaths: [] };
+}
+
 describe('FolderTreeWatch', () => {
   it('watches each folder of the tree with a plain watch, and reports items by their workspace-relative path', async () => {
-    const { tree, watched, emit, events, watches } = setUp();
+    const { tree, watched, emit, events } = setUp();
 
-    expect(await tree.start()).toBe(true);
+    expect((await tree.start()).coverage).toBe('full');
     expect(watched()).toEqual(['', 'Library', 'Library/Cache', 'src', 'src/deep']);
-    expect([...watches.watched().values()].every((recursive) => !recursive)).toBe(true);
 
     emit('src/deep', 'change', 'app.ts');
     emit('', 'change', 'README.md');
@@ -162,7 +172,7 @@ describe('FolderTreeWatch', () => {
   });
 
   it('never walks skipped folders, even when they appear later', async () => {
-    const { tree, watched, emit, at } = setUp({ skip: (folder) => folder === 'Library' || folder.endsWith('/obj') });
+    const { tree, watched, emit, at } = setUp({ ignoreRules: () => ignoring(['Library', 'obj']) });
     await tree.start();
     expect(watched()).toEqual(['', 'src', 'src/deep']);
 
@@ -174,29 +184,29 @@ describe('FolderTreeWatch', () => {
 
   it('follows a change of what it skips: newly skipped folders stop being watched, the ones no longer skipped are walked', async () => {
     let skipped = ['Library'];
-    const { tree, watched } = setUp({ skip: (folder) => skipped.includes(folder) });
+    const { tree, watched } = setUp({ ignoreRules: () => ignoring(skipped) });
     await tree.start();
 
     skipped = ['src'];
-    tree.followSkipRule();
+    tree.followIgnoreRules();
     await tree.walksDone();
     expect(watched()).toEqual(['', 'Library', 'Library/Cache']);
 
     skipped = [];
-    tree.followSkipRule();
+    tree.followIgnoreRules();
     await tree.walksDone();
     expect(watched()).toEqual(['', 'Library', 'Library/Cache', 'src', 'src/deep']);
   });
 
   it('walks nothing that went away while it was skipped', async () => {
     let skipped = ['Library'];
-    const { tree, watched, emit, at } = setUp({ skip: (folder) => skipped.includes(folder) });
+    const { tree, watched, emit, at } = setUp({ ignoreRules: () => ignoring(skipped) });
     await tree.start();
 
     rmSync(at('Library'), { recursive: true });
     emit('', 'rename', 'Library');
     skipped = [];
-    tree.followSkipRule();
+    tree.followIgnoreRules();
     expect(watched()).toEqual(['', 'src', 'src/deep']);
   });
 
@@ -213,13 +223,13 @@ describe('FolderTreeWatch', () => {
     const { tree, watched, at } = setUp({ maxFolders: 4 });
     mkdirSync(at('.plastic'));
 
-    expect(await tree.start()).toBe(false);
+    expect((await tree.start()).coverage).toBe('partial');
     expect(watched()).toEqual(['', '.plastic', 'Library', 'src']);
   });
 
   it("is incomplete when a folder can't be watched, and has nothing without the root", async () => {
-    expect(await setUp({ unwatchable: ['src/deep'] }).tree.start()).toBe(false);
-    expect(await setUp({ unwatchable: [''] }).tree.start()).toBe(false);
+    expect((await setUp({ unwatchable: ['src/deep'] }).tree.start()).coverage).toBe('partial');
+    expect((await setUp({ unwatchable: [''] }).tree.start()).coverage).toBe('partial');
   });
 
   it('drops a folder whose watch broke, and those under it, and tells', async () => {
@@ -233,7 +243,7 @@ describe('FolderTreeWatch', () => {
 
   it("tells when a folder that appears can't be watched, but not about what start() already said", async () => {
     const { tree, emit, at, timesBroken } = setUp({ unwatchable: ['src/deep', 'new'] });
-    expect(await tree.start()).toBe(false);
+    expect((await tree.start()).coverage).toBe('partial');
     expect(timesBroken()).toBe(0);
 
     mkdirSync(at('new'));
@@ -256,7 +266,7 @@ describe('FolderTreeWatch walks the tree a step at a time, leaving the main proc
 
     const started = tree.start();
     expect(watched()).toEqual(['']);
-    expect(await started).toBe(true);
+    expect((await started).coverage).toBe('full');
     expect(watched()).toEqual(['', 'Library', 'Library/Cache', 'src', 'src/deep']);
   });
 
@@ -273,7 +283,7 @@ describe('FolderTreeWatch walks the tree a step at a time, leaving the main proc
     await listings.asked(100 - FOLDERS_PER_STEP);
     expect(watched()).toHaveLength(101);
     listings.answer();
-    expect(await started).toBe(true);
+    expect((await started).coverage).toBe('full');
   });
 
   it('stops walking once closed meanwhile, and lets go of what it had watched', async () => {
@@ -284,7 +294,7 @@ describe('FolderTreeWatch walks the tree a step at a time, leaving the main proc
 
     tree.close();
     listings.answerAll();
-    expect(await started).toBe(false);
+    expect((await started).coverage).toBe('partial');
     expect(watched()).toEqual([]);
     expect(everWatched()).toEqual(['', 'Library', 'src']);
   });
@@ -296,7 +306,7 @@ describe('FolderTreeWatch walks the tree a step at a time, leaving the main proc
     mkdirSync(at('new/deeper'), { recursive: true });
     emit('', 'rename', 'new');
     listings.answerAll();
-    expect(await started).toBe(true);
+    expect((await started).coverage).toBe('full');
     await tree.walksDone();
     expect(watched()).toEqual(['', 'Library', 'Library/Cache', 'new', 'new/deeper', 'src', 'src/deep']);
   });
@@ -315,25 +325,25 @@ describe('FolderTreeWatch walks the tree a step at a time, leaving the main proc
     listings.answer();
     await listings.asked(1);
     listings.answer();
-    expect(await started).toBe(false);
+    expect((await started).coverage).toBe('partial');
     expect(timesBroken()).toBe(0);
   });
 
   it('watches nothing under a folder skipped since it was listed, and walks it once no longer skipped', async () => {
     let skipped: string[] = [];
-    const { tree, watched, listings } = setUp({ skip: (folder) => skipped.includes(folder), holdListings: true });
+    const { tree, watched, listings } = setUp({ ignoreRules: () => ignoring(skipped), holdListings: true });
     const started = tree.start();
     listings.answer();
     await listings.asked(2);
 
     skipped = ['src'];
-    tree.followSkipRule();
+    tree.followIgnoreRules();
     listings.answerAll();
-    expect(await started).toBe(true);
+    expect((await started).coverage).toBe('full');
     expect(watched()).toEqual(['', 'Library', 'Library/Cache']);
 
     skipped = [];
-    tree.followSkipRule();
+    tree.followIgnoreRules();
     await tree.walksDone();
     expect(watched()).toEqual(['', 'Library', 'Library/Cache', 'src', 'src/deep']);
   });
@@ -346,7 +356,7 @@ describe('FolderTreeWatch walks the tree a step at a time, leaving the main proc
 
     rmSync(at('src/deep'), { recursive: true });
     listings.answerAll();
-    expect(await started).toBe(true);
+    expect((await started).coverage).toBe('full');
     expect(watched()).toEqual(['', 'Library', 'Library/Cache', 'src']);
   });
 });

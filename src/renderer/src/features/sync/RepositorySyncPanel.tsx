@@ -16,9 +16,9 @@ import { NoMatches } from '../../ui/NoMatches';
 import { RelativeTime } from '../../ui/RelativeTime';
 import { FilterField } from '../../ui/FilterField';
 import { UserLabel } from '../../ui/Avatar';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
-import { userFilterTexts } from '../../lib/userName';
-import type { Column } from '../../ui/table/column';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
+import type { ActionsColumn, Column } from '../../ui/table/column';
+import { dateFilter, textFilter, userFilter } from '../../ui/table/columnFilterKinds';
 import { DataTable } from '../../ui/table/DataTable';
 import { TableSkeleton } from '../../ui/table/TableSkeleton';
 import { SkeletonBar } from '../../ui/Skeleton';
@@ -26,6 +26,7 @@ import { useBranches } from '../branches/useBranches';
 import { syncBranchMenu, type BranchSync } from './syncBranchMenu';
 import { syncRemoteChange, useSyncRemote } from './syncRemote';
 import { pullBranch, pushBranch } from './syncOperations';
+import { syncBranchFilterTexts } from './syncBranchFilterTexts';
 import styles from './SyncView.module.css';
 
 /**
@@ -56,10 +57,7 @@ export function RepositorySyncPanel({ localRepository }: { localRepository: stri
     [workspacePath, localRepository, remote],
   );
   const columns = useMemo(() => [...BRANCH_COLUMNS, syncActionsColumn(remote, sync)], [remote, sync]);
-  const shown = useMemo(
-    () => (branches ?? []).filter((branch) => matchesWordFilter([branch.name, ...userFilterTexts(branch.owner)], filter)),
-    [branches, filter],
-  );
+  const { shown, shownQuery } = useListFilter(branches ?? NO_BRANCHES, syncBranchFilterTexts, filter);
 
   const pullRemoteBranch = async (): Promise<void> => {
     const branch = await prompt({
@@ -107,7 +105,7 @@ export function RepositorySyncPanel({ localRepository }: { localRepository: stri
       ) : reading ? (
         <TableSkeleton columns={columns} />
       ) : (
-        <HighlightQuery query={filter}>
+        <HighlightQuery query={shownQuery}>
           <DataTable
             empty={
               hidesEveryRow(branches?.length ?? 0, shown.length) ? <NoMatches noun="branches" onClear={() => setFilter('')} /> : <EmptyState title="No branches" />
@@ -128,17 +126,28 @@ export function RepositorySyncPanel({ localRepository }: { localRepository: stri
 
 const branchName = (branch: Branch): string => branch.name;
 
+const NO_BRANCHES: Branch[] = [];
+
 const BRANCH_COLUMNS: Column<Branch>[] = [
-  { id: 'name', header: 'Branch', grow: 2, render: (branch) => <PathLabel path={branch.name} />, sortValue: branchName },
-  { id: 'owner', header: 'Created by', grow: 1, render: (branch) => <UserLabel user={branch.owner} /> },
-  { id: 'date', header: 'Created', width: 130, secondary: true, render: (branch) => <RelativeTime date={branch.date} />, sortValue: (branch) => branch.date },
+  { id: 'name', header: 'Branch', grow: 2, render: (branch) => <PathLabel path={branch.name} />, sortValue: branchName, filter: textFilter(branchName) },
+  { id: 'owner', header: 'Created by', grow: 1, render: (branch) => <UserLabel user={branch.owner} />, filter: userFilter((branch) => branch.owner) },
+  {
+    id: 'date',
+    header: 'Created',
+    width: 130,
+    secondary: true,
+    render: (branch) => <RelativeTime date={branch.date} />,
+    sortValue: (branch) => branch.date,
+    filter: dateFilter((branch) => branch.date),
+  },
 ];
 
 /** Each row's Push and Pull buttons, enabled once there is a remote to sync with. */
-function syncActionsColumn(remote: string | null, sync: BranchSync): Column<Branch> {
+function syncActionsColumn(remote: string | null, sync: BranchSync): ActionsColumn<Branch> {
   return {
     id: 'actions',
     header: '',
+    actions: true,
     width: 180,
     align: 'end',
     render: (branch) => (

@@ -2,10 +2,14 @@ import { join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { RepositorySummary } from '@shared/domain/repository';
 import {
+  dialogServer,
   downloadCards,
+  downloadSummary,
+  firstPageButton,
   initialRepositoryName,
   kindForDownloads,
   newWorkspaceFormOf,
+  newWorkspaceStep,
   repositoriesToName,
   serverToList,
   toggledKind,
@@ -53,9 +57,12 @@ describe('newWorkspaceFormOf', () => {
         dynamicDisabled: false,
         partialAllowed: true,
         partial: false,
+        picksFolders: false,
+        folderRepository: 'game@acme@cloud',
         downloads: 'branch',
         kind: 'standard',
         canCreate: true,
+        canClose: true,
       });
     });
 
@@ -143,6 +150,25 @@ describe('serverToList', () => {
     expect(serverToList('acme@cloud', undefined)).toBe('acme@cloud');
     expect(serverToList('acme@cloud', onServer[0])).toBeNull();
   });
+
+  it('reads nothing while the dialog doesn\'t know its server yet', () => {
+    expect(serverToList(undefined, undefined)).toBeNull();
+  });
+});
+
+describe('dialogServer', () => {
+  it("is the fixed repository's server, whatever was picked", () => {
+    expect(dialogServer(onServer[0], 'local', 'beta@unity')).toBe('acme@cloud');
+  });
+
+  it('is the server picked, else the one the dialog starts on', () => {
+    expect(dialogServer(undefined, 'local', 'beta@unity')).toBe('local');
+    expect(dialogServer(undefined, undefined, 'beta@unity')).toBe('beta@unity');
+  });
+
+  it('is none until the servers are read', () => {
+    expect(dialogServer(undefined, undefined, undefined)).toBeUndefined();
+  });
 });
 
 describe('repositoriesToName', () => {
@@ -200,7 +226,7 @@ describe('newWorkspaceFormOf: what to download', () => {
     });
   });
 
-  it('makes the workspace partial, not dynamic, when folders are picked, ready to create: which ones is chosen after', () => {
+  it('makes the workspace partial, not dynamic, when folders are picked', () => {
     expect(newWorkspaceFormOf({ ...inGame, dynamicAvailable: true, kindChosen: 'partial' })).toMatchObject({
       downloads: 'folders',
       partial: true,
@@ -210,9 +236,92 @@ describe('newWorkspaceFormOf: what to download', () => {
     });
   });
 
+  it('goes on to pick the folders of an existing repository, creating nothing yet', () => {
+    expect(newWorkspaceFormOf({ ...inGame, kindChosen: 'partial' })).toMatchObject({ picksFolders: true, canCreate: true });
+    expect(newWorkspaceFormOf(inGame)).toMatchObject({ picksFolders: false });
+  });
+
+  it('has no folders to pick before a repository is named, nor for a new one', () => {
+    expect(newWorkspaceFormOf({ ...input, kindChosen: 'partial' })).toMatchObject({ picksFolders: false, canCreate: false });
+    expect(newWorkspaceFormOf({ ...input, repositoryName: 'jump', kindChosen: 'partial' })).toMatchObject({ picksFolders: false });
+  });
+
   it('greys the dynamic choice while folders are picked: a dynamic workspace has the whole branch', () => {
     expect(newWorkspaceFormOf({ ...inGame, dynamicAvailable: true, kindChosen: 'partial' })).toMatchObject({ dynamicDisabled: true });
     expect(newWorkspaceFormOf({ ...inGame, dynamicAvailable: true, kindChosen: 'dynamic' })).toMatchObject({ dynamicDisabled: false, downloads: 'branch' });
+  });
+});
+
+describe('newWorkspaceStep', () => {
+  const inGame: NewWorkspaceFormInput = { ...input, repositoryName: 'game' };
+  const game = { kind: 'existing', spec: 'game@acme@cloud' };
+  const path = join(root, 'game');
+
+  it('creates a standard or dynamic workspace from the first page', () => {
+    expect(newWorkspaceStep(newWorkspaceFormOf(inGame))).toEqual({ kind: 'create', workspace: { name: 'game', path, repository: game, kind: 'standard' } });
+    expect(newWorkspaceStep(newWorkspaceFormOf({ ...inGame, dynamicAvailable: true, kindChosen: 'dynamic' }))).toEqual({
+      kind: 'create',
+      workspace: { name: 'game', path, repository: game, kind: 'dynamic' },
+    });
+  });
+
+  it('creates a new repository with its workspace from the first page', () => {
+    expect(newWorkspaceStep(newWorkspaceFormOf({ ...input, repositoryName: 'jump', kindChosen: 'partial' }))).toEqual({
+      kind: 'create',
+      workspace: { name: 'jump', path: join(root, 'jump'), repository: { kind: 'new', server: 'acme@cloud', name: 'jump' }, kind: 'standard' },
+    });
+  });
+
+  it('goes on to the folders of a partial workspace, creating nothing', () => {
+    expect(newWorkspaceStep(newWorkspaceFormOf({ ...inGame, kindChosen: 'partial' }))).toEqual({ kind: 'pickFolders' });
+  });
+
+  it('creates the partial workspace with the paths picked on the folder page', () => {
+    expect(newWorkspaceStep(newWorkspaceFormOf({ ...inGame, kindChosen: 'partial' }), ['Code', 'Art/ship.fbx'])).toEqual({
+      kind: 'create',
+      workspace: { name: 'game', path, repository: game, kind: 'partial', downloads: ['Code', 'Art/ship.fbx'] },
+    });
+  });
+
+  it('does nothing with nothing picked, while creating, or before the form is ready', () => {
+    const partial = { ...inGame, kindChosen: 'partial' as const };
+    expect(newWorkspaceStep(newWorkspaceFormOf(partial), [])).toBeNull();
+    expect(newWorkspaceStep(newWorkspaceFormOf({ ...partial, creating: true }), ['Code'])).toBeNull();
+    expect(newWorkspaceStep(newWorkspaceFormOf({ ...partial, repositoryName: '' }))).toBeNull();
+  });
+
+  it('trims the workspace name typed', () => {
+    const step = newWorkspaceStep(newWorkspaceFormOf({ ...inGame, typedName: ' mine ' }));
+    expect(step?.kind === 'create' && step.workspace.name).toBe('mine');
+  });
+});
+
+describe('firstPageButton and newWorkspaceStep', () => {
+  it('agree: the button says it goes on to the folders exactly when that is what it does', () => {
+    const forms: NewWorkspaceFormInput[] = [
+      ...(['standard', 'dynamic', 'partial'] as const).map((kindChosen) => ({ ...input, repositoryName: 'game', dynamicAvailable: true, kindChosen })),
+      { ...input, repositoryName: 'jump', kindChosen: 'partial' },
+      { ...input, repositoryName: 'jump', kindChosen: 'standard' },
+    ];
+    for (const formInput of forms) {
+      const form = newWorkspaceFormOf(formInput);
+      expect(firstPageButton(form) === 'Next: pick folders').toBe(newWorkspaceStep(form)?.kind === 'pickFolders');
+    }
+  });
+});
+
+describe('canClose', () => {
+  it('closes until creating starts, as closing would not stop it', () => {
+    expect(newWorkspaceFormOf(input).canClose).toBe(true);
+    expect(newWorkspaceFormOf({ ...input, creating: true }).canClose).toBe(false);
+  });
+});
+
+describe('firstPageButton', () => {
+  it('names the next step when folders are to be picked, else what Create makes', () => {
+    expect(firstPageButton({ picksFolders: true, createsRepository: false })).toBe('Next: pick folders');
+    expect(firstPageButton({ picksFolders: false, createsRepository: false })).toBe('Create workspace');
+    expect(firstPageButton({ picksFolders: false, createsRepository: true })).toBe('Create repository and workspace');
   });
 });
 
@@ -287,5 +396,23 @@ describe('initialRepositoryName', () => {
     const fromFolder = (folder: string) => newWorkspaceFormOf({ ...input, repositoryName: initialRepositoryName(undefined, folder), initialPath: folder, chosenPath: folder });
     expect(fromFolder(join('projects', 'game'))).toMatchObject({ repository: { kind: 'existing', spec: 'game@acme@cloud' }, workspaceName: 'game' });
     expect(fromFolder(join('projects', 'jump'))).toMatchObject({ repository: { kind: 'new', name: 'jump' }, repositoryNote: { kind: 'creates' }, workspaceName: 'jump' });
+  });
+});
+
+describe('downloadSummary', () => {
+  it('names the whole branch by default', () => {
+    expect(downloadSummary(newWorkspaceFormOf(input))).toBe('the whole branch');
+  });
+
+  it('names the folders picked once picking them is chosen', () => {
+    expect(downloadSummary(newWorkspaceFormOf({ ...input, repositoryName: 'game', kindChosen: 'partial' }))).toBe('only the folders I pick');
+  });
+
+  it('names the whole branch again for a new repository, where picking folders is greyed', () => {
+    expect(downloadSummary(newWorkspaceFormOf({ ...input, repositoryName: 'brand-new', kindChosen: 'partial' }))).toBe('the whole branch');
+  });
+
+  it('says a dynamic workspace is dynamic', () => {
+    expect(downloadSummary(newWorkspaceFormOf({ ...input, dynamicAvailable: true, kindChosen: 'dynamic' }))).toBe('the whole branch, dynamic');
   });
 });

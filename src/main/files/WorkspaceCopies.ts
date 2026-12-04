@@ -1,9 +1,10 @@
 // The workspace's own copies of revisions (ARCHITECTURE.md "Server budget", "Revisions on disk"): every revision a
 // view reads is looked for on the workspace's disk before it is downloaded with `cm cat`. Which file, which revision:
 // the revision's path and id. Does the disk have that file, and is it that revision, unchanged? The workspace tells
-// which revision it loaded at the path, and its size and hash (`cm ls`, one listing per folder), and the file's bytes
-// must have that size and MD5. Then the disk's bytes are read; otherwise the revision is downloaded. Content decides,
-// never status: a file changed, being written, checked out (revision -1) or holding another revision is downloaded.
+// which revision it loaded at the path, and its size and hash (`cm ls`: one listing per folder, or one of every file a
+// search reads, `learnHeld`, `loadedRevisions`), and the file's bytes must have that size and MD5. Then the disk's
+// bytes are read; otherwise the revision is downloaded. Content decides, never status: a file changed, being written,
+// checked out (revision -1) or holding another revision is downloaded.
 
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -14,7 +15,7 @@ import type { WorkspaceChange } from '@shared/domain/workspaceChange';
 import type { CmClient } from '../cm/CmClient';
 import { OwnCopies, ownCopy } from '../cm/ownCopy';
 import type { ListedTreeItem } from '../cm/treeItems';
-import { readWorkspaceListedItem, workspaceListingArgs } from '../cm/workspaceListing';
+import { loadedRevisionsListingArgs, readLoadedRevision, readWorkspaceListedItem, workspaceFilesListingArgs, workspaceListingArgs, type LoadedRevision } from '../cm/workspaceListing';
 import { MAX_MODEL_BYTES } from './fileContent';
 import { toAbsolutePath, workspaceFileOf } from './workspacePaths';
 
@@ -35,17 +36,27 @@ const MAX_DISK_HASHES = 10_000;
 const MAX_LISTED_REVISIONS = 50_000;
 /** The workspace folders whose listing is kept, the latest asked kept. */
 const MAX_LISTED_FOLDERS = 500;
+/**
+ * The folders whose paths the workspace told what it holds at, the latest told kept: a search of a big diff's files
+ * (`learnHeld`) tells thousands of folders at once, which its reads ask about next.
+ */
+const MAX_TOLD_FOLDERS = 5000;
 
 interface WorkspaceCopiesOptions {
   /** Lists a workspace folder when a read's revision isn't known yet; without it, only what was remembered tells. */
   cm?: Pick<CmClient, 'queryRecords'>;
   /** The most listed revisions remembered; tests pass a few. */
   maxListed?: number;
+  /** `MAX_TOLD_FOLDERS`; tests pass a few. */
+  maxToldFolders?: number;
 }
 
 export class WorkspaceCopies {
   private readonly cm: Pick<CmClient, 'queryRecords'> | undefined;
   private readonly maxListed: number;
+  private readonly maxToldFolders: number;
+  /** The `learnHeld` under way in each workspace: another one waits for it, and asks only what it didn't tell. */
+  private readonly learning = new Map<string, Promise<void>>();
   /**
    * The hashes of disk files, by path, size and time written: a file known to differ from a revision isn't read again
    * for it until it changes. A match is always hashed again, on the bytes returned.
@@ -55,18 +66,28 @@ export class WorkspaceCopies {
   private readonly listed = new Map<string, RevisionFile>();
   /**
    * The paths the workspace told which revision it holds at, by folder (`folderKey`), the latest told last: its own
-   * listings (the Files view's, a history's `cm ls` of its file, a folder's). A path known here answers any other
-   * revision with no command. By folder, so a change forgets one folder's at once.
+   * listings (the Files view's, a history's `cm ls` of its file, a folder's, a search's `learnHeld`), each with the
+   * revision told (`revisionKeyOf`), or null for none (a checkout). A path known here answers any other revision with no
+   * command; the revision told, its listing let go meanwhile (past `maxListed`), is listed again. By folder, so a change
+   * forgets one folder's at once.
    */
-  private readonly held = new Map<string, Set<string>>();
+  private readonly held = new Map<string, Map<string, string | null>>();
   /** The workspace folders listed (or being listed), by workspace and folder, until the workspace changes. */
   private readonly listedFolders = new Map<string, Promise<void>>();
+  /**
+   * What `loadedRevisions` listed, by workspace, while it doesn't change (`generationOf`): a search of the pending
+   * changes run again as one types lists nothing again. Null for a path the tree has no revision at.
+   */
+  private readonly loadedKept = new Map<string, { generation: number; loaded: Map<string, LoadedRevision | null>; failed: Set<string> }>();
+  /** The `loadedRevisions` under way, by workspace: one asked meanwhile waits for it, then lists only what it didn't. */
+  private readonly loading = new Map<string, Promise<unknown>>();
   /** How many times each workspace was seen to change (`generationOf`). */
   private readonly generations = new Map<string, number>();
   /** The repository specs the listings name, one copy each (`kept`). */
   private readonly repositories = new OwnCopies();
 
-  constructor({ cm, maxListed = MAX_LISTED_REVISIONS }: WorkspaceCopiesOptions = {}) {
+  constructor({ cm, maxListed = MAX_LISTED_REVISIONS, maxToldFolders = MAX_TOLD_FOLDERS }: WorkspaceCopiesOptions = {}) {
+    this.maxToldFolders = maxToldFolders;
     this.cm = cm;
     this.maxListed = maxListed;
   }
@@ -112,11 +133,11 @@ export class WorkspaceCopies {
   rememberHeld(workspacePath: string, files: Iterable<RevisionFile>, listedAt = this.generationOf(workspacePath)): void {
     const valid = [...this.kept(files)];
     this.keepListed(workspacePath, valid);
-    if (listedAt !== this.generationOf(workspacePath)) return;
-    for (const file of valid) {
-      const folder = folderKey(workspacePath, folderOf(file.path));
-      keepLatest(this.held, folder, (this.held.get(folder) ?? new Set<string>()).add(file.path), MAX_LISTED_FOLDERS);
-    }
+    this.markTold(
+      workspacePath,
+      valid.map((file) => [file.path, revisionKeyOf(file.revision)]),
+      listedAt,
+    );
   }
 
   /**
@@ -148,6 +169,130 @@ export class WorkspaceCopies {
   forgetListings(workspacePath: string): void {
     this.generations.set(workspacePath, this.generationOf(workspacePath) + 1);
     for (const map of [this.listedFolders, this.held]) for (const key of [...map.keys()]) if (key.startsWith(`${workspacePath}\0`)) map.delete(key);
+    this.loadedKept.delete(workspacePath);
+  }
+
+  /**
+   * Asks the workspace at once which revision it holds at each of `paths`, for the many reads to come of a search of
+   * a diff's files (`FindInFiles`): one `cm ls` of all the files (more only past a command line, `workspaceFilesListingArgs`), in place of
+   * one `cm ls` per folder as each read is asked. Only paths not told yet, with a file on disk; a path listed with no
+   * revision (a checkout) is told too, as holding none. A listing that fails tells nothing, and each read then asks
+   * as it always does.
+   */
+  async learnHeld(workspacePath: string, paths: Iterable<string>): Promise<void> {
+    const asked = [...paths];
+    const before = this.learning.get(workspacePath) ?? Promise.resolve();
+    const learning = before.then(() => this.learnHeldNow(workspacePath, asked));
+    this.learning.set(workspacePath, learning);
+    try {
+      await learning;
+    } finally {
+      if (this.learning.get(workspacePath) === learning) this.learning.delete(workspacePath);
+    }
+  }
+
+  private async learnHeldNow(workspacePath: string, paths: readonly string[]): Promise<void> {
+    if (!this.cm) return;
+    const unknown = [...new Set(paths.flatMap((path) => workspacePathOf(path) ?? []))].filter((path) => !this.isTold(workspacePath, path));
+    const onDisk = await Promise.all(unknown.map((path) => stat(workspaceFileOf(workspacePath, path)).then((stats) => stats.isFile(), () => false)));
+    const asked = unknown.filter((_, i) => onDisk[i]);
+    if (asked.length === 0) return;
+    const listedAt = this.generationOf(workspacePath);
+    const pathOf = new Map(asked.map((path) => [toAbsolutePath(workspacePath, path), path]));
+    const told: [string, string | null][] = [];
+    for (const { args, files: absoluteFiles } of workspaceFilesListingArgs([...pathOf.keys()])) {
+      const files = await this.cm.queryRecords(args, readWorkspaceListedItem, { cwd: workspacePath }).catch(() => null);
+      if (!files) continue;
+      this.keepListed(workspacePath, this.kept(files));
+      const revisions = new Map([...validFiles(files)].map((file) => [file.path, revisionKeyOf(file.revision)]));
+      // Listed with no revision (a checkout): the workspace told it holds none there.
+      told.push(...absoluteFiles.map((file): [string, string | null] => [pathOf.get(file)!, revisions.get(pathOf.get(file)!) ?? null]));
+    }
+    // Told last to first, so the folders read first stay told the longest, past `maxToldFolders`.
+    this.markTold(workspacePath, told.reverse(), listedAt);
+  }
+
+
+  /**
+   * The revision the workspace loaded at each of `paths` (workspace-relative, as its tree has them), which its file there
+   * may have changed since: what pending changes' versions before are (Find in files in Changes). One `cm ls` of all of
+   * them (more only past a command line), files gone from the disk too, where `learnHeld` asks only what the disk has;
+   * kept until the workspace changes (a checkout, an edit, an operation), so the next search asks only the paths not
+   * listed yet.
+   * What it lists is remembered as `learnHeld` remembers it: a checkout told as holding no revision, so its read asks
+   * nothing more. A path not listed (no revision: added, private; or not in the workspace's tree) has none. A listing
+   * that fails tells what it listed before failing; the paths it didn't are kept apart (`failed`): a search on a pause
+   * in typing (`retryFailed` false) doesn't ask them again, as `cm` fails a listing for a path its tree hasn't, which
+   * would otherwise be asked at every pause; one asked on purpose (Enter, an option) does. Asked again while a listing
+   * is under way, it waits for it (searches started by pauses close together).
+   */
+  async loadedRevisions(workspacePath: string, paths: Iterable<string>, { retryFailed = true }: { retryFailed?: boolean } = {}): Promise<Map<string, LoadedRevision>> {
+    const before = this.loading.get(workspacePath) ?? Promise.resolve();
+    const loading = before.then(() => this.loadedRevisionsNow(workspacePath, paths, retryFailed));
+    const tail = loading.catch(() => undefined);
+    this.loading.set(workspacePath, tail);
+    try {
+      return await loading;
+    } finally {
+      if (this.loading.get(workspacePath) === tail) this.loading.delete(workspacePath);
+    }
+  }
+
+  private async loadedRevisionsNow(workspacePath: string, paths: Iterable<string>, retryFailed: boolean): Promise<Map<string, LoadedRevision>> {
+    const asked = [...new Set([...paths].flatMap((path) => workspacePathOf(path) ?? []))];
+    const listedAt = this.generationOf(workspacePath);
+    const kept = this.loadedKept.get(workspacePath);
+    const { loaded: known, failed } = kept?.generation === listedAt ? kept : { loaded: new Map<string, LoadedRevision | null>(), failed: new Set<string>() };
+    const unknown = asked.filter((path) => !known.has(path) && (retryFailed || !failed.has(path)));
+    if (this.cm && unknown.length > 0) {
+      const { loaded, failed: listingFailed } = await this.listLoaded(workspacePath, unknown, listedAt);
+      for (const path of unknown) {
+        failed.delete(path);
+        if (loaded.has(path) || !listingFailed) known.set(path, loaded.get(path) ?? null);
+        else failed.add(path);
+      }
+      if (listedAt === this.generationOf(workspacePath)) this.loadedKept.set(workspacePath, { generation: listedAt, loaded: known, failed });
+    }
+    return new Map(asked.flatMap((path) => (known.get(path) ? [[path, known.get(path)!] as const] : [])));
+  }
+
+  /** One `cm ls` of the paths (more only past a command line): the revisions listed, and whether a listing failed. */
+  private async listLoaded(workspacePath: string, asked: readonly string[], listedAt: number): Promise<{ loaded: Map<string, LoadedRevision>; failed: boolean }> {
+    let failed = false;
+    const loaded = new Map<string, LoadedRevision>();
+    for (const { args } of loadedRevisionsListingArgs(asked.map((path) => toAbsolutePath(workspacePath, path)))) {
+      // Kept as each record arrives: a path that isn't in the tree fails the command after the others are listed.
+      const keep = (fields: string[]): undefined => {
+        const one = readLoadedRevision(fields);
+        const path = one && workspacePathOf(one.file.path);
+        if (one && path !== null && path !== undefined) loaded.set(path, { ...one, file: { ...one.file, path } });
+        return undefined;
+      };
+      await this.cm!.queryRecords(args, keep, { cwd: workspacePath }).catch(() => (failed = true));
+    }
+    const listed = [...loaded.values()];
+    this.keepListed(workspacePath, this.kept(listed.filter((one) => !one.checkout).map((one) => one.file)));
+    this.markTold(
+      workspacePath,
+      listed.map(({ file, checkout }) => [file.path, checkout ? null : revisionKeyOf(file.revision)]),
+      listedAt,
+    );
+    return { loaded, failed };
+  }
+
+  /** Whether the workspace told which revision it holds at the path, or its folder's listing is kept or under way. */
+  private isTold(workspacePath: string, path: string): boolean {
+    const folder = folderKey(workspacePath, folderOf(path));
+    return this.held.get(folder)?.has(path) === true || this.listedFolders.has(folder);
+  }
+
+  /** Marks the paths as told the revision the workspace holds there, when the listing that told is still current. */
+  private markTold(workspacePath: string, told: readonly (readonly [string, string | null])[], listedAt: number): void {
+    if (listedAt !== this.generationOf(workspacePath)) return;
+    for (const [path, revision] of told) {
+      const folder = folderKey(workspacePath, folderOf(path));
+      keepLatest(this.held, folder, (this.held.get(folder) ?? new Map<string, string | null>()).set(path, revision), this.maxToldFolders);
+    }
   }
 
   /**
@@ -180,8 +325,10 @@ export class WorkspaceCopies {
     if (path === null) return null;
     const key = heldKey(workspacePath, path, file.revision);
     const known = this.listed.get(key) ?? null;
-    // The workspace told what it holds there: this revision (`known`), or another.
-    if (known || this.held.get(folderKey(workspacePath, folderOf(path)))?.has(path) || !this.cm) return known;
+    const told = this.held.get(folderKey(workspacePath, folderOf(path)))?.get(path);
+    // The workspace told what it holds there: this revision (`known`), or another, or none. The revision told whose
+    // listing was let go is listed again.
+    if (known || (told !== undefined && told !== revisionKeyOf(file.revision)) || !this.cm) return known;
     const onDisk = await stat(workspaceFileOf(workspacePath, path)).then((stats) => stats.isFile(), () => false);
     if (!onDisk) return null;
     await this.listFolder(workspacePath, folderOf(path));
@@ -316,6 +463,11 @@ function folderKey(workspacePath: string, folder: string): string {
  */
 function heldKey(workspacePath: string, path: string, revision: RevisionRef): string {
   return `${workspacePath}\0${path}\0${revision.revisionId}\0${revision.repository}`;
+}
+
+/** A revision as `held` keeps the one told: its id in its repository, by its whole spec (`heldKey`). */
+function revisionKeyOf({ revisionId, repository }: RevisionRef): string {
+  return `${revisionId}\0${repository}`;
 }
 
 function diskKey(path: string, size: number, modified: number): string {

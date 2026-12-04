@@ -34,12 +34,14 @@ import { ancestorsOf, buildFileTreeRows } from './fileTreeRows';
 import { goToFile } from './GoToFileDialog';
 import { ItemDetailsPane } from './ItemDetailsPane';
 import { itemStatus, PendingChangesIndex } from './itemStatus';
-import { GO_TO_FILE_SHORTCUT, useFileCommands } from './useFileCommands';
+import { useFileCommands } from './useFileCommands';
 import { useCutPasteCommands } from './useCutPasteCommands';
 import { useFilesItemLinks } from './useFilesItemLinks';
+import { directoriesHoldingMoved, localMovesOf, withLocalMoves } from './localMoves';
 import { useTreeListings } from './useTreeListings';
 import { singleSelection } from '../../lib/selection';
-import { hotkey } from '../../lib/shortcutRegistry';
+import { alternativeKeys, hotkey } from '../../lib/shortcutRegistry';
+import { isPlainKey } from '../../lib/shortcuts';
 import { useShortcut } from '../../lib/useShortcut';
 import { openChooseDownloads } from '../partialWorkspace/ChooseDownloadsDialog';
 import { showsChooseDownloadsButton } from '../partialWorkspace/workspaceDownloads';
@@ -61,8 +63,12 @@ export function FilesView() {
   const [reveal, setReveal] = useState<RowReveal>(NO_ROW_REVEAL);
   const diffExpanded = useDiffExpanded();
 
-  const { childrenByDirectory, isLoadingRoot, error } = useTreeListings((directory) => directoryListingQuery(workspacePath, directory), expanded);
   const pendingIndex = useMemo(() => new PendingChangesIndex(pendingChanges?.changes ?? []), [pendingChanges]);
+  const localMoves = useMemo(() => localMovesOf(pendingChanges?.changes ?? NO_CHANGES), [pendingChanges]);
+  const listed = useMemo(() => new Set([...expanded, ...directoriesHoldingMoved(localMoves, ['', ...expanded])]), [expanded, localMoves]);
+  const listings = useTreeListings((directory) => directoryListingQuery(workspacePath, directory), listed);
+  const { isLoadingRoot, error } = listings;
+  const childrenByDirectory = useMemo(() => withLocalMoves(listings.childrenByDirectory, localMoves), [listings.childrenByDirectory, localMoves]);
   const locks = usePendingLocks(workspacePath, workspace?.repository, pendingChanges?.changes ?? NO_CHANGES, pendingChangesUpdatedAt);
   const root = useMemo(() => workspace && { item: workspaceRootItem(workspace), expanded: rootExpanded }, [workspace, rootExpanded]);
   const rows = useMemo(() => buildFileTreeRows({ childrenByDirectory, expanded, root }), [childrenByDirectory, expanded, root]);
@@ -88,8 +94,8 @@ export function FilesView() {
     [workspacePath],
   );
   useFileCommands(workspacePath, selectedItems, pendingIndex, locks, openGoToFile);
-  // Where the legacy client finds files; the tree adds its plain key.
-  useShortcut(hotkey('filesGoToFile'), () => openGoToFile());
+  // ⌘F, where the legacy client finds files: Go to file's command runs its binding (⌘P), the tree its plain key (/).
+  useShortcut(alternativeKeys('goToFile').filter((key) => !isPlainKey(key)), () => openGoToFile());
   useCutPasteCommands(workspacePath, selectedItems);
   const cutItems = useCutItems(workspacePath);
   const cutPaths = useMemo(() => new Set(cutItems.map((item) => item.path)), [cutItems]);
@@ -106,7 +112,7 @@ export function FilesView() {
       subtitle={workspacePath}
       actions={
         <>
-          <IconButton icon={<Search size={14} />} label="Go to file" shortcut={GO_TO_FILE_SHORTCUT} onClick={() => openGoToFile()} />
+          <IconButton icon={<Search size={14} />} label="Go to file" shortcut={hotkey('goToFile')} onClick={() => openGoToFile()} />
           {showsChooseDownloadsButton(workspace?.kind) && (
             // Labeled, not an icon: in a partial workspace choosing what to download is how its files get there.
             <Button icon={<FolderDown size={14} />} onClick={() => openChooseDownloads(workspacePath)}>

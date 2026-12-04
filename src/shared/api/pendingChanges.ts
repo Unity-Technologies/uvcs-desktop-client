@@ -17,7 +17,8 @@ export interface PendingChangesApi {
   /** Undoes the checkouts whose contents didn't change: of the given paths, or of the whole workspace. */
   undoUnchanged(workspacePath: string, paths?: string[]): Promise<void>;
   add(workspacePath: string, paths: string[]): Promise<void>;
-  remove(workspacePath: string, paths: string[]): Promise<void>;
+  /** Deletes the items as a change to check in; with `keepOnDisk`, they stay on disk as private items. */
+  remove(workspacePath: string, paths: string[], options?: { keepOnDisk?: boolean }): Promise<void>;
   /**
    * Records a move the local-move detection didn't pair: an item deleted from disk (`locallyDeleted`) became the
    * private one at `newPath`, which keeps its content. Nothing on disk changes (`cm move` of a missing item).

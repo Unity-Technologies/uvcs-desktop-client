@@ -45,7 +45,7 @@ export function restoreMenuEntries(
 
 function restoredEntries(selected: DiffEntry[], diffEntries: DiffEntry[], workspaceRepository: string | undefined): DiffEntry[] | null {
   const restorable = (entry: DiffEntry) =>
-    entry.status === 'deleted' && entry.itemType !== 'xlink' && entry.baseRevisionId >= 0 && inPlaceRepository(entry.repository, workspaceRepository) === true;
+    entry.status === 'deleted' && !entry.replaced && entry.itemType !== 'xlink' && entry.baseRevisionId >= 0 && inPlaceRepository(entry.repository, workspaceRepository) === true;
   if (selected.length === 0 || !selected.every(restorable)) return null;
   const deletedFolders = diffEntries.filter((entry) => restorable(entry) && entry.itemType === 'directory');
   // The outermost deleted folder holding each item, or the item itself.

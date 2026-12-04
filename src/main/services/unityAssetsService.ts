@@ -31,8 +31,10 @@ import { workspaceFileOf } from '../files/workspacePaths';
 import { diskProjectFiles } from '../unity/diskProjectFiles';
 import { ProjectAssetIndex, type ProjectFiles } from '../unity/ProjectAssetIndex';
 import { TreeListingError, type AssetTreeView } from '../unity/RepositoryAssetTree';
-import type { RepositoryTrees } from '../unity/RepositoryTrees';
+import { KEPT_INDEXES, type RepositoryTrees } from '../unity/RepositoryTrees';
 import type { RevisionDownloads } from '../unity/RevisionDownloads';
+import type { WindowDownloads } from './WindowDownloads';
+import { holderId, type DownloadHolder } from '../unity/DownloadClaims';
 import { preferredMatches, searchedFolders, textureCandidates } from '../unity/textureSearch';
 import { listsPsdImporter, loadsPackagesFromOutside, packageListsOf } from '../unity/unityPackages';
 import { unityProjectFound, type UnityProject } from '../unity/unityProject';
@@ -43,6 +45,8 @@ interface UnityAssetsContext {
   /** The repository's trees at the points looked at, shared with the reads of a model's files beside it. */
   trees: Pick<RepositoryTrees, 'at'>;
   downloads: Pick<RevisionDownloads, 'read' | 'fetch'>;
+  /** The window's page or view each file is read for, which holds it (`WindowDownloads`). */
+  windowDownloads: Pick<WindowDownloads, 'holderOf'>;
   platform?: NodeJS.Platform;
   /** The disk as the project indexes read it; tests count the reads. */
   filesOf?: (workspacePath: string) => ProjectFiles;
@@ -52,7 +56,7 @@ interface UnityAssetsContext {
 
 type FileStats = Pick<Stats, 'size' | 'mtimeMs'> & { isFile(): boolean };
 
-export function createUnityAssetsService({ watchers, trees, downloads, platform = process.platform, filesOf = diskProjectFiles, statOf = stat }: UnityAssetsContext): UnityAssetsApi {
+export function createUnityAssetsService({ watchers, trees, downloads, windowDownloads, platform = process.platform, filesOf = diskProjectFiles, statOf = stat }: UnityAssetsContext): UnityAssetsApi {
   /** Each project's index by workspace, kept while the watcher sees every change of the workspace. */
   const indexes = new Map<string, Map<string, ProjectAssetIndex>>();
   watchers.listen({
@@ -90,14 +94,14 @@ export function createUnityAssetsService({ watchers, trees, downloads, platform 
     else findsUnderWay.set(index, underWay);
   }
 
-  async function find(workspacePath: string, request: UnityAssetsRequest): Promise<UnityAssetsAnswer> {
+  async function find(workspacePath: string, request: UnityAssetsRequest, scope: string): Promise<UnityAssetsAnswer> {
     refuseUnlikely(request);
     const modelPath = workspacePathOf(request.modelPath);
     if (modelPath === null) throw new Error(`${request.modelPath} is outside the workspace`);
     // The project is found as the disk has it (by its `ProjectSettings`), else by its folders' names: a project's
     // place doesn't change from one version of a model to the next.
     const project = await unityProjectFound(modelPath, (root) => isFolder(workspacePath, root === '' ? 'ProjectSettings' : `${root}/ProjectSettings`));
-    if (request.point.kind === 'repository') return findInTree(workspacePath, request, modelPath, project, request.point);
+    if (request.point.kind === 'repository') return findInTree(workspacePath, request, modelPath, project, request.point, windowDownloads.holderOf(scope));
     const index = project && diskIndexOf(workspacePath, project);
     try {
       return await findIn(workspacePath, request, modelPath, project, index, (path) => foundFile(workspacePath, path, statOf));
@@ -106,20 +110,37 @@ export function createUnityAssetsService({ watchers, trees, downloads, platform 
     }
   }
 
-  /** At a point of the repository: the model's folder listed first, the project's only when a lookup reaches past it. */
-  function findInTree(workspacePath: string, request: UnityAssetsRequest, modelPath: string, project: UnityProject | null, point: Extract<AssetsPoint, { kind: 'repository' }>): Promise<UnityAssetsAnswer> {
+  /**
+   * At a point of the repository: the model's folder listed first, the project's only when a lookup reaches past it.
+   * What it downloads (`.meta` heads) is held by the page it reads for (`holder`), which keeps its own index.
+   */
+  function findInTree(
+    workspacePath: string,
+    request: UnityAssetsRequest,
+    modelPath: string,
+    project: UnityProject | null,
+    point: Extract<AssetsPoint, { kind: 'repository' }>,
+    holder: DownloadHolder,
+  ): Promise<UnityAssetsAnswer> {
     const kept = trees.at(workspacePlace(workspacePath), point.at);
     const wide = project ? project.root : folderOf(modelPath);
     // A model at the root or right in `Assets` would list its project as its folder: the project's listing serves both.
     const near = project && [project.root, project.assets].includes(folderOf(modelPath)) ? wide : folderOf(modelPath);
     const library = project && { folder: project.root === '' ? 'Library' : `${project.root}/Library`, files: filesOf(workspacePath) };
-    const view: AssetTreeView = kept.tree.view(near, wide, library, point.before);
+    const view: AssetTreeView = kept.tree.view(near, wide, library, point.before, holder);
     let index: ProjectAssetIndex | null = null;
     if (project) {
-      // An index per side: its change undone, a side reads other GUIDs (the key holds the side's change, hashed).
-      const key = `${project.root}\0${near}\0${point.before ? createHash('sha1').update(JSON.stringify(point.before)).digest('hex') : ''}`;
+      // An index per side: its change undone, a side reads other GUIDs (the key holds the side's change, hashed). And
+      // per page: its reads are held by that page, so its files go as it closes (the tree's listings stay shared).
+      const key = `${project.root}\0${near}\0${point.before ? createHash('sha1').update(JSON.stringify(point.before)).digest('hex') : ''}\0${holderId(holder)}`;
       index = kept.indexes.get(key) ?? new ProjectAssetIndex(project, view.files, platform);
+      // The latest used last; past `KEPT_INDEXES`, the oldest goes: a point kept for long sees many pages.
+      kept.indexes.delete(key);
       kept.indexes.set(key, index);
+      for (const oldest of kept.indexes.keys()) {
+        if (kept.indexes.size <= KEPT_INDEXES) break;
+        kept.indexes.delete(oldest);
+      }
     }
     return findIn(workspacePath, request, modelPath, project, index, (path) => view.file(path));
   }
@@ -184,14 +205,14 @@ export function createUnityAssetsService({ watchers, trees, downloads, platform 
   }
 
   /** A file found's bytes: the disk's, or its revision's (`RevisionDownloads`); null for a disk file no longer there. */
-  async function read(workspacePath: string, file: FoundFile): Promise<Uint8Array | null> {
+  async function read(workspacePath: string, file: FoundFile, scope: string): Promise<Uint8Array | null> {
     const path = pathInWorkspace(file);
     let bytes: Buffer | null;
     if (file.stored === 'disk') {
       bytes = await readDiskFile(workspaceFileOf(workspacePath, path));
     } else {
       refuseUnlikelyRevision(file.revision);
-      bytes = await downloads.read(workspacePlace(workspacePath), { path, revision: file.revision, hash: file.hash, size: file.size });
+      bytes = await downloads.read(workspacePlace(workspacePath), { path, revision: file.revision, hash: file.hash, size: file.size }, windowDownloads.holderOf(scope));
     }
     // A plain Uint8Array: IPC copies it as binary.
     return bytes && new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -201,7 +222,7 @@ export function createUnityAssetsService({ watchers, trees, downloads, platform 
    * The repository's revisions among the files downloaded in one batch (`RevisionDownloads.fetch`), at most
    * `MAX_DOWNLOADED_AHEAD_BYTES` of them; a disk file needs nothing.
    */
-  async function download(workspacePath: string, files: FoundFile[]): Promise<void> {
+  async function download(workspacePath: string, files: FoundFile[], scope: string): Promise<void> {
     if (files.length > MAX_UNITY_ASSET_LOOKUPS) throw new Error('Too many files to download at once');
     if (files.reduce((bytes, file) => bytes + downloadedAheadBytesOf(file), 0) > MAX_DOWNLOADED_AHEAD_BYTES) throw new Error('Asked for more than is downloaded ahead at once');
     const revisions = files.flatMap((file) => {
@@ -210,7 +231,8 @@ export function createUnityAssetsService({ watchers, trees, downloads, platform 
       return [{ path: pathInWorkspace(file), revision: file.revision, hash: file.hash, size: file.size }];
     });
     // Each read that follows tells its own failure.
-    await Promise.all(revisions.map((revision) => downloads.fetch(workspacePlace(workspacePath), revision).catch(() => undefined)));
+    const holder = windowDownloads.holderOf(scope);
+    await Promise.all(revisions.map((revision) => downloads.fetch(workspacePlace(workspacePath), revision, holder).catch(() => undefined)));
   }
 
   return { find, read, download };

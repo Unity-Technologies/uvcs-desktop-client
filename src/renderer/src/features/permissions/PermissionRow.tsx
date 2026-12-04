@@ -1,9 +1,8 @@
-import { Ban, CircleCheck, CircleMinus, Info, MoreHorizontal } from 'lucide-react';
+import { Ban, CircleCheck, CircleMinus, Info } from 'lucide-react';
 import { memo } from 'react';
 import type { PermissionName } from '@shared/domain/permissions';
 import { hotkey } from '../../lib/shortcutRegistry';
 import { Highlight } from '../../ui/Highlight';
-import { IconButton } from '../../ui/IconButton';
 import { ActionDropdownMenu } from '../../ui/menu/ActionDropdownMenu';
 import type { OwnState, PermissionResolution } from './aclResolution';
 import { OWN_STATES } from './permissionGridKeys';
@@ -13,6 +12,7 @@ import type { OverrideKind } from './permissionsDraft';
 import { effectiveLabel, effectiveSentence, permissionHelp, STATE_LABELS, STATE_TIPS } from './permissionWords';
 import { sourceLabel } from './permissionTargets';
 import styles from './PermissionGrid.module.css';
+import { MoreActionsButton } from '../../ui/menu/MoreActionsButton';
 
 const STATE_KEYS = { inherit: 'permissionInherit', allow: 'permissionAllow', deny: 'permissionDeny' } as const;
 
@@ -94,7 +94,7 @@ export const PermissionRow = memo(function PermissionRow(props: PermissionRowPro
               open={menuOpen}
               onOpenChange={(open) => onMenuOpenChange(permission, open)}
             >
-              <IconButton size="small" tabIndex={-1} icon={<MoreHorizontal size={14} />} label="Overrides" shortcut={hotkey('permissionMenu')} />
+              <MoreActionsButton size="small" tabIndex={-1} label="Overrides" shortcut={hotkey('permissionMenu')} />
             </ActionDropdownMenu>
           </span>
         )}

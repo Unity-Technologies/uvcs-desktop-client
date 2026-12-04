@@ -47,6 +47,11 @@ export function labelChips(layout: GraphLayout, node: NodeLayout): LabelChip[] {
   });
 }
 
+/** Whether a chip is drawn selected: its label is, or one of those it counts is. */
+export function isChipSelected(chip: LabelChip, selectedLabels: ReadonlySet<string>): boolean {
+  return selectedLabels.has(chip.label.name) || chip.more.some(({ name }) => selectedLabels.has(name));
+}
+
 export function labelWidth(textWidth: number): number {
   return textWidth + LABEL_PADDING * 2;
 }

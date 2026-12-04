@@ -1,6 +1,5 @@
 import type { ChangeKind, ItemType, PendingChange } from '@shared/domain/pendingChanges';
 import { comparePaths } from '@shared/pathOrder';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
 import { extensionOf, fileNameOf } from '../../lib/text';
 
 /**
@@ -50,7 +49,18 @@ export function matchSideOf(change: PendingChange, changes: readonly PendingChan
   if (isOnly(change, 'locallyDeleted')) return isInside(change.path, detectedFolderMoves(changes)) ? null : 'deleted';
   if (!isOnly(change, 'private') && !isDetectedMove(change)) return null;
   // Only a new item needs the private folders: a right-click on any other change reads no list.
+  if (isKeptOnDisk(change, keptPathsOf(changes))) return null;
   return isInside(change.path, unversionedFolders(changes)) ? null : 'new';
+}
+
+/** Whether the private item is the file of a delete kept on disk (`pathTaken`): a move onto it would meet that delete. */
+function isKeptOnDisk(change: PendingChange, keptPaths: ReadonlySet<string>): boolean {
+  return isOnly(change, 'private') && keptPaths.has(change.path);
+}
+
+/** The paths of the deletes that keep their file on disk (`pathTaken`). */
+function keptPathsOf(changes: readonly PendingChange[]): ReadonlySet<string> {
+  return new Set(changes.filter((change) => change.pathTaken).map((change) => change.path));
 }
 
 /**
@@ -82,9 +92,10 @@ function deletedItems(changes: readonly PendingChange[]): MatchCandidate[] {
 /** Where each item that came is: private, or the new item of a detected move; never inside a folder `cm` can't move into. */
 function newItems(changes: readonly PendingChange[]): MatchCandidate[] {
   const folders = unversionedFolders(changes);
+  const kept = keptPathsOf(changes);
   return changes.flatMap((change): MatchCandidate[] => {
     if (isInside(change.path, folders)) return [];
-    if (isOnly(change, 'private')) return [{ path: change.path, itemType: change.itemType }];
+    if (isOnly(change, 'private')) return isKeptOnDisk(change, kept) ? [] : [{ path: change.path, itemType: change.itemType }];
     return isDetectedMove(change) ? [{ path: change.path, itemType: change.itemType, pairedWith: change.oldPath }] : [];
   });
 }
@@ -97,9 +108,9 @@ export function isDetectedMove({ kinds, oldPath }: Pick<PendingChange, 'kinds' |
   return oldPath !== undefined && kinds.includes('locallyMoved') && kinds.every((kind) => kind === 'locallyMoved' || kind === 'changed');
 }
 
-/** The candidates the dialog's search leaves: each word typed in the path (`matchesWordFilter`), as the list marks them. */
-export function searchedCandidates(candidates: readonly MatchCandidate[], search: string): readonly MatchCandidate[] {
-  return search.trim() ? candidates.filter((candidate) => matchesWordFilter([candidate.path], search)) : candidates;
+/** What the dialog's search looks through in a candidate: its path, as the list marks it. */
+export function candidateTexts(candidate: MatchCandidate): readonly string[] {
+  return [candidate.path];
 }
 
 /** The move a pick records: from the deleted item to the new one, whichever side the change is. */

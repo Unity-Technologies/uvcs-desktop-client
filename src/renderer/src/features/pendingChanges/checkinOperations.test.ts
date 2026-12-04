@@ -26,12 +26,14 @@ import { queryKeys } from '../../api/queryKeys';
 import { queryClient } from '../../app/queryClient';
 import { workspaceInfoQuery } from '../../app/workspace/useWorkspace';
 import { splitRepositorySpec } from '../../lib/servers';
-import { answerPrompts } from '../../testing/fakeDialogs';
+import { answerConfirms, answerPrompts, askedDialogs } from '../../testing/fakeDialogs';
 import { pressToastAction, shownToasts, watchRefreshes, whereTheWindowIs } from '../../testing/operationOutcome';
 import { offerRefusedAgain } from '../../app/signIn/refusedOperation';
 import { workspacePlace } from '@shared/domain/place';
 import { useCommandLogStore } from '../../app/shell/commandLogStore';
 import { useCheckinAfterUpdateStore } from './checkinAfterUpdate';
+import { checkinDraftOf, useCheckinDraftStore } from './checkinDraftStore';
+import { checkinFromPanel, type PanelCheckin } from './submitCheckinPanel';
 import { checkinChanges, shelveChanges } from './checkinOperations';
 import { useSuccessMomentStore } from './successMoment';
 
@@ -264,7 +266,7 @@ describe('checkinChanges after the branch moved on (rejected by cm)', () => {
     answerCheckins('rejected', created(44));
     answerSettings();
     fakeApi.answer('merge.incomingChanges', () => incoming());
-    fakeApi.answer('workspaces.update', () => undefined);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
     dialogs.catchUp = 'updateAndCheckin';
 
     expect(await checkinChanges({ workspacePath: ws, ...sending([change('src/a.ts')]), comment: 'Mine' })).toBe(true);
@@ -336,7 +338,7 @@ describe('checkinChanges with "Update & check in" (updateFirst)', () => {
     answerCheckins(created(44));
     answerSettings();
     fakeApi.answer('merge.incomingChanges', () => incoming());
-    fakeApi.answer('workspaces.update', () => undefined);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
 
     expect(await checkinChanges({ workspacePath: ws, ...sending([change('src/a.ts')]), comment: 'x', updateFirst: true })).toBe(true);
 
@@ -406,6 +408,71 @@ describe('checkinChanges with "Update & check in" (updateFirst)', () => {
     pressToastAction('Signed in to the server on this computer');
 
     expect(again).toHaveBeenCalledTimes(1);
+  });
+});
+
+/** A check-in from the Changes panel of `changes`, all of what's pending, with the draft's comment. */
+function panelCheckin(changes: PendingChange[]): PanelCheckin {
+  return { workspacePath: ws, included: changes, hiddenIncludedCount: 0, allChanges: changes, behind: false, bulkPrivate: null, warnOnEmptyComment: false };
+}
+
+describe('checkinChanges from a workspace that has downloaded nothing', () => {
+  // A new repository: someone else checked in cs:1 while this workspace still sits at cs:0 with files of its own.
+  const nothingDownloaded = { branch: '/main', nothingDownloaded: true, headChangeset: 1 } as const;
+
+  it('with "Update & check in", brings the whole branch, then checks in the same files, asking nothing', async () => {
+    answerCheckins(created(2));
+    answerSettings();
+    fakeApi.answer('merge.incomingChanges', () => nothingDownloaded);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
+
+    expect(await checkinChanges({ workspacePath: ws, ...sending([change('Assets/New.cs', ['added'])]), comment: 'x', updateFirst: true })).toBe(true);
+
+    expect(dialogs.asked).toEqual([]);
+    expect(fakeApi.methods().slice(0, 3)).toEqual(['merge.incomingChanges', 'workspaces.update', 'pendingChanges.checkin']);
+    expect(shownToasts().map((toast) => toast.title)).toContain('Updated to cs:1');
+    expect(whereTheWindowIs().view).toBe('changes');
+  });
+
+  it('refused by cm, asks to update first, then updates and checks in from the panel, clearing its comment', async () => {
+    answerCheckins('rejected', created(2));
+    answerSettings();
+    fakeApi.answer('merge.incomingChanges', () => nothingDownloaded);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
+    useCheckinDraftStore.getState().setMessage(ws, { summary: 'Add the menu', description: '' });
+    answerConfirms(true);
+
+    expect(await checkinFromPanel(panelCheckin([change('Assets/New.cs', ['added'])]))).toBe('checkedIn');
+
+    expect(askedDialogs()).toEqual([{ kind: 'confirm', title: 'Update before checking in' }]);
+    expect(fakeApi.methods().slice(0, 4)).toEqual(['pendingChanges.checkin', 'merge.incomingChanges', 'workspaces.update', 'pendingChanges.checkin']);
+    expect(checkinDraftOf(ws)).toMatchObject({ summary: '' });
+    expect(whereTheWindowIs().view).toBe('changes');
+  });
+
+  it('refused by cm, does nothing more when the user declines to update first, keeping the comment', async () => {
+    answerCheckins('rejected');
+    fakeApi.answer('merge.incomingChanges', () => nothingDownloaded);
+    useCheckinDraftStore.getState().setMessage(ws, { summary: 'Add the menu', description: '' });
+    answerConfirms(false);
+
+    expect(await checkinFromPanel(panelCheckin([change('Assets/New.cs', ['added'])]))).toBe('notCheckedIn');
+
+    expect(fakeApi.methods()).toEqual(['pendingChanges.checkin', 'merge.incomingChanges']);
+    expect(checkinDraftOf(ws)).toMatchObject({ summary: 'Add the menu' });
+    expect(shownToasts()).toEqual([]);
+  });
+
+  it('checks in nothing when its first update fails', async () => {
+    answerCheckins();
+    fakeApi.answer('merge.incomingChanges', () => nothingDownloaded);
+    fakeApi.answer('workspaces.update', () => {
+      throw new Error('disk full');
+    });
+
+    expect(await checkinChanges({ workspacePath: ws, ...sending([change('Assets/New.cs', ['added'])]), comment: 'x', updateFirst: true })).toBe(false);
+
+    expect(fakeApi.argsOf('pendingChanges.checkin')).toHaveLength(0);
   });
 });
 

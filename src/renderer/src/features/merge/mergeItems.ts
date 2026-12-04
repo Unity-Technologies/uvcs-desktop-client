@@ -146,7 +146,7 @@ export function mergeItemsActedOn(rows: readonly GroupedTreeRow<MergeItem, Merge
  * list of changed files; empty ones left out. Directory conflicts come first: each one decided can move, remove or
  * add file conflicts.
  */
-export function mergeItemGroups(items: MergeItem[]): TreeGroup<MergeItem, MergeGroup>[] {
+export function mergeItemGroups(items: readonly MergeItem[]): TreeGroup<MergeItem, MergeGroup>[] {
   const byPath = (a: MergeItem, b: MergeItem): number => comparePaths(a.path, b.path);
   const ofKind = (kind: MergeItem['kind']): MergeItem[] => items.filter((item) => item.kind === kind).sort(byPath);
   const groups: TreeGroup<MergeItem, MergeGroup>[] = [

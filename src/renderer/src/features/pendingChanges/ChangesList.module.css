@@ -96,28 +96,9 @@
   white-space: nowrap;
 }
 
-.groupMenu {
-  display: flex;
-  padding: 2px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text-tertiary);
-  opacity: 0;
-}
-
-.row:hover .groupMenu,
-.groupMenu:focus-visible,
-.groupMenu[data-state='open'] {
-  opacity: 1;
-}
-
-.groupMenu:hover {
-  background: var(--bg-active);
-  color: var(--text-primary);
-}
 
 .count {
+  position: relative;
   color: var(--text-tertiary);
   font-weight: 500;
   font-variant-numeric: tabular-nums;

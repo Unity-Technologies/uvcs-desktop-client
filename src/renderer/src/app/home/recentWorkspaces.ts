@@ -1,5 +1,4 @@
 import type { WorkspaceHead, WorkspaceKind, WorkspaceSelector, WorkspaceSummary } from '@shared/domain/workspace';
-import { matchesAllWords } from '../../lib/matchesAllWords';
 import { lastSegment } from '../../lib/paths';
 import { splitRepositorySpec } from '../../lib/servers';
 
@@ -56,7 +55,7 @@ export function describedEntry(
   return { ...entry, repository, repositoryName, selector: head?.selector ?? null, kind };
 }
 
-/** Whether a workspace is found by the home screen's search: every word of it in its name, path, repository or branch. */
-export function entryMatches({ workspace, repository, repositoryName, selector }: WorkspaceEntry, filter: string): boolean {
-  return !filter.trim() || matchesAllWords(`${workspace.name} ${workspace.path} ${repository ?? repositoryName ?? ''} ${selector?.name ?? ''}`, filter);
+/** What the home screen's and the switcher's workspace filters look through: a workspace's name, path, repository and branch. */
+export function workspaceEntryTexts({ workspace, repository, repositoryName, selector }: WorkspaceEntry): string[] {
+  return [workspace.name, workspace.path, repository ?? repositoryName ?? '', selector?.name ?? ''];
 }

@@ -1,4 +1,5 @@
 import { useEffect, useReducer } from 'react';
+import type { PathMatching } from '@shared/domain/explorer';
 import type { RepositoryPlace } from '@shared/domain/place';
 import { api } from '../../api/client';
 import { useUvcsEvent } from '../../api/useUvcsEvent';
@@ -14,12 +15,14 @@ const SEARCH_DELAY_MS = 150;
  * the search before it (`stopFindingRepositoryPaths`). Waits while there's no changeset to search (`changesetId` null).
  *
  * The whole tree is listed once per changeset, on the first keystroke (`listsTreeNow`): a tree the user only browses
- * never costs the server that listing.
+ * never costs the server that listing. `matching` says which paths it keeps (`PathMatching`): Go to file's best ranked,
+ * or a folder chooser's that hold every word.
  */
 export function useRepositoryFileSearch(
   place: RepositoryPlace,
   changesetId: number | null,
   query: string,
+  matching: PathMatching = 'best',
 ): RepositoryFileSearch {
   const settled = useDebouncedValue(query, SEARCH_DELAY_MS);
   const [search, dispatch] = useReducer(nextRepositoryFileSearch, { kind: 'empty' });
@@ -40,12 +43,12 @@ export function useRepositoryFileSearch(
     // Unique across windows: the main process tells searches apart by it, whichever window asked.
     const searchId = crypto.randomUUID();
     dispatch({ kind: 'started', searchId, query: settled });
-    api.explorer.findRepositoryPaths(place, changesetId, settled, searchId).then(
+    api.explorer.findRepositoryPaths(place, changesetId, settled, searchId, matching).then(
       (paths) => dispatch({ kind: 'found', searchId, paths }),
       (error: unknown) => dispatch({ kind: 'failed', searchId, message: error instanceof Error ? error.message : String(error) }),
     );
     return () => void api.explorer.stopFindingRepositoryPaths(searchId);
-  }, [place, changesetId, settled]);
+  }, [place, changesetId, settled, matching]);
 
   return search;
 }

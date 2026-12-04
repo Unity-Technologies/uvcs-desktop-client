@@ -22,6 +22,7 @@ import {
   chipCount,
   chipLabel,
   chipReadsIncomingChanges,
+  chipUpdateStep,
   incomingChipState,
 } from './incomingChipState';
 import { PartialIncomingCard } from './PartialIncomingCard';
@@ -60,8 +61,8 @@ export function IncomingChip() {
   };
 
   // Local changes may have changed since the last check: look again right before updating, and never update blindly.
-  // A partial workspace's update never merges (it keeps the local version of an item changed on both sides), so it
-  // updates to the items its check already compared.
+  // The card's update of a partial workspace merges nothing (an item changed on both sides keeps the local version;
+  // Incoming merges it), so it updates to the items its check already compared.
   const update = async (): Promise<void> => {
     card.close();
     if (changes && 'partial' in changes) {
@@ -70,11 +71,11 @@ export function IncomingChip() {
     }
     setVerifying(true);
     try {
-      const fresh = await api.merge.incomingChanges(workspacePath);
-      queryClient.setQueryData(incomingChangesKey(workspacePath, incomingChangesReadFor(fresh)), fresh);
-      if (!fresh.branch || 'partial' in fresh) return;
-      if (fresh.conflicts.length + fresh.blockedPaths.length > 0) navigation.goToView('incoming');
-      else void updateToIncoming(workspacePath, fresh);
+      const step = chipUpdateStep(await api.merge.incomingChanges(workspacePath));
+      if (step.kind === 'nothing') return;
+      queryClient.setQueryData(incomingChangesKey(workspacePath, incomingChangesReadFor(step.read)), step.read);
+      if (step.kind === 'review') navigation.goToView('incoming');
+      else if (step.kind === 'update') void updateToIncoming(workspacePath, step.read);
     } catch (error) {
       toast.error("Couldn't check the incoming changes", error);
     } finally {

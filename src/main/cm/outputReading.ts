@@ -2,7 +2,7 @@ import type { TextLimit } from './outputLimit';
 
 /**
  * Reads a command's stdout as it arrives, in byte chunks, keeping only the item still arriving: the output is never
- * held whole (`RecordReader` for `--format` records, `XmlElementReader` for the elements of an XML list).
+ * held whole (`RecordReader` for `--format` records, `LineReader` for one item a line).
  */
 export interface StreamReader {
   read(chunk: Buffer): void;

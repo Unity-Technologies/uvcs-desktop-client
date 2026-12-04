@@ -11,10 +11,10 @@ interface DetailsDisclosureProps {
   children: ReactNode;
 }
 
-/** A quiet button that shows and hides a part of a details panel, its chevron turning as it opens. */
+/** A quiet button that shows and hides a part of a details panel or a dialog, its chevron turning as it opens. */
 export function DetailsDisclosure({ open, onToggle, asTitle = false, children }: DetailsDisclosureProps) {
   return (
-    <button className={classNames(styles.disclosure, asTitle && styles.asTitle)} aria-expanded={open} onClick={onToggle}>
+    <button type="button" className={classNames(styles.disclosure, asTitle && styles.asTitle)} aria-expanded={open} onClick={onToggle}>
       <ChevronRight size={13} className={styles.chevron} />
       {children}
     </button>

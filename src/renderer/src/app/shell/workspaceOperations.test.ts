@@ -5,11 +5,11 @@ import type { PendingChangesOnSwitch, SwitchPreflight } from '@shared/domain/swi
 
 vi.mock('../../features/branches/SwitchWithChangesDialog', () => ({ askSwitchWithChanges: vi.fn() }));
 vi.mock('../../features/incoming/useIncomingSummary', () => ({ recheckIncoming: vi.fn() }));
-vi.mock('../../features/incoming/updateOperations', () => ({ explainUpdateConflicts: vi.fn(() => false), showUpdatedMoment: vi.fn() }));
+vi.mock('../../features/incoming/updateOperations', () => ({ explainUpdateConflicts: vi.fn(() => false), offerFilesNotUpdated: vi.fn(), showUpdatedMoment: vi.fn(), updateToBranchHead: vi.fn(async () => true) }));
 
 import { askSwitchWithChanges } from '../../features/branches/SwitchWithChangesDialog';
 import { incomingChangesFor, incomingChangesKey } from '../../features/incoming/incomingChangesRead';
-import { explainUpdateConflicts, showUpdatedMoment } from '../../features/incoming/updateOperations';
+import { explainUpdateConflicts, offerFilesNotUpdated, showUpdatedMoment, updateToBranchHead } from '../../features/incoming/updateOperations';
 import { recheckIncoming } from '../../features/incoming/useIncomingSummary';
 import { shownToasts } from '../../testing/operationOutcome';
 import { useToastStore } from '../../ui/toast/toastStore';
@@ -183,14 +183,35 @@ describe('updateUnlessUpToDate', () => {
     expect(shownToasts()).toEqual([{ kind: 'info', title: 'Already up to date', detail: 'Your workspace has everything on main.' }]);
   });
 
+  it('brings the whole branch to a workspace that has downloaded nothing, never saying it is up to date', async () => {
+    const nothingDownloaded: IncomingSummary = { branch: '/main', nothingDownloaded: true, headChangeset: 432654 };
+    vi.mocked(recheckIncoming).mockResolvedValue(nothingDownloaded);
+
+    await updateUnlessUpToDate(ws);
+
+    expect(updateToBranchHead).toHaveBeenCalledWith(ws, nothingDownloaded);
+    expect(shownToasts()).toEqual([]);
+  });
+
   it('updates and shows what came when there is something new', async () => {
     vi.mocked(recheckIncoming).mockResolvedValue(summary(2));
-    fakeApi.answer('workspaces.update', () => undefined);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
 
     await updateUnlessUpToDate(ws);
 
     expect(fakeApi.methods()).toContain('workspaces.update');
     expect(showUpdatedMoment).toHaveBeenCalledWith(ws, summary(2));
+  });
+
+  it('hands on the files it couldn’t write, without saying the workspace is up to date', async () => {
+    const held = { path: 'Art/Ship.png', reason: 'inUse', message: 'In use.' } as const;
+    vi.mocked(recheckIncoming).mockResolvedValue(summary(2));
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [held] }));
+
+    await updateUnlessUpToDate(ws);
+
+    expect(offerFilesNotUpdated).toHaveBeenCalledWith(ws, [held]);
+    expect(shownToasts().filter((toast) => toast.kind === 'success')).toEqual([]);
   });
 
   it('says a partial workspace is up to date when the branch head changes none of its items', async () => {
@@ -205,7 +226,7 @@ describe('updateUnlessUpToDate', () => {
   it('updates a partial workspace whose items the branch head changes', async () => {
     const partial: IncomingSummary = { branch: '/main', partial: true, headChangeset: 7, itemCount: 2 };
     vi.mocked(recheckIncoming).mockResolvedValue(partial);
-    fakeApi.answer('workspaces.update', () => undefined);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
 
     await updateUnlessUpToDate(ws);
 
@@ -215,7 +236,7 @@ describe('updateUnlessUpToDate', () => {
 
   it('still updates when the server could not be asked first', async () => {
     vi.mocked(recheckIncoming).mockRejectedValue(new Error('offline'));
-    fakeApi.answer('workspaces.update', () => undefined);
+    fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
 
     await updateUnlessUpToDate(ws);
 
@@ -233,7 +254,7 @@ describe('updateUnlessUpToDate', () => {
 
     beforeEach(() => {
       vi.mocked(recheckIncoming).mockResolvedValue(checked);
-      fakeApi.answer('workspaces.update', () => undefined);
+      fakeApi.answer('workspaces.update', () => ({ notUpdated: [] }));
     });
 
     it('further than the check, with the incoming changes read for the head it found', async () => {

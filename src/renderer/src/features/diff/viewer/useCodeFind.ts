@@ -4,7 +4,6 @@ import { focusAs } from '../../../lib/focusRing';
 import type { ChangedLine, DiffSide } from './changeBlocks';
 import {
   canReplace,
-  findInText,
   findOpening,
   findBarRight,
   firstMatchFrom,
@@ -19,12 +18,10 @@ import {
   sidewaysScrollBy,
   sideToFind,
   steppedMatch,
-  type CodeMatch,
-  MAX_MATCHES,
   type FindMode,
-  type FindOptions,
   type TextPlace,
 } from './codeFind';
+import { findInText, MAX_MATCHES, type CodeMatch, type FindOptions } from '@shared/textSearch';
 import { lineUnderPointer } from './lineActions';
 import { paneRect, pierreShadowRoot, rowTextRange, rowUnderPointer, sideLineRowSelector, typedOutsideCode } from './pierreDom';
 import { useDiffShadowRoot } from './useDiffShadowRoot';

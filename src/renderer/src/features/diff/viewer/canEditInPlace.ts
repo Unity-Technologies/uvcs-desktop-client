@@ -10,7 +10,9 @@ import { hasLineTooLongToEdit } from './longLines';
 export function canEditInPlace(original: ContentSource, modified: ContentSource): modified is { kind: 'workspaceFile'; path: string } {
   if (modified.kind !== 'workspaceFile') return false;
   if (original.kind === 'empty') return true;
-  return (original.kind === 'workspaceBase' || original.kind === 'reviewSnapshot') && original.path === modified.path;
+  // A file moved on disk shows against the revision loaded at its old path (`of` names the file): its own past too.
+  if (original.kind === 'workspaceBase') return (original.of ?? original.path) === modified.path;
+  return original.kind === 'reviewSnapshot' && original.path === modified.path;
 }
 
 /** A file of a workspace, by its path in it. */

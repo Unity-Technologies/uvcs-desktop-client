@@ -1,6 +1,8 @@
 import { canAnnotate } from '@shared/domain/annotate';
 import type { TreeItem } from '@shared/domain/explorer';
 import type { PendingChange } from '@shared/domain/pendingChanges';
+import { revisionRef } from '@shared/domain/revision';
+import type { Page } from '../../app/navigation/pages';
 import { hasRevisions, isControlled } from '../pendingChanges/changeCategories';
 import { filesCheckinChanges } from './filesCheckin';
 import type { PendingChangesIndex } from './itemStatus';
@@ -23,11 +25,12 @@ export interface FileMenuTargets {
 
 export function fileMenuTargets(items: TreeItem[], pendingChanges: PendingChangesIndex): FileMenuTargets {
   const controlled = items.filter((item) => !item.isPrivate);
+  const atTheirPath = controlled.filter(isAtItsPath);
   return {
     privateItems: items.filter((item) => item.isPrivate),
-    checkoutCandidates: controlled.filter((item) => !item.isCheckedOut && !pendingChanges.changeAt(item.path)),
+    checkoutCandidates: atTheirPath.filter((item) => !item.isCheckedOut && !pendingChanges.changeAt(item.path)),
     undoable: items.map((item) => pendingChanges.changeAt(item.path)).filter((change): change is PendingChange => change !== undefined && isControlled(change)),
-    typedFiles: controlled.filter((item) => hasRevisionType(item.itemType)),
+    typedFiles: atTheirPath.filter((item) => hasRevisionType(item.itemType)),
     checkinable: filesCheckinChanges(items, pendingChanges.changes),
   };
 }
@@ -45,6 +48,8 @@ export interface ItemViews {
   annotate: boolean;
   /** Back to the file's diff from its annotations: a controlled file has one. */
   changes: boolean;
+  /** Rename and Permissions, which `cm` runs on the item's path. */
+  byPath: boolean;
 }
 
 export function itemViews(item: TreeItem, pendingChanges: PendingChangesIndex): ItemViews {
@@ -52,7 +57,22 @@ export function itemViews(item: TreeItem, pendingChanges: PendingChangesIndex): 
   return {
     // The root changes with every changeset: its history is the whole repository's.
     history: hasRevisions && !isWorkspaceRoot(item),
-    annotate: hasRevisions && canAnnotate(item.itemType),
+    annotate: hasRevisions && canAnnotate(item.itemType) && isAtItsPath(item),
     changes: !item.isPrivate && item.itemType !== 'directory',
+    byPath: isAtItsPath(item),
   };
+}
+
+/** Whether `cm` takes the item's path: not for one moved on disk (`loadedPath`) until the move is recorded. */
+export function isAtItsPath(item: TreeItem): boolean {
+  return item.loadedPath === undefined;
+}
+
+/**
+ * An item's history page. Outside a workspace, or moved on disk (`loadedPath`), it is read by the revision the item
+ * shows: `cm` knows neither path of an item moved on disk until the move is recorded.
+ */
+export function historyPageOf(item: TreeItem, { inWorkspace = true } = {}): Page {
+  const byRevision = !inWorkspace || item.loadedPath !== undefined;
+  return { kind: 'history', path: item.path, ...(byRevision && { revision: revisionRef(item) }) };
 }

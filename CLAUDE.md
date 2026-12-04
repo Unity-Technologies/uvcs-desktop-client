@@ -28,10 +28,10 @@ A fast, beautiful desktop client for Unity Version Control (Plastic SCM). Electr
 - **`cm` economy: protect the server.** `cm` is not `git`: almost every command is a network round trip to a server
   many people share. See "Every `cm` command earns its place".
 - **Written for people.** Every text a person reads (pull request titles and bodies, release notes, commit messages,
-  error messages, toasts, labels, docs) says exactly what it does for that reader, in plain English, in the fewest
-  words: the effect first, one idea, no comparisons they didn't ask for. Write it with the `writing-for-people` skill
-  (`.claude/skills/writing-for-people`), then run it through the `humanizer` skill (`.claude/skills/humanizer`), which
-  takes out the habits that make text sound machine-written.
+  error messages, toasts, labels, docs) says exactly what it does for that reader, in plain American English, in the
+  fewest words: the effect first, one idea, no comparisons they didn't ask for. Write it with the `writing-for-people`
+  skill (`.claude/skills/writing-for-people`), then run it through the `humanizer` skill (`.claude/skills/humanizer`),
+  which takes out the habits that make text sound machine-written.
 
 ## Read before changing code
 
@@ -76,7 +76,8 @@ src/renderer/  React UI. Talks to main only through `api.<area>.<method>` (`rend
 Before adding or changing a `cm` call, answer these (the why and the numbers: docs/architecture/running-cm.md):
 
 1. **Is it needed at all?** Can a result already read answer it (a list's `--format` fields, `BranchNamesCache`, the
-   workspace info that follows `.plastic`, `cm status` already on screen)? Only local reads are free (the list is
+   workspace info that follows `.plastic`, `cm status` already on screen)? What's already read is a shortcut, never a
+   feature's only source: with nothing read yet, the feature reads it itself. Only local reads are free (the list is
    `LOCAL_COMMANDS` in `main/cm/repeatedCommands.ts`); everything else hits the server.
 2. **One call for N things.** Never loop a command over rows, files, branches or ids, and never OR ids together. One
    `cm find`/`cm ls` with `--format` holding just the fields needed, filtered on the server (date, `limit`, owners).
@@ -160,6 +161,12 @@ npx playwright-cli attach --cdp=http://localhost:9333    # then snapshot, click 
 - Check **both themes** and a narrow window, and that the console shows no errors (`playwright-cli console`).
 - Check **a short window holding more than fits**: more items than the list shows, a diff longer than its pane. Scroll
   every list, panel and diff to its end. Sandboxes are small: a page cut off with real data looks fine with theirs.
+- Try it **big** when what you built can grow: a history of thousands of changesets, a branch diff touching
+  thousands of files, tens of thousands of branches. Sandboxes are small, and a list that felt instant in one showed
+  nothing for a long while on a big repository. So see it work at that size, on a big repository the person names
+  (reads only: "Safety") or a sandbox grown to it, and say what you saw under the pull request's "How it was
+  checked". lists.md's "Something shows at once" and "Big lists render only the rows in view", and running-cm.md
+  "Server budget" say how to build for it.
 - Check a **development build** too, where StrictMode mounts every component twice (ARCHITECTURE.md "Effects survive a
   second mount"): `npx electron-vite build --mode development`, then `npm run app:debug` (`-- --background` when on
   your own); or, only while the person watches, `npx electron-vite dev --remoteDebuggingPort 9333` and attach. A production build alone hid a crash of the model diff.
@@ -249,7 +256,10 @@ skip or loosen it.
 - **Same on every OS**: build paths with `path.join`, don't assume `/` or `\n`, sort before comparing what has no
   order. An expected path is built the way the code builds it (`join`, `normalize`), never written out as `/a/b`
   when the code under test uses the OS's own separators: Windows CI runs every test. Code that decides per OS takes
-  the platform (and the environment) as input, so one machine tests all three.
+  the platform (and the environment) as input, so one machine tests all three. The paths and the platform a test
+  gives the code agree: paths built with `join` (or a real temp folder) go with `process.platform`; a fixed platform
+  (`'win32'`, `'darwin'`) goes with that OS's paths written out (`'C:\\Work\\game'`). A helper that defaults to a
+  fixed platform while its paths come from `join` passes on the machine it was written on and fails on Windows CI.
 - **Precise assertions**: compare the result that matters (`toEqual` on the value), not snapshots of large objects.
 
 ### Rules the tests enforce
@@ -283,7 +293,7 @@ test joins that list.
   messages say what happened and what to do next. All of it is written with the `writing-for-people` skill, then the
   `humanizer` skill (see "Written for people", in Principles).
 - **UI building blocks**: reuse before inventing — `ListWithDetails`/`DetailsPanel`, `ItemRow`, `FilterBar`,
-  `menuWords`/`groupedMenu`, `openDialog`/`confirm`, `runOperation`. Shortcuts only through `lib/shortcutRegistry.ts`.
+  `menuWords`/`groupedMenu`, `openDialog`/`confirm`, `runOperation`. Shortcuts only through `shared/shortcuts/shortcutRegistry.ts`.
   Colors, motion and focus only through `styles/tokens.css`.
 - **Links (`uvcs://`)**: what a user looks at and would share can be linked to: an object, a page, a view, a file and
   its lines (docs/features/deep-links.md holds the grammar, how links open and where they're copied). A change that adds
@@ -340,7 +350,10 @@ A Claude Code hook refusing local writes to `main` was tried and dropped: GitHub
 them on the server, and reading shell command lines cost more to keep right than it saved.
 
 1. **Branch first.** Before the first edit: `git pull --ff-only` then `git switch -c <kind>/<topic>` in the main
-   checkout, or rename a worktree's generated branch (see "Commits"). One task, one branch, one pull request. A change
+   checkout, or rename a worktree's generated branch (see "Commits"). One task, one branch, one pull request. A
+   feature built in several steps is still one pull request: each step on its own branch from the feature's branch
+   (`<kind>/<topic>-<step>`), merged back with `git merge --no-ff` (the history keeps the steps) once its tests, app
+   check and clean-context review pass; the feature's pull request still gets its own review (step 4). A change
    users will see: decide its release note's picture now (the `release-notes` skill, "Pictures"), since a "before"
    can only be taken before the change.
 2. **Build it** in small commits (see "Commits"), adjusting every place the change reaches: callers, other views that
@@ -376,7 +389,8 @@ them on the server, and reading shell command lines cost more to keep right than
    (`misplacedPicture`).
 7. **Stop there**, and report the pull request's link to the user, with what to try in the app for anything visible.
    A person approves and merges it: don't approve or merge it yourself. Comments on the pull request are answered
-   with new commits on the same branch, never a force push.
+   with new commits on the same branch, never a force push; a conflict with `main` is solved by merging `main` into
+   the branch, never by rebasing it.
 
 Only when the user asks you to merge it: `gh pr merge --auto --merge` puts it in the merge queue, which tests it on
 top of the latest `main` and joins it with a merge commit, never squashed or rebased; never update a branch just to

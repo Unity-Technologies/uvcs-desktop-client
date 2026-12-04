@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { textMeasurer } from '../lib/measureText';
 import { fitPath, fittedPathWidth, positionsInTrimmed } from '../lib/trimToFit';
 import { wordMatchPositions } from '../lib/textMatchRanges';
-import { Highlight, useHighlightQuery } from '../ui/Highlight';
+import { Highlight, useHighlightQuery, type MarkTint } from '../ui/Highlight';
 import { moveTipAttributes } from '../ui/tipAttributes';
 import styles from './PathLabel.module.css';
 
@@ -12,12 +12,13 @@ interface PathLabelProps {
   nameOnly?: boolean;
   /** Previous path of a moved item: its tooltip shows the move, both paths whole. */
   oldPath?: string;
-  strikethrough?: boolean;
   /**
    * Fuzzy-matched positions in `path` to highlight; otherwise the words of the surrounding `HighlightQuery` are, found in
    * the whole path (the name alone with `nameOnly`) before it's cut to fit, so a cut path marks what made it match.
    */
   matches?: readonly number[];
+  /** Positions in `path` a move changed, tinted in the diff's colors instead of the filter's matches (a diff's header). */
+  moveMarks?: { positions: readonly number[]; tint: MarkTint };
   /**
    * As wide as the whole path (up to its container) and no narrower than the name, where the container wraps the
    * label rather than sizing it.
@@ -34,12 +35,12 @@ interface PathLabelProps {
 
 /**
  * `src/app/main.ts` rendered as a dimmed folder followed by the file name; branches read the same way, the parent
- * branches dimmed before the leaf. When it doesn't fit, whole folders are dropped from the middle
- * (`src/…/app/main.ts`), then the last folder is cut (`3DModels/heart_-_an…_3d_model/scene.gltf`), so the name always
- * stays whole. The cut is measured rather than left to CSS `text-overflow`, which would cut the name first; a name too
+ * branches dimmed before the leaf. When it doesn't fit, folders go from the middle, as much of their end kept as fits
+ * (`01plastic/…unitclient/helpers/Setup.cs`), or a single folder is cut in its middle
+ * (`3DModels/heart_-_an…_3d_model/scene.gltf`), so the name always stays whole. The cut is measured rather than left to CSS `text-overflow`, which would cut the name first; a name too
  * long on its own is cut from its middle (`fitPath`, `trimFolderToFit`).
  */
-export function PathLabel({ path, nameOnly, oldPath, strikethrough, matches, fitContent, maxWidth, tooltip = true }: PathLabelProps) {
+export function PathLabel({ path, nameOnly, oldPath, matches, moveMarks, fitContent, maxWidth, tooltip = true }: PathLabelProps) {
   const nameStart = path.lastIndexOf('/') + 1;
   const name = path.slice(nameStart);
   const directory = nameOnly ? '' : path.slice(0, nameStart);
@@ -70,7 +71,8 @@ export function PathLabel({ path, nameOnly, oldPath, strikethrough, matches, fit
   }, [directory, name, fitContent, maxWidth]);
 
   const query = useHighlightQuery();
-  const positions = matches ?? (nameOnly ? wordMatchPositions(name, query).map((position) => position + nameStart) : wordMatchPositions(path, query));
+  const tint = moveMarks?.tint;
+  const positions = moveMarks?.positions ?? matches ?? (nameOnly ? wordMatchPositions(name, query).map((position) => position + nameStart) : wordMatchPositions(path, query));
   const trimmed = shown.folder !== directory || shown.name !== name;
   const nameMatches = positions.filter((position) => position >= nameStart).map((position) => position - nameStart);
   const move = tooltip && oldPath ? { from: oldPath, to: path } : undefined;
@@ -86,11 +88,11 @@ export function PathLabel({ path, nameOnly, oldPath, strikethrough, matches, fit
     >
       {shown.folder && (
         <span className={styles.directory}>
-          <Highlight text={shown.folder} positions={positionsInTrimmed(directory, shown.folder, positions.filter((position) => position < nameStart))} />
+          <Highlight text={shown.folder} positions={positionsInTrimmed(directory, shown.folder, positions.filter((position) => position < nameStart))} tint={tint} />
         </span>
       )}
-      <span className={styles.name} data-strikethrough={strikethrough}>
-        <Highlight text={shown.name} positions={positionsInTrimmed(name, shown.name, nameMatches)} />
+      <span className={styles.name}>
+        <Highlight text={shown.name} positions={positionsInTrimmed(name, shown.name, nameMatches)} tint={tint} />
       </span>
     </span>
   );

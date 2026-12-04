@@ -9,6 +9,7 @@ import { afterLeaving } from './leaveGuard';
 import { samePlace, type Place } from '@shared/domain/place';
 import { NO_KEPT_VIEWS, switchedViews, type KeptViews, type ViewSwitch } from './keptViews';
 import { isSameMerge, mergeAfterLeaving, mergeAwaiting, pagesWithoutMerge, showsMerge, type MergeInProgress } from './mergeInProgress';
+import { carryDownloadsScope } from './downloadsScopes';
 import { movesWithinTop } from './pageMoves';
 import type { Page, PageOf } from './pages';
 import { viewCommandId, viewListCommandId, type ViewId } from './views';
@@ -58,9 +59,18 @@ export const useNavigation = create<NavigationStore>((set, get) => ({
   openPage: (page) => {
     if (routed({ kind: 'openPage', page }, get().pages) === 'workspaceWindow') return void api.windows.openPageInWorkspaceWindow(page);
     if (page.kind === 'merge') return openOrReturnToMerge(page);
-    set((state) => ({ pages: movesWithinTop(state.pages.at(-1), page) ? [...state.pages.slice(0, -1), page] : [...state.pages, page] }));
+    set((state) => {
+      const top = state.pages.at(-1);
+      if (!movesWithinTop(top, page)) return { pages: [...state.pages, page] };
+      carryDownloadsScope(top, page);
+      return { pages: [...state.pages.slice(0, -1), page] };
+    });
   },
-  replacePage: (page) => set((state) => ({ pages: [...state.pages.slice(0, -1), page] })),
+  replacePage: (page) =>
+    set((state) => {
+      carryDownloadsScope(state.pages.at(-1), page);
+      return { pages: [...state.pages.slice(0, -1), page] };
+    }),
   goBack: () => {
     if (routed({ kind: 'goBack' }, get().pages) === 'close') return window.close();
     set((state) => ({ pages: state.pages.slice(0, -1), merge: mergeAfterLeaving(state.merge, state.pages) }));

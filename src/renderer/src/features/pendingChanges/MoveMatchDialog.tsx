@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import type { PendingChange } from '@shared/domain/pendingChanges';
 import { useSettings } from '../../app/settings/useSettings';
 import { ItemPathRow } from '../../components/ItemPathRow';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { Dialog } from '../../ui/dialog/Dialog';
 import { askDialog } from '../../ui/dialog/dialogStore';
 import { PercentSlider } from '../../ui/PercentSlider';
@@ -15,7 +16,7 @@ import {
   moveSimilaritiesQuery,
   pairableCount,
   scoredCandidates,
-  searchedRows,
+  scoredCandidateTexts,
   similarityLabel,
   similarityTip,
   type MinimumNote,
@@ -45,7 +46,7 @@ function MoveMatchDialog({ workspacePath, change, side, listed, finish }: MoveMa
   const measured = isMeasured(change, candidates.length);
   const similarities = useQuery({ ...moveSimilaritiesQuery(workspacePath, change, candidates, side), enabled: measured });
   const rows = useMemo(() => scoredCandidates(candidates, similarities.data, minimum), [candidates, similarities.data, minimum]);
-  const shown = useMemo(() => searchedRows(rows, search), [rows, search]);
+  const { shown, shownQuery } = useListFilter(rows, scoredCandidateTexts, search);
   const pairable = pairableCount(similarities.data);
   const words = matchDialogWords(change, side, filter.showPrivate);
 
@@ -55,6 +56,7 @@ function MoveMatchDialog({ workspacePath, change, side, listed, finish }: MoveMa
         items={shown}
         itemKey={(row) => row.candidate.path}
         search={search}
+        shownQuery={shownQuery}
         onSearchChange={setSearch}
         placeholder={words.placeholder}
         label={words.listLabel}
@@ -62,7 +64,7 @@ function MoveMatchDialog({ workspacePath, change, side, listed, finish }: MoveMa
         loading={measured && similarities.isPending}
         rowHeight={28}
         height={280}
-        empty={emptyListWords(words, { search, shown: shown.length, pairable }, candidates.length)}
+        empty={emptyListWords(words, { search: shownQuery, shown: shown.length, pairable }, candidates.length)}
         note={
           <SearchNote
             note={minimumNoteOf({ change, candidates: candidates.length, pairable, failed: similarities.isError })}

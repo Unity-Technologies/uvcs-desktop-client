@@ -1,0 +1,87 @@
+.modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.mode {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.fields {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+/* A field shows its day; a click on it makes the next pick set that end. */
+.field {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.fieldLabel {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.fieldBox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+  white-space: nowrap;
+  transition:
+    border-color var(--duration-fast),
+    box-shadow var(--duration-fast);
+}
+
+.field:hover .fieldBox {
+  border-color: var(--border-strong);
+}
+
+/* The end the next click on the calendar sets. */
+.field[data-next] .fieldBox {
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+
+.field:focus-visible {
+  outline: none;
+}
+
+.field:focus-visible .fieldBox {
+  box-shadow: var(--focus-ring-visible);
+}
+
+.placeholder {
+  color: var(--text-tertiary);
+}
+
+.dash {
+  height: var(--control-height);
+  color: var(--text-tertiary);
+  line-height: var(--control-height);
+}
+
+.hint {
+  min-height: 1.5em;
+  margin: var(--space-2) 0 0;
+  color: var(--text-tertiary);
+  font-size: var(--text-sm);
+}

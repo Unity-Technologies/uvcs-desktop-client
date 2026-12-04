@@ -10,6 +10,7 @@ import type { MenuEntry } from '../../lib/actions';
 import type { GroupedTreeRow } from '../../lib/groupedPathTree';
 import { folderItemCount, type PathTreeRow } from '../../lib/pathTree';
 import type { SelectionState } from '../../lib/selection';
+import { directoryConflictLabel } from './directoryConflicts/directoryConflictLabel';
 import { ConflictStatusChip } from './ConflictStatusChip';
 import type { MergeLabels } from './mergeDescription';
 import { directoryResolutionOf, fileStateOf, isApplying, MERGE_GROUP_TIPS, type MergeGroup, type MergeItem, type MergeProgress } from './mergeItems';
@@ -100,7 +101,7 @@ function MergeItemRow({
           path={item.path}
           nameOnly={nameOnly}
           itemType={conflict.isDirectory ? 'directory' : 'file'}
-          status={{ tone: conflict.source.operation, label: `${conflict.title}: ${conflict.source.description}` }}
+          status={{ tone: conflict.source.operation, label: directoryConflictLabel(conflict) }}
           extras={<MergeItemMarks item={item} progress={progress} labels={labels} />}
         />
       );

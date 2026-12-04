@@ -1,5 +1,9 @@
-// First: errors nothing else catches are the app's to report from here on, never Electron's native dialog.
+// First: when the app's own code started, for the start-up record; it imports nothing (`appCodeStarted`).
+import './startup/appCodeStarted';
+// Then: errors nothing else catches are the app's to report from here on, never Electron's native dialog.
 import './errors/installUnexpectedErrorHandlers';
+// Second: the start-up record's clock, which marks when the app's own code started (`launchTimeline`).
+import { followLaunch, launchTimeline } from './startup/launchTimeline';
 import { release } from 'node:os';
 import { join } from 'node:path';
 import { app, BrowserWindow } from 'electron';
@@ -20,6 +24,7 @@ import { findWorkspaceRoot } from './cm/workspaceRoot';
 import { logAppHealth } from './diagnostics/appHealth';
 import { appLog } from './diagnostics/appLog';
 import { commandText, startedText } from './diagnostics/logRecords';
+import { launchKindOf } from './diagnostics/startupRecord';
 import { apiMethods } from './ipc/apiMethods';
 import { EarlyCalls } from './ipc/EarlyCalls';
 import { registerApi } from './ipc/registerApi';
@@ -36,6 +41,9 @@ import { createServices } from './services/createServices';
 import { RepositoryPathSearch } from './files/RepositoryPathSearch';
 import { RepositoryTrees } from './unity/RepositoryTrees';
 import { RevisionDownloads } from './unity/RevisionDownloads';
+import { WindowDownloads } from './services/WindowDownloads';
+import { startMatchWorker } from './findInFiles/startMatchWorker';
+import { WorkerLineMatcher } from './findInFiles/WorkerLineMatcher';
 import { CommandLogRelay } from './startup/commandLogRelay';
 import { openFirstWindow, readFirstScreenAhead, type FirstScreenRead } from './startup/firstWindow';
 import { handleLaunchRequests, isTheRunningApp, launchNamesAFolder } from './startup/launchRequests';
@@ -66,7 +74,8 @@ import { tellingRepositoryChanges } from './workspace/repositoryChanges';
 import { readWorkspaceOrigin } from './cm/workspaceStatus';
 
 const userData = app.getPath('userData');
-const settings = openSettings(userData);
+const { settings, firstRun } = openSettings(userData);
+launchTimeline.settingsOpened(firstRun);
 // Which `cm` runs, and the app's own set up when it isn't there yet (docs/features/cm-runtime.md).
 const cmRuntime = createCmRuntime({
   settings,
@@ -102,7 +111,15 @@ const headers = new WorkspaceHeaders(
 );
 // One sign-in state per server: from here on, no command goes to a server that needs a sign-in.
 const signIns = trackSignIns(cm, workspaceServers, (sessions) => sendEvent('serverSessionsChanged', sessions));
-const watchers = watchShownWorkspaces({ cm, headers, branchNames });
+const watchers = watchShownWorkspaces({
+  cm,
+  headers,
+  branchNames,
+  log: (text) => {
+    console.warn(text);
+    appLog.write(text);
+  },
+});
 // Every listing of a server's repositories, which teaches the GUIDs their settings are kept by (`RepositoryGuids`).
 const repositoryGuids = new RepositoryGuids({ list: (server) => listRepositories(cm, server), idOf: (spec, server) => repositoryIdOf(cm, spec, server) });
 // What a Unity organization keeps follows it to its new name when its owners rename it (`OrganizationRenames`).
@@ -111,6 +128,14 @@ const workspaceCopies = new WorkspaceCopies({ cm });
 watchers.listen({ changed: (workspacePath, change) => workspaceCopies.forgetChanged(workspacePath, change), unwatched: (workspacePath) => workspaceCopies.forgetListings(workspacePath) });
 const revisionCat = new RevisionCat({ cm });
 const revisionDownloads = new RevisionDownloads({ cm, copies: workspaceCopies });
+const windowDownloads = new WindowDownloads(revisionDownloads);
+const lineMatcher = new WorkerLineMatcher({
+  startWorker: startMatchWorker,
+  log: (text) => {
+    console.error(text);
+    appLog.write(text);
+  },
+});
 const repositoryTrees = new RepositoryTrees({ cm, downloads: revisionDownloads });
 const repositoryPaths = new RepositoryPathSearch(cm);
 const appIcon = showProgressOnAppIcon();
@@ -191,6 +216,8 @@ const api = createServices({
   workspaceCopies,
   revisionCat,
   revisionDownloads,
+  windowDownloads,
+  lineMatcher,
   repositoryTrees,
   repositoryPaths,
   branchNames,
@@ -199,8 +226,10 @@ const api = createServices({
   issueTrackers,
   diagnosticLog: appLog,
   signIns,
+  startup: launchTimeline,
 });
-const early = new EarlyCalls(apiMethods(api));
+// The start-up record times each call read ahead, and whether the page took its answer.
+const early = new EarlyCalls(apiMethods(api), { watch: launchTimeline });
 
 function start(launched: Promise<void>, readAhead: FirstScreenRead, links: LinkRequests): void {
   if (!app.isPackaged) app.dock?.setIcon(DEVELOPMENT_DOCK_ICON);
@@ -232,11 +261,15 @@ if (windowsStayInBackground(process.env, app.isPackaged)) {
 if (isTheRunningApp()) {
   appLog.write(startedText({ appVersion: app.getVersion(), platform: process.platform, osRelease: release(), arch: process.arch, electronVersion: process.versions.electron }));
   logAppHealth(app, appLog);
+  followLaunch(cm);
   const launched = handleLaunchRequests(windows, (folder) => findWorkspaceRoot(cm, folder), cmRuntime);
   const links = receiveLinks(windows);
   // `cm` doesn't need Electron ready: the first screen's commands run while it gets there. Not while the app's own `cm`
   // still has to be set up: the window shows the setup first, and reads its screen once it's done.
-  const readAhead = cmRuntime.isReady() ? readFirstScreenAhead({ cm, windows, early, settings }, launchNamesAFolder()) : null;
+  const namesAFolder = launchNamesAFolder();
+  const cmReady = cmRuntime.isReady();
+  const readAhead = cmReady ? readFirstScreenAhead({ cm, windows, early, settings }, namesAFolder) : null;
+  launchTimeline.launched(launchKindOf({ cmReady, namesAFolder, readAhead }), readAhead?.failed === true);
   void app.whenReady().then(() => start(launched, readAhead, links));
 } else {
   app.quit();
@@ -250,4 +283,7 @@ app.on('will-quit', () => {
   cm.dispose();
   revisionDownloads.dispose();
   repositoryPaths.dispose();
+  lineMatcher.dispose();
 });
+
+launchTimeline.mark('mainModuleEvaluated');

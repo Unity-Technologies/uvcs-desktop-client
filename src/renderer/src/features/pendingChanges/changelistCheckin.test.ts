@@ -15,7 +15,7 @@ vi.mock('./checkinOperations', () => ({
   },
 }));
 
-import type { Changelist, PendingChange } from '@shared/domain/pendingChanges';
+import { changeIdOf, type Changelist, type PendingChange } from '@shared/domain/pendingChanges';
 import { askedDialogs } from '../../testing/fakeDialogs';
 import { changesByChangelist, prepareChangelistCheckin, preparedChangelistNote } from './changelistCheckin';
 import { indexPending } from './checkinDependencies';
@@ -100,6 +100,28 @@ describe('prepareChangelistCheckin', () => {
     expect(selection().included).toEqual(uiChanges);
   });
 
+  it('readies the delete kept on disk the user unchecked with the file now at its path, which only goes in with it', () => {
+    const kept: PendingChange = { ...change('README.md', ['deleted']), pathTaken: true };
+    const keptFile = change('README.md', ['private']);
+    const everything = [kept, keptFile];
+    useCheckinDraftStore.getState().setIncluded(ws, [changeIdOf(kept)], false);
+
+    prepareChangelistCheckin({ workspacePath: ws, changelist: null, changes: everything, index: indexPending(everything), changelists, clearFilter: filterCleared });
+
+    expect([...checkinDraftOf(ws).prepared!.ids].sort()).toEqual([changeIdOf(kept), 'README.md']);
+  });
+
+  it('readies neither the delete kept on disk nor the file at its path when the user unchecked both', () => {
+    const kept: PendingChange = { ...change('README.md', ['deleted']), pathTaken: true };
+    const keptFile = change('README.md', ['private']);
+    const everything = [kept, keptFile];
+    useCheckinDraftStore.getState().setIncluded(ws, [changeIdOf(kept), keptFile.path], false);
+
+    prepareChangelistCheckin({ workspacePath: ws, changelist: null, changes: everything, index: indexPending(everything), changelists, clearFilter: filterCleared });
+
+    expect([...checkinDraftOf(ws).prepared!.ids]).toEqual([]);
+  });
+
   // A check-in takes only the changes the filter shows: cleared, every file of the changelist shows and goes in.
   it('clears the filter, so every file of the changelist shows', () => {
     prepare(ui);
@@ -114,7 +136,7 @@ describe('prepareChangelistCheckin', () => {
     const api: Changelist = { name: 'api', description: '' };
     prepareChangelistCheckin({ workspacePath: ws, changelist: api, changes: [generatedFile], index: indexPending([generated, generatedFile]), changelists: [api], clearFilter: filterCleared });
 
-    expect([...checkinDraftOf(ws).prepared!.paths].sort()).toEqual(['gen', 'gen/Api.cs']);
+    expect([...checkinDraftOf(ws).prepared!.ids].sort()).toEqual(['gen', 'gen/Api.cs']);
   });
 
   it("takes for a shelve what a shelve can of the changelist's changes: not the link", () => {
@@ -246,6 +268,7 @@ describe('checking in or shelving a changelist from the panel', () => {
         changes: uiChanges,
         paths: uiChanges.map((candidate) => candidate.path),
         addsPrivate: false,
+        addsFirst: [],
         comment: 'Polish the menus\n\nSpacing and icons.',
         updateFirst: false,
         quiet: false,

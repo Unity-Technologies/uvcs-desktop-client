@@ -26,6 +26,8 @@ import { createReviewCommentsService } from './reviewCommentsService';
 import { createContentService } from './contentService';
 import { createDiffService } from './diffService';
 import { createExplorerService } from './explorerService';
+import { createDownloadsService } from './downloadsService';
+import { createFindInFilesService } from './findInFilesService';
 import { createHistoryService } from './historyService';
 import { createIssueTrackersService } from './issueTrackersService';
 import { createLabelsService } from './labelsService';
@@ -71,7 +73,9 @@ export function createServices(context: ServiceContext): UvcsApi {
     reviewComments: createReviewCommentsService(context, naming),
     content: createContentService(context),
     diff: createDiffService(context),
+    downloads: createDownloadsService(context),
     explorer: createExplorerService(context),
+    findInFiles: createFindInFilesService(context),
     history: createHistoryService(context, apps),
     issueTrackers: createIssueTrackersService(context),
     labels: createLabelsService(context),
@@ -89,7 +93,7 @@ export function createServices(context: ServiceContext): UvcsApi {
     system: createSystemService(context, profiles),
     cmRuntime: createCmRuntimeService(context),
     tools: createToolsService(context, launchApp),
-    unityAssets: createUnityAssetsService({ watchers: context.watchers, trees: context.repositoryTrees, downloads: context.revisionDownloads }),
+    unityAssets: createUnityAssetsService({ watchers: context.watchers, trees: context.repositoryTrees, downloads: context.revisionDownloads, windowDownloads: context.windowDownloads }),
     updates: createUpdatesService(context),
     windows: createWindowsService(context),
     workspaces: createWorkspacesService(context, switching, (workspacePath) => sendEvent('workspaceKindChanged', { workspacePath })),

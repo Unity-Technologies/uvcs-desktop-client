@@ -1,12 +1,13 @@
 import { UserMinus, UserPlus } from 'lucide-react';
 import { forwardRef, useId, useState, type KeyboardEvent } from 'react';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { hotkey, hotkeys } from '../../lib/shortcutRegistry';
 import { matchesShortcut } from '../../lib/shortcuts';
 import { Highlight, HighlightQuery } from '../../ui/Highlight';
 import { IconButton } from '../../ui/IconButton';
 import { SearchField } from '../../ui/SearchField';
 import { MemberIcon } from './MemberIcon';
-import { memberAfterKey, memberListView } from './memberListView';
+import { memberAfterKey, memberListFilter, memberListView, memberRowTexts } from './memberListView';
 import { memberStatus, type MemberRow } from './members';
 import styles from './PermissionsDialog.module.css';
 
@@ -24,8 +25,10 @@ interface MemberListProps {
 export const MemberList = forwardRef<HTMLDivElement, MemberListProps>(function MemberList({ rows, selected, onSelect, onAdd, onRemove, removeReason }, ref) {
   const listId = useId();
   const [filter, setFilter] = useState('');
-  const view = memberListView(rows, selected, filter);
-  const { filters, query, shown, selectedRow, selectedIndex: index } = view;
+  const { filters, query } = memberListFilter(rows, filter);
+  const { shown: matching, shownQuery } = useListFilter(rows, memberRowTexts, query);
+  const view = memberListView(matching, selected);
+  const { shown, selectedRow, selectedIndex: index } = view;
   const reason = selectedRow ? removeReason(selectedRow) : 'Pick a user or group';
   const optionId = (name: string) => `${listId}-${encodeURIComponent(name)}`;
 
@@ -57,7 +60,7 @@ export const MemberList = forwardRef<HTMLDivElement, MemberListProps>(function M
         />
       </header>
       {filters && <SearchField value={filter} onChange={setFilter} placeholder="Filter users and groups" width="100%" />}
-      <HighlightQuery query={query}>
+      <HighlightQuery query={shownQuery}>
         <div
           ref={ref}
           role="listbox"

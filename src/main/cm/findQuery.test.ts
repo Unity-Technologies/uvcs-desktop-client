@@ -42,6 +42,12 @@ describe('findArgs', () => {
     expect(roundTripDate('2026-08-26')).toMatch(/^2026-08-26T00:00:00\.0000000[+-]\d{2}:\d{2}$/);
   });
 
+  it('ends an until date after its whole day', () => {
+    expect(findArgs(LABELS, { sinceDate: '2026-08-17', untilDate: '2026-08-31' }, null)[2]).toBe(
+      `where date >= '${roundTripDate('2026-08-17')}' and date < '${roundTripDate('2026-09-01')}'`,
+    );
+  });
+
   it('searches the text in the field that describes each object', () => {
     expect(findArgs(FOUND_BRANCHES, { text: 'task' }, null)[2]).toBe("where name like '%ask%'");
     expect(findArgs(FOUND_REVIEWS, { text: 'fix', limit: 5 }, null)[2]).toBe("where title like '%ix%' limit 5");

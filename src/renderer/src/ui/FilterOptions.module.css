@@ -5,6 +5,10 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
+.options:last-child {
+  border-bottom: none;
+}
+
 .option {
   display: flex;
   align-items: center;

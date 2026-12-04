@@ -15,10 +15,11 @@ A new static test joins this list.
 | `main/cm/commandOutputs.test.ts`, `testing/fakeCmClient.test.ts` | no list is read as one string; every command says how it's read (`COMMAND_OUTPUTS`) |
 | `shared/noRuntimeDependencies.test.ts`                    | `shared/` imports only its own modules                            |
 | `renderer/src/rendererTiers.test.ts`                      | `lib/` and `ui/` never import the tiers above them                |
-| `lib/shortcutRegistry.test.ts`                            | every shortcut is in the registry; menu accelerators match; no Ctrl+Alt off Mac |
+| `lib/shortcutRegistry.test.ts`                            | every shortcut is in the registry, says whether it can change, and no key is compared by hand; memos re-read changed keys, no module constant keeps one; no Ctrl+Alt off Mac |
 | `lib/menuGroups.test.ts`, `components/menuGrammar.test.ts` | every object menu follows one grammar                            |
 | `styles/tokens.test.ts`, `focusRings.test.ts`             | text 4.5:1 and focus rings 3:1 in both themes                     |
 | `styles/noRawColors.test.ts`                              | colors come from `styles/tokens.css`; the few written out say why |
+| `renderer/src/listsFilterThroughOneEngine.test.ts`       | every list's filter goes through `useListFilter`: nothing else matches a filter's words row by row (`matchesAllWords`…), but the searches that rank, each saying why |
 | `renderer/src/noAiLookalikeIcons.test.ts`                 | no sparkles or wands: "Automatic" never reads as an AI feature    |
 | `renderer/src/hoverKeepsLayout.test.ts`                   | no hover rule changes a box's size: a box that grows on hover can wrap away from the pointer and flicker |
 | `renderer/src/viewWrappersMakeNoStackingContext.test.ts`  | the boxes the views sit in make no stacking context: a view's overlay lies over the window |
@@ -34,8 +35,9 @@ A new static test joins this list.
 | `renderer/src/windowStorageHoldsLayoutOnly.test.ts`      | the window's storage holds only layout (`LAYOUT_STORES`), and only maps keyed by something of the window (`KEYED_MAPS`): places are settings |
 | `renderer/src/listViewsRefresh.test.ts`                   | every list view (`ObjectListView`) has the Refresh button in its header (`ViewRefreshButton`) |
 | `renderer/src/placesCoveredBySignIn.test.ts`              | every window showing a place's views or pages covers them with the sign-in screen (`SignInCover`) |
-| `renderer/src/rowActionsEverywhere.test.ts`               | every list driven from its filter whose results have actions (`isRowMenuKey`) shows the "…" (`RowActionsButton`) and opens it on a right click |
+| `renderer/src/rowActionsEverywhere.test.ts`               | every list driven from its filter whose results have actions (`isRowMenuKey`) shows the "…" (`RowActionsButton`) and opens it on a right click; the "…" icon is drawn only by `RowActionsButton` and `MoreActionsButton`; a row with a `RowActionsButton` says when it shows (`rowActionsShown`) and, over its end, what fades (`ROW_CONTENT`) |
 | `renderer/src/newButtonsShowTheirObject.test.ts`          | every "New …" button shows what it creates with a plus (an icon named `…Plus`, like `TagPlus`), never the bare `Plus` |
+| `renderer/src/viewHeaderButtonsShareOneHeight.test.ts`    | every button in a view's header stands at one height: design-system controls built on `Button` default to its `medium`, and header actions set no `size` |
 | `window/workspaceMenuCommands.test.ts`                    | app menu commands match the workspace commands                    |
 | `main/cm/noCmInternalFiles.test.ts`                       | nothing reads `cm`'s own files (`.plastic/`, the config folder); only the first-run import reads the config, never writes it |
 | `scripts/build/dependencyLicenses.test.ts`                | every package in package-lock.json has a permissive license (`PERMISSIVE_LICENSES`) |
@@ -45,9 +47,13 @@ A new static test joins this list.
 | `scripts/build/noInvisibleCharacters.test.ts`               | no source, script or doc holds an invisible formatting character (bidirectional controls, zero-width joiners): an emoji that needs one writes it as an escape |
 | `scripts/build/pierreSkillVersion.test.ts`                | the `pierre-diffs` and `pierre-highlights` skills describe the @pierre/diffs and @pierre/highlights versions installed |
 | `scripts/build/linuxDesktopName.test.ts`                  | the Linux `.desktop` file is named as Electron names the app (`desktopName`) |
+| `scripts/build/uncompressedAppImage.test.ts`              | the Linux AppImage is built uncompressed: electron-builder.yml runs the `afterPack` and `artifactBuildCompleted` hooks, names no `toolsets.appimage`, and no `compression` at the top level or for Linux and the AppImage |
 | `shared/links/parseLink.test.ts`                          | every link shape reads back as written; the official client's links keep opening |
 | `app/links/linkNavigation.test.ts`                        | every sidebar view has a link name, and every link name opens a view |
 | `components/menuGrammar.test.ts` (Copy)                   | every object's Copy menu offers its link                          |
 | `main/links/schemeRegistration.test.ts`                   | the installers register `uvcs://` with the command the app registers |
+
+The type checker enforces one more: every column of a table with titles filters from its title (`Column.filter`,
+docs/architecture/lists.md "Column filters").
 
 Not enforced yet: no `any` (there are none today). A static test for it is welcome.

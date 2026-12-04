@@ -41,7 +41,7 @@ describe('switching a workspace without changes', () => {
     const { deps, commands, branch } = workspaceWith({});
     const { context } = recordingContext();
 
-    expect(await switchTo(deps, 'br:/main/task2', undefined, context)).toEqual({ kind: 'switched' });
+    expect(await switchTo(deps, 'br:/main/task2', undefined, context)).toEqual({ kind: 'switched', notUpdated: [] });
     expect(branch()).toBe('/main/task2');
     const switched = commands.find((command) => command.args[0] === 'switch')!;
     expect(switched).toMatchObject({ via: 'execute', options: { signal: context.signal } });
@@ -51,7 +51,7 @@ describe('switching a workspace without changes', () => {
   it('undoes checkouts without edits and switches, asking nothing: they hold no change to lose', async () => {
     const { deps, lines, pending } = workspaceWith({ pending: { 'src/a.txt': 'CO', 'src/b.txt': 'CO' } });
 
-    expect(await switchTo(deps, 'br:/main/task2')).toEqual({ kind: 'undidUnchangedCheckouts', count: 2 });
+    expect(await switchTo(deps, 'br:/main/task2')).toEqual({ kind: 'undidUnchangedCheckouts', count: 2, notUpdated: [] });
     expect(pending()).toEqual({});
     expect(writes(lines())).toEqual(['undo --unchanged', 'switch br:/main/task2']);
   });
@@ -59,7 +59,7 @@ describe('switching a workspace without changes', () => {
   it('never counts private files as changes to take care of', async () => {
     const { deps, ran } = workspaceWith({ pending: { 'notes.txt': 'PR' } });
 
-    expect(await switchTo(deps, 'br:/main/task2')).toEqual({ kind: 'switched' });
+    expect(await switchTo(deps, 'br:/main/task2')).toEqual({ kind: 'switched', notUpdated: [] });
     expect(ran('shelveset')).toBe(false);
   });
 });
@@ -74,7 +74,7 @@ describe('switching a partial workspace', () => {
   it('switches to a branch with cm partial switch, which keeps the files it was configured to load', async () => {
     const { deps, commands, branch } = partialWorkspace();
 
-    expect(await switchTo(deps, 'br:/main/task2')).toEqual({ kind: 'switched' });
+    expect(await switchTo(deps, 'br:/main/task2')).toEqual({ kind: 'switched', notUpdated: [] });
     expect(branch()).toBe('/main/task2');
     expect(commands.find((command) => command.args[0] === 'partial')).toMatchObject({ via: 'execute', args: ['partial', 'switch', 'br:/main/task2', '--noinput'] });
   });
@@ -89,7 +89,7 @@ describe('switching a partial workspace', () => {
   it('brings changes along with cm partial switch too', async () => {
     const { deps, lines, branch } = partialWorkspace({ pending: EDITED_AND_ADDED });
 
-    expect(await switchTo(deps, 'br:/main/task2', 'bring')).toEqual({ kind: 'brought' });
+    expect(await switchTo(deps, 'br:/main/task2', 'bring')).toEqual({ kind: 'brought', notUpdated: [] });
     expect(branch()).toBe('/main/task2');
     expect(lines().some((line) => line.startsWith('partial switch br:/main/task2'))).toBe(true);
   });
@@ -97,7 +97,7 @@ describe('switching a partial workspace', () => {
   it('leaves changes that need a merge on their shelve, saying a partial workspace can’t merge them', async () => {
     const { deps, shelves, branch } = partialWorkspace({ pending: EDITED_AND_ADDED, fail: { shelveConflicts: 1 } });
 
-    expect(await switchTo(deps, 'br:/main/task2', 'bring')).toEqual({ kind: 'bringPending', shelveId: 7, conflictCount: 1, mergesHere: false });
+    expect(await switchTo(deps, 'br:/main/task2', 'bring')).toEqual({ kind: 'bringPending', shelveId: 7, conflictCount: 1, mergesHere: false, notUpdated: [] });
     expect(branch()).toBe('/main/task2');
     expect(shelves()).toEqual([7]);
   });
@@ -137,7 +137,7 @@ describe('downloading the whole branch into a partial workspace', () => {
   it('switches to its own branch with a standard cm switch, which downloads everything and makes it standard', async () => {
     const { deps, commands, branch } = partialWorkspace();
 
-    expect(await downloadWhole(deps)).toEqual({ kind: 'switched' });
+    expect(await downloadWhole(deps)).toEqual({ kind: 'switched', notUpdated: [] });
     expect(branch()).toBe('/main/task1');
     expect(commands.some((command) => command.args[0] === 'partial')).toBe(false);
     expect(commands.find((command) => command.args[0] === 'switch')).toMatchObject({ via: 'execute', args: ['switch', 'br:/main/task1', '--forcedetailedprogress', '--noinput'] });
@@ -146,7 +146,7 @@ describe('downloading the whole branch into a partial workspace', () => {
   it('shelves the changes as a partial workspace does, then brings them back as a standard one merges', async () => {
     const { deps, lines, pending, branch } = partialWorkspace({ pending: EDITED_AND_ADDED });
 
-    expect(await downloadWhole(deps, 'bring')).toEqual({ kind: 'brought' });
+    expect(await downloadWhole(deps, 'bring')).toEqual({ kind: 'brought', notUpdated: [] });
     expect(changes(lines())).toEqual(['partial shelveset create', 'undo -r', 'switch br:/main/task1', 'merge sh:7', 'shelveset delete']);
     expect(branch()).toBe('/main/task1');
     expect(pending()).toEqual(EDITED_AND_ADDED);
@@ -155,7 +155,7 @@ describe('downloading the whole branch into a partial workspace', () => {
   it('leaves changes that need a merge for the merge view, which the now standard workspace can take', async () => {
     const { deps, shelves } = partialWorkspace({ pending: EDITED_AND_ADDED, fail: { shelveConflicts: 1 } });
 
-    expect(await downloadWhole(deps, 'bring')).toEqual({ kind: 'bringPending', shelveId: 7, conflictCount: 1, mergesHere: true });
+    expect(await downloadWhole(deps, 'bring')).toEqual({ kind: 'bringPending', shelveId: 7, conflictCount: 1, mergesHere: true, notUpdated: [] });
     expect(shelves()).toEqual([7]);
   });
 
@@ -262,7 +262,7 @@ describe('leaving the changes', () => {
   it('shelves them with the official comment, undoes them, moves added files aside and switches', async () => {
     const { deps, lines, shelveComment, branch, pending } = workspaceWith({ pending: EDITED_AND_ADDED });
 
-    expect(await switchTo(deps, 'br:/main/task2', 'leave')).toEqual({ kind: 'left', shelveId: 7, count: 2, sourceName: '/main/task1' });
+    expect(await switchTo(deps, 'br:/main/task2', 'leave')).toEqual({ kind: 'left', shelveId: 7, count: 2, sourceName: '/main/task1', notUpdated: [] });
 
     expect(writes(lines())).toEqual(['shelveset create', 'undo -r', 'switch br:/main/task2']);
     // Links themselves too: a checked-out link would stay pending otherwise.
@@ -321,7 +321,7 @@ describe('undoing the changes', () => {
   it('undoes them and switches, shelving nothing: the user chose to lose them', async () => {
     const { deps, lines, shelves, records, branch, pending } = workspaceWith({ pending: EDITED_AND_ADDED });
 
-    expect(await switchTo(deps, 'br:/main/task2', 'discard')).toEqual({ kind: 'discarded', count: 2 });
+    expect(await switchTo(deps, 'br:/main/task2', 'discard')).toEqual({ kind: 'discarded', count: 2, notUpdated: [] });
     expect(writes(lines())).toEqual(['undo -r', 'switch br:/main/task2']);
     // Links themselves too, as when shelving.
     expect(lines()).toContain(`undo -r ${workspacePath} --symlink`);
@@ -400,7 +400,7 @@ describe('undoing the changes', () => {
     await switchTo(workspace.deps, 'br:/main/task1', 'leave');
     workspace.pending()['src/c.txt'] = 'CH';
 
-    expect(await switchTo(workspace.deps, 'br:/main/task2', 'discard')).toEqual({ kind: 'discarded', count: 1, restored: { count: 1 } });
+    expect(await switchTo(workspace.deps, 'br:/main/task2', 'discard')).toEqual({ kind: 'discarded', count: 1, restored: { count: 1 }, notUpdated: [] });
     expect(workspace.pending()).toEqual({ 'src/b.txt': 'CH' });
   });
 });
@@ -409,7 +409,7 @@ describe('bringing the changes', () => {
   it('merges the shelve on the target, puts the added files back and deletes the shelve', async () => {
     const { deps, lines, pending, deletedShelves, recordOf, branch } = workspaceWith({ pending: EDITED_AND_ADDED });
 
-    expect(await switchTo(deps, 'br:/main/task2', 'bring')).toEqual({ kind: 'brought' });
+    expect(await switchTo(deps, 'br:/main/task2', 'bring')).toEqual({ kind: 'brought', notUpdated: [] });
 
     expect(writes(lines())).toEqual(['shelveset create', 'undo -r', 'switch br:/main/task2', 'merge sh:7', 'shelveset delete']);
     expect(lines()).toContainEqual(expect.stringMatching(/^merge sh:7 --merge .*--nointeractiveresolution/));
@@ -436,7 +436,7 @@ describe('bringing the changes', () => {
   it('leaves conflicts for the merge view, keeping the shelve and its record on the target', async () => {
     const { deps, recordOf, shelves, branch } = workspaceWith({ pending: EDITED_AND_ADDED, fail: { shelveConflicts: 2 } });
 
-    expect(await switchTo(deps, 'br:/main/task2', 'bring')).toEqual({ kind: 'bringPending', shelveId: 7, conflictCount: 2, mergesHere: true });
+    expect(await switchTo(deps, 'br:/main/task2', 'bring')).toEqual({ kind: 'bringPending', shelveId: 7, conflictCount: 2, mergesHere: true, notUpdated: [] });
     expect(branch()).toBe('/main/task2');
     expect(shelves()).toEqual([7]);
     expect(recordOf(7)).toMatchObject({ mode: 'bring', target: { spec: 'br:/main/task2' } });
@@ -445,7 +445,7 @@ describe('bringing the changes', () => {
   it('keeps the switch when bringing fails: the changes wait safe in the shelve', async () => {
     const { deps, shelves, branch } = workspaceWith({ pending: EDITED_AND_ADDED, fail: { shelveMerge: 'The merge failed.' } });
 
-    expect(await switchTo(deps, 'br:/main/task2', 'bring')).toEqual({ kind: 'bringPending', shelveId: 7, conflictCount: 0, mergesHere: true });
+    expect(await switchTo(deps, 'br:/main/task2', 'bring')).toEqual({ kind: 'bringPending', shelveId: 7, conflictCount: 0, mergesHere: true, notUpdated: [] });
     expect(branch()).toBe('/main/task2');
     expect(shelves()).toEqual([7]);
   });
@@ -510,7 +510,7 @@ describe('arriving where changes were left', () => {
   it('restores them right away when the setting allows it and they apply cleanly', async () => {
     const { deps, pending, recordOf } = await leftOnTask2({ restoreLeftChangesAutomatically: true });
 
-    expect(await switchTo(deps, 'br:/main/task2')).toEqual({ kind: 'switched', restored: { count: 1 } });
+    expect(await switchTo(deps, 'br:/main/task2')).toEqual({ kind: 'switched', restored: { count: 1 }, notUpdated: [] });
     expect(pending()).toEqual({ 'src/b.txt': 'CH' });
     expect(recordOf(7)).toBeUndefined();
   });
@@ -518,7 +518,7 @@ describe('arriving where changes were left', () => {
   it('leaves them for "Welcome back" when the setting says so', async () => {
     const { deps, pending, recordOf } = await leftOnTask2({ restoreLeftChangesAutomatically: false });
 
-    expect(await switchTo(deps, 'br:/main/task2')).toEqual({ kind: 'switched' });
+    expect(await switchTo(deps, 'br:/main/task2')).toEqual({ kind: 'switched', notUpdated: [] });
     expect(pending()).toEqual({});
     expect(recordOf(7)).toBeDefined();
   });
@@ -531,7 +531,7 @@ describe('arriving where changes were left', () => {
     await switchTo(workspace.deps, 'br:/main/task1', 'leave');
     workspace.deps.settings.update({ restoreLeftChangesAutomatically: true });
 
-    expect(await switchTo(workspace.deps, 'br:/main/task2')).toEqual({ kind: 'switched' });
+    expect(await switchTo(workspace.deps, 'br:/main/task2')).toEqual({ kind: 'switched', notUpdated: [] });
     expect(workspace.shelves()).toEqual([7, 8]);
   });
 
@@ -540,5 +540,26 @@ describe('arriving where changes were left', () => {
 
     await switchTo(deps, 'br:/main/task2');
     expect(ran('find shelve')).toBe(false);
+  });
+});
+
+describe('a switch that lands but leaves a file another program holds', () => {
+  const HELD = { path: 'src/a.txt', reason: 'inUse', message: 'The process cannot access the file because it is being used by another process.' };
+
+  it('switches all the same, naming the file', async () => {
+    const { deps, branch } = workspaceWith({ fail: { switchCantWrite: 'src/a.txt' } });
+
+    expect(await switchTo(deps, 'br:/main/task2')).toEqual({ kind: 'switched', notUpdated: [HELD] });
+    expect(branch()).toBe('/main/task2');
+  });
+
+  it('brings the changes along instead of putting them back: the workspace is on the target', async () => {
+    const { deps, lines, branch, pending, deletedShelves } = workspaceWith({ pending: EDITED_AND_ADDED, fail: { switchCantWrite: 'src/a.txt' } });
+
+    expect(await switchTo(deps, 'br:/main/task2', 'bring')).toEqual({ kind: 'brought', notUpdated: [HELD] });
+    expect(writes(lines())).toEqual(['shelveset create', 'undo -r', 'switch br:/main/task2', 'merge sh:7', 'shelveset delete']);
+    expect(branch()).toBe('/main/task2');
+    expect(pending()).toEqual(EDITED_AND_ADDED);
+    expect(deletedShelves).toEqual([7]);
   });
 });

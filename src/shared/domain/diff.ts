@@ -31,9 +31,9 @@ export interface DiffEntry {
    */
   permissionsChange?: PermissionsChange;
   /**
-   * Set on a path whose item was deleted and another item put there in the same diff (`cm` prints them as a delete and
-   * an add): a changed entry from the deleted item's revision to the new one's. Its two sides are different items, so
-   * the newer side's history isn't the older side's: a fix that made an added file a move of an older one is this.
+   * Set on both entries of a path whose item was deleted and another item put there in the same diff (`cm` prints a
+   * delete and an add): a deleted entry and an added one, never one row. The added item's history isn't the deleted
+   * one's: a fix that made an added file a move of an older one is this.
    */
   replaced?: true;
 }

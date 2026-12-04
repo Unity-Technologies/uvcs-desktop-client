@@ -35,7 +35,8 @@ export function listsAppliedFiles(files: AppliedFiles, view: ContextView): boole
  * its comparison's state (`comparison`, `contextComparisonState`):
  * - `threadAboveFiles`: the changeset's files, the thread above them, in How it was applied when that changeset didn't
  *   change the commented file. It wins over `threadAlone`, which that case also is: else the view is a dead end.
- * - `threadAlone`: the thread and one line saying why there's no diff (a changeset with no file to compare).
+ * - `threadAlone`: the thread and one line saying why there's no diff (a changeset with no file to compare, a file
+ *   that hasn't changed since).
  * - `files`: the changeset's files, the commented one with the thread at its line.
  * - `diff`: the commented file's diff alone, or why it can't show.
  */
@@ -43,7 +44,7 @@ export type ContextBody = 'threadAboveFiles' | 'threadAlone' | 'files' | 'diff';
 
 export function contextBodyOf(files: AppliedFiles, view: ContextView, comparison: ContextComparisonState['kind']): ContextBody {
   if (listsAppliedFiles(files, view)) return files === 'withoutComment' ? 'threadAboveFiles' : 'files';
-  return comparison === 'notInChangeset' ? 'threadAlone' : 'diff';
+  return comparison === 'notInChangeset' || comparison === 'unchangedSince' ? 'threadAlone' : 'diff';
 }
 
 /**

@@ -64,7 +64,7 @@ export function textureKey(workspacePath: string, load: Omit<TextureLoad, 'key'>
  * most `MAX_DOWNLOADED_AHEAD_BYTES` at a time, so what one look downloaded is still kept when it is read: the next
  * part is asked for as the first texture in it comes up.
  */
-export function loadTextures(workspacePath: string, loads: readonly TextureLoad[]): Promise<TextureDecoded>[] {
+export function loadTextures(workspacePath: string, loads: readonly TextureLoad[], scope: string): Promise<TextureDecoded>[] {
   const downloads = new Map<string, FoundFile>();
   for (const { key, source } of loads) {
     if (source.kind === 'found' && source.file.stored === 'repository' && source.file.size <= MAX_TEXTURE_FILE_BYTES && !decodes.has(key)) downloads.set(foundFileKey(source.file), source.file);
@@ -76,13 +76,13 @@ export function loadTextures(workspacePath: string, loads: readonly TextureLoad[
       if (asked) return;
       asked = true;
       // A download that fails is told by its read.
-      api.unityAssets.download(workspacePath, part).catch(() => undefined);
+      api.unityAssets.download(workspacePath, part, scope).catch(() => undefined);
     };
     for (const file of part) askFor.set(foundFileKey(file), ask);
   }
   const [first] = askFor.values();
   first?.();
-  return loads.map((load) => loadTexture(workspacePath, load, (load.source.kind === 'found' && askFor.get(foundFileKey(load.source.file))) || NOTHING_TO_ASK));
+  return loads.map((load) => loadTexture(workspacePath, load, scope, (load.source.kind === 'found' && askFor.get(foundFileKey(load.source.file))) || NOTHING_TO_ASK));
 }
 
 const NOTHING_TO_ASK = (): void => undefined;
@@ -106,13 +106,13 @@ function partsOf(files: readonly FoundFile[], maxBytes: number): FoundFile[][] {
 }
 
 /** The texture decoded, from the one decode of the same file version if there was one; `askForDownload` as it is read. */
-function loadTexture(workspacePath: string, load: TextureLoad, askForDownload: () => void): Promise<TextureDecoded> {
+function loadTexture(workspacePath: string, load: TextureLoad, scope: string, askForDownload: () => void): Promise<TextureDecoded> {
   const kept = decodes.get(load.key);
   if (kept) return kept;
   // Its turn come, a load the cache let go of meanwhile (no viewer holds it, and it went past the budget or a while
   // after the last viewer) reads nothing. One whose turn comes at once was just asked for, before the cache has it.
   let decoded: Promise<TextureDecoded> | undefined;
-  decoded = inHand(() => (decoded === undefined || decodes.peek(load.key) === decoded ? readAndDecode(workspacePath, load, askForDownload) : Promise.resolve(LET_GO_OF)));
+  decoded = inHand(() => (decoded === undefined || decodes.peek(load.key) === decoded ? readAndDecode(workspacePath, load, scope, askForDownload) : Promise.resolve(LET_GO_OF)));
   // Sized as at most the budget's side until it is known; a decode that failed to read is tried again next time.
   decodes.set(load.key, decoded, load.longest * load.longest * 4);
   void decoded.then((result) => {
@@ -124,17 +124,17 @@ function loadTexture(workspacePath: string, load: TextureLoad, askForDownload: (
   return decoded;
 }
 
-async function readAndDecode(workspacePath: string, load: TextureLoad, askForDownload: () => void): Promise<TextureDecoded> {
+async function readAndDecode(workspacePath: string, load: TextureLoad, scope: string, askForDownload: () => void): Promise<TextureDecoded> {
   askForDownload();
-  const bytes = load.source.kind === 'bytes' ? load.source.bytes.slice() : await readFound(workspacePath, load.source.file);
+  const bytes = load.source.kind === 'bytes' ? load.source.bytes.slice() : await readFound(workspacePath, load.source.file, scope);
   if (!(bytes instanceof Uint8Array)) return bytes;
   return decodeOffThread({ bytes, name: load.name, longest: load.longest, flipY: load.flipY });
 }
 
-async function readFound(workspacePath: string, file: FoundFile): Promise<Uint8Array | TextureDecoded> {
+async function readFound(workspacePath: string, file: FoundFile, scope: string): Promise<Uint8Array | TextureDecoded> {
   if (file.size > MAX_TEXTURE_FILE_BYTES) return { kind: 'failed', problem: 'tooLarge' };
   try {
-    const bytes = await api.unityAssets.read(workspacePath, file);
+    const bytes = await api.unityAssets.read(workspacePath, file, scope);
     return bytes ?? { kind: 'failed', problem: 'missing' };
   } catch (error) {
     // The read refuses a file past its size cap unread.

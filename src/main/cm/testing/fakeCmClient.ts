@@ -7,7 +7,6 @@ import { RecordReader, type ReadRecord } from '../formatRecords';
 import { LineReader, type ReadLine } from '../LineReader';
 import { namesOrganizationById } from '../organizationIds';
 import type { StreamReader } from '../outputReading';
-import { XmlElementReader, type ReadElement } from '../XmlElementReader';
 
 /**
  * How a command reached `cm`: as a quick one, a pooled `cm shell` (`query`, `queryRecords`), or as a long one, a process
@@ -21,7 +20,7 @@ export interface FakeCmCommand {
   /** The arguments joined by spaces, as the command log shows them without `cm`: `find branch --xml`. */
   line: string;
   options: CmRunOptions;
-  /** Whether its output was read as it arrived (`queryRecords`, `executeRecords`, `queryXmlElements`), not as text. */
+  /** Whether its output was read as it arrived (`queryRecords`, `executeRecords`, `queryLines`), not as text. */
   readsRecords: boolean;
 }
 
@@ -110,8 +109,6 @@ export function fakeCmClient(answers: Record<string, CmAnswer> = {}, { executabl
     queryRecords: <T>(args: string[], readRecord: ReadRecord<T>, options?: CmRecordsOptions) => runStreamed('query', args, new RecordReader(readRecord), options),
     executeRecords: <T>(args: string[], readRecord: ReadRecord<T>, options?: CmRecordsOptions) => runStreamed('execute', args, new RecordReader(readRecord), options),
     queryLines: <T>(args: string[], readLine: ReadLine<T>, options?: CmRecordsOptions) => runStreamed('query', args, new LineReader(readLine), options),
-    queryXmlElements: <T>(args: string[], element: string, readElement: ReadElement<T>, options?: CmRecordsOptions) =>
-      runStreamed('query', args, new XmlElementReader(element, readElement), options),
     warmUp: (cwd = '') => void warmedUp.push(cwd),
     show: (cwd: string) => void shown.push(cwd),
     release: (cwd: string) => void released.push(cwd),

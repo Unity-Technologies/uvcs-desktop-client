@@ -16,7 +16,7 @@ import { commandsByStep, duplicateReport, needsServer, readableCommandLine, read
 import { findClippedFocusRings } from './clippedFocusRings.mjs';
 import { cutOffArguments, findCutOffContent } from './cutOffContent.mjs';
 import { fakeCmExecutable } from './fakeCm/executable.mjs';
-import { createWorkspace } from './workspaceFixture.mjs';
+import { createWorkspace, WATCHED_FOLDER } from './workspaceFixture.mjs';
 
 /** The sidebar's views by their accessible names, in its order (`VIEWS` in viewRegistry.ts): a new view is one line. */
 const VIEWS = ['Changes', 'Incoming', 'Files', 'Branch Explorer', 'Changesets', 'Branches', 'Labels', 'Shelves', 'Attributes', 'Merge requests', 'Locks', 'Sync'];
@@ -128,6 +128,11 @@ async function withTimeout(promise, ms, what) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Resolves once `condition` holds, checked every 50 ms: for what only the disk shows, outside any page. */
+async function until(condition) {
+  while (!condition()) await new Promise((resolve) => setTimeout(resolve, 50));
 }
 
 /** The fake `cm`'s log so far: the commands it ran and where each step started (`readCommandLog`). */
@@ -286,6 +291,43 @@ try {
       await settled();
     });
   }
+  // The workspace's real watch, in either build: on Windows and macOS the native watch in its own process, with the
+  // binary the build carries (main-process.md "Watching a workspace"). A watch that failed to start would leave the
+  // workspace partly watched without a word anywhere else. The folder is there from the start, two levels down: the
+  // step makes one change, a file, which the fallback's watch of the top folder can't see.
+  await step('A file saved deep in the workspace refreshes Changes on its own', async () => {
+    await window.getByRole('navigation').getByRole('button', { name: /^Changes( \d+)?$/ }).click();
+    await main.getByRole('heading', { level: 1, name: 'Changes', exact: true }).waitFor();
+    await readsSettled();
+    const statusReads = () => commandLog().filter((line) => line.args?.[0] === 'status').length;
+    const before = statusReads();
+    writeFileSync(join(workspace, WATCHED_FOLDER, 'saved.txt'), 'saved');
+    await withTimeout(until(() => statusReads() > before), TIMEOUT_MS, 'a refresh for the file saved two folders deep');
+  }, { rereads: 'the refresh the saved file causes' });
+  await step('Branches between two picked days', async () => {
+    await window.getByRole('navigation').getByRole('button', { name: /^Branches( \d+)?$/ }).click();
+    await main.getByRole('button', { name: 'Any time', exact: true }).click();
+    await window.getByRole('dialog').getByRole('menuitemradio', { name: 'Custom dates…' }).click();
+    const picker = window.getByRole('dialog', { name: 'Custom dates' });
+    await picker.getByRole('radio', { name: 'Between dates' }).click();
+    // Over Any time the dialog opens a month back, every day in reach: the From field turns the calendar to it, and its
+    // first day starts the range. Today ends it, a month on unless that is the same month.
+    await picker.getByRole('button', { name: /^From/ }).click();
+    await picker.getByRole('grid').getByRole('button').filter({ hasText: /^1$/ }).click();
+    const nextMonth = picker.getByRole('button', { name: 'Next month' });
+    if (await nextMonth.isEnabled()) await nextMonth.click();
+    await picker.getByRole('grid').locator('[aria-current="date"]').click();
+    await picker.getByRole('button', { name: 'Show', exact: true }).click();
+    await main.getByRole('button', { name: /^[A-Z][a-z]{2} 1(, \d{4})? – / }).waitFor();
+    await settled();
+  }, {
+    // Back to every branch, which the steps after it look for.
+    leave: async () => {
+      await main.getByRole('button', { name: /^[A-Z][a-z]{2} 1(, \d{4})? – / }).click();
+      await window.getByRole('dialog').getByRole('menuitemradio', { name: 'Any time' }).click();
+      await main.getByRole('button', { name: 'Any time', exact: true }).waitFor();
+    },
+  });
   await step("A merge request's conversation", async () => {
     await window.getByRole('navigation').getByRole('button', { name: /^Merge requests( \d+)?$/ }).click();
     // The row's title: the details panel names the selected row too.
@@ -386,6 +428,14 @@ try {
     // A line only the edited side of the fixture's file has.
     await main.getByText('void Jump() { }').first().waitFor();
   });
+  await step('Find in files, as one types', async () => {
+    await main.getByRole('button', { name: 'Find in files' }).filter({ visible: true }).first().click();
+    const pane = main.getByRole('search', { name: 'Find in files' });
+    await pane.getByRole('textbox', { name: 'Text to find' }).fill('Jump');
+    // Searched once typing paused, every line matched in the worker thread the build bundles (`matchWorker`).
+    await pane.getByText('void Jump() { }').first().waitFor();
+    await pane.getByRole('button', { name: 'Close' }).click();
+  });
   await step('Model diff', async () => {
     await main.getByText('Assets/crate.obj', { exact: true }).first().click();
     // The 3D view, and what changed in it: the fixture renamed the crate's material slot.
@@ -472,7 +522,7 @@ try {
   await step('Explore a repository', async () => {
     await window.getByRole('button', { name: 'Home' }).first().click();
     await window.getByRole('navigation').getByRole('button', { name: /^This computer/ }).click();
-    await window.getByRole('button', { name: 'Repository actions' }).first().click();
+    await window.getByRole('button', { name: /^Actions for / }).first().click();
     await window.getByRole('menuitem', { name: 'Explore', exact: true }).click();
     await main.getByRole('heading', { level: 1, name: 'Branch Explorer', exact: true }).waitFor();
     await window.getByRole('button', { name: 'Create workspace' }).waitFor();
@@ -510,6 +560,21 @@ try {
     await window.getByRole('navigation').getByRole('button', { name: 'Settings' }).click();
     await window.getByRole('dialog', { name: 'Settings' }).getByRole('radio', { name: /^Dark/ }).click();
     await window.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+  });
+  await step('Settings › Keyboard: Esc stops recording keys, leaves Find by keys and never closes Settings', async () => {
+    // Radix closes a dialog on Esc before the focused element sees it, unless that element takes Esc (`TAKES_ESCAPE`).
+    const settings = window.getByRole('dialog', { name: 'Settings' });
+    await settings.getByRole('button', { name: 'Keyboard' }).click();
+    await settings.getByRole('button', { name: 'Change the keys of New branch' }).click();
+    await settings.getByRole('button', { name: 'Press the new keys for New branch' }).waitFor({ timeout: TIMEOUT_MS });
+    await window.keyboard.press('Escape');
+    await settings.getByRole('button', { name: 'Change the keys of New branch' }).waitFor({ timeout: TIMEOUT_MS });
+    // Esc in Find by keys empties the field, then goes back to finding by name, Settings still open.
+    await settings.getByRole('button', { name: 'Find by keys' }).click();
+    await window.keyboard.press('Alt+ArrowDown');
+    await window.keyboard.press('Escape');
+    await window.keyboard.press('Escape');
+    await settings.getByRole('textbox', { name: 'Find a shortcut' }).waitFor({ timeout: TIMEOUT_MS });
   });
   await step('Settings › Issue tracker, with none connected', async () => {
     // Its empty state reads only the app's own file: no tracker is reached, and no keychain is asked.

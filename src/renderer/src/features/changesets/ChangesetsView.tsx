@@ -16,8 +16,9 @@ import { ChangesetDetails } from './ChangesetDetails';
 import { usePlaceUser } from '../../app/account/accounts';
 import { PeopleFilter } from '../../components/people/PeopleFilter';
 import { usePeopleSeen } from '../../components/people/usePeopleSeen';
-import { SincePicker } from '../../components/SincePicker';
-import { matchesPeople, PICKING_PAUSE_MS } from '../../lib/peopleFilter';
+import { DateRangePicker } from '../../components/dateRange/DateRangePicker';
+import { peopleRowFilter, PICKING_PAUSE_MS } from '../../lib/peopleFilter';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { FilterBar } from '../../ui/FilterBar';
 import { FilterField } from '../../ui/FilterField';
@@ -30,7 +31,7 @@ import {
   changesetsCap,
   CURRENT_BRANCH,
   isFilteringChangesets,
-  matchesSearch,
+  changesetsTextsOf,
   noChangesetsHint,
   pickedBranchFilters,
   shownFilters,
@@ -46,9 +47,11 @@ import { hotkey } from '../../lib/shortcutRegistry';
 import { changesetCopyTexts } from './changesetMenu';
 import { useCopyCommand } from '../../app/commands/useCopyCommand';
 import { useShowInFollowingWindow } from '../../app/pageWindow/useShowInFollowingWindow';
+import { useKeymap } from '../../lib/keymapStore';
 
 const changesetKey = (changeset: Changeset): string => String(changeset.id);
 const ownerOf = (changeset: Changeset): string => changeset.owner;
+const NO_CHANGESETS: Changeset[] = [];
 
 export function ChangesetsView() {
   const place = usePlace();
@@ -72,10 +75,9 @@ export function ChangesetsView() {
   const labelsByChangeset = useLabelsByChangeset();
   const offered = usePeopleSeen('changesets', changesets, ownerOf);
   // The people too, so a new pick narrows the rows shown at once, while their own are read.
-  const visible = useMemo(
-    () => (changesets ?? []).filter((changeset) => matchesPeople(people, me, changeset.owner) && matchesSearch(changeset, text, labelsByChangeset.get(changeset.id))),
-    [changesets, people, me, text, labelsByChangeset],
-  );
+  const textsOf = useMemo(() => changesetsTextsOf(labelsByChangeset), [labelsByChangeset]);
+  const byPeople = useMemo(() => peopleRowFilter(people, me, ownerOf), [people, me]);
+  const { shown: visible, shownQuery } = useListFilter(changesets ?? NO_CHANGESETS, textsOf, text, byPeople);
   const selected = visible.filter((changeset) => selection.selected.has(changesetKey(changeset)));
   const focused = visible.find((changeset) => changesetKey(changeset) === selection.anchor);
   useShowInFollowingWindow(focused ? changesetDiffPage(focused) : null);
@@ -83,6 +85,7 @@ export function ChangesetsView() {
   const columns = useMemo(() => changesetColumns(workspace?.loadedChangeset, labelsByChangeset), [workspace?.loadedChangeset, labelsByChangeset]);
   const menuContext = { place, workspaceKind: workspace?.kind, loadedChangeset: workspace?.loadedChangeset, loadedBranch: currentBranch };
 
+  const keymap = useKeymap();
   useCommands(
     useMemo<Command[]>(
       () => [
@@ -95,12 +98,12 @@ export function ChangesetsView() {
           run: () => (selected.length === 2 ? openRangeDiff(...sortedPair(selected)) : openChangesetDiff(selected[0]!)),
         },
       ],
-      [selected],
+      [keymap, selected],
     ),
   );
 
   const cap = changesets && changesetsCap(visible.length, changesets.length, since);
-  const filtering = isFilteringChangesets(text, { since, people }, branchScope);
+  const filtering = isFilteringChangesets(shownQuery, { since, people }, branchScope);
   const header = (
     <ViewHeader
       title="Changesets"
@@ -113,7 +116,7 @@ export function ChangesetsView() {
       <FilterBar
         text={<FilterField value={text} onChange={(value) => update({ text: value })} placeholder="Filter changesets" />}
         people={<PeopleFilter value={people} onChange={(value) => updateShown({ people: value })} people={offered} mineTip="Changesets you checked in" />}
-        time={<SincePicker value={since} onChange={(value) => updateShown({ since: value })} />}
+        time={<DateRangePicker value={since} onChange={(value) => updateShown({ since: value })} />}
         kinds={
           <BranchScopeFilter
             place={place}
@@ -139,7 +142,7 @@ export function ChangesetsView() {
         filtering={filtering}
         noMatches={<NoMatches icon={<GitCommitVertical size={22} />} noun="changesets" hint={noChangesetsHint(since, true)} onClear={filters.clear} />}
         emptyState={<EmptyState icon={<GitCommitVertical size={22} />} title="No changesets" description={noChangesetsHint(since, false)} />}
-        query={text}
+        query={shownQuery}
         rows={visible}
         columns={columns}
         rowKey={changesetKey}

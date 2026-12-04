@@ -157,7 +157,8 @@ It styles every control as if the keyboard had focused it, all at once, through 
 clipping it. Focusing them for real would run the app's focus handlers (a row selected, a thread picked). A control
 whose look doesn't change on focus, one cut by the box itself (scrolled partly away, an ellipsis), what screen readers
 alone read (`.visually-hidden`) and a text field's own text, which shows focus with its border, are left alone. Along
-an axis a box scrolls, it clips where its content ends.
+an axis a box scrolls, it clips where its content ends, and a control it has scrolled out of view is measured by it
+alone: where that control lies now, past the box, isn't where it shows.
 
 A control whose ring is cut draws it inside (`--focus-ring-inset`, rows and header cells), or the box clipping it
 leaves `--focus-ring-reach` around it, a padding given back by a negative margin (a meta row, a text cut short). It
@@ -186,7 +187,7 @@ in how Chromium forces `:focus-visible` can't pass every step unchecked.
   --machinereadable --printcontributors` prints them, the listing of its files at its three changesets (`cm ls
   --tree=cs:N`) and their versions (`cm cat` by revision, item or path). Its 32 files, in `Assets/Lighting`, which the
   workspace hasn't, are a conflict to decide, one that merges by itself and 30 changes to apply: more than the list
-  shows at the smoke test's window size. `history.cjs` answers `cm history --xml` and `cm find revision` with a
+  shows at the smoke test's window size. `history.cjs` answers `cm history --format` and `cm find revision` with a
   workspace file's one revision, the one it loaded.
 - A command, `find` object or `--format` field it doesn't know fails with exit code 1, naming it, and the smoke test
   fails listing it. A failure `cm` itself would give (`CmRefusal`: previewing a merge of task-001 into any branch, or

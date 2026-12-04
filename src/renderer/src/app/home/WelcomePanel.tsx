@@ -1,9 +1,11 @@
 import { Clock } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { AppMark } from '../../components/AppMark';
 import { APP_NAME, APP_TAGLINE } from '../../lib/appIdentity';
+import { useSectionedListFilter } from '../../lib/listFilter/useSectionedListFilter';
 import { EmptyState } from '../../ui/EmptyState';
 import { SearchField } from '../../ui/SearchField';
+import { workspaceEntryTexts } from './recentWorkspaces';
 import { useWorkspaceEntries } from './useWorkspaceEntries';
 import { WelcomeActions } from './WelcomeActions';
 import { WorkspaceList, type WorkspaceListHandle, type WorkspaceListSection } from './WorkspaceList';
@@ -20,7 +22,12 @@ interface WelcomePanelProps {
 /** The first thing the home screen shows: what the app is, how to start, and the workspaces to come back to. */
 export function WelcomePanel({ onOpen, onOpenFolder, onBrowseRepositories }: WelcomePanelProps) {
   const [filter, setFilter] = useState('');
-  const { workspaces, recent, all, isLoading, error } = useWorkspaceEntries(filter);
+  const { workspaces, recent: everyRecent, all: everyWorkspace, isLoading, error } = useWorkspaceEntries();
+  const listed = useMemo(() => [everyRecent, everyWorkspace], [everyRecent, everyWorkspace]);
+  const {
+    shown: [recent = [], all = []],
+    shownQuery,
+  } = useSectionedListFilter(listed, workspaceEntryTexts, filter);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<WorkspaceListHandle>(null);
 
@@ -75,7 +82,7 @@ export function WelcomePanel({ onOpen, onOpenFolder, onBrowseRepositories }: Wel
           {workspaces && (
             <WorkspaceList
               ref={listRef}
-              query={filter}
+              query={shownQuery}
               onOpen={onOpen}
               onLeaveTop={() => searchRef.current?.focus()}
               sections={sections}

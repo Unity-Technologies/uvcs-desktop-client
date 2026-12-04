@@ -31,6 +31,7 @@ import { ExpandableDiffContext } from '../../components/expandableDiffContext';
 import { useChangeset } from '../changesets/useChangeset';
 import { settlingOnOf, useFileSteps } from '../diff/viewer/fileSteps';
 import { useKnownIncomingSummary } from '../incoming/useKnownIncomingSummary';
+import { FindInFilesButton, FindInFilesPane } from '../findInFiles/FindInFilesPane';
 import { MergeTaskSuggestion } from '../mergeTask/MergeTaskSuggestion';
 import { ReviewModeButton } from '../review/ReviewModeButton';
 import { isAllReviewed } from '../review/reviewStatus';
@@ -38,6 +39,7 @@ import { BulkPrivateNotice } from './BulkPrivateNotice';
 import { ChangeSelectionPane } from './ChangeSelectionPane';
 import { ChangesList } from './ChangesList';
 import { ChangesSummaryBar } from './ChangesSummaryBar';
+import { useDeleteChangesCommand } from './useDeleteChangesCommand';
 import { CheckinAfterUpdateNotice } from './CheckinAfterUpdateNotice';
 import { CheckinPanel } from './CheckinPanel';
 import { LockedByOthersNotice } from './locks/LockedByOthersNotice';
@@ -47,8 +49,8 @@ import { behindBranch, behindDescription } from './checkinBehind';
 import { checkinAfterUpdateMessage, useCheckinAfterUpdateStore } from './checkinAfterUpdate';
 import { undoUnchangedCheckouts } from './checkinOperations';
 import { isCheckinCandidate, matchesBranch } from './changeCategories';
-import { changesUnderRow, firstChangeKeyOf, type ChangeRow } from './changeRows';
-import { indexPending, pathsCheckedTogether } from './checkinDependencies';
+import { changeKey, changesUnderRow, firstChangeKeyOf, type ChangeRow } from './changeRows';
+import { idsCheckedTogether, indexPending } from './checkinDependencies';
 import { changesDiffs, changesPanesState } from './changesPanesState';
 import { changesByChangelist, prepareChangelistCheckin, preparedChangelistNote } from './changelistCheckin';
 import { changelistHasMenu, changelistMenu } from './changelistMenu';
@@ -60,9 +62,10 @@ import { pairPendingMetas } from './pendingMetaPairs';
 import { addFilterRules, openChange, undoChanges } from './pendingChangeOperations';
 import { usePendingChangesViewStore } from './pendingChangesViewStore';
 import { useChangeRows } from './useChangeRows';
+import { useChangesFindInFiles } from './useChangesFindInFiles';
 import { useCheckinPanelSubmit } from './useCheckinPanelSubmit';
 import type { CheckinMode } from './checkinButton';
-import { checkinFactsOf, shownChecksOf, currentChoice, type PreparedChangelist, preparedStillPending } from './checkinSelection';
+import { idsOf, checkinFactsOf, shownChecksOf, currentChoice, type PreparedChangelist, preparedStillPending } from './checkinSelection';
 import { useCheckinSelection } from './useCheckinSelection';
 import { useSortedChanges } from './useSortedChanges';
 import styles from './PendingChangesView.module.css';
@@ -85,8 +88,12 @@ interface PendingChangesPanesProps {
   readAt: number;
 }
 
-/** The list of changes and the check-in panel: remembered as they were left, giving way first as the window narrows so the diff beside them keeps room. */
-const LIST_WIDTH: DetailsWidthLimits = { initial: 380, min: 260, max: 720, restMin: 480 };
+/**
+ * The list of changes and the check-in panel: remembered as they were left, giving way first as the window narrows so
+ * the diff beside them keeps room. 440 by default, up from 380, so Find in files' results, which take the same column,
+ * show more of each line.
+ */
+const LIST_WIDTH: DetailsWidthLimits = { initial: 440, min: 260, max: 720, restMin: 480 };
 const LIST_WIDTH_KEY = 'pendingChangesList';
 
 /**
@@ -119,10 +126,16 @@ export function PendingChangesPanes({ workspacePath, workspace, snapshot, nothin
   const locks = usePendingLocks(workspacePath, workspace?.repository, allChanges, readAt);
   // Sorted once for the layout; filtering keeps the order, so typing in the filter or opening a folder never sorts again.
   const sorted = useSortedChanges(allChanges);
-  const { visible: filtered, query, clear: clearChangeFilter, bar: filterBar } = useChangeFilter(sorted, changePath, changeTones, {
+  const { visible: filtered, shownQuery, clear: clearChangeFilter, bar: filterBar } = useChangeFilter(sorted, changePath, changeTones, {
     isViewFilter: true,
     reading: !snapshot,
-    actions: <ReviewModeButton place={workspacePlace(workspacePath)} />,
+    actions: (
+      <>
+        {/* Find in files takes the list's column while open (docs/features/find-in-files.md "In Changes"). */}
+        <FindInFilesButton onClick={() => find.panel.setOpen(true)} />
+        <ReviewModeButton place={workspacePlace(workspacePath)} />
+      </>
+    ),
     viewOffer: viewOfferFor(PENDING_CHANGE_FACTS, { statusGroups: true, changelists: grouping === 'changelist' }),
     onChangelistsChange: (on) => setGrouping(on ? 'changelist' : 'none'),
   });
@@ -173,6 +186,23 @@ export function PendingChangesPanes({ workspacePath, workspace, snapshot, nothin
   const preparedNote = useMemo(() => preparedChangelistNote(currentChoice(checkinChoice, allChanges).prepared), [checkinChoice, allChanges]);
 
   const focused = selection.anchor === null ? undefined : changesByKey.get(selection.anchor);
+  const diffSlot = useRef<HTMLDivElement>(null);
+  const find = useChangesFindInFiles({
+    workspacePath,
+    changes: shownRows,
+    select: (change, selected) =>
+      selectAfterLeaving(selection, singleSelection(changeKey(change)), (next) => {
+        setSelection(next);
+        selected();
+      }),
+    shownPath: focused?.path,
+    diff: diffSlot,
+  });
+  const selectedChanges = useMemo(
+    () => [...selection.selected].flatMap((key) => changesByKey.get(key) ?? []),
+    [selection.selected, changesByKey],
+  );
+  useDeleteChangesCommand(workspacePath, selectedChanges, pairs.metaOf);
   // Holding ↓ moves through the list at once; the diff (a read and an editor to lay out) follows where it stops.
   const diffChange = useSettledValue(focused, selection.anchor ?? '') ?? focused;
   // A folder or changelist the keyboard (or a click) is on.
@@ -199,13 +229,13 @@ export function PendingChangesPanes({ workspacePath, workspace, snapshot, nothin
     if (!focused && !focusedFolder && firstChangeKey) setSelection(singleSelection(firstChangeKey));
   }, [focused, focusedFolder, firstChangeKey]);
 
-  // What the clicked changes need goes with them, and what needs them comes out with them (`pathsCheckedTogether`).
+  // What the clicked changes need goes with them, and what needs them comes out with them (`idsCheckedTogether`).
   const setIncludedChanges = (selected: PendingChange[], include: boolean): void =>
-    setIncluded(workspacePath, pathsCheckedTogether(selected, include, index), include);
+    setIncluded(workspacePath, idsCheckedTogether(selected, include, index), include);
   // The header's box with nothing hidden means every file: it ends a prepared changelist instead of growing it.
   const setEveryShownIncluded = (shown: PendingChange[], include: boolean): void => {
     const shownWithMetas = withMetas(shown, pairs.metaOf);
-    if (include && changes.length === allChanges.length) includeEverything(workspacePath, shownWithMetas.map((change) => change.path));
+    if (include && changes.length === allChanges.length) includeEverything(workspacePath, idsOf(shownWithMetas));
     else setIncludedChanges(shownWithMetas, include);
   };
   const toggleIncluded = (toggled: ChangeRow[], include: boolean): void =>
@@ -232,7 +262,7 @@ export function PendingChangesPanes({ workspacePath, workspace, snapshot, nothin
     ) : panesState === 'noMatches' ? (
       <NoMatches noun="changes" onClear={clearFilter} />
     ) : (
-      <HighlightQuery query={query}>
+      <HighlightQuery query={shownQuery}>
         <ChangesList
           rows={rows}
           levels={levels}
@@ -286,86 +316,95 @@ export function PendingChangesPanes({ workspacePath, workspace, snapshot, nothin
         // Expanded, the list and the check-in stay mounted out of sight: stepping past the last change goes on to the next file.
         stowed={diffExpanded ? 'first' : undefined}
         first={
-          <div className={styles.listPane}>
-            {/* Narrow the list first, then act on what's left: the summary's checkbox and undo sit right above the rows they act on. */}
-            <FileTreeFoldingContext.Provider value={folding}>
-              <ListToolbar>
-                {filterBar}
-                {review.bar}
-              </ListToolbar>
-            </FileTreeFoldingContext.Provider>
-            <ChangesSummaryBar
-              changes={shownRows}
-              totalCount={listedCount === undefined ? undefined : listedCount - pairs.pairedCount}
-              metaCount={pairs.pairedCount}
-              checks={shownChecks}
-              onSetIncluded={setEveryShownIncluded}
-              onUndo={(selected) => void undoChanges(workspacePath, withMetas(selected, pairs.metaOf))}
-              onUndoUnchanged={() => void undoUnchangedCheckouts(workspacePath)}
-              checkboxInset={checkboxInset}
-            />
-            {listBody}
-            <LockedByOthersNotice changes={included} locks={locks} />
-            {/* Files never checked in don't make a task unfinished: finishing it is offered as on a clean workspace. */}
-            {branchName && onlyNeverCheckedIn && (
-              <div className={styles.taskSuggestion}>
-                <MergeTaskSuggestion workspacePath={workspacePath} branchName={branchName} quiet />
-              </div>
-            )}
-            {bulkPrivate && (
-              <BulkPrivateNotice
-                bulk={bulkPrivate}
-                onExclude={() => setIncludedChanges(bulkPrivate.changes, false)}
-                onIgnoreFolder={(folder) => void addFilterRules(workspacePath, 'ignore', [`/${folder}`])}
+          find.panel.open ? (
+            <div className={styles.listPane}>
+              <FindInFilesPane panel={find.panel} />
+            </div>
+          ) : (
+            <div className={styles.listPane}>
+              {/* Narrow the list first, then act on what's left: the summary's checkbox and undo sit right above the rows they act on. */}
+              <FileTreeFoldingContext.Provider value={folding}>
+                <ListToolbar>
+                  {filterBar}
+                  {review.bar}
+                </ListToolbar>
+              </FileTreeFoldingContext.Provider>
+              <ChangesSummaryBar
+                changes={shownRows}
+                totalCount={listedCount === undefined ? undefined : listedCount - pairs.pairedCount}
+                metaCount={pairs.pairedCount}
+                checks={shownChecks}
+                onSetIncluded={setEveryShownIncluded}
+                onUndo={(selected) => void undoChanges(workspacePath, withMetas(selected, pairs.metaOf))}
+                onUndoUnchanged={() => void undoUnchangedCheckouts(workspacePath)}
+                checkboxInset={checkboxInset}
               />
-            )}
-            {checkinAfterUpdate && (
-              <CheckinAfterUpdateNotice
-                message={checkinAfterUpdate.message}
+              {listBody}
+              <LockedByOthersNotice changes={included} locks={locks} />
+              {/* Files never checked in don't make a task unfinished: finishing it is offered as on a clean workspace. */}
+              {branchName && onlyNeverCheckedIn && (
+                <div className={styles.taskSuggestion}>
+                  <MergeTaskSuggestion workspacePath={workspacePath} branchName={branchName} />
+                </div>
+              )}
+              {bulkPrivate && (
+                <BulkPrivateNotice
+                  bulk={bulkPrivate}
+                  onExclude={() => setIncludedChanges(bulkPrivate.changes, false)}
+                  onIgnoreFolder={(folder) => void addFilterRules(workspacePath, 'ignore', [`/${folder}`])}
+                />
+              )}
+              {checkinAfterUpdate && (
+                <CheckinAfterUpdateNotice
+                  message={checkinAfterUpdate.message}
+                  busy={submit.busy}
+                  onCheckin={() => void submit.checkin()}
+                  onDismiss={checkinAfterUpdate.dismiss}
+                />
+              )}
+              <CheckinPanel
+                summaryRef={summaryRef}
+                workspacePath={workspacePath}
+                includedCount={included.length}
+                hiddenIncludedCount={hiddenIncludedCount}
+                listedCount={listedCount}
+                upload={upload}
+                shelvable={{ count: shelvable.length, upload: shelvableUpload }}
+                workingOn={workspace?.selector}
+                merging={mergeChanges.length > 0}
+                behind={behind !== null}
+                behindDescription={behind && behindDescription(behind)}
+                preparedChangelistNote={preparedNote}
+                allReviewed={allReviewed}
+                recentComments={recentCommentsOffer(settings, repositoryGuid.guid, { unreadable: repositoryGuid.unreadable })}
+                onRecentCommentsOpen={() => setRecentCommentsOpened(true)}
+                mode={checkinMode}
+                onModeChange={setCheckinMode}
                 busy={submit.busy}
-                onCheckin={() => void submit.checkin()}
-                onDismiss={checkinAfterUpdate.dismiss}
+                onCheckin={submit.checkin}
+                onShelve={submit.shelve}
               />
-            )}
-            <CheckinPanel
-              summaryRef={summaryRef}
-              workspacePath={workspacePath}
-              includedCount={included.length}
-              hiddenIncludedCount={hiddenIncludedCount}
-              listedCount={listedCount}
-              upload={upload}
-              shelvable={{ count: shelvable.length, upload: shelvableUpload }}
-              workingOn={workspace?.selector}
-              merging={mergeChanges.length > 0}
-              behindCount={behind?.count ?? 0}
-              behindDescription={behind && behindDescription(behind)}
-              preparedChangelistNote={preparedNote}
-              allReviewed={allReviewed}
-              recentComments={recentCommentsOffer(settings, repositoryGuid.guid, { unreadable: repositoryGuid.unreadable })}
-              onRecentCommentsOpen={() => setRecentCommentsOpened(true)}
-              mode={checkinMode}
-              onModeChange={setCheckinMode}
-              busy={submit.busy}
-              onCheckin={submit.checkin}
-              onShelve={submit.shelve}
-            />
-          </div>
+            </div>
+          )
         }
         second={
           panesState === 'reading' || panesState === 'noMatches' ? null : panesState === 'nothingPending' ? (
             nothingPending
           ) : (
             <ExpandableDiffContext.Provider value>
-              <ChangeSelectionPane
-                workspacePath={workspacePath}
-                selectedCount={countSelected(selection.selected, changesByKey)}
-                diffChange={focused && diffChange}
-                diffMeta={diffChange && pairs.metaOf(diffChange)}
-                focusedFolder={focusedFolder}
-                fileSteps={fileSteps}
-                anchorKey={selection.anchor}
-                reviewMarks={review.marks}
-              />
+              <div ref={diffSlot} className={styles.diffSlot}>
+                <ChangeSelectionPane
+                  workspacePath={workspacePath}
+                  selectedCount={countSelected(selection.selected, changesByKey)}
+                  diffChange={focused && diffChange}
+                  diffMeta={diffChange && pairs.metaOf(diffChange)}
+                  focusedFolder={focusedFolder}
+                  fileSteps={fileSteps}
+                  anchorKey={selection.anchor}
+                  reviewMarks={review.marks}
+                  found={find.found}
+                />
+              </div>
             </ExpandableDiffContext.Provider>
           )
         }

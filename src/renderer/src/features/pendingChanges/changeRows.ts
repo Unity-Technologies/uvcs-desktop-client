@@ -1,4 +1,4 @@
-import type { Changelist, PendingChange } from '@shared/domain/pendingChanges';
+import { changeIdOf, type Changelist, type PendingChange } from '@shared/domain/pendingChanges';
 import type { FileListLayout } from '../../components/fileListViewStore';
 import { fileRowKeys } from '../../components/fileRowKeys';
 import type { StatusTone } from '../../components/StatusBadge';
@@ -24,7 +24,7 @@ export const DEFAULT_CHANGELIST_LABEL = 'Default changelist';
 
 interface LayoutInput {
   /** The changes, in `sortChanges` order: filtering a sorted list keeps it in order, so it isn't sorted again here. */
-  sorted: PendingChange[];
+  sorted: readonly PendingChange[];
   changelists: Changelist[];
   layout: FileListLayout;
   grouping: ChangesGrouping;
@@ -53,8 +53,8 @@ export function layoutChangeRows({ sorted, changelists, layout, grouping, groupB
 }
 
 /** The groups of the list: its changelists, each with its status groups when asked for; or the status groups alone. */
-function changeGroupsOf(sorted: PendingChange[], changelists: Changelist[], grouping: ChangesGrouping, groupByStatus: boolean): TreeGroup<PendingChange, ChangeGroup>[] {
-  const byStatus = (changes: PendingChange[], scope: string) => statusGroupsOf<PendingChange, ChangeGroup>({ sorted: changes, toneOf: changeTone, scope, groupOf: (tone) => ({ kind: 'status', tone }) });
+function changeGroupsOf(sorted: readonly PendingChange[], changelists: Changelist[], grouping: ChangesGrouping, groupByStatus: boolean): TreeGroup<PendingChange, ChangeGroup>[] {
+  const byStatus = (changes: readonly PendingChange[], scope: string) => statusGroupsOf<PendingChange, ChangeGroup>({ sorted: changes, toneOf: changeTone, scope, groupOf: (tone) => ({ kind: 'status', tone }) });
   if (grouping === 'none') return byStatus(sorted, 'all');
   return groupByChangelist(sorted, changelists).map(({ key, label, changelist, changes }) => ({
     key,
@@ -81,7 +81,7 @@ const changeKeys = new WeakMap<PendingChange, string>();
 export function changeKey(change: PendingChange): string {
   let key = changeKeys.get(change);
   if (key === undefined) {
-    key = changeRowKey(change.path);
+    key = changeRowKey(changeIdOf(change));
     changeKeys.set(change, key);
   }
   return key;
@@ -115,13 +115,22 @@ export function menuTargetOf(row: ChangeRow | null): ChangeMenuTarget {
   return { kind: 'changes', changes: itemsIn(row.held) };
 }
 
+/**
+ * Whether a row has a menu, and so a "…": every file and folder; a changelist's header unless nothing in its menu
+ * applies (`hasChangelistMenu`, cheap, unlike building the menu).
+ */
+export function rowHasMenu(row: ChangeRow, hasChangelistMenu: (changelist: Changelist | null) => boolean): boolean {
+  const target = menuTargetOf(row);
+  return target.kind !== 'changelist' || hasChangelistMenu(target.changelist);
+}
+
 /** The user changelist a header is, or undefined: the default changelist, a status group. */
 export function changelistOfGroup(group: ChangeGroup): Changelist | undefined {
   return group.kind === 'changelist' ? group.changelist : undefined;
 }
 
 
-function groupByChangelist(changes: PendingChange[], changelists: Changelist[]): Group[] {
+function groupByChangelist(changes: readonly PendingChange[], changelists: Changelist[]): Group[] {
   const defaultGroup: Group = {
     key: 'changelist:',
     label: DEFAULT_CHANGELIST_LABEL,

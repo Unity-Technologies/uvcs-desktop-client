@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { describedEntry, entryMatches, headsNamingRepository, recentWorkspaceEntries, unlistedRecentPaths } from './recentWorkspaces';
+import { filteredNow } from '../../testing/filteredNow';
+import { describedEntry, headsNamingRepository, recentWorkspaceEntries, unlistedRecentPaths, workspaceEntryTexts, type WorkspaceEntry } from './recentWorkspaces';
 
 const game = { name: 'game', path: '/wk/game', guid: 'g1' };
 const tools = { name: 'tools', path: '/wk/tools', guid: 'g2' };
@@ -31,7 +32,11 @@ describe('recent workspaces', () => {
   });
 });
 
-describe('entryMatches', () => {
+function entryMatches(entry: WorkspaceEntry, filter: string): boolean {
+  return filteredNow([entry], workspaceEntryTexts, { query: filter }).length === 1;
+}
+
+describe('workspaceEntryTexts', () => {
   const entry = { workspace: game, missing: false, repository: 'space-racer@local', selector: { kind: 'branch' as const, name: '/main/task-7' } };
 
   it('finds every word of the search anywhere in the name, path, repository or branch', () => {

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { TreeItem } from '@shared/domain/explorer';
 import { treeArrowMove } from '../../lib/treeArrowMove';
-import { ancestorsOf, buildFileTreeRows, fileTreeArrowRows, indentOf, sortItems } from './fileTreeRows';
+import type { Column } from '../../ui/table/column';
+import { textFilter } from '../../ui/table/columnFilterKinds';
+import { rowsShownByColumnFilters } from '../../ui/table/columnFilters';
+import { itemTypeName } from './fileColumns';
+import { ancestorsOf, buildFileTreeRows, FILE_TREE_FILTER, fileTreeArrowRows, indentOf, sortItems, type FileTreeRow } from './fileTreeRows';
 
 function item(path: string, itemType: TreeItem['itemType'] = 'file'): TreeItem {
   return {
@@ -46,23 +50,17 @@ describe('buildFileTreeRows', () => {
     expect(rows.find((row) => row.item.path === 'src/lib')?.isLoading).toBe(true);
   });
 
-  it('keeps the directories of matching items when filtering', () => {
-    const rows = buildFileTreeRows({ childrenByDirectory: tree, expanded: new Set(['src']), filter: 'A.T' });
-    expect(rows.map((row) => row.item.path)).toEqual(['src', 'src/a.ts']);
-  });
-
-  it('needs every word of the filter in one name', () => {
-    expect(buildFileTreeRows({ childrenByDirectory: tree, expanded: new Set(['src']), filter: 'ts a.' }).map((row) => row.item.path)).toEqual(['src', 'src/a.ts']);
-    expect(buildFileTreeRows({ childrenByDirectory: tree, expanded: new Set(['src']), filter: 'src a.ts' })).toEqual([]);
-  });
-
-  it('puts everything under the workspace root when there is one, filtered or not', () => {
+  it('puts everything under the workspace root when there is one', () => {
     const root = { item: item('', 'directory'), expanded: true };
-    const rows = buildFileTreeRows({ childrenByDirectory: tree, expanded: new Set(['src']), filter: 'a.ts', root });
+    const rows = buildFileTreeRows({ childrenByDirectory: tree, expanded: new Set(['src']), root });
     expect(rows.map((row) => [row.item.path, row.depth])).toEqual([
       ['', 0],
+      ['Assets', 1],
       ['src', 1],
+      ['src/lib', 2],
       ['src/a.ts', 2],
+      ['src/b.ts', 2],
+      ['readme.md', 1],
     ]);
   });
 
@@ -84,20 +82,6 @@ describe('big trees', () => {
     const privately = (entry: TreeItem): TreeItem => ({ ...entry, isPrivate: true });
     const listing = [privately(item('notes.txt')), item('b.ts'), privately(item('build', 'directory')), item('Assets', 'directory'), item('lib', 'xlink'), item('a.ts')];
     expect(sortItems(listing).map((entry) => entry.name)).toEqual(['Assets', 'lib', 'build', 'a.ts', 'b.ts', 'notes.txt']);
-  });
-
-  it('filters a deep tree reading each folder once, not once per folder above it', () => {
-    const depth = 30;
-    const chain = Array.from({ length: depth }, (_, level) => Array.from({ length: level + 1 }, (_, index) => `d${index}`).join('/'));
-    const listings = new Map<string, TreeItem[]>([['', [item(chain[0]!, 'directory')]]]);
-    chain.forEach((directory, level) => listings.set(directory, [...(chain[level + 1] ? [item(chain[level + 1]!, 'directory')] : []), item(`${directory}/${level === depth - 1 ? 'target' : 'other'}.ts`)]));
-    let reads = 0;
-    const counted = new Map(listings);
-    counted.get = (key) => (reads++, listings.get(key));
-
-    const rows = buildFileTreeRows({ childrenByDirectory: counted, expanded: new Set(chain), filter: 'target' });
-    expect(rows).toHaveLength(depth + 1);
-    expect(reads).toBeLessThanOrEqual(4 * (depth + 1));
   });
 });
 
@@ -132,5 +116,39 @@ describe('fileTreeArrowRows', () => {
     expect(treeArrowMove(arrowRows, at('src'), 'ArrowLeft')).toEqual({ kind: 'toggle' });
     expect(treeArrowMove(arrowRows, at('src/b.ts'), 'ArrowLeft')).toEqual({ kind: 'moveBy', step: at('src') - at('src/b.ts') });
     expect(treeArrowMove(arrowRows, at('readme.md'), 'ArrowLeft')).toBeNull();
+  });
+});
+
+describe('FILE_TREE_FILTER', () => {
+  const listed = new Map<string, TreeItem[]>([
+    ['', [item('readme.md'), item('src', 'directory'), item('Assets', 'directory')]],
+    ['src', [item('src/a.ts'), item('src/b.ts'), item('src/notes.md'), item('src/lib', 'directory')]],
+    ['src/lib', [item('src/lib/c.ts')]],
+  ]);
+  const TYPE: Column<FileTreeRow> = { id: 'type', header: 'Type', render: () => null, filter: textFilter((row) => itemTypeName(row.item)) };
+  const shown = (type: string, expanded = ['src', 'src/lib']): FileTreeRow[] => [
+    ...rowsShownByColumnFilters(buildFileTreeRows({ childrenByDirectory: listed, expanded: new Set(expanded) }), [TYPE], { type: [type] }, NOW, FILE_TREE_FILTER),
+  ];
+  const NOW = new Date(2026, 10, 30, 12);
+  const paths = (rows: readonly FileTreeRow[]): string[] => rows.map((row) => row.item.path);
+
+  it('keeps the folders leading to a match and those not opened, and drops opened ones holding none', () => {
+    expect(paths(shown('MD file'))).toEqual(['Assets', 'src', 'src/notes.md', 'readme.md']);
+  });
+
+  it('keeps an open folder still being listed', () => {
+    const loading = buildFileTreeRows({ childrenByDirectory: listed, expanded: new Set(['Assets']) });
+    expect(paths(rowsShownByColumnFilters(loading, [TYPE], { type: ['MD file'] }, NOW, FILE_TREE_FILTER))).toEqual(['Assets', 'src', 'readme.md']);
+  });
+
+  it('moves ← and → through the rows shown: up to the parent, never into a hidden child', () => {
+    const rows = shown('MD file');
+    const at = (path: string) => rows.findIndex((row) => row.item.path === path);
+    expect(treeArrowMove(fileTreeArrowRows(rows), at('src/notes.md'), 'ArrowLeft')).toEqual({ kind: 'moveBy', step: at('src') - at('src/notes.md') });
+    expect(treeArrowMove(fileTreeArrowRows(rows), at('src'), 'ArrowRight')).toEqual({ kind: 'moveBy', step: 1 });
+
+    const folders = shown('Folder');
+    expect(paths(folders)).toEqual(['Assets', 'src', 'src/lib']);
+    expect(treeArrowMove(fileTreeArrowRows(folders), folders.length - 1, 'ArrowRight')).toBeNull();
   });
 });

@@ -71,7 +71,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 let pool: CmShellPool;
 beforeEach(() => {
   FakeSession.created = [];
-  pool = new CmShellPool('cm', (cwd) => new FakeSession(cwd));
+  pool = new CmShellPool('cm', { createSession: (cwd) => new FakeSession(cwd) });
 });
 afterEach(() => {
   pool.disposeAll();
@@ -138,6 +138,33 @@ describe('CmShellPool', () => {
     FakeSession.created[1]!.answerFirstCommand();
     expect(pool.isReady('/wk')).toBe(true);
     expect(pool.isReady('/other')).toBe(false);
+  });
+
+  it('tells each session it starts, and whether it answered its first command, once: the start-up record times them', async () => {
+    const starting: { cwd: string; answered: Promise<boolean> }[] = [];
+    pool = new CmShellPool('cm', { createSession: (cwd) => new FakeSession(cwd), sessionStarting: (session) => starting.push(session) });
+
+    pool.warmUp('/wk');
+    pool.warmUp('/wk');
+    expect(starting.map(({ cwd }) => cwd)).toEqual(['/wk', '/wk']);
+
+    FakeSession.created[0]!.answerFirstCommand();
+    expect(await starting[0]!.answered).toBe(true);
+  });
+
+  it('tells of a session before starting it, as starting its process can take a while', () => {
+    const startingSeen: number[][] = [];
+    pool = new CmShellPool('cm', {
+      createSession: (cwd) => new FakeSession(cwd),
+      sessionStarting: () => startingSeen.push(FakeSession.created.map((session) => session.pendingCount)),
+    });
+
+    pool.warmUp('/wk');
+
+    expect(startingSeen).toEqual([
+      [0, 0],
+      [1, 0],
+    ]);
   });
 
   it('runs the commands waiting for a starting session as soon as it answered', async () => {

@@ -4,6 +4,7 @@ import { foundFileKey, type UnityAssetsAnswer, type UnityAssetsRequest } from '@
 import { api } from '../../../../../api/client';
 import { IMMUTABLE_QUERY } from '../../../../../app/queryClient';
 import { queryKeys } from '../../../../../api/queryKeys';
+import { useDownloadsScope } from '../../../../../app/navigation/downloadsScopes';
 import { findStaleTime, materialFiles, uniqueFiles, uniqueRequests } from './assetAnswers';
 import { readUnityMaterial, type UnityMaterial } from './unityMaterial';
 
@@ -11,10 +12,11 @@ import { readUnityMaterial, type UnityMaterial } from './unityMaterial';
 export function useUnityAssets(workspacePath: string, requests: (UnityAssetsRequest | null)[]): (UnityAssetsAnswer | null | undefined)[] {
   // Both versions of a model at one path ask the same: one query (TanStack warns of the same key twice).
   const unique = useMemo(() => uniqueRequests(requests), [requests]);
+  const scope = useDownloadsScope();
   const answers = useQueries({
     queries: unique.requests.map((request) => ({
       queryKey: queryKeys.inWorkspace(workspacePath, 'unityAssets', request),
-      queryFn: () => api.unityAssets.find(workspacePath, request),
+      queryFn: () => api.unityAssets.find(workspacePath, request, scope),
       staleTime: (query: { state: { data?: UnityAssetsAnswer } }) => findStaleTime(request.point, query.state.data),
     })),
     combine: answersOf,
@@ -28,12 +30,13 @@ export function useUnityMaterials(
   answers: (UnityAssetsAnswer | null | undefined)[],
   requests: (UnityAssetsRequest | null)[],
 ): (Map<string, UnityMaterial | null> | undefined)[] {
+  const scope = useDownloadsScope();
   const files = uniqueFiles(materialFiles(answers, requests).flat().flatMap(({ file }) => (file ? [file] : [])), foundFileKey);
   const reads = useQueries({
     queries: files.map((file) => ({
       // Keyed by the version of the file found: a disk file written again is found anew, with its new time.
       queryKey: queryKeys.inWorkspace(workspacePath, 'unityAsset', foundFileKey(file)),
-      queryFn: () => api.unityAssets.read(workspacePath, file),
+      queryFn: () => api.unityAssets.read(workspacePath, file, scope),
       staleTime: Number.POSITIVE_INFINITY,
       meta: IMMUTABLE_QUERY,
     })),

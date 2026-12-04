@@ -1,9 +1,9 @@
 import '../../testing/fakeWindow';
 import { describe, expect, it } from 'vitest';
 import { compactFilter } from '../../lib/compactFilter';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
 import { EVERYONE, MINE } from '../../lib/peopleFilter';
-import { labelChoices, labelFilterTexts, labelsQuery } from './labelFilters';
+import { filteredNow } from '../../testing/filteredNow';
+import { labelChoices, labelChoiceTexts, labelFilterTexts, labelsQuery } from './labelFilters';
 import { useLabelsViewStore } from './labelsViewStore';
 
 const today = new Date(2026, 8, 25);
@@ -20,7 +20,7 @@ describe('what Labels asks the server for', () => {
 
 describe('the labels filter', () => {
   const label = { name: 'v1.2', comment: 'Spring release', branch: '/main/release', owner: 'ana.diaz@unity3d.com' };
-  const matches = (search: string) => matchesWordFilter(labelFilterTexts(label), search);
+  const matches = (search: string) => filteredNow([label], labelFilterTexts, { query: search }).length === 1;
 
   it('looks through the name, comment, branch and creator as shown or stored', () => {
     expect(['v1.2', 'spring', 'main/release', 'Ana Diaz', 'ana.diaz@unity3d'].every(matches)).toBe(true);
@@ -31,7 +31,7 @@ describe('the labels filter', () => {
 describe('the labels a label picker offers', () => {
   const label = (id: number, name: string) => ({ id, name, changeset: id, branch: '/main', comment: 'Not looked at', owner: 'ana', date: '2026-09-01T10:00:00', repository: 'game' });
   const labels = [label(1, 'BL001'), label(2, 'BL002'), label(3, 'RC-1 spring')];
-  const names = (exclude: string | undefined, search: string) => labelChoices(labels, exclude, search).map((choice) => choice.name);
+  const names = (exclude: string | undefined, search: string) => labelChoices(filteredNow(labels, labelChoiceTexts, { query: search }), exclude).map((choice) => choice.name);
 
   it('offers every label but the one being compared, in order', () => {
     expect(names('BL002', '')).toEqual(['BL001', 'RC-1 spring']);

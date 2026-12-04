@@ -1,6 +1,7 @@
-import type { BaseWindow, MenuItemConstructorOptions } from 'electron';
+import type { MenuItemConstructorOptions } from 'electron';
 import { openInFileManagerLabel } from '@shared/revealLabel';
-import type { PageZoomChange } from './pageZoom';
+import type { Keymap } from '@shared/shortcuts/keymap';
+import { menuAccelerator } from '@shared/shortcuts/menuAccelerator';
 
 export interface AppMenuContext {
   platform: NodeJS.Platform;
@@ -8,6 +9,8 @@ export interface AppMenuContext {
   isPackaged: boolean;
   /** A menu item that runs a renderer command in the focused window (`withoutWindow` when no window has focus). */
   commandItem: (label: string, commandId: string, accelerator?: string, withoutWindow?: () => void) => MenuItemConstructorOptions;
+  /** The keys of the app's shortcuts on this OS, a person's choices included: the items show their command's. */
+  keymap: Keymap;
   /** The Window menu's items for the open windows. */
   windowItems: MenuItemConstructorOptions[];
   newWindow: () => void;
@@ -25,8 +28,6 @@ export interface AppMenuContext {
   showAboutPanel: () => void;
   /** Checks for updates with no window to hear the answer in: an update found shows in the next window. */
   checkForUpdates: () => void;
-  /** Zooms the page of the window the item was chosen in (`zoomPage`), the window's controls following it. */
-  zoomPage: (window: BaseWindow | undefined, change: PageZoomChange) => void;
 }
 
 /**
@@ -44,37 +45,33 @@ export function shownAccelerator(accelerator: string, isMac: boolean): string | 
  * Alt opens an item with (the menu bar shows it underlined); macOS has no such letters, so they're dropped there.
  */
 export function appMenuTemplate(context: AppMenuContext): MenuItemConstructorOptions[] {
-  const { platform, isPackaged, windowItems, newWindow, openDocumentation, reportIssue, showLogFiles, showCmClient, requestFeature, showAboutPanel, checkForUpdates, zoomPage } = context;
+  const { platform, isPackaged, windowItems, newWindow, openDocumentation, reportIssue, showLogFiles, showCmClient, requestFeature, showAboutPanel, checkForUpdates } = context;
   const isMac = platform === 'darwin';
   const label = (text: string): string => (isMac ? text.replaceAll('&', '') : text);
-  const commandItem: AppMenuContext['commandItem'] = (text, commandId, accelerator, withoutWindow) =>
-    context.commandItem(label(text), commandId, accelerator && shownAccelerator(accelerator, isMac), withoutWindow);
+  const commandItem = (text: string, commandId: string, withoutWindow?: () => void): MenuItemConstructorOptions => {
+    const accelerator = menuAccelerator(context.keymap, commandId);
+    return context.commandItem(label(text), commandId, accelerator && shownAccelerator(accelerator, isMac), withoutWindow);
+  };
   const separator: MenuItemConstructorOptions = { type: 'separator' };
-  const aboutItem = commandItem('&About Unity Version Control', 'app.about', undefined, showAboutPanel);
-  const checkForUpdatesItem = commandItem('Check for &Updates…', 'app.checkForUpdates', undefined, checkForUpdates);
-  // Not Electron's zoom roles: the window's controls follow the zoom, which the roles change without telling.
-  const zoomItem = (text: string, change: PageZoomChange, accelerator: string): MenuItemConstructorOptions => ({
-    label: label(text),
-    accelerator,
-    click: (_item, window) => zoomPage(window, change),
-  });
+  const aboutItem = commandItem('&About Unity Version Control', 'app.about', showAboutPanel);
+  const checkForUpdatesItem = commandItem('Check for &Updates…', 'app.checkForUpdates', checkForUpdates);
 
   const template: MenuItemConstructorOptions[] = [
     {
       label: label('&File'),
       submenu: [
-        commandItem('New &Window', 'app.newWindow', 'CmdOrCtrl+N', newWindow),
+        commandItem('New &Window', 'app.newWindow', newWindow),
         // With every window closed (macOS), Home opens a window on it.
-        commandItem('&Home', 'app.home', 'CmdOrCtrl+Shift+H', newWindow),
+        commandItem('&Home', 'app.home', newWindow),
         commandItem('New Workspace for a &Task…', 'workspace.newForTask'),
-        commandItem('&Open Another Workspace…', 'workspace.open', 'CmdOrCtrl+Shift+O'),
+        commandItem('&Open Another Workspace…', 'workspace.open'),
         commandItem('Open &Link…', 'app.openLink'),
         separator,
         commandItem('Open in &Editor', 'workspace.openInEditor'),
         commandItem('Open in &Terminal', 'workspace.openTerminal'),
         commandItem(openInFileManagerLabel(platform), 'workspace.openInFileManager'),
         separator,
-        ...(isMac ? [] : [commandItem('&Settings…', 'app.settings', 'CmdOrCtrl+,'), separator]),
+        ...(isMac ? [] : [commandItem('&Settings…', 'app.settings'), separator]),
         { role: 'close', label: label('&Close Window') },
         ...(isMac ? [] : [{ role: 'quit' as const, label: platform === 'win32' ? 'E&xit' : '&Quit' }]),
       ],
@@ -83,21 +80,19 @@ export function appMenuTemplate(context: AppMenuContext): MenuItemConstructorOpt
     {
       label: label('&View'),
       submenu: [
-        commandItem('Command &Palette…', 'app.commandPalette', 'CmdOrCtrl+K'),
-        commandItem('Command &Log', 'app.commandLog', 'CmdOrCtrl+Shift+L'),
-        commandItem('Toggle &Sidebar', 'app.sidebar', 'CmdOrCtrl+\\'),
-        commandItem('Toggle &Details', 'view.details', 'CmdOrCtrl+I'),
+        commandItem('Command &Palette…', 'app.commandPalette'),
+        commandItem('Command &Log', 'app.commandLog'),
+        commandItem('Toggle &Sidebar', 'app.sidebar'),
+        commandItem('Toggle &Details', 'view.details'),
         // The diff given the whole window, in the app: never the OS's full screen below, which it stacks with.
-        commandItem('&Expand Diff', 'view.expandDiff', 'CmdOrCtrl+Shift+E'),
-        // Off macOS Alt+Shift, as Ctrl+Alt is AltGr there (`shortcutRegistry`'s `graphTimeline`).
-        commandItem('Branch Explorer &Timeline', 'branchExplorer.timeline', isMac ? 'CmdOrCtrl+Alt+T' : 'Alt+Shift+T'),
-        commandItem('&Refresh', 'workspace.refresh', 'CmdOrCtrl+R'),
+        commandItem('&Expand Diff', 'view.expandDiff'),
+        commandItem('Branch Explorer &Timeline', 'branchExplorer.timeline'),
+        commandItem('&Refresh', 'workspace.refresh'),
         separator,
-        zoomItem('&Actual Size', 'reset', 'CmdOrCtrl+0'),
-        zoomItem('Zoom &In', 'in', 'CmdOrCtrl+Plus'),
-        // Ctrl+Plus needs Shift on most keyboards; Windows and Linux browsers zoom in with Ctrl+= too.
-        ...(isMac ? [] : [{ ...zoomItem('Zoom &In', 'in', 'Ctrl+='), visible: false }]),
-        zoomItem('Zoom &Out', 'out', 'CmdOrCtrl+-'),
+        // Not Electron's zoom roles: the window's controls follow the zoom, which the roles change without telling.
+        commandItem('&Actual Size', 'app.actualSize'),
+        commandItem('Zoom &In', 'app.zoomIn'),
+        commandItem('Zoom &Out', 'app.zoomOut'),
         separator,
         { role: 'togglefullscreen' },
         ...(isPackaged ? [] : [separator, { role: 'reload' as const }, { role: 'toggleDevTools' as const }]),
@@ -106,10 +101,10 @@ export function appMenuTemplate(context: AppMenuContext): MenuItemConstructorOpt
     {
       label: label('&Branch'),
       submenu: [
-        commandItem('&Switch Branch…', 'branch.switch', 'CmdOrCtrl+Shift+W'),
-        commandItem('&New Branch…', 'branch.new', 'CmdOrCtrl+B'),
+        commandItem('&Switch Branch…', 'branch.switch'),
+        commandItem('&New Branch…', 'branch.new'),
         separator,
-        commandItem('&Merge from Branch…', 'merge.fromBranch', 'CmdOrCtrl+Shift+M'),
+        commandItem('&Merge from Branch…', 'merge.fromBranch'),
         commandItem('Merge Current Branch &into…', 'merge.toBranch'),
       ],
     },
@@ -147,7 +142,7 @@ export function appMenuTemplate(context: AppMenuContext): MenuItemConstructorOpt
         aboutItem,
         checkForUpdatesItem,
         separator,
-        commandItem('Settings…', 'app.settings', 'CmdOrCtrl+,'),
+        commandItem('Settings…', 'app.settings'),
         separator,
         { role: 'services' },
         separator,

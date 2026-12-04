@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ChangeKind, ItemType, PendingChange } from '@shared/domain/pendingChanges';
-import { compareCandidates, matchCandidates, matchSideOf, moveMatchOf, searchedCandidates } from './moveMatches';
+import { filteredNow } from '../../testing/filteredNow';
+import { candidateTexts, compareCandidates, matchCandidates, matchSideOf, moveMatchOf } from './moveMatches';
 
 const change = (path: string, kinds: ChangeKind[], itemType: ItemType = 'file'): PendingChange => ({ path, kinds, itemType, size: 0, lastModified: '' });
 const deleted = (path: string, itemType?: ItemType) => change(path, ['locallyDeleted'], itemType);
@@ -45,6 +46,19 @@ describe('which changes can be matched', () => {
 
     expect(matchSideOf(changes[1]!, changes)).toBeNull();
     expect(matchSideOf(changes[0]!, changes)).toBe('new');
+  });
+});
+
+describe('a delete kept on disk', () => {
+  const keptDelete: PendingChange = { ...change('src/Kept.cs', ['deleted']), pathTaken: true };
+  const keptFile = added('src/Kept.cs');
+
+  it("takes the file it keeps as no new item: a move onto it would meet the delete", () => {
+    const changes = [keptDelete, keptFile, deleted('src/Gone.cs'), added('src/Hero.cs')];
+
+    expect(matchSideOf(keptFile, changes)).toBeNull();
+    expect(matchSideOf(changes[3]!, changes)).toBe('new');
+    expect(paths(matchCandidates(changes[2]!, changes))).toEqual(['src/Hero.cs']);
   });
 });
 
@@ -159,8 +173,10 @@ describe('the search', () => {
   it('keeps the candidates holding every word typed in their path, in their order', () => {
     const candidates = [added('src/game/Hero.cs'), added('src/HeroTests.cs'), added('docs/hero.md')];
 
-    expect(paths([...searchedCandidates(candidates, 'hero src')])).toEqual(['src/game/Hero.cs', 'src/HeroTests.cs']);
-    expect(searchedCandidates(candidates, ' ')).toBe(candidates);
+    const searched = (query: string) => filteredNow(candidates, candidateTexts, { query });
+
+    expect(paths(searched('hero src'))).toEqual(['src/game/Hero.cs', 'src/HeroTests.cs']);
+    expect(searched(' ')).toBe(candidates);
   });
 });
 

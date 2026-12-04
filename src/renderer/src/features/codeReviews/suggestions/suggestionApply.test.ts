@@ -43,6 +43,7 @@ describe('suggestionApplyOf', () => {
     expect(reasonOf({ workspaceBranch: readValue('/main') })).toBe("Your workspace isn't on /main/task: switch to it to apply this");
     expect(reasonOf({ workspaceBranch: readValue(null) })).toBe("Your workspace isn't on /main/task: switch to it to apply this");
     expect(reasonOf({ behind: { count: 2, countCapped: false, authors: ['ana'] } })).toBe('Your workspace is behind /main/task: update it first');
+    expect(reasonOf({ behind: { wholeBranch: true } })).toBe('Nothing downloaded from /main/task yet: update first');
   });
 
   it('waits for what it reads, and says when the branch can\'t be told', () => {

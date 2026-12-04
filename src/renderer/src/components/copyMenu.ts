@@ -7,10 +7,11 @@ import { menuSubmenu } from './menuWords';
 /**
  * What an object can be copied as, in the order every "Copy" submenu lists them: what people paste most first (its
  * name, number, title or path), then its link to share (`uvcs://…`, docs/features/deep-links.md), then its specs
- * (`br:/main/task`, `cs:42`, `lb:v1`, `sh:3`; the full one adds `@repository`), then its comment and GUID. The first
+ * (`br:/main/task`, `cs:42`, `lb:v1`, `sh:3`; the full one adds `@repository`), then its comment and GUID. A branch
+ * whose name says which issue it's for also copies that issue's key (`VCS-12`), after its link. The first
  * one an object has is what ⌘C copies in its list; its link is what ⇧⌘C copies (`useCopyLinkCommand`).
  */
-export const COPY_KINDS = ['name', 'number', 'title', 'path', 'fullPath', 'serverPath', 'link', 'spec', 'fullSpec', 'comment', 'guid'] as const;
+export const COPY_KINDS = ['name', 'number', 'title', 'path', 'fullPath', 'serverPath', 'link', 'issue', 'spec', 'fullSpec', 'comment', 'guid'] as const;
 
 export type CopyKind = (typeof COPY_KINDS)[number];
 
@@ -27,6 +28,7 @@ const LABELS: Record<CopyKind, string> = {
   fullPath: 'Full path',
   serverPath: 'Repository path',
   link: 'Link',
+  issue: 'Issue',
   spec: 'Spec',
   fullSpec: 'Full spec',
   comment: 'Comment',

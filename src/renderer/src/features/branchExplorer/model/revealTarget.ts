@@ -1,5 +1,6 @@
 import { branchLabel } from '../../../lib/branchLabels';
-import { longerPresets, sinceDateFor, type SincePreset } from '../../../lib/sincePresets';
+import { isPickedDays, type DateRange, type PickedDays } from '../../../lib/dateRange';
+import { longerPresets, sinceDateFor } from '../../../lib/sincePresets';
 import type { GraphLayout } from './layoutGraph';
 
 /**
@@ -11,8 +12,8 @@ export type RevealTarget =
   | { kind: 'branch'; name: string; date?: string }
   | { kind: 'label'; name: string; changeset: number; date?: string };
 
-/** Where a target is in the graph: labels land on their changeset. */
-export type RevealHit = { kind: 'changeset'; id: number } | { kind: 'branch'; name: string };
+/** What a target is in the graph, once found there. */
+export type RevealHit = { kind: 'changeset'; id: number } | { kind: 'branch'; name: string } | { kind: 'label'; name: string; changeset: number };
 
 export function resolveReveal(target: RevealTarget, layout: GraphLayout): RevealHit | null {
   switch (target.kind) {
@@ -21,7 +22,7 @@ export function resolveReveal(target: RevealTarget, layout: GraphLayout): Reveal
     case 'branch':
       return layout.lanesByBranch.has(target.name) ? { kind: 'branch', name: target.name } : null;
     case 'label':
-      return layout.labelsByChangeset.get(target.changeset)?.some((label) => label.name === target.name) ? { kind: 'changeset', id: target.changeset } : null;
+      return layout.labelsByChangeset.get(target.changeset)?.some((label) => label.name === target.name) ? { kind: 'label', name: target.name, changeset: target.changeset } : null;
   }
 }
 
@@ -29,12 +30,12 @@ export function resolveReveal(target: RevealTarget, layout: GraphLayout): Reveal
 export interface RevealLimits {
   /** A focus, "only related to mine", "hide merged", unchecked branches or an author. */
   filtersActive: boolean;
-  dateRange: SincePreset;
+  dateRange: DateRange;
   showHiddenBranches: boolean;
 }
 
 /** One step towards showing a target the graph hides, from the least to the most disruptive. */
-export type RevealRelaxation = { kind: 'clearFilters' } | { kind: 'widenDates'; dateRange: SincePreset } | { kind: 'showHidden' };
+export type RevealRelaxation = { kind: 'clearFilters' } | { kind: 'widenDates'; dateRange: DateRange } | { kind: 'showHidden' };
 
 /** The next thing to relax while a target is not in the graph; null once nothing is left to relax. */
 export function nextRelaxation(limits: RevealLimits, targetDate: string | undefined, now = new Date()): RevealRelaxation | null {
@@ -65,9 +66,18 @@ export function describeRevealTarget(target: RevealTarget): string {
   }
 }
 
-/** The shortest range longer than `current` that reaches back to `date`; all history when the date is unknown. */
-function rangeIncluding(date: string | undefined, current: SincePreset, now: Date): SincePreset {
+/** The smallest widening of `current` that reaches `date`; all history when the date is unknown. */
+function rangeIncluding(date: string | undefined, current: DateRange, now: Date): DateRange {
   if (!date) return 'anyTime';
   const day = date.slice(0, 10);
+  if (isPickedDays(current)) return pickedDaysIncluding(day, current);
   return longerPresets(current).find((preset) => (sinceDateFor(preset, now) ?? '') <= day) ?? 'anyTime';
+}
+
+/** The picked days stretched to `day`, so the range stays the user's; all history when `day` is in them already. */
+function pickedDaysIncluding(day: string, current: PickedDays): DateRange {
+  const from = day < current.from ? day : current.from;
+  const to = current.to && day > current.to ? day : current.to;
+  if (from === current.from && to === current.to) return 'anyTime';
+  return to ? { from, to } : { from };
 }

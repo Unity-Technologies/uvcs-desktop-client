@@ -8,6 +8,7 @@
 }
 
 .resultRow {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;
@@ -31,15 +32,6 @@
   border: none;
   background: none;
   text-align: left;
-}
-
-.lead {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  margin-inline-start: var(--space-2);
 }
 
 .empty {

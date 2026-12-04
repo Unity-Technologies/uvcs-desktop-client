@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { finishedTaskFor, finishedTaskKey, type FinishedTask } from './finishedTask';
+import { finishedTaskFor, finishedTaskKey, finishedTaskText, type FinishedTask } from './finishedTask';
 
 const merged: FinishedTask = { branch: '/main/task001', destination: '/main', changesetId: 5, hidden: true };
 const none = new Set<string>();
@@ -24,5 +24,15 @@ describe('finishedTaskFor', () => {
     expect(finishedTaskFor({ ...input, mergedInto: undefined })).toBeNull();
     expect(finishedTaskFor({ ...input, mergedInto: null })).toBeNull();
     expect(finishedTaskFor({ branch: '/main/task001', destination: '/main', merged, mergedInto: 5, dismissed: new Set([finishedTaskKey(merged)]) })).toBeNull();
+  });
+});
+
+describe('finishedTaskText', () => {
+  it('says where the task landed, the destination whole in the tooltip', () => {
+    expect(finishedTaskText({ branch: '/main/release/task', destination: '/main/release', changesetId: 52, hidden: false })).toEqual({
+      title: 'Merged into release as cs:52',
+      titleTip: 'Merged into /main/release as changeset 52',
+      detail: 'Your task is done.',
+    });
   });
 });

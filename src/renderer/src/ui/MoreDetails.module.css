@@ -1,7 +1,7 @@
-.moreDetails {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+/* Its height taken back from the line it ends (`.metaLine`), so the chevron adds none to an author's line. */
+.toggle {
+  flex: none;
+  margin-block: -3px;
 }
 
 .properties {

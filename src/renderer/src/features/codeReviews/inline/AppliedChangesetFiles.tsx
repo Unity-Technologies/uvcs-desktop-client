@@ -38,7 +38,7 @@ export function AppliedChangesetFiles(props: AppliedFilesProps) {
       <EntryAnnotatorContext.Provider value={CommentedFile}>
         <EntryFlagContext.Provider value={flag}>
           <DiffBrowserLayout expandable={false} inDialog>
-            {(slots) => <DiffBrowser target={target} entries={listed} initialPath={anchorPath(thread.root.anchor)} slots={slots} publishes={false} />}
+            {(slots) => <DiffBrowser target={target} entries={listed} initialPath={anchorPath(thread.root.anchor)} slots={slots} publishes={false} findsInFiles={false} />}
           </DiffBrowserLayout>
         </EntryFlagContext.Provider>
       </EntryAnnotatorContext.Provider>

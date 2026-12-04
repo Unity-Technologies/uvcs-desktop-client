@@ -3,7 +3,6 @@ import { File, FileSymlink, Folder, History, Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { workspacePathOf, type Place } from '@shared/domain/place';
 import type { TreeItem } from '@shared/domain/explorer';
-import { revisionRef } from '@shared/domain/revision';
 import { spec } from '@shared/domain/specs';
 import { api } from '../../api/client';
 import { queryKeys } from '../../api/queryKeys';
@@ -25,7 +24,7 @@ import { BranchChip } from '../branches/BranchChip';
 import { useChangeset } from '../changesets/useChangeset';
 import { describeKinds, isControlled } from '../pendingChanges/changeCategories';
 import type { PendingLock } from '../pendingChanges/locks/pendingLocks';
-import { itemViews } from './fileMenuTargets';
+import { historyPageOf, itemViews } from './fileMenuTargets';
 import { FolderDetails } from './FolderDetails';
 import { ItemBreadcrumb } from './ItemBreadcrumb';
 import { itemComparison } from './itemComparison';
@@ -151,7 +150,7 @@ export function ItemDetailsPane({ place, item, pendingIndex, lock, menu, onSelec
             variant="ghost"
             icon={<History size={13} />}
             data-tip-shortcut={inWorkspace ? hotkey('fileHistory') : undefined}
-            onClick={() => navigation.openPage({ kind: 'history', path: item.path, ...(!inWorkspace && { revision: revisionRef(item) }) })}
+            onClick={() => navigation.openPage(historyPageOf(item, { inWorkspace }))}
           >
             History
           </Button>

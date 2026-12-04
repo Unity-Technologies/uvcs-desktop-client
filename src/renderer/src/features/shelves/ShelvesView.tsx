@@ -13,8 +13,8 @@ import { ObjectListView } from '../../components/ObjectListView';
 import { PeopleFilter } from '../../components/people/PeopleFilter';
 import { usePeopleSeen } from '../../components/people/usePeopleSeen';
 import { ViewRefreshButton } from '../../components/ViewRefreshButton';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
-import { isOnlyMine, matchesPeople, pickedOwners, PICKING_PAUSE_MS } from '../../lib/peopleFilter';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
+import { isOnlyMine, peopleRowFilter, pickedOwners, PICKING_PAUSE_MS } from '../../lib/peopleFilter';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { isFiltering } from '../../lib/viewFilters';
 import { EmptyState } from '../../ui/EmptyState';
@@ -54,10 +54,8 @@ export function ShelvesView() {
   const offered = usePeopleSeen('shelves', shelves, ownerOf);
   const [selection, setSelection] = useViewSelection('shelves');
 
-  const visible = useMemo(
-    () => (shelves ?? []).filter((shelve) => matchesPeople(people, me, shelve.owner) && matchesWordFilter(shelveFilterTexts(shelve), search)),
-    [shelves, people, me, search],
-  );
+  const byPeople = useMemo(() => peopleRowFilter(people, me, ownerOf), [people, me]);
+  const { shown: visible, shownQuery } = useListFilter(shelves ?? NO_SHELVES, shelveFilterTexts, search, byPeople);
   const selected = visible.find((shelve) => shelveKey(shelve) === selection.anchor);
   useShowInFollowingWindow(selected ? shelveDiffPage(selected) : null);
   useCopyCommand('Shelves', 'Shelve', selection.selected.size === 1 && selected ? shelveCopyTexts(place, selected) : undefined);
@@ -81,10 +79,10 @@ export function ShelvesView() {
         loading={isPending}
         error={error}
         errorTitle="Couldn't load shelves"
-        filtering={isFiltering(filters)}
-        noMatches={<NoMatches icon={<Archive size={22} />} noun="shelves" hint={isOnlyMine(people) && !search.trim() ? 'You have no shelves.' : undefined} onClear={filters.clear} />}
+        filtering={isFiltering({ ...filters, text: shownQuery })}
+        noMatches={<NoMatches icon={<Archive size={22} />} noun="shelves" hint={isOnlyMine(people) && !shownQuery.trim() ? 'You have no shelves.' : undefined} onClear={filters.clear} />}
         emptyState={<EmptyState icon={<Archive size={22} />} title="No shelves" description="Shelve pending changes from the Changes view to save them without checking in." />}
-        query={search}
+        query={shownQuery}
         rows={visible}
         columns={COLUMNS}
         rowKey={shelveKey}
@@ -101,6 +99,8 @@ export function ShelvesView() {
 }
 
 const ownerOf = (shelve: Shelve): string => shelve.owner;
+
+const NO_SHELVES: Shelve[] = [];
 
 /** What the row shows: its number, comment, the changeset it's based on and its author. */
 function shelveKey(shelve: Shelve): string {

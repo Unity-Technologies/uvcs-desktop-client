@@ -38,6 +38,11 @@ export class BestPaths {
     return true;
   }
 
+  /** Never: a path read further may always rank better. */
+  get done(): boolean {
+    return false;
+  }
+
   get changed(): boolean {
     return this.changedSinceTake;
   }

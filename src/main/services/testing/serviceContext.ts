@@ -29,12 +29,12 @@ export function serviceContext(cm: CmClient, parts: Partial<ServiceContext> = {}
     () => undefined,
   );
   // Nothing downloads in a service's test unless it says so: the trees list through its fake `cm`.
-  const downloads = { read: () => Promise.reject(new Error('Nothing downloads here')) };
+  const downloads = { read: () => Promise.reject(new Error('Nothing downloads here')), release: async () => undefined };
   // What a repository kept by spec is moved by when its GUID is first known (`repositoryGuidOf`): a store of review marks
   // in the run's temp folder, and no issue tracker unless the test says so.
   const diffReviews = new DiffReviewStore(mkdtempSync(join(tmpdir(), 'diff-reviews-')));
   const issueTrackers = { keepRepositoryByGuid: () => undefined } as unknown as IssueTrackers;
-  return { cm, operations, diffReviews, issueTrackers, repositoryTrees: new RepositoryTrees({ cm, downloads }), workspaceCopies: new WorkspaceCopies({ cm }), revisionCat: new RevisionCat({ cm }), handedOverDiffs: new HandedOverDiffs(), headers: new WorkspaceHeaders(cmHeaderReaders(cm)), diagnosticLog: { write: () => undefined }, signIns: signInContext(cm), repositoryGuids: new RepositoryGuids({ list: (server) => listRepositories(cm, server), idOf: (spec, server) => repositoryIdOf(cm, spec, server) }), organizationRenames: { listed: async () => undefined, follow: async () => undefined }, ...parts } as ServiceContext;
+  return { cm, operations, diffReviews, issueTrackers, revisionDownloads: downloads, repositoryTrees: new RepositoryTrees({ cm, downloads }), workspaceCopies: new WorkspaceCopies({ cm }), revisionCat: new RevisionCat({ cm }), handedOverDiffs: new HandedOverDiffs(), headers: new WorkspaceHeaders(cmHeaderReaders(cm)), diagnosticLog: { write: () => undefined }, signIns: signInContext(cm), repositoryGuids: new RepositoryGuids({ list: (server) => listRepositories(cm, server), idOf: (spec, server) => repositoryIdOf(cm, spec, server) }), organizationRenames: { listed: async () => undefined, follow: async () => undefined }, ...parts } as ServiceContext;
 }
 
 /** The servers' sign-in state, checked with `cm checkconnection` through the test's `cm`. */

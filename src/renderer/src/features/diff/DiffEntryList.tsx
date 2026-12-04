@@ -41,8 +41,6 @@ interface DiffEntryListProps {
   markOf?: (entry: DiffEntry) => ReactNode;
 }
 
-export const diffEntryKey = (entry: DiffEntry): string => entry.path;
-
 /** The files of a diff, as a list or a tree: filterable, and in review mode marked as they are reviewed, a folder at a time too. */
 export function DiffEntryList({ rows, tree, toggleCollapsed, folding, query, filterBar, selection, onSelectionChange, contextMenu, review, loading, noMatches, metaOf = () => undefined, markOf }: DiffEntryListProps) {
   const { on, statusOf, toggle } = review;

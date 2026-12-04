@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { CodeReviewStatus, CodeReviewSummary, MergeRequestState } from '@shared/domain/codeReview';
 import { codeReviewSummary } from '../../testing/codeReviewSummary';
 import type { FinishedTask } from './finishedTask';
-import { conversationToRead, keepsPreviousMergedCheck, mergedCheckDestinationOf, taskNextStepOf, taskNextStepView, type TaskNextStep, type TaskNextStepInput } from './taskNextStep';
+import { conversationToRead, keepsPreviousMergedCheck, mergedCheckDestinationOf, taskNextStepOf, taskNextStepView, taskStepSettled, type TaskNextStep, type TaskNextStepInput } from './taskNextStep';
 
 const task = { name: '/main/release/task', parent: '/main/release' };
 
@@ -122,7 +122,6 @@ describe('mergedCheckDestinationOf, where the branch head is looked for as merge
 describe('taskNextStepView, its line and buttons', () => {
   const view = (reviews: CodeReviewSummary[], quiet = false, open?: { changeRequests: number; questions: number }) =>
     taskNextStepView(taskNextStepOf(input(reviews)), { quiet, open });
-  const besideAnother = (reviews: CodeReviewSummary[]) => taskNextStepView(taskNextStepOf(input(reviews)), { quiet: false, besideAnotherAction: true });
 
   it('with no request: Create merge request first, then the merge into the parent, a ghost that says it finishes without one', () => {
     expect(view([])).toEqual({
@@ -190,20 +189,6 @@ describe('taskNextStepView, its line and buttons', () => {
     ]);
   });
 
-  it('beside another action (after a check-in, by Copy link): its line, and its single most useful action', () => {
-    expect(besideAnother([])).toEqual({ actions: [{ kind: 'create', label: 'Create merge request', primary: true }] });
-    const reviewed = besideAnother([openRequest(12, 'Reviewed')]);
-    expect(reviewed.line?.status).toBe('reviewed');
-    expect(reviewed.actions.map(({ label, primary }) => ({ label, primary }))).toEqual([{ label: 'Merge into main…', primary: true }]);
-    expect(besideAnother([request(12, 'Draft')]).actions.map(({ label }) => label)).toEqual(['Ready for review']);
-    expect(besideAnother([openRequest(12, 'Under review')]).actions.map(({ label }) => label)).toEqual(['Open']);
-    expect(besideAnother([openRequest(12, 'Rework required')]).actions.map(({ label }) => label)).toEqual(['Open']);
-  });
-
-  it('beside another action with the reviews unread: the merge into the parent, its one button', () => {
-    expect(taskNextStepView(taskNextStepOf(input(undefined)), { quiet: false, besideAnotherAction: true }).taskMerge).toMatchObject({ subdued: false });
-  });
-
   it('under a list, the single most useful action, quiet and named whole', () => {
     expect(view([], true)).toEqual({ actions: [{ kind: 'create', label: 'Create merge request', primary: false }] });
     expect(view([request(12, 'Draft')], true).actions).toEqual([
@@ -249,5 +234,38 @@ describe('conversationToRead', () => {
     expect(conversationToRead(taskNextStepOf(input([openRequest(12, 'Rework required')])))).toBeUndefined();
     expect(conversationToRead(taskNextStepOf(input([openRequest(12, 'Under review', { openIssueCount: 2 })])))).toBeUndefined();
     expect(conversationToRead(taskNextStepOf(input([])))).toBeUndefined();
+  });
+});
+
+describe('taskStepSettled, whether the step is final or still being read', () => {
+  const settledReads = { branchPending: false, isTask: true, hasChangesetsPending: false, hasChangesets: true, reviewsPending: false, mergedIntoPending: false };
+  const none: TaskNextStep = { kind: 'none' };
+
+  it('waits for the branch to be read', () => {
+    expect(taskStepSettled(none, { ...settledReads, branchPending: true })).toBe(false);
+  });
+
+  it('is final at once for a branch that is no task', () => {
+    expect(taskStepSettled(none, { ...settledReads, isTask: false, hasChangesetsPending: true, reviewsPending: true })).toBe(true);
+  });
+
+  it('waits to know whether the task has changesets, and is final when it has none', () => {
+    expect(taskStepSettled(none, { ...settledReads, hasChangesetsPending: true, hasChangesets: undefined })).toBe(false);
+    expect(taskStepSettled(none, { ...settledReads, hasChangesets: false, reviewsPending: true })).toBe(true);
+  });
+
+  it('is final when the changesets could not be counted: there is no step to wait for', () => {
+    expect(taskStepSettled(none, { ...settledReads, hasChangesets: undefined, reviewsPending: true })).toBe(true);
+  });
+
+  it('waits for the reviews and the merged check of a task with changesets', () => {
+    expect(taskStepSettled(none, { ...settledReads, reviewsPending: true })).toBe(false);
+    expect(taskStepSettled(none, { ...settledReads, mergedIntoPending: true })).toBe(false);
+    expect(taskStepSettled({ kind: 'create', branch: task }, settledReads)).toBe(true);
+  });
+
+  it('a finished task is final whatever is still read', () => {
+    const finished = { kind: 'finished', task: { branch: task.name } as FinishedTask } as const;
+    expect(taskStepSettled(finished, { ...settledReads, branchPending: true })).toBe(true);
   });
 });

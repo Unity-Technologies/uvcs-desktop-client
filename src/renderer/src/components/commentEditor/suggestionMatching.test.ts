@@ -5,7 +5,7 @@ import type { Changeset } from '@shared/domain/changeset';
 import type { CodeReviewSummary } from '@shared/domain/codeReview';
 import type { Label } from '@shared/domain/label';
 import type { Shelve } from '@shared/domain/shelve';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
+import { filteredNow } from '../../testing/filteredNow';
 import { userFilterTexts } from '../../lib/userName';
 import { branchFilterTexts } from '../../features/branches/branchFilters';
 import { changesetFilterTexts } from '../../features/changesets/changesetFilters';
@@ -47,19 +47,19 @@ describe('the suggestions match what the lists’ filter matches', () => {
   it('suggest a changeset exactly when the Changesets list keeps it', () => {
     for (const query of QUERIES) {
       const suggested = rankCandidates(changesetIndex(changesets), query, EVERY).map((changeset) => changeset.id).sort();
-      const listed = changesets.filter((changeset) => matchesWordFilter(changesetFilterTexts(changeset), query)).map((changeset) => changeset.id).sort();
+      const listed = filteredNow(changesets, changesetFilterTexts, { query }).map((changeset) => changeset.id).sort();
       expect(suggested, query).toEqual(listed);
     }
   });
 
   it('suggest a branch, a label, a shelve, a code review and a person exactly when their lists keep them', () => {
     for (const query of QUERIES) {
-      const pairs: [unknown[], unknown[]][] = [
-        [rankCandidates(branchIndex(branches), branchQueryText(query), EVERY), branches.filter((branch) => matchesWordFilter(branchFilterTexts(branch), query))],
-        [rankCandidates(labelIndex(labels), query, EVERY), labels.filter((label) => matchesWordFilter(labelFilterTexts(label), query))],
-        [rankCandidates(shelveIndex(shelves), query, EVERY), shelves.filter((shelve) => matchesWordFilter(shelveFilterTexts(shelve), query))],
-        [rankCandidates(codeReviewIndex(reviews), query, EVERY), reviews.filter((review) => matchesWordFilter(reviewFilterTexts(review), query))],
-        [rankCandidates(personIndex(people), query, EVERY), people.filter((person) => matchesWordFilter(userFilterTexts(person), query))],
+      const pairs: [readonly unknown[], readonly unknown[]][] = [
+        [rankCandidates(branchIndex(branches), branchQueryText(query), EVERY), filteredNow(branches, branchFilterTexts, { query })],
+        [rankCandidates(labelIndex(labels), query, EVERY), filteredNow(labels, labelFilterTexts, { query })],
+        [rankCandidates(shelveIndex(shelves), query, EVERY), filteredNow(shelves, shelveFilterTexts, { query })],
+        [rankCandidates(codeReviewIndex(reviews), query, EVERY), filteredNow(reviews, reviewFilterTexts, { query })],
+        [rankCandidates(personIndex(people), query, EVERY), filteredNow(people, userFilterTexts, { query })],
       ];
       for (const [suggested, listed] of pairs) expect(new Set(suggested), query).toEqual(new Set(listed));
     }

@@ -4,8 +4,9 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type R
 import type { Branch } from '@shared/domain/branch';
 import type { Place } from '@shared/domain/place';
 import type { MenuEntry } from '../../lib/actions';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { navigationTarget } from '../../lib/listNavigation';
-import { isRowMenuKey, showsRowActions } from '../../lib/rowMenu';
+import { isRowMenuKey, ROW_CONTENT, rowActionsShown, showsRowActions } from '../../lib/rowMenu';
 import { hotkey } from '../../lib/shortcutRegistry';
 import { HighlightQuery } from '../../ui/Highlight';
 import { KeyHints } from '../../ui/KeyHints';
@@ -13,7 +14,7 @@ import { RowActionsButton } from '../../ui/menu/RowActionsButton';
 import { ListSkeleton } from '../../ui/Skeleton';
 import { BranchReviewChip } from '../codeReviews/BranchReviewChip';
 import { BranchSearchItem } from './BranchSearchItem';
-import { branchSearchEmptyText, branchSearchRows, type BranchesRead, type BranchGroup } from './branchSearchRows';
+import { branchesOfGroups, branchSearchEmptyText, branchSearchRows, branchSearchTexts, type BranchesRead, type BranchGroup } from './branchSearchRows';
 import styles from './BranchSearchList.module.css';
 
 const GROUP_HEIGHT = 28;
@@ -22,6 +23,7 @@ const BRANCH_HEIGHT = 44;
 const LOADING_ROWS = 6;
 
 interface BranchSearchListProps {
+  /** Kept between renders (`useMemo`): the filter works every branch's text out again for new groups. */
   groups: BranchGroup[];
   onPick: (branch: Branch) => void;
   /** Marks a branch, e.g. the one the workspace is on. */
@@ -52,8 +54,10 @@ export function BranchSearchList({ groups, onPick, currentBranch, placeholder = 
   const movedByKeyboard = useRef(false);
   const listboxId = useId();
 
-  const { rows, branches } = useMemo(() => branchSearchRows(groups, query), [groups, query]);
-  const emptyText = branchSearchEmptyText(query, read);
+  const everyBranch = useMemo(() => branchesOfGroups(groups), [groups]);
+  const { shown: found, shownQuery } = useListFilter(everyBranch, branchSearchTexts, query);
+  const { rows, branches } = useMemo(() => branchSearchRows(groups, found), [groups, found]);
+  const emptyText = branchSearchEmptyText(shownQuery, read);
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => listRef.current,
@@ -113,7 +117,7 @@ export function BranchSearchList({ groups, onPick, currentBranch, placeholder = 
         />
         {action}
       </div>
-      <HighlightQuery query={query}>
+      <HighlightQuery query={shownQuery}>
         <div ref={listRef} className={styles.list}>
           {read === 'loading' && (
             // Placeholder rows at the branches' own height while they're read, so the list opens at the size it keeps.
@@ -137,6 +141,7 @@ export function BranchSearchList({ groups, onPick, currentBranch, placeholder = 
                 );
               }
               const menuOpen = row.branch.name === menuFor;
+              const showsActions = !!menu && showsRowActions({ highlighted: row.index === highlighted, menuOpen });
               return (
                 <div
                   key={row.branch.name}
@@ -147,6 +152,7 @@ export function BranchSearchList({ groups, onPick, currentBranch, placeholder = 
                   data-highlighted={row.index === highlighted}
                   data-branch-index={row.index}
                   style={position}
+                  {...rowActionsShown(showsActions ? 'highlighted' : null)}
                   onMouseEnter={() => setHighlighted(row.index)}
                   onContextMenu={
                     menu &&
@@ -163,9 +169,11 @@ export function BranchSearchList({ groups, onPick, currentBranch, placeholder = 
                     badge={reviews && <BranchReviewChip place={reviews.place} leave={reviews.leave} branchId={row.branch.id} />}
                     tabIndex={-1}
                     onClick={() => onPick(row.branch)}
+                    {...ROW_CONTENT}
                   />
-                  {menu && showsRowActions({ highlighted: row.index === highlighted, menuOpen }) && (
+                  {menu && showsActions && (
                     <RowActionsButton
+                      shortcut={hotkey('rowActions')}
                       entries={() => menu(row.branch)}
                       open={menuOpen}
                       onOpenChange={(open) => setMenuFor(open ? row.branch.name : null)}

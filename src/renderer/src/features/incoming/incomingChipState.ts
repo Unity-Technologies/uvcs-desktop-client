@@ -1,5 +1,5 @@
 import type { Changeset } from '@shared/domain/changeset';
-import type { BranchIncoming, BranchIncomingChanges, IncomingChanges, IncomingSummary, PartialIncomingItem } from '@shared/domain/incoming';
+import type { BranchIncoming, BranchIncomingChanges, IncomingChanges, IncomingSummary, NothingDownloaded, PartialIncomingItem } from '@shared/domain/incoming';
 import { describeProgressBriefly } from '../../app/operations/describeProgress';
 import { ringValue } from '../../app/operations/progressBar';
 import type { RunningOperation } from '../../app/operations/runningOperationsStore';
@@ -22,8 +22,9 @@ export type IncomingChipState =
   | { kind: 'items'; branch: string; count: number; conflictCount: number };
 
 /**
- * What the incoming chip shows next to the branch: nothing when the workspace is up to date or not on a branch,
- * the new changesets (and whether they collide with local changes) otherwise, and the stage of a running update.
+ * What the incoming chip shows next to the branch: nothing when the workspace is up to date, not on a branch or has
+ * downloaded nothing yet (Incoming and the status bar say so: no count of the whole history), the new changesets (and
+ * whether they collide with local changes) otherwise, and the stage of a running update.
  */
 export function incomingChipState(
   summary: IncomingSummary | undefined,
@@ -37,10 +38,10 @@ export function incomingChipState(
     const items = sameHeadItems(summary, changes);
     return { kind: 'items', branch: summary.branch, count: summary.itemCount, conflictCount: items?.filter((item) => item.conflict).length ?? 0 };
   }
-  if (summary.changesetCount === 0) return null;
+  if ('nothingDownloaded' in summary || summary.changesetCount === 0) return null;
 
   const { branch, changesetCount: count, countCapped } = summary;
-  const read = sameHeadChanges(summary, changes);
+  const read = changesReadForCheck(summary, changes);
   if (!read) return { kind: 'incoming', branch, count, countCapped, checked: false };
   changes = read;
 
@@ -71,15 +72,27 @@ export function chipLabel(state: CountedChipState): string {
   return conflicts > 0 ? `${incoming}, ${pluralize(conflicts, 'conflict')}` : incoming;
 }
 
-/** The check's summary of a workspace on a branch that loads one changeset; undefined for a partial one or none. */
+/**
+ * The check's summary of a workspace on a branch that loads one changeset; undefined for a partial one, one that has
+ * downloaded nothing, or none.
+ */
 function branchSummary(summary: IncomingSummary | undefined): BranchIncoming | undefined {
-  return summary?.branch && !('partial' in summary) ? summary : undefined;
+  return summary?.branch && !('partial' in summary) && !('nothingDownloaded' in summary) ? summary : undefined;
 }
 
-/** The incoming changes read for the head the check last saw; undefined while none are, or they are for an older head. */
-function sameHeadChanges(summary: IncomingSummary | undefined, changes: IncomingChanges | undefined): BranchIncomingChanges | undefined {
+/**
+ * The incoming changes read for what the check last saw: the same branch, loaded changeset and head. Undefined while
+ * none are, or they are for an older head, or for the changeset loaded before an update (`useIncomingChanges` keeps
+ * showing that read until the next one), which still counts what the update brought.
+ */
+function changesReadForCheck(summary: IncomingSummary | undefined, changes: IncomingChanges | undefined): BranchIncomingChanges | undefined {
   const checked = branchSummary(summary);
-  return checked && changes?.branch && !('partial' in changes) && changes.headChangeset === checked.headChangeset ? changes : undefined;
+  const read = changes?.branch && !('partial' in changes) && !('nothingDownloaded' in changes) ? changes : undefined;
+  return checked && read && readForCheck(read, checked) ? read : undefined;
+}
+
+function readForCheck(read: BranchIncomingChanges, checked: BranchIncoming): boolean {
+  return read.branch === checked.branch && read.loadedChangeset === checked.loadedChangeset && read.headChangeset === checked.headChangeset;
 }
 
 /** The items a partial workspace's comparison found for the head the check last saw; undefined while none are read. */
@@ -101,6 +114,23 @@ export function chipReadsIncomingChanges(summary: IncomingSummary | undefined, c
   return !checked.countCapped || cardPinned;
 }
 
+/**
+ * What the card's Update does with the incoming changes read again right before it: keeps them (`read`), then updates
+ * when nothing collides, or leads to Incoming to decide what does. Off a branch or in a partial workspace, it only
+ * keeps them (the card updates a partial one from its own items). A workspace that has downloaded nothing shows no
+ * chip, so nothing is kept or updated: Incoming offers its first update.
+ */
+export type ChipUpdateStep =
+  | { kind: 'nothing' }
+  | { kind: 'keep'; read: Exclude<IncomingChanges, NothingDownloaded> }
+  | { kind: 'review' | 'update'; read: BranchIncomingChanges };
+
+export function chipUpdateStep(fresh: IncomingChanges): ChipUpdateStep {
+  if ('nothingDownloaded' in fresh) return { kind: 'nothing' };
+  if (!fresh.branch || 'partial' in fresh) return { kind: 'keep', read: fresh };
+  return { kind: fresh.conflicts.length + fresh.blockedPaths.length > 0 ? 'review' : 'update', read: fresh };
+}
+
 /** How many changesets, or items in a partial workspace, the incoming card lists before "and N more". */
 export const NEWEST_IN_CARD = 5;
 
@@ -114,7 +144,7 @@ export function cardItems(summary: IncomingSummary | undefined, changes: Incomin
  * itself (`cardReadsNewest`); undefined while neither is in.
  */
 export function cardChangesets(summary: IncomingSummary | undefined, changes: IncomingChanges | undefined, newest: Changeset[] | undefined): Changeset[] | undefined {
-  return (sameHeadChanges(summary, changes)?.changesets ?? newest)?.slice(0, NEWEST_IN_CARD);
+  return (changesReadForCheck(summary, changes)?.changesets ?? newest)?.slice(0, NEWEST_IN_CARD);
 }
 
 /**
@@ -122,7 +152,7 @@ export function cardChangesets(summary: IncomingSummary | undefined, changes: In
  * the chip reads nothing up front, and only while nothing was read for this head. Below it, the chip's read lists them.
  */
 export function cardReadsNewest(summary: IncomingSummary | undefined, changes: IncomingChanges | undefined, open: boolean): boolean {
-  return open && Boolean(branchSummary(summary)?.countCapped) && !sameHeadChanges(summary, changes);
+  return open && Boolean(branchSummary(summary)?.countCapped) && !changesReadForCheck(summary, changes);
 }
 
 /**
@@ -151,13 +181,13 @@ export function cardFailed(
 export type CardCheck = 'unchecked' | 'checking' | 'failed' | null;
 
 export function cardCheck(summary: IncomingSummary | undefined, changes: IncomingChanges | undefined, card: { pinned: boolean }, checkFailed: boolean): CardCheck {
-  if (!branchSummary(summary)?.countCapped || sameHeadChanges(summary, changes)) return null;
+  if (!branchSummary(summary)?.countCapped || changesReadForCheck(summary, changes)) return null;
   if (!card.pinned) return 'unchecked';
   return checkFailed ? 'failed' : 'checking';
 }
 
 /**
- * One count on every screen: the check's, until the incoming changes are read for the same head, which count further
+ * One count on every screen: the check's, until the incoming changes are read for what it saw, which count further
  * (up to a page instead of the check's 100) and name more authors; exact once Incoming read every older page for that
  * head (`listed` with no more). It never goes down. The chip, the sidebar and the status bar show this.
  */
@@ -167,7 +197,7 @@ export function knownIncomingSummary(
   listed?: { changesets: readonly unknown[]; more: boolean },
 ): IncomingSummary | undefined {
   const checked = branchSummary(summary);
-  const read = sameHeadChanges(summary, changes);
+  const read = changesReadForCheck(summary, changes);
   // A partial workspace's check counts the items its comparison found: nothing counts further.
   if (!checked || !read) return summary;
   const known = listed && !listed.more ? { changesetCount: listed.changesets.length, countCapped: false } : read;

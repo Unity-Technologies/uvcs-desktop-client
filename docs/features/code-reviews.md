@@ -171,7 +171,7 @@ The list is the **Merge requests** view, merge requests and code reviews togethe
   (`reviewPageMenu`: a new window, Copy, Delete, and a merge request's moves; what the page shows already has its own
   control, and deleting stays out of the way); then the status, who wants a review of what and when (a merge request's
   headline: docs/features/merge-requests.md "The page"). The reviewers are beside the conversation, not in
-  the header. In a narrow window the title keeps a readable width (280 px) and the actions wrap to a row of their own
+  the header, under the issue the branch is for when its name says one (issue-trackers.md "A branch's issue"). In a narrow window the title keeps a readable width (280 px) and the actions wrap to a row of their own
   under it, the switch's words cut first; what's reviewed, the dot and when wrap together (`CodeReviewPage.module.css`).
   Then two tabs (`ui/Tabs`): **Conversation**, with the number of comments, and **Changes**, the reviewed diff. The page names the tab it shows (`PageOf<'codeReview'>.tab`, `openingTab`): the conversation, unless it names a
   file (`focusPath`, a link's `/-/files/<path>`), which the changes show. Picking a tab shows the page with it in place
@@ -322,7 +322,7 @@ The list is the **Merge requests** view, merge requests and code reviews togethe
   (`reviewChipPage`, through `ChipOpenerContext`, which a page fills to open a chip first); anything else opens as every
   chip does (docs/features/rich-comments.md).
 - Writing: every comment is written in the rich editor (docs/features/rich-comments.md) through `CommentComposer`,
-  ⌘↵ sending it, its draft kept while the window lives (`useCommentDraftStore`) and cleared once sent or cancelled;
+  ⌘↵ sending it, its draft kept while the window lives (`useCommentDraftStore`) and cleared once sent or canceled;
   each text reaches `cm` in a file. Reply (`cm codereview comment reply`), edit (`… comment edit`, the text only),
   delete (`… comment delete`, asked first, saying how many replies go with it: `deleteConfirmation`), discard a change
   request with a reply saying why (`… reply --discard`).
@@ -337,7 +337,7 @@ The list is the **Merge requests** view, merge requests and code reviews togethe
   image, a model). A reply (or discard) left with words in it shows open with them when the thread shows again, a
   settled thread unfolded for it (`answerShownOnReturn`, `initialThreadCardFold`); a box emptied before leaving shows
   the "Reply…" prompt again. The same thread shows in both tabs, kept mounted: words written in one open the box in
-  the other, its card unfolded if folded, and a reply sent or cancelled in one closes it there, unless the focus is in
+  the other, its card unfolded if folded, and a reply sent or canceled in one closes it there, unless the focus is in
   it, showing a discard still left if there is one (`nextAnswerBox`, `followDrafts`). The box follows each draft's
   state (none, emptied, words: `answerDraftOf`), not its text, so typing renders no other card. Only a box opened by
   hand ("Reply…", "Discard…") takes the focus. A draft in a folded round of the conversation stays hidden until the
@@ -545,8 +545,8 @@ request (applied, discarded) has no button. It's disabled, its tooltip saying wh
 are (it changes nothing, wherever the workspace is); in a window with no workspace; for a shelve's review (on no
 branch); in a workspace not on the review's branch (a changeset review's: its changeset's, which its diff reads,
 `reviewBranchOf`; `cm wi` tells the workspace's, locally); behind that branch, as the incoming check last saw
-(`behindBranch`, polled anyway); when the version the suggestion was written on can't be read, or isn't text; and when
-the file's lines no longer hold the text the suggestion was written on (`suggestionTargetIn`): the block of lines is
+(`behindBranch`, polled anyway), or with nothing downloaded from it yet ("Nothing downloaded from <branch> yet: update
+first"); when the version the suggestion was written on can't be read, or isn't text; and when the file's lines no longer hold the text the suggestion was written on (`suggestionTargetIn`): the block of lines is
 followed from the commented revision into the file on disk (the disk read is free) whole and with its neighbors
 (`newerRangeInContextOf`): moved is fine, but any of its lines changed, or the line just before or after it (where the
 revision has one), is not. A line diff pairs lines that read alike, and a short one (a lone `}`, a blank line,
@@ -751,10 +751,14 @@ read (`useReviewConversation`): no other `cm` read, but the earlier versions of 
   the header naming the move and the subtitle "after changeset N made it a move of X", `replacedHistoryOf`; with no
   move in the review's diff, or that read failing, the plain comparison, saying why it may read the same: compared with
   the version commented on, it read "No content changes", as if nothing applied it), or
-  the review's newest version (its whole diff's, never a changeset's). A view waits for the diff it reads, says so when
+  the review's newest version (its whole diff's, never a changeset's; when that is the version commented on, the file
+  unchanged since, the thread alone under "This file hasn't changed since then", `unchangedSince`: compared with
+  itself, it read "No content changes", the thread nowhere). A view waits for the diff it reads, says so when
   that read fails, and why it has nothing to compare otherwise (`contextComparisonState`). Every **Applied** pill (the
-  code, the Comments panel, the conversation) opens it on How it was applied, and every **Discarded** pill (and **Answered** in the Comments panel, whose cards show no
-  replies) on Since then, the request against the newest version beside the reply that discarded it (`HeaderPill`'s `context`); the tag
+  code, the Comments panel, the conversation) opens it on How it was applied, and every **Discarded** pill on Since then, the request against the newest version beside the reply that discarded it
+  (`HeaderPill`'s `context`, `pillContextView`). **Answered** in the Comments panel, whose cards show no replies, opens on
+  How it was answered when its answer names a changeset, else on When commented: the code the question asked about, as
+  it was, beside its answer. The tag
   opens it on When commented. No
   separate "See in context" button: beside the tag and the pill, a third control opening the same dialog read as
   something else. Its one button leads to the code (`contextFooterAction`): **Open changeset N**, for a request applied on a branch,
@@ -860,7 +864,7 @@ read (`useReviewConversation`): no other `cm` read, but the earlier versions of 
   sits between Open and All (`commentsFilterChoices`): the threads new to them since their last review (see "Rounds",
   `newThreadIds`), and the panel opens on it when anything is new, once where they left off is read
   (`useReviewCheckpoint`'s `settled`), so it doesn't open on Open and stay there. A row under the header narrows it further: words
-  found in what was said, replies too, who said it and the file (`matchesCommentsSearch`; a plain search field, as the
+  found in what was said, replies too, who said it and the file (`commentThreadFilterTexts`, `commentsListFilter`; a plain search field, as the
   view's ⌘F belongs to the files' filter), and a chip per kind, its icon and how many Open or All lists
   (`threadKindCounts`); a search finding nothing offers "Clear filters". While searching, a card shows the comment the
   words were found in, a reply too, from a little before the match (`matchExcerpt`, found as the marks are:

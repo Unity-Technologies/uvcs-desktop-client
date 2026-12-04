@@ -4,13 +4,28 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type M
 import type { MenuEntry } from '../../lib/actions';
 import { focusAs, ringsOnClickFocus } from '../../lib/focusRing';
 import { MAIN_FOCUS } from '../../lib/mainFocus';
-import { holdBackMenuKeyRelease, isListMenuKey, openContextMenuOf } from '../../lib/rowMenu';
+import { useRowMenuClosedOffScreen } from '../../lib/useRowMenuClosedOffScreen';
+import { holdBackMenuKeyRelease, isListMenuKey, openContextMenuOf, listRowActionsShown, rowShowingSelectionActions, selectionForRowActions, type RowActionsShown } from '../../lib/rowMenu';
+import { hotkey } from '../../lib/shortcutRegistry';
 import { isModPressed } from '../../lib/shortcuts';
-import { focusedKeyOf, selectOnArrow, selectOnClick, type SelectionState } from '../../lib/selection';
+import { focusedKeyOf, selectionWithout, selectOnArrow, selectOnClick, type SelectionState } from '../../lib/selection';
 import { ActionContextMenu } from '../menu/ActionContextMenu';
+import { RowActionsButton, type RowActionsPlace } from '../menu/RowActionsButton';
+import { NoMatches } from '../NoMatches';
 import { anchorRevealStep, selectionSetWhileHidden } from './anchorReveal';
-import type { Column } from './column';
+import type { ActionsColumn, Column, ColumnFilter, HeaderlessColumn } from './column';
+import {
+  columnFilterOptions,
+  hiddenRowKeys,
+  isFilteringColumns,
+  NO_COLUMN_FILTERS,
+  rowsShownByColumnFilters,
+  withColumnValues,
+  type ColumnFilters,
+  type ColumnFilterTree,
+} from './columnFilters';
 import { DataTableHeader } from './DataTableHeader';
+import { noMatchesNoun, tableNoticeOf } from './tableNotice';
 import { DataTableRow } from './DataTableRow';
 import { placeOfRow, rowAtPlace, separatorIndexOf } from './tableSeparator';
 import { rowsPerPage, selectionStep } from './tableKeys';
@@ -18,11 +33,25 @@ import { useKeepRowSelected } from './useKeepRowSelected';
 import { useSortedRows, type TableSort } from './useSortedRows';
 import { useTableWidth } from './useTableWidth';
 import { visibleColumns } from './visibleColumns';
+import { rowActionsPlacementOf } from './rowActionsPlacement';
 import styles from './DataTable.module.css';
 
-interface DataTableProps<Row> {
+/**
+ * A table with column titles filters by each column (`Column.filter`) but a column of buttons; only one without titles
+ * (a single self-explaining column) has columns that don't.
+ */
+type DataTableColumns<Row> =
+  | {
+      columns: (Column<Row> | ActionsColumn<Row>)[];
+      /** Hides the column titles from sight (screen readers still get them), for a single self-explaining column. */
+      hideHeader?: false;
+    }
+  | { columns: HeaderlessColumn<Row>[]; hideHeader: true };
+
+type DataTableProps<Row> = DataTableOptions<Row> & DataTableColumns<Row>;
+
+interface DataTableOptions<Row> {
   rows: readonly Row[];
-  columns: Column<Row>[];
   rowKey: (row: Row) => string;
   selection: SelectionState;
   onSelectionChange: (selection: SelectionState) => void;
@@ -33,8 +62,11 @@ interface DataTableProps<Row> {
   initialSort?: TableSort;
   /** After a plain click (no Shift, no ⌘/Ctrl) selects a row: a tree's folder opens or closes on it. */
   onRowPressed?: (row: Row) => void;
-  /** Keys the table does not handle itself (e.g. ←/→ to collapse or expand a tree row); `moveBy` moves the selection like the arrows. */
-  onRowKeyDown?: (event: KeyboardEvent, focusedRow: Row, moveBy: (step: number) => void) => void;
+  /**
+   * Keys the table does not handle itself (e.g. ←/→ to collapse or expand a tree row); `moveBy` moves the selection like
+   * the arrows, through `shownRows`: the rows in their order, without those the column filters hide.
+   */
+  onRowKeyDown?: (event: KeyboardEvent, focusedRow: Row, moveBy: (step: number) => void, shownRows: readonly Row[]) => void;
   /** J and K move like ↓ and ↑, for lists read one row after another (e.g. reviewing files). */
   letterMoves?: boolean;
   /** Scrolls this row into view (centered) whenever it changes, e.g. after revealing a search result. */
@@ -48,8 +80,6 @@ interface DataTableProps<Row> {
   selectFirstRow?: boolean;
   /** What the rows are, for screen readers (e.g. "Changesets"). */
   label?: string;
-  /** Hides the column titles from sight (screen readers still get them), for a single self-explaining column. */
-  hideHeader?: boolean;
   /** Rows as a list of entries, for tall rows of several lines in a list without column titles: each fills the width, with a hairline between. */
   divided?: boolean;
   /** Stands for the rows while there are none (a filter's "No matching …"), under the column titles, which stay. */
@@ -59,6 +89,8 @@ interface DataTableProps<Row> {
    * the selection go past it (a review's "Reviewed by you"). None while that row isn't shown.
    */
   separator?: { beforeKey: string; content: ReactNode };
+  /** The rows are a tree, flattened: the column filters keep the rows leading to what they show (`ColumnFilterTree`). */
+  filterTree?: ColumnFilterTree<Row>;
 }
 
 /** The room above the first row and below the last of a list without column titles: `--space-1`. */
@@ -66,8 +98,10 @@ const HEADERLESS_INSET = 4;
 
 /**
  * The app's list of rows: sortable columns, the selection of a desktop list (click, ⌘/Ctrl, Shift, the arrows,
- * PageUp/PageDown, Home/End, ⌘A), Enter or a double click to open, and the rows' context menu. Only the rows in view
- * are rendered, so it takes any number of them. It is a `grid` whose focused row is its `aria-activedescendant`.
+ * PageUp/PageDown, Home/End, ⌘A), Enter or a double click to open, the rows' context menu, and a filter in each column's
+ * title (`ColumnFilterButton`), kept while the table is mounted. With a context menu, the selected row shows a "…" that
+ * opens it too (`rowShowingSelectionActions`). Only the rows in view are rendered, so it takes any
+ * number of them. It is a `grid` whose focused row is its `aria-activedescendant`.
  */
 export function DataTable<Row>({
   rows,
@@ -90,6 +124,7 @@ export function DataTable<Row>({
   divided = false,
   empty,
   separator,
+  filterTree,
 }: DataTableProps<Row>) {
   const rowIdPrefix = useId();
   const rowId = (index: number): string => `${rowIdPrefix}-${index}`;
@@ -98,14 +133,19 @@ export function DataTable<Row>({
   // The row keyboard moves go from; until one is moved to, the selection's anchor (e.g. a selection kept from an earlier visit).
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
 
-  const { sortedRows, sort, toggleSort } = useSortedRows(rows, columns, initialSort);
+  const [columnFilters, setColumnFilters] = useState<ColumnFilters>(NO_COLUMN_FILTERS);
+  // Read once per pass, so every row's date falls in the same day.
+  const filteredRows = useMemo(() => rowsShownByColumnFilters(rows, columns, columnFilters, new Date(), filterTree), [rows, columns, columnFilters, filterTree]);
+  const { sortedRows, sort, toggleSort } = useSortedRows(filteredRows, columns, initialSort);
   const tableWidth = useTableWidth(tableRef, columns.some((column) => column.hideBelow));
-  const shownColumns = visibleColumns(columns, tableWidth);
+  const shownColumns = visibleColumns(columns, tableWidth, columnFilters);
 
   const orderedKeys = useMemo(() => sortedRows.map(rowKey), [sortedRows, rowKey]);
   const rowsByKey = useMemo(() => new Map(sortedRows.map((row) => [rowKey(row), row])), [sortedRows, rowKey]);
   const isShown = (key: string): boolean => rowsByKey.has(key);
   const focused = focusedKeyOf(focusedKey, selection, isShown);
+  const [actionsMenuFor, setActionsMenuFor] = useState<string | null>(null);
+  const actionsRowKey = contextMenu ? rowShowingSelectionActions(selection, focused, actionsMenuFor) : null;
   const focusedIndex = focused === null ? -1 : orderedKeys.indexOf(focused);
   const separatorIndex = separatorIndexOf(orderedKeys, separator?.beforeKey);
 
@@ -184,7 +224,7 @@ export function DataTable<Row>({
       openContextMenuOf(document.getElementById(rowId(focusedIndex)));
     } else {
       const focusedRow = rowsByKey.get(focused ?? '');
-      if (focusedRow) onRowKeyDown?.(event, focusedRow, (step) => moveBy(step, false));
+      if (focusedRow) onRowKeyDown?.(event, focusedRow, (step) => moveBy(step, false), sortedRows);
     }
   };
 
@@ -202,6 +242,44 @@ export function DataTable<Row>({
     if (event.button === 0 && !event.shiftKey && !isModPressed(event)) onRowPressed?.(rowsByKey.get(key)!);
   };
 
+  // A row the filter hides leaves the selection, so the views beside the list never act on what isn't shown.
+  const changeColumnFilter = (columnId: string, checked: readonly string[]): void => {
+    const filters = withColumnValues(columnFilters, columnId, checked);
+    setColumnFilters(filters);
+    const kept = selectionWithout(selection, hiddenRowKeys(rows, rowsShownByColumnFilters(rows, columns, filters, new Date(), filterTree), rowKey));
+    if (kept !== selection) onSelectionChange(kept);
+  };
+
+  // The selection's menu, the one a right click and Shift+F10 open, from the "…" on the selected row; closing it gives
+  // the keys back to the table.
+  const rowActions = (key: string, menu: (selectedRows: Row[]) => MenuEntry[], place: RowActionsPlace): ReactNode => (
+    <RowActionsButton
+      entries={() => menu(selectedRows())}
+      open={actionsMenuFor === key}
+      onOpenChange={(open) => {
+        const selected = open ? selectionForRowActions(selection, key) : null;
+        if (selected) {
+          setFocusedKey(key);
+          onSelectionChange(selected);
+        }
+        setActionsMenuFor(open ? key : null);
+      }}
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        if (tableRef.current) focusAs(tableRef.current, 'pointer');
+      }}
+      shortcut={hotkey('listContextMenu')}
+      place={place}
+    />
+  );
+
+  const actionsPlacement = rowActionsPlacementOf(shownColumns);
+  const keepsActionsColumn = !!contextMenu && actionsPlacement?.place === 'ownColumn';
+  const renderedKeys = virtualizer.getVirtualItems().flatMap(({ index: place }) => {
+    const index = rowAtPlace(place, separatorIndex);
+    return index === null ? [] : [orderedKeys[index]!];
+  });
+  useRowMenuClosedOffScreen(actionsMenuFor, renderedKeys, () => setActionsMenuFor(null));
   const isSelectedAt = (index: number): boolean => selection.selected.has(orderedKeys[index] ?? '');
   const body = (
     <div ref={viewportRef} className={styles.viewport}>
@@ -218,6 +296,7 @@ export function DataTable<Row>({
           const key = orderedKeys[index]!;
           const row = sortedRows[index]!;
           const selected = isSelectedAt(index);
+          const actionsShown: RowActionsShown | null = contextMenu ? listRowActionsShown(key === actionsRowKey) : null;
           return (
             <DataTableRow
               key={key}
@@ -235,6 +314,9 @@ export function DataTable<Row>({
               divided={divided}
               onMouseDown={(event) => onRowMouseDown(key, event)}
               onDoubleClick={() => onActivate?.(row)}
+              actions={actionsShown && contextMenu && actionsPlacement ? rowActions(key, contextMenu, actionsPlacement.place) : undefined}
+              actionsShown={actionsShown}
+              actionsPlacement={actionsPlacement}
             />
           );
         })}
@@ -244,11 +326,28 @@ export function DataTable<Row>({
 
   // No rows to move through: the column titles over the notice, a plain table rather than the grid, whose keys are for
   // rows. Still the table's element, so its width keeps being watched (`useTableWidth`) for when the rows come back.
-  if (sortedRows.length === 0 && empty) {
+  const header = (
+    <DataTableHeader
+      columns={shownColumns}
+      sort={sort}
+      onSort={toggleSort}
+      filters={columnFilters}
+      onFilterChange={changeColumnFilter}
+      filterOptions={(columnId, filter: ColumnFilter<Row>) => columnFilterOptions(rows, filter, new Date(), columnFilters[columnId])}
+      hidden={hideHeader}
+    />
+  );
+  const noticeKind = tableNoticeOf({ rowCount: rows.length, shownCount: sortedRows.length, filteringColumns: isFilteringColumns(columnFilters) });
+  const notice =
+    noticeKind === 'empty' ? empty
+    : noticeKind === 'noMatches' ? <NoMatches noun={noMatchesNoun(label)} onClear={() => setColumnFilters(NO_COLUMN_FILTERS)} />
+    : undefined;
+
+  if (notice) {
     return (
-      <div ref={tableRef} className={styles.table} role="table" aria-label={label}>
-        <DataTableHeader columns={shownColumns} sort={sort} onSort={toggleSort} hidden={hideHeader} />
-        {empty}
+      <div ref={tableRef} className={styles.table} role="table" aria-label={label} data-actions-column={keepsActionsColumn || undefined}>
+        {header}
+        {notice}
       </div>
     );
   }
@@ -258,6 +357,7 @@ export function DataTable<Row>({
       ref={tableRef}
       className={styles.table}
       data-divided={divided || undefined}
+      data-actions-column={keepsActionsColumn || undefined}
       tabIndex={0}
       role="grid"
       aria-label={label}
@@ -269,7 +369,7 @@ export function DataTable<Row>({
       onKeyUp={holdBackMenuKeyRelease}
       {...MAIN_FOCUS}
     >
-      <DataTableHeader columns={shownColumns} sort={sort} onSort={toggleSort} hidden={hideHeader} />
+      {header}
       {contextMenu ? <ActionContextMenu entries={() => contextMenu(selectedRows())}>{body}</ActionContextMenu> : body}
     </div>
   );

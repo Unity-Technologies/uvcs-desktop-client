@@ -33,8 +33,10 @@ module beside it, and the `.tsx` only maps the result to JSX (CLAUDE.md "Tests a
     changesets at the graph's own measurements, `GraphSkeleton`), the details as
     `DetailsPanelSkeleton`, a viewer's pane blank. A list whose query hasn't started yet (it waits on the
     repository's name) is loading, never empty: TanStack's `isPending`, not `isLoading`.
-  - Nothing there: the list keeps its pane (its count reads 0) and the empty state takes the details pane
-    (`changesPanesState`, `objectListState`).
+  - Nothing there: the list keeps its pane (its count reads 0) and says so under its column titles, beside a blank
+    details pane: details describe a row, and there is none (`objectListLayout`). With rows and none selected, the
+    details say what selecting one shows (`NoSelection`). Changes is the exception: its right pane is the diff, where
+    the work happens, not details, so its empty state takes that pane (`changesPanesState`).
   - Filters hide everything: "No matching …" (`NoMatches`) in the list, under its column titles (`DataTable`'s
     `empty`, `FileTreeList`'s `noMatches`), beside a blank details pane: there is nothing to select.
   - A page whose subject isn't read yet shows its frame, the header a skeleton (`CodeReviewPage`).
@@ -66,16 +68,19 @@ module beside it, and the `.tsx` only maps the result to JSX (CLAUDE.md "Tests a
   A page opened from a list starts from the row that list already read, so it shows at once: a shelve
   (`cachedShelve`), a code review (`listedReview`, as `initialData` as fresh as that list, never from a list an
   operation marked stale).
+- **A read kept on screen is for its old key**: a query with `placeholderData` (`keepPreviousData`, `(previous) =>
+  previous`) hands its readers the answer for the key it just left while the new one is read; after an update or a
+  switch that is what the workspace held before. Whatever combines it with another read first checks that it was read
+  for the same thing, every part of the key that can move (the branch, the loaded changeset and the head:
+  `changesReadForCheck`; the merged check: `keepsPreviousMergedCheck`; a review's changesets: `ownBranchChangesets`),
+  and a test hands it a read from before the move: one part alike (the head alone) is not the same read.
 - **Refresh**: views refresh themselves when something changes, never on a timer except the incoming check (the app's
   own update check runs hourly too, against GitHub, never the server: features/updates.md).
-  - `main/watch/WorkspaceWatcher` watches an open workspace (recursive on macOS/Windows; on Linux a watch per folder,
-    `FolderTreeWatch`, as Node's recursive mode there watches every file and loses files saved by replacing them;
-    it walks the tree asynchronously, `FOLDERS_PER_STEP` folders at a time, so a big project never holds the main
-    process, and `workspaces.watch` answers once every walk under way is done (the windows take the workspace as
-    partly watched until then); once its first walks have watched every folder, the watch reports a file edit
-    anywhere once, for the edits made in folders not yet watched (`ANY_FILE_EDIT`);
-    an event Windows sends without a name, when a burst overflowed its buffer, refreshes everything),
-    skips `ignore.conf` folders (on Linux the folders watched follow its edits, `followSkipRule`) and `.plastic` lock/temp files, coalesces bursts (300 ms quiet, 2 s max wait) and drops what the
+  - `main/watch/WorkspaceWatcher` watches an open workspace, each platform its own way and never opening what changed
+    (main-process.md "Watching a workspace"). On Linux the walk takes a while: `workspaces.watch` answers once every
+    walk under way is done (the windows take the workspace as partly watched until then), and the watch then reports a
+    file edit anywhere once, for the edits made in folders not yet watched (`ANY_FILE_EDIT`). A burst the platform lost
+    track of (`lost`) refreshes everything. It skips `ignore.conf` folders and `.plastic` lock/temp files, coalesces bursts (300 ms quiet, 2 s max wait) and drops what the
     app's own writes cause (`changesWorkspace` commands and tracked operations): the renderer refreshes after those anyway.
     `cm status --changelists` writes the changelist files back on every read, so those rewrites count as its own too (`rewritesChangelists`).
     A watch that sees only part of the workspace re-reads the local views on screen on every focus instead, however fresh (`localQueryDefaults`), from the
@@ -206,6 +211,10 @@ module beside it, and the `.tsx` only maps the result to JSX (CLAUDE.md "Tests a
   range it remembers (`showPersonChangesets`, the people filter's `onlyPerson`).
 - **Long menus scroll** within the room the window leaves them (`ui/menu/Menu.module.css`: Radix measures it), never
   running off-screen: a picker of many tools, a long "Open with ▸".
+- **Long tooltips are cut, never scrolled**: a tooltip never takes the pointer, so it can't scroll. `TooltipBubble`
+  shows at most `TIP_MAX_ROWS` rows of its text and of its second line, counting a long line by the rows it wraps to,
+  and ends what it cuts in "…" (`trimTipText`). The whole text stays where the app shows it in full, such as a branch's
+  details panel.
 - **Menus**: one grammar for every object's menu (`lib/menuGroups`): the default action (what Enter does in the app:
   open the workspace, a diff), every way to open it in other apps (the editor, the terminal, "Open with ▸", Reveal:
   `openOnDiskEntries`, docs/features/open-with.md; a file's Enter is its "Open in <editor>"), what it does (switch, apply, check out), merges, what it creates, where it leads (history,
@@ -235,8 +244,9 @@ module beside it, and the `.tsx` only maps the result to JSX (CLAUDE.md "Tests a
   context, not for going to it.
 - **Back buttons**: a page goes back with the mouse's back button and, on Windows, the Browser Back key (the `app-command`
   the main process forwards as `navigateBack`), once per press however it arrives (`useBackButtons`).
-- **Keyboard**: every shortcut is declared in `lib/shortcutRegistry.ts` and bound through `hotkey(id)`; the shortcuts sheet
-  (`?`, ⌘/) lists the registry, and a test rejects shortcut literals anywhere else and menu accelerators that differ. Views
+- **Keyboard**: every shortcut is declared in `shared/shortcuts/shortcutRegistry.ts` and bound through `hotkey(id)`, which
+  reads the window's keymap, a person's own keys included (docs/features/keyboard-shortcuts.md); the shortcuts sheet
+  (`?`, ⌘/) lists it, the native menus show it (`menuAccelerator`), and a test rejects shortcut literals anywhere else. Views
   get ⌘1… in sidebar order (`viewShortcut`; past the ninth ⌥⌘1… on macOS, whose ⇧⌘3–5 take screenshots). Window
   shortcuts and menu commands run once per press and wait while a modal dialog is open (`lib/modalDialog`); the one
   exception is a diff shown in a dialog, whose step keys reach it, not the diff behind (`keysReach`, its dialog marked
@@ -253,7 +263,7 @@ module beside it, and the `.tsx` only maps the result to JSX (CLAUDE.md "Tests a
   by the character typed (Ctrl+Z on a German keyboard), digits by position. A comment field takes its formatting keys
   (⌘B, ⇧⌘U, ⇧⌘C: the registry's Comments area, `scope: 'commentField'`) before the window's shortcuts, inside a focused
   comment field only (`yieldsToCommentField`; features/rich-comments.md "Writing"). F2
-  renames the selected file, branch, label or attribute (`useRenameCommand`); the context-menu key and Shift+F10 open a list's menu at its focused row. A list driven from its filter field (the palette, Go to file, the branch and workspace switchers) offers a result's actions three ways that open one menu, at the "…" (`RowActionsButton`) the highlighted row shows: that button, Tab (or the menu key, `isRowMenuKey`) and a right click on any row, which highlights it first; closing the menu gives focus back to the filter (the test: `rowActionsEverywhere.test.ts`). A field (`isTextEntry`) keeps
+  renames the selected file, branch, label or attribute (`useRenameCommand`); the context-menu key and Shift+F10 open a list's menu at its focused row. A list driven from its filter field (the palette, Go to file, the branch and workspace switchers) offers a result's actions three ways that open one menu, at the "…" (`RowActionsButton`) the highlighted row shows: that button, Tab (or the menu key, `isRowMenuKey`) and a right click on any row, which highlights it first; closing the menu gives focus back to the filter (the test: `rowActionsEverywhere.test.ts`). Every other list's "…": lists.md "Row actions". A field (`isTextEntry`) keeps
   its own text chords, Ctrl+Y (redo) included off macOS (`belongsToField`).
 - **Per OS**: platform differences go through small pure helpers taking the platform (`revealLabel`, `trashName`,
   `windowChrome`, `appMenuTemplate`, `formatShortcut`), read once in `lib/platform.ts`. Windows draw their title bar per
@@ -262,15 +272,19 @@ module beside it, and the `.tsx` only maps the result to JSX (CLAUDE.md "Tests a
   `--caption-buttons-width` free), with a menu button at the bar's start (and Alt or F10) popping up the menu bar's menus;
   Linux keeps the desktop's frame and menu bar. Native parts follow the app's theme (`followAppTheme`) and the page's
   zoom (View > Zoom In, Zoom Out). The app keeps one zoom, saved (`zoomLevel`): every window opens at it and keeps it
-  as its own (`WINDOW_ZOOM_MODE`, `isolated`), and the menu's own items (`zoomPage`, not Electron's zoom roles, which
-  tell nobody) set it on every window. Not Chromium's default mode, which keys a zoom by the page's whole `file://`
+  as its own (`WINDOW_ZOOM_MODE`, `isolated`). The page's zoom commands (`app.zoomIn`, `app.zoomOut`,
+  `app.actualSize`) set it on every window through `windows.zoom` (`zoomPage`). The View menu runs them and the page
+  binds their keys, like every window shortcut: one press, one step, none behind a modal dialog. Not Electron's zoom
+  roles, which tell nobody, nor menu accelerators, which Electron doesn't register in a window without a frame
+  (Windows'). Not Chromium's default mode, which keys a zoom by the page's whole `file://`
   address, query included: dropping the query (`openPlaceFromAddress`) would change a window's zoom without telling
-  anyone, and a zoom would come back at a launch only at the same address. The menu's items, each page load (`followPageZoom`) and showing a window
+  anyone, and a zoom would come back at a launch only at the same address. Each zoom, each page load (`followPageZoom`) and showing a window
   (`fitWindowControls`, before `show()`) center the traffic lights in the scaled top bar (`trafficLightsAt`) and make
   the caption buttons as tall as it (`fitCaptionButtons`). The page starts at the zoom its address names
   (`startingZoomIn`; the preload's `webFrame.getZoomFactor` may not have it yet as the page loads) and hears it again
   as it loads and at each change (`pageZoomChanged`): `--window-zoom` keeps 84 window points of the top bar free for
-  the traffic lights at any zoom. The menus
+  the traffic lights at any zoom. The status bar shows the zoom while it isn't 100% (`zoomItem`, `useWindowZoom`),
+  last, in the corner, so a window left zoomed is noticed; a click on it goes back to 100%. The menus
   (`main/window/appMenuTemplate`) have an app menu on macOS only; elsewhere File ends with Settings and Exit (Windows)
   or Quit (Linux), Help with Check for Updates and About, and `&` marks each item's Alt letter. The menus hold what
   a person looks for there: windows and workspaces (File), the branch work (Branch: switch, new, merges), the palette,
@@ -292,17 +306,25 @@ module beside it, and the `.tsx` only maps the result to JSX (CLAUDE.md "Tests a
   `focusAs` and `settleClickFocus`. Two older marks remain for what they alone can see: a click inside the code, whose
   focus may land in Pierre's shadow root (`usePointerFocusMark`, `data-pointer-focus`, which the code panes' rings
   skip), and focus a closing menu hands back to its trigger (`trackPointerReturnFocus`, `data-pointer-return-focus`).
-- **Dialogs**: `openDialog`/`askDialog`, `confirm`, `prompt` — callable from anywhere, no local state plumbing.
-  A popover opened inside a dialog goes through `ui/Popover` (or `FilterPopover`), which is modal there
-  (`InsideDialog`, `useInsideDialog`, set by `Dialog` and `CardDialog`): the dialog's scroll lock takes the mouse
-  wheel from anything outside it, a portaled popover included, and only a lock of the popover's own gives its list the
-  wheel back. Modal, the popover's first click outside only closes it. A raw Radix popover in a dialog doesn't scroll.
+- **Dialogs**: `openDialog`/`askDialog`, `confirm`, `choose` (more than one answer besides Cancel), `prompt` —
+  callable from anywhere, no local state plumbing. A popover opened inside a dialog goes through `ui/Popover` (or
+  `FilterPopover`), which is modal there (`InsideDialog`, `useInsideDialog`, set by `Dialog` and `CardDialog`): the
+  dialog's scroll lock takes the mouse wheel from anything outside it, a portaled popover included, and only a lock of
+  the popover's own gives its list the wheel back. Modal, the popover's first click outside only closes it. A raw Radix popover in a dialog doesn't scroll.
 - **Buttons that create something** ("New branch", "New label", "New workspace") show what they create with a plus:
   Lucide's `GitBranchPlus`, `TagPlus`, `MessageSquarePlus`, `DatabasePlus`, `FolderPlus`, never the bare `Plus`, which
   only says "add". Where Lucide has no such icon the feature draws one on its grid (`TagsPlus`, `Tags` with a
   plus). An empty state's "New …" button shows it too, and the menu entry and palette command that make the same
   thing show the same icon (`newLabel`, `newCodeReview` in `menuWords`). The test reads each `<Button>` with a
   written "New …" label and wants an icon whose name ends in `Plus` (`newButtonsShowTheirObject.test.ts`).
+- **Optional features stay quiet**: a capability few people need (Open in new window, Follow selection) gets the
+  quietest place that can still be found, a small icon button with a tooltip in a header it already has, a menu entry
+  or a shortcut, never a big button or a loud option competing with the main flow. It is named for what it does when
+  on ("Follow selection"), never for a default state ("Pinned" was unclear), in words someone new to UVCS follows.
+- **What the user picked stays in view**: a value they chose (dates, a filter, a person) is never hidden to fix a
+  layout. When it doesn't fit, the layout gives way: the menu widens to it (`Popover`'s `fit` width), the text keeps
+  to one line or is cut with a tooltip. A menu shows the choice even when a chip above it shows it too (lists.md
+  "Time range").
 - **Command log**: under the view past a `SplitPane` splitter, as tall as it was left (`COMMAND_LOG_HEIGHT`,
   remembered across sessions), the view keeping 200px. Its filter (⌘F or / from the log; "Failed" for failures only)
   is a list filter like any other (`commandLogFilterTexts`), kept for the session; each command is numbered by its

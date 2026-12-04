@@ -19,9 +19,19 @@ import { EMPTY_SELECTION, singleSelection, type SelectionState } from '../../lib
 import { EmptyState } from '../../ui/EmptyState';
 import { NoMatches } from '../../ui/NoMatches';
 import { ReviewModeButton } from '../review/ReviewModeButton';
+import { FindInFilesButton, FindInFilesPane } from '../findInFiles/FindInFilesPane';
+import { focusedLinesOf } from '../findInFiles/findResultRows';
+import { useFindInFilesPanel } from '../findInFiles/useFindInFilesPanel';
+import { diffSearchedFiles } from './diffSearchedFiles';
+import { hotkey } from '../../lib/shortcutRegistry';
+import { useShortcut } from '../../lib/useShortcut';
+import type { SelectedLines } from './selectedLinesStore';
+import type { FoundText } from './viewer/codeFind';
+import { pageTextSelection } from './viewer/pierreDom';
 import type { DiffBrowserSlots } from './DiffBrowserLayout';
 import { DIFF_ENTRY_FACTS, DIFF_VIEW_OFFER, diffEntryTones } from './diffEntrySources';
-import { DiffEntryList, diffEntryKey } from './DiffEntryList';
+import { DiffEntryList } from './DiffEntryList';
+import { diffEntryKey, entryWithPath, pathOfDiffEntryKey } from './diffEntryKey';
 import { diffEntryMenu } from './diffEntryMenu';
 import { pairedEntryAt, pairedFocus } from './diffFocus';
 import { DiffFocusRequestContext } from './diffFocusRequest';
@@ -29,7 +39,7 @@ import { pairDiffMetas } from './diffMetaPairs';
 import { diffEntryAnnotation } from './diffEntryHistory';
 import { navigation } from '../../app/navigation/navigationStore';
 import { diffPaneDiffs, diffPaneOf } from './diffPane';
-import { useCollapseWithHost } from '../../components/diffExpansionStore';
+import { runWhileDiffExpanded, useCollapseWithHost } from '../../components/diffExpansionStore';
 import { EntryDiff } from './EntryDiff';
 import { entryFlagChip, EntryFlagContext, withMetaMarks } from './entryFlag';
 import { linkFocusOf, linkFocusOn } from './linkFocus';
@@ -61,13 +71,15 @@ interface DiffBrowserProps {
    * links): a page's diff does; one in a dialog over the page doesn't, or closing it would leave the page's unnamed.
    */
   publishes?: boolean;
+  /** Whether it offers Find in files: a page's diff does; one in a dialog doesn't, where ⇧⌘F can't reach it (`windowShortcutMayRun`). */
+  findsInFiles?: boolean;
 }
 
 /**
  * A list of changed files next to the diff of the selected one, in one layout from the first frame on: placeholder
  * rows while the files are read, and "No differences" beside an empty list.
  */
-export function DiffBrowser({ target, entries: diffEntries, initialPath, initialLines, slots, publishes = true }: DiffBrowserProps) {
+export function DiffBrowser({ target, entries: diffEntries, initialPath, initialLines, slots, publishes = true, findsInFiles = true }: DiffBrowserProps) {
   const place = usePlace();
   const reading = diffEntries === undefined;
   const readEntries = diffEntries ?? NO_ENTRIES;
@@ -91,7 +103,7 @@ export function DiffBrowser({ target, entries: diffEntries, initialPath, initial
   const showsMeta = focused !== focusedAsset;
   const showMetaOf = (meta: DiffEntry): void => {
     const assetPath = assetOfMeta(meta.path);
-    const asset = entries.find((entry) => entry.path === assetPath);
+    const asset = assetPath === null ? undefined : entryWithPath(entries, assetPath);
     if (!asset) return;
     setSelection(singleSelection(diffEntryKey(asset)));
     setMetaShownFor(asset.path);
@@ -106,7 +118,15 @@ export function DiffBrowser({ target, entries: diffEntries, initialPath, initial
     return markOf && withMetaMarks(markOf, pairs.metaOf);
   }, [entryFlag, targetKey, pairs]);
   const flag = useMemo(() => (entryFlag && flagMarkOf ? entryFlagChip(entryFlag, flagMarkOf) : undefined), [entryFlag, flagMarkOf]);
-  const filter = useChangeFilter(entries, diffEntryKey, diffEntryTones, { isViewFilter: true, reading, actions: <ReviewModeButton place={place} />, flag, viewOffer: DIFF_VIEW_OFFER });
+  // Find in files takes the files column while open (docs/features/find-in-files.md); its button sits on the filter bar.
+  const [findOpen, setFindOpen] = useState(false);
+  const actions = (
+    <>
+      {findsInFiles && <FindInFilesButton onClick={() => setFindOpen(true)} />}
+      <ReviewModeButton place={place} />
+    </>
+  );
+  const filter = useChangeFilter(entries, diffEntryKey, diffEntryTones, { isViewFilter: true, reading, actions, flag, viewOffer: DIFF_VIEW_OFFER });
   const markOf = useMemo(() => {
     if (!entryFlag || !flagMarkOf) return undefined;
     return (entry: DiffEntry) => {
@@ -120,6 +140,30 @@ export function DiffBrowser({ target, entries: diffEntries, initialPath, initial
     review.showAll();
   };
   const content = useMemo(() => ({ sorted: shown }), [shown]);
+  // A line Find in files found: the diff shows it selected, its matches marked, until another file is selected.
+  const [found, setFound] = useState<{ lines: SelectedLines; text: FoundText } | null>(null);
+  const searchedFiles = useMemo(() => diffSearchedFiles(shown), [shown]);
+  const findPanel = useFindInFilesPanel({
+    place,
+    files: searchedFiles,
+    open: findOpen,
+    setOpen: setFindOpen,
+    show: (entry, at) => {
+      setSelection(singleSelection(diffEntryKey(entry)));
+      setMetaShownFor(null);
+      setFound(at && { lines: { path: entry.path, lines: focusedLinesOf(at.match) }, text: { ...at.text, beforeLine: at.match.beforeLine } });
+    },
+  });
+  // ⇧⌘F searches what's selected in the diff, as code editors do; the button opens it as it was left.
+  useShortcut(
+    hotkey('findInFiles'),
+    () => {
+      // Read before the window is given back, which may draw the diff again.
+      const selected = pageTextSelection(slots.diff)?.text ?? null;
+      runWhileDiffExpanded('findInFiles', () => findPanel.openOn(selected));
+    },
+    findsInFiles,
+  );
   const { rows, tree, toggleCollapsed, folding } = useGroupedFileTree(content, entries, diffEntryKey, folderListScope(placeId(place), `diff:${JSON.stringify(target)}`), DIFF_ENTRY_FACTS, selection.anchor);
   const workspaceRepository = usePlaceRepository();
   // A folder or a status group the keyboard (or a click) is on.
@@ -132,7 +176,7 @@ export function DiffBrowser({ target, entries: diffEntries, initialPath, initial
   const findAssetsPoint = useMemo(() => diffAssetsPoint(readEntries, target), [readEntries, target]);
   // Every row in list order: from a folder selected, the arrows go on to the files around it (`adjacentKey`).
   const rowOrder = useMemo(() => rows.map((row) => row.key), [rows]);
-  const fileSteps = useFileSteps({ keys: rowKeys, rowOrder, current: selection.anchor, select: (key, selected) => selectNow(selected, () => setSelection(singleSelection(key))), pathOf: (key) => key });
+  const fileSteps = useFileSteps({ keys: rowKeys, rowOrder, current: selection.anchor, select: (key, selected) => selectNow(selected, () => setSelection(singleSelection(key))), pathOf: pathOfDiffEntryKey });
 
   // The file asked for once the files are read, else the first, before the list paints: something is always selected
   // for the diff pane. A selected file the diff no longer holds (read again after a check-in) gives way the same.
@@ -158,14 +202,16 @@ export function DiffBrowser({ target, entries: diffEntries, initialPath, initial
 
   // The lines a link opened the diff on go once another file is selected: coming back leaves the file where it was.
   const linkFocus = useFocusUntilMoved(linkFocusOf(initialPath, initialLines), focused?.path);
-  const focusOnShown = linkFocusOn(linkFocus, focused);
+  if (found && focused && found.lines.path !== focused.path) setFound(null);
+  const foundOnShown = found && linkFocusOn(found.lines, focused);
+  const focusOnShown = foundOnShown ?? linkFocusOn(linkFocus, focused);
   // The lines' menu annotates the file at them as the diff's newer side has it (`diffEntryAnnotation`), where it can.
   const annotation = focused ? diffEntryAnnotation(target, focused) : null;
   // Keyed by the file shown, not `annotation` or `target`, which are new objects each render: the diff is mounted per
   // target (`TargetDiff`), so a file's path names its annotation.
   const lineLinks = useMemo<LineLinks>(
-    () => ({ focus: focusOnShown, publishes, annotateAt: annotation ? (lines) => navigation.openPage({ ...annotation, focusLines: lines }) : undefined }),
-    [linkFocus, focused?.path, annotation === null, publishes],
+    () => ({ focus: focusOnShown, focusFind: foundOnShown && found?.text, publishes, annotateAt: annotation ? (lines) => navigation.openPage({ ...annotation, focusLines: lines }) : undefined }),
+    [linkFocus, found, focused?.path, annotation === null, publishes],
   );
 
   const pane = diffPaneOf({ listedCount: reading ? undefined : entries.length, shownCount: shown.length, entrySelected: focusedAsset !== undefined, folderSelected: focusedFolder !== undefined });
@@ -182,12 +228,15 @@ export function DiffBrowser({ target, entries: diffEntries, initialPath, initial
   return (
     <>
       {createPortal(
+        findPanel.open ? (
+          <FindInFilesPane panel={findPanel} />
+        ) : (
         <DiffEntryList
           rows={rows}
           tree={tree}
           toggleCollapsed={toggleCollapsed}
           folding={folding}
-          query={filter.query}
+          query={filter.shownQuery}
           filterBar={filter.bar}
           selection={selection}
           onSelectionChange={setSelection}
@@ -199,7 +248,8 @@ export function DiffBrowser({ target, entries: diffEntries, initialPath, initial
           review={review}
           loading={reading}
           noMatches={pane === 'noMatches' && <NoMatches noun="files" onClear={clearFilter} />}
-        />,
+        />
+        ),
         slots.files,
       )}
       {createPortal(

@@ -6,12 +6,12 @@ import { contextComparisonState } from './contextComparisonState';
 import type { LineThread } from './fileThreads';
 
 const REPOSITORY = 'game@local';
-const PLAYER: ShownEntry = { path: 'src/Player.cs', baseRevisionId: 10, revisionId: 30, repository: REPOSITORY };
-const OTHER: ShownEntry = { path: 'src/Enemy.cs', baseRevisionId: 11, revisionId: 31, repository: REPOSITORY };
+const PLAYER: ShownEntry = { status: 'changed', path: 'src/Player.cs', baseRevisionId: 10, revisionId: 30, repository: REPOSITORY };
+const OTHER: ShownEntry = { status: 'changed', path: 'src/Enemy.cs', baseRevisionId: 11, revisionId: 31, repository: REPOSITORY };
 const ON_SCREEN: OnScreen = { view: { kind: 'whole' }, entry: PLAYER };
 const READ: ContextEntry = { kind: 'read', target: { kind: 'changeset', changesetId: 8 } };
 
-function threadOn(revisionId: number, fields: Partial<ReviewComment> = {}): LineThread {
+function threadOn(revisionId: number, fields: Partial<ReviewComment> = {}, replies: Partial<ReviewComment>[] = []): LineThread {
   const root: ReviewComment = {
     id: 1,
     guid: 'g1',
@@ -22,7 +22,8 @@ function threadOn(revisionId: number, fields: Partial<ReviewComment> = {}): Line
     anchor: { kind: 'line', revisionId, itemId: 7, path: '/src/Player.cs', firstLine: 12, lastLine: 12 },
     ...fields,
   };
-  return threadsOf([root])[0] as LineThread;
+  const answers = replies.map((reply, index): ReviewComment => ({ ...root, id: 2 + index, guid: `r${index}`, kind: 'comment', parentId: 1, ...reply }));
+  return threadsOf([root, ...answers])[0] as LineThread;
 }
 
 const open = threadOn(30);
@@ -53,6 +54,28 @@ describe('contextComparisonState', () => {
 
     // Shown with the thread: an empty box said only that, the comment nowhere.
     expect(state).toEqual({ kind: 'notInChangeset', changesetId: 40, text: "Changeset 40 didn't change this file" });
+  });
+
+  it("shows the thread and says so when its file hasn't changed since, never an empty box with the thread nowhere", () => {
+    // The review's newest version is the one commented on: "Since then" would compare a version with itself.
+    const discarded = threadOn(30, {}, [{ kind: 'discard' }]);
+    const state = contextComparisonState({ thread: discarded, view: 'since', repository: REPOSITORY, onScreen: ON_SCREEN, source: { kind: 'onScreen' }, read: {} });
+
+    expect(state).toEqual({ kind: 'unchangedSince', text: "This file hasn't changed since then" });
+  });
+
+  it('shows how a change request was applied by the changeset that made the version commented on, never that nothing changed', () => {
+    const appliedThere = threadOn(30, { appliedInChangeset: 40 });
+    const state = contextComparisonState({ thread: appliedThere, view: 'since', repository: REPOSITORY, onScreen: null, source: READ, read: { data: [PLAYER] } });
+
+    expect(state).toMatchObject({ kind: 'comparison', comparison: { side: 'additions' } });
+  });
+
+  it('compares a file changed since with its newest version', () => {
+    const discarded = threadOn(20, {}, [{ kind: 'discard' }]);
+    const state = contextComparisonState({ thread: discarded, view: 'since', repository: REPOSITORY, onScreen: ON_SCREEN, source: { kind: 'onScreen' }, read: {} });
+
+    expect(state).toMatchObject({ kind: 'comparison', comparison: { side: 'deletions' } });
   });
 
   it("can't find the diff a thread was written on in a review whose target is unknown", () => {

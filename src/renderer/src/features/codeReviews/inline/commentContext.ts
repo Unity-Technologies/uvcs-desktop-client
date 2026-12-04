@@ -7,6 +7,7 @@ import { locationText } from '../conversation/threadBadges';
 import type { StatusMark } from '../../../components/ItemStatusMark';
 import { fileNameOf } from '../../../lib/text';
 import { diffEntryStatus } from '../../diff/diffEntrySources';
+import { entryWithPath } from '../../diff/diffEntryKey';
 import { rangeWords, rangeWordsInline } from '../../../lib/rangeWords';
 import { reviewDiffTarget } from '../reviewTarget';
 import type { StepGroup } from '../rounds/reviewRounds';
@@ -35,7 +36,7 @@ export interface ContextComparison extends LineRange {
 }
 
 /** The file as a diff names it: its revisions, its path, its repository. */
-export type ShownEntry = Pick<DiffEntry, 'path' | 'oldPath' | 'baseRevisionId' | 'revisionId' | 'repository' | 'replaced'>;
+export type ShownEntry = Pick<DiffEntry, 'path' | 'oldPath' | 'baseRevisionId' | 'revisionId' | 'repository' | 'replaced' | 'status'>;
 
 /** The file's diff the dialog was opened from, and which of the review's diffs it is; none from elsewhere (the conversation). */
 export interface OnScreen {
@@ -94,7 +95,7 @@ function wholeReviewEntry(review: CodeReviewTarget, onScreen: Pick<OnScreen, 'vi
 /** The thread's file among the entries of a diff: by its path then, or the one it moved from. */
 export function entryOfThread(entries: readonly ShownEntry[], thread: LineThread): ShownEntry | undefined {
   const path = anchorPath(thread.root.anchor);
-  return entries.find((entry) => entry.path === path || entry.oldPath === path);
+  return entryWithPath(entries, path) ?? entries.find((entry) => entry.oldPath === path);
 }
 
 /**
@@ -162,6 +163,9 @@ export function contextMissingText(thread: LineThread, view: ContextView): strin
   return view === 'since' && appliedIn !== undefined ? `Changeset ${appliedIn} didn't change this file` : "Couldn't find the diff it was written on";
 }
 
+/** What "Since then" says above the thread when the file hasn't changed since (`unchangedSince`). */
+export const UNCHANGED_SINCE_TEXT = "This file hasn't changed since then";
+
 /** The dialog's title: the file's name and the lines the thread is on. */
 export function contextTitle(thread: LineThread): string {
   return `${locationText(thread.root.anchor).file}, ${rangeWordsInline(thread.root.anchor)}`;
@@ -187,6 +191,26 @@ export function contextDescription(thread: LineThread, view: ContextView, { file
   if (movedFrom !== undefined) return `${lines}, after changeset ${appliedIn} made it a move of ${fileNameOf(movedFrom)}`;
   if (thread.state.kind === 'answered') return `${lines} ${asItWas}, against changeset ${appliedIn}, which answered it`;
   return fileInChangeset ? `${lines} ${asItWas}, against changeset ${appliedIn}, which applied it` : `${lines}, marked applied in changeset ${appliedIn}`;
+}
+
+/**
+ * Which view a settled thread's pill opens the dialog on: how a changeset settled it, when one did (How it was applied,
+ * How it was answered); the code a question asked about, as it was, beside its answer, when it was answered in words:
+ * the answer is about that code, not what became of it; what was done since for anything else (a discarded change
+ * request, beside the reply that discarded it).
+ */
+export function pillContextView(thread: Pick<ReviewThread, 'state'>): ContextView {
+  if (settlingChangeset(thread) !== undefined) return 'since';
+  return thread.state.kind === 'answered' ? 'commented' : 'since';
+}
+
+/**
+ * Which view a step through the settled threads opens a thread on (`threadId`): the one its own pill opens
+ * (`pillContextView`); what was done since while the threads are still being read.
+ */
+export function stepContextView(threads: readonly ReviewThread[] | undefined, threadId: number): ContextView {
+  const thread = threads?.find((candidate) => candidate.root.id === threadId);
+  return thread ? pillContextView(thread) : 'since';
 }
 
 /**

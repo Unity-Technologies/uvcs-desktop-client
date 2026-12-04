@@ -71,7 +71,8 @@ function measureRings({ allowed, tolerance }) {
   const parentOf = (element) => element.assignedSlot ?? element.parentElement ?? (element.getRootNode() instanceof ShadowRoot ? element.getRootNode().host : null);
   /**
    * The boxes clipping the element, nearest first, each with the edges it clips at: its padding box, or where its
-   * content ends along an axis it scrolls, as far as the control can be scrolled to. The window last.
+   * content ends along an axis it scrolls, as far as the control can be scrolled to. The window last. A box that
+   * scrolls also keeps the part it shows now (`shownTop`…), which the boxes beyond it see of the control.
    */
   const clippersOf = (element) => {
     const clippers = [];
@@ -96,6 +97,8 @@ function measureRings({ allowed, tolerance }) {
           right: scrollsX ? left - ancestor.scrollLeft + ancestor.scrollWidth : left + ancestor.clientWidth,
           top: scrollsY ? top - ancestor.scrollTop : top,
           bottom: scrollsY ? top - ancestor.scrollTop + ancestor.scrollHeight : top + ancestor.clientHeight,
+          ...(scrollsX && { shownLeft: left, shownRight: left + ancestor.clientWidth }),
+          ...(scrollsY && { shownTop: top, shownBottom: top + ancestor.clientHeight }),
         });
       }
       const position = style.position;
@@ -128,6 +131,10 @@ function measureRings({ allowed, tolerance }) {
     if (Object.values(reach).every((distance) => distance <= 0)) return [];
     const box = element.getBoundingClientRect();
     const cuts = [];
+    // Scrolled out of a box's view, the control is measured by that box alone: where it lies now, past the box, isn't
+    // where it shows (a row scrolled below a list, across the window's edge).
+    let hiddenX = false;
+    let hiddenY = false;
     for (const clipper of clippersOf(element)) {
       const sides = [
         ['left', clipper.clipsX, clipper.left - (box.left - reach.left), box.left >= clipper.left - tolerance],
@@ -136,11 +143,14 @@ function measureRings({ allowed, tolerance }) {
         ['bottom', clipper.clipsY, box.bottom + reach.bottom - clipper.bottom, box.bottom <= clipper.bottom + tolerance],
       ];
       for (const [side, clips, cut, controlWhole] of sides) {
-        if (clips && controlWhole && reach[side] > 0 && cut > tolerance) {
+        const hidden = side === 'left' || side === 'right' ? hiddenX : hiddenY;
+        if (clips && controlWhole && !hidden && reach[side] > 0 && cut > tolerance) {
           cuts.push(`${describe(element)}: its ring is cut ${Math.round(cut * 10) / 10}px on its ${side} by ${describe(clipper.element)}`);
         }
       }
       if (cuts.length > 0) break;
+      if ('shownLeft' in clipper && (box.right <= clipper.shownLeft || box.left >= clipper.shownRight)) hiddenX = true;
+      if ('shownTop' in clipper && (box.bottom <= clipper.shownTop || box.top >= clipper.shownBottom)) hiddenY = true;
     }
     return cuts;
   }

@@ -12,13 +12,13 @@ parsing a command's output or building its arguments.
   - a **list** (anything that grows with the repository, the workspace or the server: finds, `cm ls`, diffs,
     annotations, histories, pending changes, lock, profile, workspace and repository lists, the merge preview, an
     organization's members) is read as it arrives, `queryRecords`/`executeRecords` for `--format` records,
-    `queryXmlElements` for an XML list (`XmlElementReader`), `queryLines` for one item a line with no `--format`
+    `queryLines` for one item a line with no `--format`
     (`LineReader`: `cm listusers`; `cm` writes errors to stderr, and a shell's `CommandResult` line is left out), and
     never stopped for its size. Only the item still arriving is kept, so one that never ends would be kept whole: past
-    `MAX_ITEM_BYTES` (16 MB, far past any real record, line or element) the reader fails the command with a `CmError`
+    `MAX_ITEM_BYTES` (16 MB, far past any real record or line) the reader fails the command with a `CmError`
     (`CmItemTooLargeError`). `cm` asking which system to sign in with, its input closed, asks again and again without
     a line break, which a process stops sooner (ARCHITECTURE.md "No external tool opens by itself": `RepeatedPromptWatch`);
-  - an **answer** (one small object: `whoami`, a workspace's header, an item's details) is read whole by
+  - an **answer** (one small object: `whoami`, a workspace's header, an xlink's rules) is read whole by
     `query`/`execute`, and stopped past `MAX_TEXT_OUTPUT_LENGTH` (4 MB);
   - an **operation** (a write: undo, add, checkin, update, merge, cat...) may print a line per item, so `query`/`execute`
     keep only its start and end (`TextLimit` `keepEnds`, `OutputBuffer`, the middle marked `leftOutMarker`), where
@@ -32,7 +32,9 @@ parsing a command's output or building its arguments.
   before it runs once. No code parses a whole output as records: `RecordReader` is the one way records are read, and a
   test reads an output string through it (`recordsIn`).
 - **Records, not XML.** A command that has `--format` is read as records: a `RecordLayout` names the fields it prints
-  (`layoutFormat`, `recordFormat`: control-character separators, no ambiguity with paths or comments) and
+  (`layoutFormat`, `recordFormat`: the control characters 0x1F and 0x1E as separators. Names, paths and comments
+  may hold control characters, but none of 209,437 history records of a large repository held these two, and one
+  would split its record in two) and
   `layoutReader` reads each by name. Values arrive as printed with CRLF turned into LF (`RecordReader`); a layout trims the free text it shows (comments, titles, attribute
   values), as XML parsing did, and leaves the rest as printed: names, paths, and the Branch Explorer's, annotate's and
   diff's records, where whitespace matters. Only `cm diff` quotes some values (`unquoted`). Each layout is declared
@@ -64,8 +66,9 @@ parsing a command's output or building its arguments.
   `listedCodes` reads it as `--xml` listed it (a deleted item is only deleted, an added one only added; an item in no
   category, a cloaked folder, isn't listed). Its paths are absolute, from the root `cm` keeps, which may differ from the
   app's in case, composition or a link resolved (`PrintedWorkspacePaths`); an item printed twice is one change with
-  both kinds, as `--xml` merged it (a deleted file whose path a new file took prints `PR` then `DE`, and stays a
-  deletion; one in several changelists is in the first); a change with other fields than these fails the read rather
+  both kinds, as `--xml` merged it (one in several changelists is in the first), but a deleted item and the item now
+  at its path are different items and two changes: a file kept on disk prints `PR` and `DE`, a new item added there
+  `AD` and `DE`, and the deleted one is marked `pathTaken` (`changeIdOf` tells them apart in rows and checks); a path names the item now there (`changesByPath`), and undoing both gives that path once. `cm undo` of a delete kept on disk restores the item and moves a private file whose content differs aside to `<name>.private.0`; a change with other fields than these fails the read rather
   than show a clean workspace; merges are joined by `+` (`Merge from 3+Cherrypick from 7`), shown joined by `, ` as `--xml` did; the
   similarity comes in `cm`'s culture (`85,5%`). Records hold no size, date or file type: Changes reads the size, the
   date and whether a file is a link from the disk as the records arrive (`DiskDetails`, a local read; what `--xml`
@@ -84,10 +87,20 @@ parsing a command's output or building its arguments.
   header (`readStatusHeader`, the switcher's `readWorkspaceGlance`) can't: `--compact` prints the legacy text, and
   `--cset` drops the `<WkConfigName>` the selector is read from, so each costs that round trip.
 - **XML remains** only where `--format` can't say it: the `cm status` header (`parseWorkspaceStatus`: a local read,
-  under a KB) and `cm fileinfo` of one item or two (`parseItemDetails`, `removedItemSpec`), answers that stay small;
-  and `cm history`, whose `--format` has no revision type, which tells text from binary from a directory, and a
-  revision from a move or a removal (`itemHistoryArgs`: about 600 bytes a revision), read element by element as it
-  arrives (`queryXmlElements`, `HISTORY_RECORD`). XML goes through `parseXml`.
+  under a KB). XML goes through `parseXml`.
+- **`cm history` is read as records** (`HISTORY_RECORDS`), never `--xml`: its XML writer fails on the first comment
+  holding a control character ("'␐', hexadecimal value 0x10, is an invalid character"), which old repositories have,
+  and the whole history fails with it. A move or a removal is the record with no `{datastatus}` and no `{itemid}`,
+  whose `{branch}` says what it did; `--format` has no revision type, which the `cm find revision` the history runs
+  anyway for revision ids prints (`itemRevisionsArgs`: `{type}`, `txt`, `bin` or `dir`). About 250 bytes a revision
+  (a repository's root folder with 209,437 records: 51 MB).
+- **`cm fileinfo` is read as records**, never `--xml`, even for one item: its XML writer fails the whole command on a
+  value holding a control character ("'␐', hexadecimal value 0x10, is an invalid character"). An item's details
+  (`ITEM_DETAILS`) and a removed file's folder and itself (`removedItemArgs`, `removedItemsArgs`) print their values as
+  `--xml` does, but for booleans: `True` and `False` (`readRemovedItemInfo` reads `{IsXlink}` either way). Its
+  placeholders are PascalCase (`{ServerPath}`), and its `--encoding` sets only `--xml`'s output: on Windows the records
+  come in UTF-8 from a `cm shell` (`printsInConsoleCodePage`). A name holding the record separator splits its record:
+  a read that gets more records than the items it asked about fails, saying so (`theItemDetails`, `removedItemSpec`).
 - **The merge preview streams too**: `cm merge --machinereadable` ends its records with `--endlineseparator`
   (`MERGE_PREVIEW_RECORD_ARGS`), as `cm status` and `cm lock list` do, and in that mode prints nothing else.
 - Never parse human-readable output when a machine format exists.
@@ -147,7 +160,11 @@ parsing a command's output or building its arguments.
   too"), and so must all of a pending merge ("All merge changes must be checked in together"). So Changes gives cm as
   little as it takes (`checkinPathsOf`): never a checked-out folder holding something checked, `--private` only when a
   private item is checked (`CheckinRequest.addsPrivate`), and a private, added or moved folder alone when everything
-  in it is checked: one path for a new project, however many files it holds. A checkout inside a writable xlink
+  in it is checked: one path for a new project, however many files it holds. An item deleted but still on disk (Keep
+  on disk) is a delete, and the file a private item at its path: checking the file checks the delete (cm adds it only
+  with it), and the delete goes in alone without `--private`, which would add the file too. Checked in with other
+  private items, those are added first (`CheckinRequest.addsFirst`,
+  one `cm add -R`, which a retry repeats harmlessly) and the checkin runs without `--private`. A checkout inside a writable xlink
   checks the xlink out: cm status lists it as a checked-out folder, and given, it took every private item inside the
   xlink. Shelving away gives cm those paths but undoes every change the shelve takes (`ShelveAwayRequest`).
 - **What a check-in needs is checked with it**, in the list as the user clicks, never asked at the end: checking a change
@@ -222,8 +239,8 @@ A Unity Cloud organization's server has two names: the one people use, which `cm
 same repository, but as text they compare unequal, so the app never shows the id form, never compares it with a spec
 by name, and never passes it to `cm`.
 
-- **Where the id form comes from**: `cm status --xml` (its header's `<Server>` and `<WkConfigName>`), `cm history
-  --xml` (each revision's `<Server>`; both are `cm` printing what it stores, a leak to fix in `cm`, which older
+- **Where the id form comes from**: `cm status --xml` (its header's `<Server>` and `<WkConfigName>`), `cm history`
+  (each record's `{server}`; both are `cm` printing what it stores, a leak to fix in `cm`, which older
   versions keep), and the workspace's `.plastic/plastic.selector`, which keeps it by design (the app doesn't read
   it). Everything else the app reads names it: the machine-readable status header, `cm wi`, `--format` outputs, `cm ls`, `cm fileinfo`, `cm diff`,
   `cm find`, `cm repository list`.
@@ -295,8 +312,11 @@ by name, and never passes it to `cm`.
   `ServerSettings.homeProject`, `useHomeProject`; a name kept before moves to the GUID once a listing holds it,
   `movedHomeProject`) and
   All workspaces by organization and project (`PlaceFilter`, `placeOf`), from the repository each workspace already
-  names: no command. Display names ("UnityTechnologies" for `unity@unity`) come only from Unity's web API, which the
-  app doesn't call: it shows the organization's name as `cm` takes it.
+  names: no command. Both are one picker (`PickFilter`) whose rows and button one module decides (`pickFilterRows`), drawn by the pieces every picker shares (`components/pick`),
+  every icon on a tile of one size (`IconTile`). In All workspaces a project sits one step in under its organization;
+  with two levels only, tree lines were left out as noise on every row. Display names ("UnityTechnologies" for
+  `unity@unity`) come only from Unity's web API, which the app doesn't call: it shows the organization's name as `cm`
+  takes it.
 - **Deleted repositories**: to a server's administrators, `cm repository list` also prints the deleted repositories
   the server still keeps, each named with `__DELETED__` before its name. They come in that same listing, so showing
   them costs no command: `repositoryListing.ts` sets them apart (`deletedRepositories`), under the name they had,

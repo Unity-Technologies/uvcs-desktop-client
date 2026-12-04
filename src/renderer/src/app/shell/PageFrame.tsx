@@ -1,6 +1,7 @@
 import { FolderX, PictureInPicture2 } from 'lucide-react';
 import { useDiffExpanded } from '../../components/diffExpansionStore';
 import { CloseMergeButton } from '../../features/merge/CloseMergeButton';
+import { DownloadsScopeContext, pageDownloadsScope } from '../navigation/downloadsScopes';
 import { useNavigation } from '../navigation/navigationStore';
 import { PageContent } from '../navigation/pageRegistry';
 import type { Page } from '../navigation/pages';
@@ -63,7 +64,10 @@ export function PageFrame({ page, view, previous }: PageFrameProps) {
       </Stowable>
       <div className={styles.content}>
         {showsPage(place, page) ? (
-          <PageContent page={page} />
+          // What the page downloads to read is kept while it's open (`pageDownloadsScope`).
+          <DownloadsScopeContext.Provider value={pageDownloadsScope(page)}>
+            <PageContent page={page} />
+          </DownloadsScopeContext.Provider>
         ) : (
           <EmptyState icon={<FolderX size={20} />} title="This needs a workspace" description="Create a workspace of this repository to merge into it." />
         )}

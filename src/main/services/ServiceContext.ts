@@ -21,12 +21,15 @@ import type { AppUpdates } from '../update/AppUpdates';
 import type { RepositoryPathSearch } from '../files/RepositoryPathSearch';
 import type { RepositoryTrees } from '../unity/RepositoryTrees';
 import type { RevisionDownloads } from '../unity/RevisionDownloads';
+import type { WindowDownloads } from './WindowDownloads';
+import type { LineMatcher } from '../findInFiles/LineMatcher';
 import type { WorkspaceWatchers } from '../watch/WorkspaceWatchers';
 import type { HandedOverDiffs } from '../window/HandedOverDiffs';
 import type { WorkspaceWindows } from '../window/WorkspaceWindows';
 import type { LeftChangesFinder } from '../workspace/leftChanges';
 import type { WorkspaceHeaders } from '../workspace/WorkspaceHeaders';
 import type { SwitchShelveRecords } from '../workspace/switchShelveRecords';
+import type { StartupTimeline } from '../startup/StartupTimeline';
 
 /** Shared dependencies handed to every service. */
 export interface ServiceContext {
@@ -44,8 +47,15 @@ export interface ServiceContext {
   workspaceCopies: WorkspaceCopies;
   /** Revisions saved with `cm cat`, the ones asked together in one command (`RevisionCat`). */
   revisionCat: RevisionCat;
-  /** The revisions the Materials look reads at a version's point, downloaded in batches and kept for the session. */
+  /**
+   * Revisions downloaded in batches and kept while something holds them: what the Materials look reads at a version's
+   * point, and what Find in files searches (`findInFiles`).
+   */
   revisionDownloads: RevisionDownloads;
+  /** What each window's pages and views downloaded, held for them until they let go or the window goes (`WindowDownloads`). */
+  windowDownloads: WindowDownloads;
+  /** Where Find in files matches each file: one worker thread, kept across searches (`WorkerLineMatcher`). */
+  lineMatcher: LineMatcher;
   /** The repository's trees at the points a model viewer reads, listed once each and shared (`RepositoryTrees`). */
   repositoryTrees: RepositoryTrees;
   /** A repository's files found by name, its trees listed once per changeset into the session's files (`RepositoryPathSearch`). */
@@ -64,6 +74,8 @@ export interface ServiceContext {
   diagnosticLog: DiagnosticWriter;
   /** The servers' sign-in state and its checks (`trackSignIns`). */
   signIns: SignInContext;
+  /** This launch's start-up record, which takes the first window's report (`launchTimeline`). */
+  startup: Pick<StartupTimeline, 'pageReported'>;
 }
 
 /**

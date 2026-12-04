@@ -12,6 +12,7 @@ export function ContextViewPending({ state }: { state: Exclude<ContextComparison
     case 'missing':
     // The dialog shows the thread with it (`ThreadDialog`); a list of the changeset's files never needs it.
     case 'notInChangeset':
+    case 'unchangedSince':
       return <EmptyState title={state.text} />;
   }
 }

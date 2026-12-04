@@ -81,6 +81,10 @@ describe('contextBodyOf', () => {
     expect(contextBodyOf('none', 'since', 'notInChangeset')).toBe('threadAlone');
   });
 
+  it("shows the thread alone when its file hasn't changed since", () => {
+    expect(contextBodyOf('none', 'since', 'unchangedSince')).toBe('threadAlone');
+  });
+
   it("lists the changeset's files in both views when it changed the commented file and others", () => {
     expect(contextBodyOf('withComment', 'since', 'comparison')).toBe('files');
     expect(contextBodyOf('withComment', 'commented', 'reading')).toBe('files');

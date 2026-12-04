@@ -1,6 +1,6 @@
 import type { CodeReviewStatus } from '@shared/domain/codeReview';
 import { EVERYONE, MINE, type PeoplePick } from '../../lib/peopleFilter';
-import type { SincePreset } from '../../lib/sincePresets';
+import type { DateRange } from '../../lib/dateRange';
 import { createViewFilters, type FilterUpgrade, type ViewFilters } from '../../lib/viewFilters';
 import { restoredStates, STILL_TO_MERGE, type MergeRequestStates } from './mergeRequestStatesFilter';
 
@@ -10,7 +10,7 @@ export type StatusFilter = CodeReviewStatus | 'any';
 export type ReviewKindFilter = 'any' | 'mergeRequests' | 'codeReviews';
 
 interface CodeReviewsFilters extends ViewFilters {
-  since: SincePreset;
+  since: DateRange;
   status: StatusFilter;
   /** The merge request states ticked (`matchesStates`); an older version's one choice reads as its states (`restoredStates`). */
   mergeRequestStates: MergeRequestStates;

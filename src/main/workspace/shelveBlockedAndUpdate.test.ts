@@ -98,7 +98,7 @@ describe('shelveBlockedAndUpdate', () => {
   it('shelves only the blocking files, as changes left on the branch, then undoes them and updates', async () => {
     const { deps, lines, records, shelveComment } = blockedWorkspace(workspacePath);
 
-    expect(await run(deps)).toEqual({ shelveId: 12, count: 1, updated: true, backupDirectory: null });
+    expect(await run(deps)).toEqual({ shelveId: 12, count: 1, updated: true, backupDirectory: null, notUpdated: [] });
 
     const blocked = join(workspacePath, 'src', 'old.txt');
     expect(lines().filter((line) => /^(shelveset|undo|update)/.test(line))).toEqual([
@@ -131,7 +131,7 @@ describe('shelveBlockedAndUpdate', () => {
   it("stops after shelving when other files still need the user's merge: Incoming then shows only them", async () => {
     const { deps, ran } = blockedWorkspace(workspacePath, { alsoIncoming: diffRecord('C', 'src/a.txt', { base: 1, revision: 2 }) });
 
-    expect(await run(deps)).toEqual({ shelveId: 12, count: 1, updated: false, backupDirectory: null });
+    expect(await run(deps)).toEqual({ shelveId: 12, count: 1, updated: false, backupDirectory: null, notUpdated: [] });
     expect(ran('update')).toBe(false);
   });
 

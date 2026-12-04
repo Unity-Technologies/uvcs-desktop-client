@@ -1,0 +1,124 @@
+/* As wide as what holds it, so its edges line up with the fields and buttons around it. */
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  min-width: 238px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.title {
+  flex: 1;
+  color: var(--text-primary);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  text-align: center;
+}
+
+.grid {
+  display: flex;
+  flex-direction: column;
+}
+
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.weekday {
+  height: 24px;
+  color: var(--text-tertiary);
+  font-size: var(--text-xs);
+  line-height: 24px;
+  text-align: center;
+}
+
+.cell,
+.blank {
+  display: flex;
+  justify-content: center;
+  height: 30px;
+}
+
+/* The band between a range's ends runs under the days, from the middle of each end. */
+.cell[data-in-range] {
+  background: var(--accent-soft);
+}
+
+.cell[data-range-end='start'] {
+  background: linear-gradient(to right, transparent 50%, var(--accent-soft) 50%);
+}
+
+.cell[data-range-end='end'] {
+  background: linear-gradient(to left, transparent 50%, var(--accent-soft) 50%);
+}
+
+.day {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--text-primary);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+  transition: background var(--duration-instant);
+}
+
+.day:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.day:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring-visible);
+}
+
+.day[data-today] {
+  color: var(--accent-text);
+  font-weight: var(--weight-semibold);
+}
+
+.day[data-picked] {
+  font-weight: var(--weight-semibold);
+}
+
+.day[data-picked],
+.day[data-picked]:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.day:disabled {
+  color: var(--text-tertiary);
+  opacity: var(--opacity-ghost);
+}
+
+/* A ring flush with the picked day's fill would melt into it: drawn 2px out, as on filled buttons. */
+.day[data-picked]:focus-visible {
+  box-shadow: none;
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+/* A drag picks days: no text is selected on the way, and touch moves pick instead of scrolling. */
+.grid[data-drag] {
+  touch-action: none;
+  user-select: none;
+}
+
+.day[data-grabbable] {
+  cursor: grab;
+}
+
+.grid[data-dragging],
+.grid[data-dragging] .day {
+  cursor: grabbing;
+}

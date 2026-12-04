@@ -1,8 +1,12 @@
 import { toPhrase } from '@shared/fuzzyScore';
+import { queryWordsOf } from '@shared/pathWords';
 
-/** The words of a filter's query, lower case, in the order typed: what a row must hold and `Highlight` marks. */
+/**
+ * The words of a filter's query, lower case, in the order typed: what a row must hold and `Highlight` marks. The one
+ * splitter a search of paths shares (`queryWordsOf`), so what is marked is what matched.
+ */
 export function queryWords(query: string): string[] {
-  return query.toLowerCase().split(/\s+/).filter(Boolean);
+  return queryWordsOf(query);
 }
 
 /** True when every word of the query appears somewhere in the text, in any order and case. For free text like comments. */
@@ -18,18 +22,11 @@ export function holdsEveryWord(lowerCased: string, words: readonly string[]): bo
   return words.length > 0 && words.every((word) => lowerCased.includes(word));
 }
 
-/** How a list's filter joins the texts a row shows before it looks for the words (`matchesWordFilter`). */
+/** How a list's filter joins the texts a row shows before it looks for the words (`FilterTexts`). */
 export function filterHaystack(texts: readonly string[]): string {
   return texts.join('\n');
 }
 
-/**
- * A list filter over the texts a row shows: every word of the query in one of them (a blank query keeps every row).
- * `Highlight` marks the same words in each, so what is marked is what made the row match.
- */
-export function matchesWordFilter(texts: readonly string[], query: string): boolean {
-  return !query.trim() || matchesAllWords(filterHaystack(texts), query);
-}
 
 /** How convincing a word match is, from 0 to 1, on the same scale as `fuzzyMatchQuality`. */
 export function wordMatchQuality(text: string, query: string): number {

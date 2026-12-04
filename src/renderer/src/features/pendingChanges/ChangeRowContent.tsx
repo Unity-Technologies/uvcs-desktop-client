@@ -1,23 +1,25 @@
-import { ChevronRight, ClipboardList, MoreHorizontal } from 'lucide-react';
+import { ChevronRight, ClipboardList } from 'lucide-react';
 import { memo } from 'react';
-import type { Changelist, PendingChange } from '@shared/domain/pendingChanges';
+import type { PendingChange } from '@shared/domain/pendingChanges';
 import { ItemPathRow } from '../../components/ItemPathRow';
 import { ItemTag } from '../../components/ItemTag';
 import { MetaTag } from '../../components/MetaTag';
 import { StatusGroupBadge } from '../../components/StatusBadge';
 import { TreeFolderLabel } from '../../components/TreeFolderLabel';
-import type { MenuEntry } from '../../lib/actions';
 import { itemsIn, rangeLength } from '../../lib/itemRange';
 import { folderItemCount } from '../../lib/pathTree';
 import { Checkbox, type CheckState } from '../../ui/Checkbox';
-import { ActionDropdownMenu } from '../../ui/menu/ActionDropdownMenu';
 import type { ReviewStatus } from '../review/reviewStatus';
 import { ReviewToggle } from '../review/ReviewToggle';
+import { showsNoEdits } from './changeCategories';
 import { changePresence, changeStatus, changeTone } from './changeTone';
 import type { ChangeRow } from './changeRows';
 import { LockMark } from './locks/LockMark';
 import type { PendingLock } from './locks/pendingLocks';
+import { NoEditsTag } from './NoEditsTag';
 import styles from './ChangesList.module.css';
+import { ROW_NAME } from '../../lib/rowMenu';
+import { RowActionsSlot } from '../../ui/menu/RowActionsSlot';
 
 /** Checks or unchecks what the rows stand for, all at once. */
 export type ToggleIncluded = (rows: ChangeRow[], included: boolean) => void;
@@ -34,18 +36,14 @@ interface GroupRowContentProps {
   row: GroupRow;
   checkState: CheckState | null;
   onToggleIncluded: ToggleIncluded;
-  changelistMenu: (changelist: Changelist | null) => MenuEntry[];
-  /** Whether it has a menu, and so a "…" (`changelistHasMenu`): cheap, unlike building the menu. */
-  hasChangelistMenu: (changelist: Changelist | null) => boolean;
 }
 
 /**
- * A changelist's or a status group's header: its check, icon, name, actions and count. A changelist's icon, as in the
- * official client, sets it apart from the folders under it; a status group's is its status letter, as its rows have it.
- * Every changelist has its "…", the default one too, unless nothing in its menu applies; the menu is built only when it
- * opens. A status group has none: right-clicking it opens its changes' menu.
+ * A changelist's or a status group's header: its check, icon, name and count; its "…" is the list's (`ChangesList`). A
+ * changelist's icon, as in the official client, sets it apart from the folders under it; a status group's is its
+ * status letter, as its rows have it.
  */
-export function GroupRowContent({ row, checkState, onToggleIncluded, changelistMenu, hasChangelistMenu }: GroupRowContentProps) {
+export function GroupRowContent({ row, checkState, onToggleIncluded }: GroupRowContentProps) {
   // The changelist the header is, null for the default one; undefined for a status group.
   const changelist = row.group.kind === 'changelist' ? (row.group.changelist ?? null) : undefined;
   return (
@@ -57,17 +55,13 @@ export function GroupRowContent({ row, checkState, onToggleIncluded, changelistM
       ) : (
         <ClipboardList size={14} className={styles.groupIcon} aria-hidden />
       )}
-      <span className={styles.groupLabel} data-tip={changelist?.description}>
+      <span className={styles.groupLabel} data-tip={changelist?.description} {...ROW_NAME}>
         {row.label}
       </span>
-      {changelist !== undefined && hasChangelistMenu(changelist) && (
-        <ActionDropdownMenu entries={() => changelistMenu(changelist)}>
-          <button className={styles.groupMenu} onMouseDown={(event) => event.stopPropagation()} aria-label="Changelist actions">
-            <MoreHorizontal size={14} />
-          </button>
-        </ActionDropdownMenu>
-      )}
-      <span className={styles.count}>{rangeLength(row.held)}</span>
+      <span className={styles.count}>
+        <RowActionsSlot />
+        {rangeLength(row.held)}
+      </span>
     </>
   );
 }
@@ -128,6 +122,7 @@ export const ItemRowContent = memo(function ItemRowContent({ row, checkState, re
           <>
             {hasMeta && <MetaTag takenAlong />}
             {change.mergeInfo && <ItemTag>{change.mergeInfo}</ItemTag>}
+            {showsNoEdits(change) && <NoEditsTag />}
             {reviewStatus && <ReviewToggle status={reviewStatus} onToggle={() => actions.toggleReviewed([change])} />}
             {lock && <LockMark lock={lock} />}
           </>

@@ -31,6 +31,7 @@ function contextWith(selections: GraphSelections) {
     revealCreatedBranch: () => {},
     selections,
     positions: null,
+    issues: undefined,
   };
 }
 

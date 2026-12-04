@@ -4,7 +4,8 @@
 // glTF's `.bin`) and the model beside a `.meta` (`contentService.read`, `readBeside`), each checked, where it says
 // whose it is (`beside`), against what its folder's listing has at that file's own path. A file beside the model is
 // found in its folder's children (`cm ls` without `-R`), or in a listing with everything below it the look asked
-// first; a file the tree hasn't costs no command.
+// first; a file the tree hasn't costs no command. What a read there downloads (a `.meta` a GUID's search reads) is held
+// by the page it reads for (`DownloadHolder`), whichever page listed the tree.
 
 import { placeId, type Place } from '@shared/domain/place';
 import { BRANCH_TREE_LIFE_MS } from '@shared/domain/unityAssets';
@@ -18,7 +19,10 @@ import type { ProjectAssetIndex } from './ProjectAssetIndex';
 import { RepositoryAssetTree } from './RepositoryAssetTree';
 import type { RevisionDownloads } from './RevisionDownloads';
 
-/** A point's tree, when it was listed first, and the project indexes read over it (by project, model folder and side). */
+/**
+ * A point's tree, when it was listed first, and the project indexes read over it (by project, model folder, side and
+ * the page they read for).
+ */
 export interface KeptTree {
   tree: RepositoryAssetTree;
   since: number;
@@ -28,12 +32,20 @@ export interface KeptTree {
 /** The points whose trees are kept, the latest used: both sides of a few diffs. */
 const KEPT_TREES = 8;
 
+/**
+ * The project indexes a point's tree keeps (`KeptTree.indexes`), the latest used: one per page and side, so a page
+ * opened again reads its project anew while the indexes of the pages still open stay.
+ */
+export const KEPT_INDEXES = 8;
+
 interface RepositoryTreesOptions {
   cm: Pick<CmClient, 'queryRecords' | 'executeRecords'>;
   downloads: Pick<RevisionDownloads, 'read'>;
   platform?: NodeJS.Platform;
   /** The time, which a branch head's tree is kept for. */
   now?: () => number;
+  /** The `.meta` files a tree's lookups may download (`MAX_META_DOWNLOADS`), a few in a test. */
+  maxMetaDownloads?: number;
 }
 
 export class RepositoryTrees {
@@ -45,8 +57,10 @@ export class RepositoryTrees {
   private readonly downloads: Pick<RevisionDownloads, 'read'>;
   private readonly platform: NodeJS.Platform;
   private readonly now: () => number;
+  private readonly maxMetaDownloads: number | undefined;
 
-  constructor({ cm, downloads, platform = process.platform, now = Date.now }: RepositoryTreesOptions) {
+  constructor({ cm, downloads, platform = process.platform, now = Date.now, maxMetaDownloads }: RepositoryTreesOptions) {
+    this.maxMetaDownloads = maxMetaDownloads;
     this.cm = cm;
     this.downloads = downloads;
     this.platform = platform;
@@ -74,9 +88,10 @@ export class RepositoryTrees {
           (error: unknown) => (isNotInTreeError(error) ? null : Promise.reject(error)),
         );
       },
-      read: (file: Parameters<RevisionDownloads['read']>[1], mayDownload: () => boolean) => this.downloads.read(place, file, mayDownload),
+      read: (file: Parameters<RevisionDownloads['read']>[1], holder: Parameters<RevisionDownloads['read']>[2], mayDownload: () => boolean) =>
+        this.downloads.read(place, file, holder, mayDownload),
     };
-    const fresh = { tree: new RepositoryAssetTree(source, this.platform), since: this.now(), indexes: new Map<string, ProjectAssetIndex>() };
+    const fresh = { tree: new RepositoryAssetTree(source, this.platform, this.maxMetaDownloads), since: this.now(), indexes: new Map<string, ProjectAssetIndex>() };
     this.trees.set(key, fresh);
     for (const oldest of this.trees.keys()) {
       if (this.trees.size <= KEPT_TREES) break;

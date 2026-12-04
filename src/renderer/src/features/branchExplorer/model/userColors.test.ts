@@ -3,7 +3,8 @@ import { BRANCH_HUES } from './branchHue';
 import { changeset, sampleHistory } from './graphFixtures';
 import { NO_RULE_COLORS, type RuleColors } from './ruleColors';
 import type { UserColors } from '@shared/domain/branchExplorerSettings';
-import { addingTurnsColorsOn, addPeopleEmpty, changesetColorsTabBody, changesetUserHues, DEFAULT_USER_COLORS, historyAuthors, isColored, peopleMatching, usersToAdd, withUserColors, withUserHue, withUserRemoved, withUsersAdded, withUserToggled } from './userColors';
+import { filteredNow } from '../../../testing/filteredNow';
+import { addingTurnsColorsOn, addPeopleEmpty, addPeopleTexts, changesetColorsTabBody, changesetUserHues, DEFAULT_USER_COLORS, historyAuthors, isColored, usersToAdd, withUserColors, withUserHue, withUserRemoved, withUsersAdded, withUserToggled } from './userColors';
 
 const [first, second, third] = BRANCH_HUES;
 
@@ -91,8 +92,9 @@ describe('changesetColorsTabBody', () => {
   });
 });
 
-describe('peopleMatching', () => {
+describe('"Add people"\'s search', () => {
   const offered = ['jane.doe@example.com', 'bo@example.com'];
+  const peopleMatching = (people: readonly string[], query: string) => filteredNow(people, addPeopleTexts, { query });
 
   it('lists everyone offered with nothing searched', () => {
     expect(peopleMatching(offered, '  ')).toEqual(offered);

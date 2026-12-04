@@ -5,7 +5,7 @@
  * `diffExpansionStore` holds it for the window.
  */
 import type { FocusMover } from '../lib/focusRing';
-import type { ShortcutId } from '../lib/shortcutRegistry';
+import type { ShortcutId } from '@shared/shortcuts/shortcutRegistry';
 
 /** Where the window's navigation stands: the view, and how many pages are open over it. */
 export interface NavigationSpot {
@@ -134,11 +134,13 @@ export type ShortcutWhileExpanded = 'acts' | 'collapseFirst' | 'collapseOnly' | 
 const WHILE_EXPANDED: Partial<Record<ShortcutId, ShortcutWhileExpanded>> = {
   // Never out of sight: the summary and what is checked in show, and an empty summary takes the caret.
   checkin: 'collapseFirst',
+  // Find in files takes the files column, which the expanded diff stows: it opens in sight, never searching unseen.
+  findInFiles: 'collapseFirst',
   // The sidebar the user asked for comes back as it was (folded or not); folding it too would undo the ask.
   toggleSidebar: 'collapseOnly',
   // Incoming's update bar is out of sight: Esc collapses the diff, and never stops a resolve run unseen.
   stopResolvingInTool: 'off',
-  // Go to file (`filesGoToFile`, `goToFile`) acts: the file picked shows in the diff, as choosing another file does.
+  // Go to file (`goToFile`) acts: the file picked shows in the diff, as choosing another file does.
 };
 
 /**

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { repositoryPlace, workspacePlace } from '@shared/domain/place';
 import { useSession } from './sessionStore';
 
-afterEach(() => useSession.setState({ place: null, workspacePath: null, leftWorkspacePath: null }));
+afterEach(() => useSession.setState({ place: null, workspacePath: null, leftWorkspacePath: null, placeVisit: null }));
 
 describe('the session', () => {
   it('remembers the workspace the window left for the home screen', () => {
@@ -42,5 +42,21 @@ describe('the session', () => {
     useSession.getState().goHome();
 
     expect(useSession.getState()).toMatchObject({ place: null, workspacePath: null, leftWorkspacePath: '/ws' });
+  });
+
+  it('keeps the visit of a place opened again while shown, and starts another for another place or after home', () => {
+    useSession.getState().openWorkspace('/ws');
+    const first = useSession.getState().placeVisit;
+    useSession.getState().openWorkspace('/ws');
+    expect(useSession.getState().placeVisit).toBe(first);
+
+    useSession.getState().explore('game@local');
+    const explored = useSession.getState().placeVisit;
+    expect(explored).not.toBe(first);
+
+    useSession.getState().goHome();
+    expect(useSession.getState().placeVisit).toBeNull();
+    useSession.getState().explore('game@local');
+    expect(useSession.getState().placeVisit).not.toBe(explored);
   });
 });

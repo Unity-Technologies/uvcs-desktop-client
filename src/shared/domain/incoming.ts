@@ -1,3 +1,4 @@
+import type { UpdateOutcome } from './filesNotUpdated';
 import type { Changeset } from './changeset';
 import type { DiffEntry } from './diff';
 import type { FileConflictResolution } from './merge';
@@ -24,7 +25,30 @@ export interface PartialBranch {
 }
 
 /** A cheap check of how far behind its branch head the workspace is. */
-export type IncomingSummary = BranchIncoming | PartialIncoming | NothingIncoming;
+export type IncomingSummary = BranchIncoming | PartialIncoming | NothingDownloaded | NothingIncoming;
+
+/**
+ * The changeset every repository starts with, empty. A workspace on a branch loaded from it has downloaded nothing:
+ * `cm workspace create` leaves a new workspace there, on /main, until its first update (`hasDownloadedNothing`).
+ */
+export const EMPTY_CHANGESET = 0;
+
+/** Whether a workspace loaded from `loadedChangeset` of its branch has downloaded nothing yet (`NothingDownloaded`). */
+export function hasDownloadedNothing({ loadedChangeset }: BranchAtChangeset): boolean {
+  return loadedChangeset === EMPTY_CHANGESET;
+}
+
+/**
+ * A workspace on a branch that has downloaded nothing yet (`hasDownloadedNothing`) while the branch has changesets: a
+ * new one before its first update, or one whose first update failed or was stopped. Updating brings the whole branch,
+ * so nothing is counted or listed as incoming: from changeset 0, that's the repository's whole history and every file.
+ */
+export interface NothingDownloaded {
+  branch: string;
+  nothingDownloaded: true;
+  /** The branch head, which its first update brings. */
+  headChangeset: number;
+}
 
 /** How many incoming changesets a page of Incoming reads at a time, newest first. */
 export const INCOMING_CHANGESETS_PAGE = 200;
@@ -75,7 +99,7 @@ export interface UpdateConflict {
   repository: string;
 }
 
-export type IncomingChanges = ChangesetIncomingChanges | PartialIncomingChanges;
+export type IncomingChanges = ChangesetIncomingChanges | PartialIncomingChanges | NothingDownloaded;
 
 /** What updating a workspace loaded from one changeset brings: the changesets after it, and the files they change. */
 export type ChangesetIncomingChanges = BranchIncomingChanges | (NothingIncoming & IncomingDetails);
@@ -105,8 +129,8 @@ export interface PartialIncomingItem {
   oldPath?: string;
   isDirectory: boolean;
   /**
-   * Changed locally and on the head. Updating a partial workspace keeps the local version: the head's comes in only
-   * once the local change is checked in, shelved or undone.
+   * Changed locally and on the head. Updating a partial workspace keeps the local version unless Incoming merges it:
+   * otherwise the head's comes in only once the local change is checked in, shelved or undone.
    */
   conflict: boolean;
   /** The revision the workspace has; null for an `added` one. */
@@ -157,13 +181,22 @@ export interface IncomingChangesetsRequest {
  */
 export type UpdateResolutions = Record<string, FileConflictResolution>;
 
-export interface UpdateResult {
+/** A partial workspace's update that merges its files changed both locally and on the branch head. */
+export interface PartialMergeUpdate {
+  /** What `cm partial update` takes, relative to the workspace; none updates everything it loads. */
+  paths?: string[];
+  /** The files the update brings that changed locally too: each gets the resolution `resolutions` holds for its path. */
+  conflicts: UpdateConflict[];
+  resolutions: UpdateResolutions;
+}
+
+export interface UpdateResult extends UpdateOutcome {
   /** Where the local versions of the conflicting files were saved before updating. */
   backupDirectory: string | null;
 }
 
 /** The locally changed files the branch deleted or moved, shelved so the workspace could update. */
-export interface ShelvedForUpdate {
+export interface ShelvedForUpdate extends UpdateOutcome {
   shelveId: number;
   count: number;
   /** False when other files still need merging: the workspace waits for them in Incoming. */

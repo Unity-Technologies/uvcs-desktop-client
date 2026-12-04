@@ -9,7 +9,9 @@ import { useIncomingSummary } from './useIncomingSummary';
  * The incoming changesets, the files they change and which of them collide with local changes. It diffs the loaded
  * changeset against the head the incoming check saw, once per head (`incomingChangesFor`, `incomingChangesQuery`), so
  * pass `enabled: false` while nothing is incoming. What collides locally follows Changes' pending changes as they are
- * read, never reading them itself (`useReadPendingChanges`, `withLocalCollisions`).
+ * read, never reading them itself (`useReadPendingChanges`, `withLocalCollisions`). While a new key is read, `data` is
+ * still the last read, which after an update is for the changeset loaded before it: match it to the check
+ * (`knownIncomingSummary`, `incomingViewState`) before counting or listing it.
  */
 export function useIncomingChanges({ enabled = true }: { enabled?: boolean } = {}) {
   const workspacePath = useWorkspacePath();

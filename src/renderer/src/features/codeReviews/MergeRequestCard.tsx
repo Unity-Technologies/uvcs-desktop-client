@@ -1,4 +1,3 @@
-import { MoreHorizontal } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import type { Branch } from '@shared/domain/branch';
@@ -10,7 +9,6 @@ import { ReferenceChip } from '../../components/comments/ReferenceChip';
 import { branchWorkedOn } from '../../components/workingObject';
 import type { Action } from '../../lib/actions';
 import { Button } from '../../ui/Button';
-import { IconButton } from '../../ui/IconButton';
 import { ActionDropdownMenu } from '../../ui/menu/ActionDropdownMenu';
 import { switchToBranch } from '../branches/branchOperations';
 import { openMergeRequestMerge } from '../mergeTask/mergeTaskOperations';
@@ -22,6 +20,7 @@ import { MergeCardDisc } from './MergeCardDisc';
 import { setMergedBranchHidden, setMergeRequestState } from './mergeRequestOperations';
 import { useMergeRequestConflicts } from './useMergeRequestConflicts';
 import styles from './MergeRequestCard.module.css';
+import { MoreActionsButton } from '../../ui/menu/MoreActionsButton';
 
 interface MergeRequestCardProps {
   review: CodeReview;
@@ -82,7 +81,7 @@ export function MergeRequestCard({ review, mergeRequest, open, mergedChangeset }
   const menu = card.menu.map((action): Action => ({ id: action.kind === 'move' ? action.move.word : action.kind, label: action.label, run: () => run(action) }));
   const menuButton = menu.length > 0 && (
     <ActionDropdownMenu entries={menu}>
-      <IconButton className={styles.menu} icon={<MoreHorizontal size={15} />} label="More merge request actions" />
+      <MoreActionsButton className={styles.menu} label="More merge request actions" />
     </ActionDropdownMenu>
   );
 

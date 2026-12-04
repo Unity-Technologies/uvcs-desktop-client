@@ -3,7 +3,8 @@ import type { Query } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import type { ChangeKind, ItemType, PendingChange } from '@shared/domain/pendingChanges';
 import { isRefreshable } from '../../app/queryClient';
-import { isScored, movePairsOf, moveSimilaritiesKey, moveSimilaritiesQuery, isMeasured, minimumNoteOf, pairableCount, scoredCandidates, searchedRows, similarityLabel, similarityTip } from './matchSimilarity';
+import { isScored, movePairsOf, moveSimilaritiesKey, moveSimilaritiesQuery, isMeasured, minimumNoteOf, pairableCount, scoredCandidates, scoredCandidateTexts, similarityLabel, similarityTip } from './matchSimilarity';
+import { filteredNow } from '../../testing/filteredNow';
 import { isAffectedByFileChanges, isAffectedByPendingChangeEdit, isAffectedByRecordedMove, isAffectedByWorkspaceState } from '../../app/refresh/refreshScopes';
 
 const change = (path: string, kinds: ChangeKind[], itemType: ItemType = 'file', size = 10): PendingChange => ({ path, kinds, itemType, size, lastModified: '' });
@@ -104,8 +105,10 @@ describe('the search', () => {
   it('keeps the rows whose path holds the words typed, in their order, similarities and all', () => {
     const rows = scoredCandidates([hero, enemy, boss], [0.1, 0.9, 0.5], 0);
 
-    expect(searchedRows(rows, 'e')).toEqual([{ candidate: enemy, similarity: 0.9 }, { candidate: hero, similarity: 0.1 }]);
-    expect(searchedRows(rows, '')).toBe(rows);
+    const searched = (query: string) => filteredNow(rows, scoredCandidateTexts, { query });
+
+    expect(searched('e')).toEqual([{ candidate: enemy, similarity: 0.9 }, { candidate: hero, similarity: 0.1 }]);
+    expect(searched('')).toBe(rows);
   });
 });
 

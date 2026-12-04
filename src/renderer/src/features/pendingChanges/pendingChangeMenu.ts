@@ -15,7 +15,6 @@ import { menuAction, menuSubmenu } from '../../components/menuWords';
 import { openFile } from '../../components/externalApps/externalAppOperations';
 import { withMetas } from '../../lib/unityMetaPairs';
 import { requestMetaDiff } from './changesMetaDiff';
-import { TRASH_NAME } from '../../lib/platform';
 import { formatCount } from '../../lib/text';
 import { categoryOf, existsOnDisk, hasRevisions, isCheckinCandidate, isControlled } from './changeCategories';
 import { moveToChangelistSubmenu } from './changelistMenu';
@@ -29,8 +28,9 @@ import {
   absolutePath,
   askAndAddFilterRules,
   addToSourceControl,
+  changesToDelete,
   checkout,
-  deletePrivateFiles,
+  deleteChanges,
   FILTER_LIST_FILES,
   searchMatches,
   undoChanges,
@@ -79,6 +79,7 @@ export function pendingChangeMenu(
   const lock = single ? locks?.get(single.path) : undefined;
   const privateChanges = acted.filter((change) => categoryOf(change) === 'private');
   const controlledChanges = acted.filter(isControlled);
+  const deletable = changesToDelete(changes, metaOf);
   const checkoutCandidates = controlledChanges.filter((change) => !change.kinds.includes('checkedOut') && !change.kinds.includes('added'));
   const onDisk = single && existsOnDisk(single);
   const matchSide = single && listed ? matchSideOf(single, listed) : null;
@@ -108,7 +109,11 @@ export function pendingChangeMenu(
     filterRulesSubmenu(workspacePath, acted.map((change) => change.path)),
     controlledChanges.length > 0 &&
       menuAction('undo', () => void undoChanges(workspacePath, controlledChanges), { label: undoChangesLabel(rowCount(controlledChanges)) }),
-    privateChanges.length > 0 && menuAction('trash', () => void deletePrivateFiles(workspacePath, privateChanges), { label: `Move to ${TRASH_NAME}…` }),
+    deletable.rows.length > 0 &&
+      menuAction('delete', () => void deleteChanges(workspacePath, deletable), {
+        label: deletable.rows.length === 1 ? 'Delete…' : `Delete ${formatCount(deletable.rows.length)} items…`,
+        shortcut: hotkey('deleteFile'),
+      }),
   ]);
 }
 

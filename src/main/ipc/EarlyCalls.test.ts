@@ -1,12 +1,25 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiMethod } from './apiMethods';
-import { callKey, EARLY_ANSWER_MS, EarlyCalls } from './EarlyCalls';
+import { callKey, EARLY_ANSWER_MS, EarlyCalls, type EarlyCallWatch } from './EarlyCalls';
 
-/** Early calls over `methods`, with the drops they schedule kept to run by hand. */
+/**
+ * Early calls over `methods`, with the drops they schedule kept to run by hand, and what they tell their watch: each
+ * call as it is about to run, then its answer, by the call's key.
+ */
 function earlyCalls(methods: Record<string, ApiMethod>) {
   const drops: { drop: () => void; ms: number }[] = [];
-  const early = new EarlyCalls(new Map(Object.entries(methods)), (drop, ms) => void drops.push({ drop, ms }));
-  return { early, drops };
+  const told: string[] = [];
+  const answers = new Map<string, Promise<unknown>>();
+  const watch: EarlyCallWatch = {
+    starting: ({ key, method, args }) => {
+      told.push(`starting ${method} ${JSON.stringify(args)}`);
+      return (answer) => void answers.set(key, answer);
+    },
+    taken: (key) => void told.push(`taken ${key}`),
+    expired: (key) => void told.push(`expired ${key}`),
+  };
+  const early = new EarlyCalls(new Map(Object.entries(methods)), { schedule: (drop, ms) => void drops.push({ drop, ms }), watch });
+  return { early, drops, told, answers };
 }
 
 describe('EarlyCalls', () => {
@@ -75,6 +88,27 @@ describe('EarlyCalls', () => {
 
     expect(early.take('workspaces.list', [])).toBeUndefined();
     expect(early.take('system.cmVersion', [])).toBeUndefined();
+  });
+
+  it('tells its watch each call before it runs, then its answer, and by its key the page taking one and one expiring untaken', async () => {
+    const { early, drops, told, answers } = earlyCalls({
+      'workspaces.info': async (path) => {
+        // The watch heard of the call before it ran: what it times includes starting `cm`.
+        told.push(`ran ${String(path)}`);
+        return { path };
+      },
+    });
+    early.start('workspaces.info', ['/last']);
+    early.start('workspaces.info', ['/named']);
+
+    await early.take('workspaces.info', ['/named']);
+    early.expireUntaken();
+    drops.forEach(({ drop }) => drop());
+
+    const last = callKey('workspaces.info', ['/last']);
+    const named = callKey('workspaces.info', ['/named']);
+    expect(told).toEqual(['starting workspaces.info ["/last"]', 'ran /last', 'starting workspaces.info ["/named"]', 'ran /named', `taken ${named}`, `expired ${last}`]);
+    expect(await answers.get(last)).toEqual({ path: '/last' });
   });
 
   it("refuses a method the API doesn't have", () => {

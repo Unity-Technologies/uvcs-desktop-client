@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { copyFile, writeFile } from 'node:fs/promises';
-import { basename, dirname } from 'node:path';
+import { basename } from 'node:path';
 import type { ContentSource } from '@shared/domain/content';
 import { workspacePlace, type Place } from '@shared/domain/place';
 import { listsTree, spec } from '@shared/domain/specs';
@@ -9,7 +9,7 @@ import { cmPlace, workspaceOf } from '../cm/cmPlace';
 import type { CmError } from '../cm/CmError';
 import { isNotInTreeError } from '../cm/missingItem';
 import { isPurgedRevisionError } from '../cm/purgedRevision';
-import { removedItemSpec } from '../cm/removedItemSpec';
+import { readRemovedItemInfo, removedItemArgs, removedItemSpec } from '../cm/removedItemSpec';
 import { readTreeItem, TREE_ITEM_FORMAT } from '../cm/treeItems';
 import type { WorkspaceCopies } from './WorkspaceCopies';
 import { toAbsolutePath } from './workspacePaths';
@@ -65,8 +65,8 @@ async function saveLoadedRevision(cm: CmClient, workspacePath: string, path: str
 
 /** `cm rm` takes the item out of the workspace tree, so its path stops resolving: it is found through its folder. */
 async function saveRemovedItemRevision(cm: CmClient, workspacePath: string, absolutePath: string, target: string): Promise<void> {
-  const xml = await cm.query(['fileinfo', dirname(absolutePath), absolutePath, '--xml'], { cwd: workspacePath });
-  const removed = removedItemSpec(xml, basename(absolutePath));
+  const told = await cm.queryRecords(removedItemArgs(absolutePath), readRemovedItemInfo, { cwd: workspacePath });
+  const removed = removedItemSpec(told, basename(absolutePath));
   // Nothing loaded (an added file, or one the branch deleted): its loaded version is empty.
   await (removed ? saveRevision(cm, workspacePlace(workspacePath), removed, target) : writeFile(target, ''));
 }

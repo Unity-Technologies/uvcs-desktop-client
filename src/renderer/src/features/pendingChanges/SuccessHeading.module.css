@@ -1,0 +1,14 @@
+/* The changeset in the title, a link in the app's link color. */
+.changeset {
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.changeset:hover {
+  text-decoration: underline;
+}

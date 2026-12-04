@@ -1,4 +1,6 @@
 import { fakeApi } from '../testing/fakeWindow';
+import { issueReferenceReader } from '@shared/issueTrackers/issueReferences';
+import { repositoryGuidFor } from '@shared/testing/stableIdsFor';
 import { commentMenu } from '../features/codeReviews/conversation/commentMenu';
 import { statusCommentMenu } from '../features/codeReviews/conversation/statusCommentMenu';
 import { reviewCommentCopyTexts } from '../features/codeReviews/conversation/commentLink';
@@ -138,9 +140,10 @@ const graphContext = {
   revealCreatedBranch: () => {},
   selections: [],
   positions: { pins: [], setPins: () => {} },
+  issues: undefined,
 };
 const lane = layout.lanesByBranch.get('/main/a')!;
-const resultContext: ResultContext = { place: workspacePlace(ws), workspaceKind: undefined, term: '', currentBranch: '/main', loadedChangeset: 6, changelists: [], changeAt: () => undefined };
+const resultContext: ResultContext = { place: workspacePlace(ws), workspaceKind: undefined, term: '', currentBranch: '/main', loadedChangeset: 6, changelists: [], changeAt: () => undefined, issues: undefined };
 
 const mergeVersion = { kind: 'spec', spec: 'itemid:7#cs:11@game@local' } as const;
 const mergeConflictState = { file: { key: '7@game@local', path: 'src/a.ts', base: mergeVersion, source: mergeVersion, destination: mergeVersion }, status: 'ready', isBinary: false, decidedByUser: true, resolution: null } as FileConflictState;
@@ -190,9 +193,9 @@ const deletedChange: PendingChange = { path: 'src/Player.cs', kinds: ['locallyDe
 const privateChange: PendingChange = { ...deletedChange, path: 'src/Hero.cs', kinds: ['private'] };
 
 const MENUS: Record<string, () => MenuEntry[]> = {
-  branch: () => branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main' }, [branch]),
-  currentBranch: () => branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: branch.name }, [branch]),
-  branches: () => branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main' }, [branch, { ...branch, name: '/main/other', isHidden: true }]),
+  branch: () => branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main', issues: undefined }, [branch]),
+  currentBranch: () => branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: branch.name, issues: undefined }, [branch]),
+  branches: () => branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main', issues: undefined }, [branch, { ...branch, name: '/main/other', isHidden: true }]),
   changeset: () => changesetMenu({ workspaceKind: undefined, place: workspacePlace(ws), loadedChangeset: 6, loadedBranch: '/main/a' }, [changeset]),
   changesetInterval: () => changesetMenu({ workspaceKind: undefined, place: workspacePlace(ws) }, [changeset, { ...changeset, id: 2 }]),
   label: () => labelMenu({ place: workspacePlace(ws), workspaceKind: undefined }, [label]),
@@ -265,8 +268,8 @@ const MENUS: Record<string, () => MenuEntry[]> = {
  */
 const onRepository = repositoryPlace(repository);
 const REPOSITORY_MENUS: Record<string, () => MenuEntry[]> = {
-  repositoryBranch: () => branchMenu({ place: onRepository, workspaceKind: undefined, currentBranch: undefined }, [branch]),
-  repositoryBranches: () => branchMenu({ place: onRepository, workspaceKind: undefined, currentBranch: undefined }, [branch, { ...branch, name: '/main/other', isHidden: true }]),
+  repositoryBranch: () => branchMenu({ place: onRepository, workspaceKind: undefined, currentBranch: undefined, issues: undefined }, [branch]),
+  repositoryBranches: () => branchMenu({ place: onRepository, workspaceKind: undefined, currentBranch: undefined, issues: undefined }, [branch, { ...branch, name: '/main/other', isHidden: true }]),
   repositoryChangeset: () => changesetMenu({ workspaceKind: undefined, place: onRepository }, [changeset]),
   repositoryChangesetInterval: () => changesetMenu({ workspaceKind: undefined, place: onRepository }, [changeset, { ...changeset, id: 2 }]),
   repositoryLabel: () => labelMenu({ place: onRepository, workspaceKind: undefined }, [label]),
@@ -294,7 +297,7 @@ const REPOSITORY_MENUS: Record<string, () => MenuEntry[]> = {
  */
 const partialContext = { place: workspacePlace(ws), workspaceKind: 'partial' } as const;
 const PARTIAL_MENUS: Record<string, () => MenuEntry[]> = {
-  partialBranch: () => branchMenu({ ...partialContext, currentBranch: '/main' }, [branch]),
+  partialBranch: () => branchMenu({ ...partialContext, currentBranch: '/main', issues: undefined }, [branch]),
   partialChangeset: () => changesetMenu({ ...partialContext, loadedChangeset: 6, loadedBranch: '/main/a' }, [changeset]),
   partialChangesetInterval: () => changesetMenu(partialContext, [changeset, { ...changeset, id: 2 }]),
   partialLabel: () => labelMenu(partialContext, [label]),
@@ -578,12 +581,12 @@ describe('new merge requests and code reviews of a branch', () => {
 
   it('offers a merge request above a code review on a branch that can merge somewhere', () => {
     expect(creating(MENUS.branch!())).toEqual(['New branch from here…', 'New merge request…', 'New code review…']);
-    expect(creating(branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main' }, [{ ...branch, name: '/release', parent: '/main' }]))).toContain('New merge request…');
+    expect(creating(branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main', issues: undefined }, [{ ...branch, name: '/release', parent: '/main' }]))).toContain('New merge request…');
     expect(creating(REPOSITORY_MENUS.repositoryBranch!())).toContain('New merge request…');
   });
 
   it("offers only a code review on a top-level branch, which has nowhere to merge, and on several", () => {
-    expect(creating(branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main/task' }, [{ ...branch, name: '/main', parent: '' }]))).toEqual(['New branch from here…', 'New code review…']);
+    expect(creating(branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main/task', issues: undefined }, [{ ...branch, name: '/main', parent: '' }]))).toEqual(['New branch from here…', 'New code review…']);
     expect(creating(MENUS.branches!())).toEqual([]);
   });
 });
@@ -607,10 +610,10 @@ describe('one menu per object, the same everywhere', () => {
   const graphChangeset = { ...changeset, id: 5, branch: '/main/a', parent: 4, comment: 'Finish feature', guid: undefined };
 
   it('a branch reads the same in the Branches view, the switcher, the top bar, the palette and the Branch Explorer', () => {
-    const common = branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main' }, [{ ...branch, name: '/main/a', parent: '/main', headChangeset: 5, comment: '' }]);
+    const common = branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main', issues: undefined }, [{ ...branch, name: '/main/a', parent: '/main', headChangeset: 5, comment: '' }]);
     const inGraph = withoutAction(common, 'showInBranchExplorer');
-    expectOnlyAdds(branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main' }, [{ ...branch, name: '/main/a', parent: '/main', headChangeset: 5, comment: '' }]), common);
-    expectOnlyAdds(workingObjectMenu({ ...workspace, selector: { kind: 'branch', name: '/main' } }, { kind: 'branch', branch: { ...branch, name: '/main/a', parent: '/main', headChangeset: 5, comment: '' } }), common);
+    expectOnlyAdds(branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main', issues: undefined }, [{ ...branch, name: '/main/a', parent: '/main', headChangeset: 5, comment: '' }]), common);
+    expectOnlyAdds(workingObjectMenu({ ...workspace, selector: { kind: 'branch', name: '/main' } }, { kind: 'branch', branch: { ...branch, name: '/main/a', parent: '/main', headChangeset: 5, comment: '' } }, undefined), common);
     expectOnlyAdds(branchResult({ ...branch, name: '/main/a', parent: '/main', headChangeset: 5, comment: '' }, resultContext).menu!(), common);
     const graph = graphMenu({ kind: 'branch', lane }, graphContext);
     expectOnlyAdds(graph, inGraph);
@@ -621,7 +624,7 @@ describe('one menu per object, the same everywhere', () => {
     const context = { place: workspacePlace(ws), workspaceKind: undefined, loadedChangeset: 6, loadedBranch: '/main' };
     const common = changesetMenu(context, [changeset]);
     expectOnlyAdds(changesetResult(changeset, resultContext).menu!(), common);
-    expectOnlyAdds(workingObjectMenu({ ...workspace, selector: { kind: 'changeset', name: '5' }, loadedChangeset: 5 }, { kind: 'changeset', changeset }), changesetMenu({ ...context, loadedChangeset: 5 }, [changeset]));
+    expectOnlyAdds(workingObjectMenu({ ...workspace, selector: { kind: 'changeset', name: '5' }, loadedChangeset: 5 }, { kind: 'changeset', changeset }, undefined), changesetMenu({ ...context, loadedChangeset: 5 }, [changeset]));
     const graph = graphMenu({ kind: 'changeset', id: 5 }, graphContext);
     expectOnlyAdds(graph, withoutAction(changesetMenu({ ...context, repository }, [graphChangeset]), 'showInBranchExplorer'));
     expect(reading(graph)).toEqual(expect.arrayContaining([expect.stringContaining('parent |')]));
@@ -630,7 +633,7 @@ describe('one menu per object, the same everywhere', () => {
   it('a label reads the same in the Labels view, the top bar, the palette and the Branch Explorer', () => {
     const common = labelMenu({ place: workspacePlace(ws), workspaceKind: undefined }, [label]);
     expectOnlyAdds(labelResult(label, resultContext).menu!(), common);
-    expectOnlyAdds(workingObjectMenu({ ...workspace, selector: { kind: 'label', name: 'v1' } }, { kind: 'label', label }), common);
+    expectOnlyAdds(workingObjectMenu({ ...workspace, selector: { kind: 'label', name: 'v1' } }, { kind: 'label', label }, undefined), common);
     const graph = graphMenu({ kind: 'label', label: sampleHistory().labels[0]!, more: [] }, graphContext);
     expectOnlyAdds(graph, withoutAction(labelMenu({ place: workspacePlace(ws), workspaceKind: undefined }, [{ ...label, comment: '' }]), 'showInBranchExplorer'));
   });
@@ -639,7 +642,7 @@ describe('one menu per object, the same everywhere', () => {
     const common = shelveMenu(workspacePlace(ws), [shelve]);
     expectOnlyAdds(shelveResult(shelve, resultContext).menu!(), common);
     expectOnlyAdds(common, withoutAction(shelveMenu(workspacePlace(ws), [shelve]), 'apply'));
-    expectOnlyAdds(workingObjectMenu({ ...workspace, selector: { kind: 'shelve', name: '12' } }, { kind: 'shelve', shelve }), shelveMenu(workspacePlace(ws), [shelve], { mine: false }));
+    expectOnlyAdds(workingObjectMenu({ ...workspace, selector: { kind: 'shelve', name: '12' } }, { kind: 'shelve', shelve }, undefined), shelveMenu(workspacePlace(ws), [shelve], { mine: false }));
   });
 
   it("a changed file reads the same in a diff, Incoming and a merge, the merge only adding its own", () => {
@@ -659,6 +662,36 @@ describe('one menu per object, the same everywhere', () => {
   });
 });
 
+describe("A branch's issue", () => {
+  const tracker = issueReferenceReader(
+    { repository: repositoryGuidFor(1), connectionId: 'c1', projects: ['VCS'], branchNames: { prefix: 'scm', project: 'VCS' } },
+    { id: 'c1', kind: 'jiraCloud', server: 'https://acme.atlassian.net', account: { id: 'a', name: 'Ana' }, signInMethod: 'token', access: 'read', credential: 'kept' },
+  );
+  const issueBranch = { ...branch, name: '/main/SCM1009636' };
+  const menuOf = (branches: Branch[], issues = tracker) => branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main', issues }, branches);
+
+  it('opens the issue a branch’s name says it is for, in the browser, among what opens elsewhere', () => {
+    const open = topEntries(menuOf([issueBranch])).find((entry) => entry.id === 'openIssue') as Action;
+    expect(open.label).toBe('Open VCS-1009636 in Jira');
+    fakeApi.answer('system.openExternal', async () => undefined);
+    open.run();
+    expect(fakeApi.calls()).toContainEqual({ method: 'system.openExternal', args: ['https://acme.atlassian.net/browse/VCS-1009636'] });
+  });
+
+  it('offers no issue for a name that names none, for several branches, or without a tracker', () => {
+    const offers = (menu: MenuEntry[]) => topEntries(menu).some((entry) => entry.id === 'openIssue');
+    expect(offers(menuOf([branch]))).toBe(false);
+    expect(offers(menuOf([issueBranch, { ...issueBranch, name: '/main/scm12' }]))).toBe(false);
+    expect(offers(branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main', issues: undefined }, [issueBranch]))).toBe(false);
+  });
+
+  it('copies the issue’s key after the branch’s link', () => {
+    const copy = topEntries(menuOf([issueBranch])).find((entry) => isSubmenu(entry) && entry.id === 'copy') as Submenu;
+    expect((copy.entries as Action[]).map((entry) => entry.id)).toEqual(['copy.name', 'copy.link', 'copy.issue', 'copy.spec', 'copy.fullSpec', 'copy.comment']);
+    expect((copy.entries as Action[]).find((entry) => entry.id === 'copy.issue')).toMatchObject({ label: 'Issue', detail: 'VCS-1009636' });
+  });
+});
+
 describe('Copy', () => {
   beforeEach(() => void copied.splice(0));
 
@@ -671,9 +704,9 @@ describe('Copy', () => {
   };
 
   it('copies a branch as its name, spec, full spec and comment, the name with ⌘C', async () => {
-    expect(copyEntries(branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main' }, [branch]))[0]!.shortcut).toBe('mod+c');
-    expect(copyEntries(branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main' }, [branch])).find((entry) => entry.id === 'copy.link')!.shortcut).toBe('mod+shift+c');
-    expect(await copiedBy(branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main' }, [branch]))).toEqual([
+    expect(copyEntries(branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main', issues: undefined }, [branch]))[0]!.shortcut).toBe('mod+c');
+    expect(copyEntries(branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main', issues: undefined }, [branch])).find((entry) => entry.id === 'copy.link')!.shortcut).toBe('mod+shift+c');
+    expect(await copiedBy(branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main', issues: undefined }, [branch]))).toEqual([
       'Branch name: /main/task',
       'Branch link: uvcs://local/repos/game/branches/main/task',
       'Branch spec: br:/main/task',
@@ -751,7 +784,7 @@ describe('Copy', () => {
   });
 
   it('leaves out what an object has no text for, like an empty comment', () => {
-    expect(copyEntries(branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main' }, [{ ...branch, comment: '' }])).map((entry) => entry.label)).toEqual(['Name', 'Link', 'Spec', 'Full spec']);
+    expect(copyEntries(branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: '/main', issues: undefined }, [{ ...branch, comment: '' }])).map((entry) => entry.label)).toEqual(['Name', 'Link', 'Spec', 'Full spec']);
   });
 
   it('shows what each entry copies next to it', () => {
@@ -775,13 +808,13 @@ describe('shelves', () => {
 describe('the top bar', () => {
   it("offers what the workspace is on with that object's own menu", () => {
     const onBranch = { ...workspace, selector: { kind: 'branch' as const, name: branch.name } };
-    expect(reading(workingObjectMenu(onBranch, { kind: 'branch', branch }))).toEqual(reading(branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: branch.name }, [branch])));
+    expect(reading(workingObjectMenu(onBranch, { kind: 'branch', branch }, undefined))).toEqual(reading(branchMenu({ place: workspacePlace(ws), workspaceKind: undefined, currentBranch: branch.name, issues: undefined }, [branch])));
     const onLabel = { ...workspace, selector: { kind: 'label' as const, name: 'v1' } };
-    expect(reading(workingObjectMenu(onLabel, { kind: 'label', label }))).toEqual(reading(labelMenu({ place: workspacePlace(ws), workspaceKind: undefined }, [label])));
+    expect(reading(workingObjectMenu(onLabel, { kind: 'label', label }, undefined))).toEqual(reading(labelMenu({ place: workspacePlace(ws), workspaceKind: undefined }, [label])));
   });
 
   it('says it is loading until what the workspace is on is read', () => {
-    expect(topEntries(workingObjectMenu(workspace, undefined)).map((entry) => entry.label)).toEqual(['Loading…']);
+    expect(topEntries(workingObjectMenu(workspace, undefined, undefined)).map((entry) => entry.label)).toEqual(['Loading…']);
   });
 });
 

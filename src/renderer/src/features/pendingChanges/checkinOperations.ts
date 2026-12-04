@@ -10,7 +10,10 @@ import { isAffectedByCheckinOrUpdate, isAffectedByPendingChangeEdit, isAffectedB
 import { commentLineText } from '../../lib/comments/commentText';
 import { pluralize } from '../../lib/text';
 import { prompt } from '../../ui/dialog/prompt';
-import { updateToIncoming } from '../incoming/updateOperations';
+import { updateToBranchHead, updateToIncoming } from '../incoming/updateOperations';
+import { branchLabel } from '../../lib/branchLabels';
+import { confirm } from '../../ui/dialog/confirm';
+import type { NothingDownloaded } from '@shared/domain/incoming';
 import { shelveAway } from '../shelves/shelveOperations';
 import { useCheckinAfterUpdateStore } from './checkinAfterUpdate';
 import { expectedCheckinResult, releasedCheckoutsNote } from './checkinOutcome';
@@ -27,6 +30,8 @@ interface CheckinOptions {
   /** What to give cm for them (`checkinPathsOf`). */
   paths: string[];
   addsPrivate: boolean;
+  /** Private items added before checking in (`checkinPathsOf`). */
+  addsFirst?: string[];
   comment: string;
   /** The incoming check saw the branch move on: update (or review what came in) before checking in, not after a rejection. */
   updateFirst?: boolean;
@@ -47,7 +52,7 @@ interface CheckinOptions {
  * it does so up front.
  */
 export async function checkinChanges(options: CheckinOptions): Promise<boolean> {
-  const { workspacePath, changes, paths, addsPrivate, comment } = options;
+  const { workspacePath, changes, paths, addsPrivate, addsFirst, comment } = options;
   if (options.updateFirst) return catchUpAndCheckin({ ...options, updateFirst: false }, null);
 
   const rejected: { rejection?: CheckinRejection } = {};
@@ -55,7 +60,7 @@ export async function checkinChanges(options: CheckinOptions): Promise<boolean> 
     title: checkinTitle(changes.length),
     workspacePath,
     run: async (operationId) =>
-      expectedCheckinResult(await api.pendingChanges.checkin(workspacePath, { paths, comment, addsPrivate }, operationId), changes),
+      expectedCheckinResult(await api.pendingChanges.checkin(workspacePath, { paths, comment, addsPrivate, addsFirst }, operationId), changes),
     affects: withChangeRequestsApplied(isAffectedByCheckinOrUpdate, comment),
     success: (done) => {
       if (done.kind === 'noChanges') return releasedCheckoutsNote(changes.length);
@@ -102,6 +107,7 @@ async function catchUpAndCheckin(options: CheckinOptions, rejection: CheckinReje
   const incoming = await runRead("Couldn't check what came in", () => api.merge.incomingChanges(workspacePath), { place: workspacePlace(workspacePath), again });
   // A partial workspace checks in without catching up (`behindBranch`), and `cm` never asks it to merge first.
   if (!incoming?.branch || 'partial' in incoming) return false;
+  if ('nothingDownloaded' in incoming) return downloadAndCheckin(options, incoming, rejection);
   // Someone updated the workspace since the incoming check: nothing to catch up with.
   if (!rejection && incoming.changesets.length === 0) return checkinChanges(options);
 
@@ -120,6 +126,24 @@ async function catchUpAndCheckin(options: CheckinOptions, rejection: CheckinReje
   }
   if (!(await updateToIncoming(workspacePath, incoming, options.again))) return false;
   return checkinChanges(options);
+}
+
+/**
+ * A workspace that has downloaded nothing has the whole branch to bring before it checks in: no changesets or files to
+ * review, since what came in is everything. Known beforehand ("Update & check in"), it updates and checks in; refused
+ * by `cm` instead, it asks first, as the user didn't ask for an update, and the answer reaches the caller.
+ */
+async function downloadAndCheckin(options: CheckinOptions, nothing: NothingDownloaded, rejection: CheckinRejection | null): Promise<boolean> {
+  if (rejection && !(await confirmDownloadFirst(nothing))) return false;
+  return (await updateToBranchHead(options.workspacePath, nothing, options.again)) && checkinChanges(options);
+}
+
+function confirmDownloadFirst({ branch }: NothingDownloaded): Promise<boolean> {
+  return confirm({
+    title: 'Update before checking in',
+    message: `Nothing has been downloaded from ${branchLabel(branch)} yet. Update to download it, then check in your changes.`,
+    confirmLabel: 'Update & check in',
+  });
 }
 
 function checkinTitle(count: number): string {

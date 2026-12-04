@@ -31,6 +31,7 @@ import { moveArgs } from '../files/moveItems';
 import { toAbsolutePaths, workspaceFileOf } from '../files/workspacePaths';
 import { addFilterRules } from '../workspace/filterRuleFile';
 import { readPendingChanges } from '../workspace/readPendingChanges';
+import { goneFromPendingChanges } from '../unity/DownloadClaims';
 import { BINARY_SNIFF_BYTES, looksBinary } from '../files/fileContent';
 import { listNarrowingDown } from '../workspace/listNarrowingDown';
 import { measureMoveSimilarities, type FileGlance } from '../workspace/moveSimilarities';
@@ -40,17 +41,26 @@ import type { ServiceContext, SwitchContext } from './ServiceContext';
 
 const DEFAULT_CHANGELIST = 'Default';
 
-export function createPendingChangesService({ cm, operations, revisionCat, headers }: ServiceContext, { switchShelves, leftChanges }: SwitchContext): PendingChangesApi {
+export function createPendingChangesService({ cm, operations, revisionCat, headers, revisionDownloads }: ServiceContext, { switchShelves, leftChanges }: SwitchContext): PendingChangesApi {
   const { kindOf, forgetKind } = kindDependencies(headers);
   const shelveAwayDependencies = { cm, records: switchShelves, leftChanges, backupsRoot: join(app.getPath('userData'), 'shelve-backups'), kindOf, forgetKind };
 
-  function list(workspacePath: string, filter: PendingChangesFilter): Promise<PendingChangesSnapshot> {
-    return readPendingChanges(cm, workspacePath, pendingChangesStatusOptions(filter), { diskDetails: true });
+  /**
+   * The pending changes, as Changes lists them. Every read lets go of what Find in files downloaded for changes no
+   * longer pending (checked in, undone, gone with an update or a switch): their loaded revisions
+   * (docs/features/find-in-files.md "What's kept, and for how long").
+   */
+  async function list(workspacePath: string, filter: PendingChangesFilter): Promise<PendingChangesSnapshot> {
+    const snapshot = await readPendingChanges(cm, workspacePath, pendingChangesStatusOptions(filter), { diskDetails: true });
+    // Never waited for: the list answers at once, the files go meanwhile.
+    void revisionDownloads.release(goneFromPendingChanges(workspacePath, snapshot.changes.map((change) => change.path))).catch(() => undefined);
+    return snapshot;
   }
 
   function checkin(workspacePath: string, request: CheckinRequest, operationId: string): Promise<CheckinResult> {
     return operations.run(operationId, async ({ signal, progressOf }) => {
       const kind = await kindOf(workspacePath);
+      if (request.addsFirst?.length) await cm.query(['add', '-R', '--coparent', ...toAbsolutePaths(workspacePath, request.addsFirst)], { cwd: workspacePath });
       return withTempFile(request.comment, async (commentsFile) => {
         try {
           const output = await explainLockedItems('checked in', () =>
@@ -94,8 +104,9 @@ export function createPendingChangesService({ cm, operations, revisionCat, heade
     await cm.query(['add', '--coparent', ...toAbsolutePaths(workspacePath, paths)], { cwd: workspacePath });
   }
 
-  async function remove(workspacePath: string, paths: string[]): Promise<void> {
-    await cm.query(['remove', ...toAbsolutePaths(workspacePath, paths)], { cwd: workspacePath });
+  async function remove(workspacePath: string, paths: string[], { keepOnDisk = false } = {}): Promise<void> {
+    const options = keepOnDisk ? ['--nodisk'] : [];
+    await cm.query(['remove', ...options, ...toAbsolutePaths(workspacePath, paths)], { cwd: workspacePath });
   }
 
   async function recordMove(workspacePath: string, deletedPath: string, newPath: string): Promise<void> {

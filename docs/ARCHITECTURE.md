@@ -19,15 +19,16 @@ where.
 | ------------------------------- | ------------------------------------------------------------------------------- |
 | `architecture/running-cm.md`    | A `cm` call: how `CmClient` routes it (`query()`, `execute()`, the pooled shells), and the server budget in full: batches, what runs idle and on focus, selection, refresh scopes, reuse, revisions read from the disk, queries, the guards |
 | `architecture/cm-output.md`     | Reading a command's output or building its arguments: records, lists read as they arrive, where XML remains, `cm status`, Windows' code pages, macOS' NFD, what a check-in takes; xlinks; Unity organizations |
-| `architecture/main-process.md`  | Errors, the log file, operation progress, windows (opening, closing, quitting, folder drops, new workspaces), start-up |
+| `architecture/main-process.md`  | Errors, the log file, worker threads, operation progress, windows (opening, closing, quitting, folder drops, new workspaces), start-up |
 | `architecture/renderer.md`      | The renderer's conventions: one layout from the first frame, effects, data, refresh, mutations, the top bar, navigation, actions, prefixes, menus, keyboard, per-OS helpers, focus, dialogs, the command log, styling |
-| `architecture/lists.md`         | Any list: filters, list and details, hiding the details, splitters, big lists, long names, item rows, lists of changed files, file icons |
+| `architecture/lists.md`         | Any list: filters, list and details, row actions, hiding the details, splitters, big lists, long names, item rows, lists of changed files, file icons |
 
 Each feature area's own rules live in `docs/features/`:
 
 | Doc                                     | Covers                                                                         |
 | --------------------------------------- | ------------------------------------------------------------------------------ |
 | `features/diff.md`                      | Comparing two branches, changesets or labels, editing, the code's menu, discarding, stepping through changes, expanding a diff to the whole window, comparison methods, line breaks, images, review marks, highlighting memory |
+| `features/find-in-files.md`             | Finding text in every file of a diff or of the pending changes: what it reads and how cheaply (the disk, the session's downloads, batched `cm cat`), matching, streaming and stopping |
 | `features/model-diff.md`                | 3D models (FBX, OBJ, glTF): reading them as Unity imports them, what changed in Unity's terms, the 3D view, materials and textures where each version is, the disk or the repository at its point (`api.unityAssets`) |
 | `features/merge.md`                     | The merge page, conflict resolution, external merge tools, finishing a task    |
 | `features/incoming.md`                  | Incoming: changesets and their files, conflicts with your changes, updating    |
@@ -47,10 +48,11 @@ Each feature area's own rules live in `docs/features/`:
 | `features/code-reviews.md`              | Code reviews: reviewers and the status each gives, the list's columns, the review's page and tabs, the conversation (threads, what's open, who may edit what), rounds (what's new since a reviewer's last status), suggested changes and applying them, email notifications, the `cm codereview` commands |
 | `features/merge-requests.md`            | Merge requests: what makes a review one, creating one, the four states and who changes them, the page and its destination, the merge card and the conflicts check, merging and recording Merged, merge-rule refusals, the Merge requests view (State chip, who waits), which review stands for a branch: its chips, the top bar's chip and the next step in Changes |
 | `features/rich-comments.md`             | Comments as Markdown: references to objects, people and emoji (`cr:` for reviews), chips, where comments show, copying, images; writing them (the editor, its keys, suggestions and their data, paste) |
-| `features/issue-trackers.md`            | Issue trackers (Jira Cloud and Data Center, GitHub): connecting per user, each tracker's grammar and provider, secrets, issue references in comments and their chips, the trackers' request budget |
-| `features/partial-workspaces.md`        | Partial workspaces: creating one empty, choosing what to download (`cm partial configure`), updates and merges that keep it partial |
+| `features/issue-trackers.md`            | Issue trackers (Jira Cloud and Data Center, GitHub): connecting per user, each tracker's grammar and provider, secrets, issue references in comments and their chips, a branch's issue from its name (the branch rule), the trackers' request budget |
+| `features/partial-workspaces.md`        | Partial workspaces: creating one with the folders picked, choosing what to download (`cm partial configure`), updates and merges that keep it partial |
 | `features/cm-runtime.md`                | The `cm` the app runs: the installed one first, the pin as the floor (`cm-version.json`, `cm:bump`), the app's own store and setup, the setup and update screens, updates that bring their `cm`, Settings' choice |
 | `features/accounts.md`                  | Accounts and sign-in: how profiles make accounts (a Unity account per user, one per server), Home's account switcher, Settings › Accounts; sign-in state, one per server: how `cm` says a server needs a sign-in, the gate that keeps commands from it, keeping sessions alive, the sign-in screen, operations refused and offered again |
+| `features/keyboard-shortcuts.md`        | Keyboard shortcuts: which can change, Settings › Keyboard, clashes and refused keys, keys a person chose against later defaults, how every key follows a change |
 
 ## How a request flows
 
@@ -61,7 +63,7 @@ Each feature area's own rules live in `docs/features/`:
    commands, reads and small writes alike, in a pooled `cm shell` (a process costs 100–150 ms before the command runs);
    `execute()` for long, streamed or cancellable work, in a process of its own. A workspace write that may run long
    (`runsLong`) takes a process through `query()` too. A list is read as it arrives (`queryRecords`, `executeRecords`,
-   `queryXmlElements`, `queryLines`), never held as one string. No quick command carries an option a `cm shell` keeps
+   `queryLines`), never held as one string. No quick command carries an option a `cm shell` keeps
    for its whole session (`STICKY_SHELL_OPTIONS`).
 5. Every command is logged and pushed to the window whose call ran it (`commandLogged`), and written to the log file.
 
@@ -143,7 +145,7 @@ Each rule in full, with the quirks of each command: architecture/cm-output.md "P
   item by item), an answer (read whole, refused past 4 MB) or an operation (its start and end kept, never stopped for its size).
   `query` and `execute` refuse a list, in `CmClient` and `fakeCmClient` alike.
 - **Records, not XML**: a command that has `--format` is read as records, through a `RecordLayout` and `RecordReader`.
-  XML remains only where `--format` can't say it (the `cm status` header, `cm fileinfo`, `cm history`). Never parse
+  XML remains only where `--format` can't say it (the `cm status` header). Never parse
   human-readable output when a machine format exists.
 - **Text**: UTF-8 on every OS, CRLF turned into LF before any parser sees it. On Windows a process that prints text
   runs as a `cm shell` of its own (`printsInConsoleCodePage`); on macOS local paths go to `cm` decomposed
@@ -263,12 +265,20 @@ the window as the API call's rejection and show as error toasts (`runOperation`,
 window (`reportUnexpectedErrors`), and the app keeps running; a render error shows `WindowErrorScreen`. Details:
 architecture/main-process.md "Errors".
 
+## Work that can't be interrupted runs in a worker
+
+CPU work on what a person typed that JavaScript can't interrupt (a regular expression over many files) runs in a
+`node:worker_threads` worker, never on the main process, where it would hold every window's commands and Stop
+couldn't end it: ending the work ends the worker. The worker is bundled on its own (electron-vite's `?modulePath`) and
+runs from inside `app.asar`. Main keeps every `cm` call and every read. Details: architecture/main-process.md "Worker
+threads".
+
 ## The log file
 
-Main keeps one log file for bug reports (`uvcs-desktop.log`, `appLog`): the launch, every command, errors nothing
-caught. Secrets are hidden (`textForLog`), it never leaves the device by itself, and there are no crash dumps. A new
-record is an event a bug report needs (`DiagnosticWriter.write`), never one per item, frame or keystroke. Details:
-architecture/main-process.md "The log file".
+Main keeps one log file for bug reports (`uvcs-desktop.log`, `appLog`): the launch and where its start-up's time
+went, every command, errors nothing caught. Secrets are hidden (`textForLog`), it never leaves the device by itself,
+and there are no crash dumps. A new record is an event a bug report needs (`DiagnosticWriter.write`), never one per
+item, frame or keystroke. Details: architecture/main-process.md "The log file".
 
 ## Own config
 
@@ -406,7 +416,8 @@ The app asks `cm`, never reads what `cm` keeps for itself, whose format is `cm`'
 `cm getworkspacefrompath`, its changelists `cm status --changelists`. The few modules that name those files do so only
 to watch, skip or look for them, or to tell `cm`'s words:
 
-- the workspace watcher (`WorkspaceWatcher`, `classifyChange`): `.plastic` rewrites are refresh signals;
+- the workspace watcher (`classifyChange`, and `ShallowTreeWatch`, which watches `.plastic` where the tree can only be
+  watched in part): `.plastic` rewrites are refresh signals;
 - `listWorkspacePaths`, which skips `.plastic`, and `describeDraggedFolder`, which takes a `.plastic` folder above a
   dragged one for a workspace while it's dragged (the drop asks `cm getworkspacefrompath`);
 - `setupCheck`, which tells `cm`'s "client.conf not found" error.
@@ -445,8 +456,9 @@ that started it, until it finishes. Details: architecture/main-process.md "Windo
 The first frame is the window's final screen, themed, its data asked for before the first render; the first `cm`
 reads start as the main module loads, before Electron is ready (`readFirstScreenAhead`). Only the app's own `cm` not
 set up yet gates the first screen, and nothing waits for a server (a repository window reopened at launch lists its
-server once as it reopens, which nothing waits for: "Settings survive renames"). Measure with `scripts/perf/startup.mjs`. The
-steps in order, and what was tried and dropped: architecture/main-process.md "Start-up".
+server once as it reopens, which nothing waits for: "Settings survive renames"). Measure with
+`scripts/perf/startup.mjs`; each launch also writes its own steps to the log file, at no cost to them
+(`launchTimeline`). The steps in order, and what was tried and dropped: architecture/main-process.md "Start-up".
 
 ## Renderer
 
@@ -478,8 +490,9 @@ The conventions every view follows, in full in architecture/renderer.md and arch
 - **Data and refresh**: TanStack Query, keys under `queryKeys.inPlace` (`inWorkspace`). Views refresh on events, never
   on a timer but the incoming check; `runOperation` for long operations, `runAction` for quick ones.
 - **Menus, actions, keyboard, focus**: one grammar for every object's menu (`lib/menuGroups`); menus and the palette
-  share `Action`/`MenuEntry`; every shortcut is in `lib/shortcutRegistry.ts`; the list a view works on carries
+  share `Action`/`MenuEntry`; every shortcut is in `shared/shortcuts/shortcutRegistry.ts`; the list a view works on carries
   `MAIN_FOCUS`.
-- **Lists**: one filter rule for every list, `ListWithDetails`, big lists render only the rows in view, long names fit,
+- **Lists**: one filter rule for every list, through one engine that never holds up typing (`useListFilter`), every column with a title filtered from it (`Column.filter`, required),
+  `ListWithDetails`, big lists render only the rows in view, long names fit, every row's "…" follows one rule (`RowActionsButton`),
   lists of changed files read and work the same everywhere: architecture/lists.md.
 - **Styling**: CSS modules using the tokens in `styles/tokens.css`; no raw colors.

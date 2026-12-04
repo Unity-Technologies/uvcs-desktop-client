@@ -5,11 +5,14 @@ import { plasticConfigFolder } from '../plasticConfig/configFolder';
 import { importLegacySettings } from '../settings/importLegacySettings';
 import { SettingsStore } from '../settings/SettingsStore';
 
-/** The app's own settings, in the user data folder; on the first run, with what the official client had set up. */
-export function openSettings(userDataFolder: string): SettingsStore {
+/**
+ * The app's own settings, in the user data folder; on the first run, with what the official client had set up
+ * (`firstRun`: it was imported now).
+ */
+export function openSettings(userDataFolder: string): { settings: SettingsStore; firstRun: boolean } {
   const settings = new SettingsStore(join(userDataFolder, 'settings.json'));
-  importLegacySettings(settings, plasticConfigFolder(process.platform, process.env, homedir()));
-  return settings;
+  const { firstRun } = importLegacySettings(settings, plasticConfigFolder(process.platform, process.env, homedir()));
+  return { settings, firstRun };
 }
 
 /** Every window gets the settings once they change in a way some window shows. */

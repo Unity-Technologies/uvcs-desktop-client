@@ -1,11 +1,11 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { InsideDialog } from './insideDialog';
 import type { CSSProperties, FormEvent, ReactNode } from 'react';
-import { MODAL_DIALOG } from '../../lib/modalDialog';
+import { escapeTakenBy, MODAL_DIALOG } from '../../lib/modalDialog';
 import styles from './Dialog.module.css';
 
 interface DialogProps {
-  /** A picture before the title, such as the app's mark (What's New). */
+  /** A picture before the title, as large as the app's mark (What's New): the title beside it takes a larger size. */
   icon?: ReactNode;
   /**
    * A line above the title, at its start: where the dialog is in what it steps through (a pager). There it is seen
@@ -43,6 +43,7 @@ export function Dialog({ icon, eyebrow, title, description, headerAction, width,
             aria-describedby={undefined}
             {...marks}
             {...MODAL_DIALOG}
+            onEscapeKeyDown={(event) => escapeTakenBy(event.target) && event.preventDefault()}
           >
             <form onSubmit={submit} style={{ display: 'contents' }}>
               <div className={styles.header} data-icon={icon ? true : undefined}>

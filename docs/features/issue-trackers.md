@@ -194,8 +194,8 @@ way, every window reads its issues again (`connectionsToReread`).
 
 ### Binding: which repositories use it
 
-`RepositoryTrackerBinding`: the repository, the `connectionId`, and its `projects` (Jira project keys `VCS`, GitHub
-`owner/repo` in lower case). One tracker per repository; "Add a project" adds another of the same tracker.
+`RepositoryTrackerBinding`: the repository, the `connectionId`, its `projects` (Jira project keys `VCS`, GitHub
+`owner/repo` in lower case), and the branch rule when one is kept (`branchNames`: "A branch's issue"). One tracker per repository; "Add a project" adds another of the same tracker.
 
 A repository is identified by its GUID (ARCHITECTURE.md "Settings survive renames"), so its binding stays through a
 rename made anywhere: in the app, another client or `cm`. The window reads it once (`useRepositoryGuid`), and only when
@@ -330,7 +330,7 @@ as its chip while the caret is away, and stays the address as written.
   /rest/api/3/issue/bulkfetch`, Jira Data Center's `GET /rest/api/2/search` (`key in (…)`; a read-only token allows only
   GET, and an address past `MAX_SEARCH_URL_LENGTH`, 6,000 characters, splits into more searches: `searchUrls`), GitHub's
   GraphQL with one `issueOrPullRequest` alias per issue, the repositories as variables. The shared request belongs to no
-  one query: cancelling one never aborts it.
+  one query: canceling one never aborts it.
 - **Cached**: `staleTime` five minutes (`ISSUE_FRESH_MS`), a missing issue too; `refetchOnWindowFocus`, so a focus
   reads again only the issues on screen and only once stale; no reconnect read and no retry, as `TrackerHttp` and its
   cooldown decide when to ask again. A failure is an answer (`unreadable`, with when to try again), fresh for
@@ -347,6 +347,38 @@ The binding reaches the comment readers as an option, never from module state: `
 | A comment's line (`CommentLine`, through `commentLineInlines(comment, issues)`: every list, Incoming, the pickers, the headers' titles) | Compact issue chips, read while their card is open |
 | The editor (`liveMarks`' chips, the `issueReferences` facet, reconfigured as the place's tracker changes) | Issue chips as typed or pasted (a bare address too), read once the text settles (`editorIssueKeys`, `useIssueReads`) |
 | What holds only text (`commentText`, `commentLineText`: the Branch Explorer's canvas, the palette, notifications) | Nothing: a reference already shows as written, so these take no reader, and `mayHoldReference`'s fast path stays as it is |
+
+## A branch's issue
+
+A branch's name often says which issue it's for. Nothing is stored per branch: the name is read with the binding,
+like a comment (`IssueReferenceReader.issueOfBranch`, built once per binding by `branchIssueReader`).
+
+- **Only the name's last part** is read (`/main/scm12/VCS-30-fix` is VCS-30's): a parent names its own issue.
+- **A key the name writes**: a bound Jira project's key, in any case, at the start or after `-`, `_` or `.`
+  (`VCS-12`, `vcs-12-fix-login`, `fix_VCS-12`). Nothing to set up. GitHub has no key a name writes.
+- **A word and a number, by the repository's rule**: teams that name branches `scm1234` (or `task-1234`) for `VCS-1234` keep one
+  `BranchNameRule` on the binding (`branchNames`: the word, matched in any case, and one of its projects). The number
+  alone could be any project's, so the rule is never guessed: Settings offers it, and a click keeps it.
+- A key the name writes wins over the rule.
+
+Where it shows, all from the name, so lists of thousands of branches ask no tracker:
+
+| Place | What |
+| --- | --- |
+| Branch details (Branches, Branch Explorer), merge request and code review details | An **Issue** section above the merge request (`IssueDetailsSection`, `branchIssueSectionOf`), read on a settled selection (`useBranchIssue`): the issue's type as a mark (`issueTypeMark`), its key as the link that opens it, where it lives ("Jira · Bug"), its status as a pill in its category's tone; its title, unless the branch's comment (or the review's title) already says it, as it often copies it (`shownAbove`), and always in the key's tooltip, over "Open VCS-12 in Jira"; who has it. Unread, its key and why ("No issue VCS-99", "Sign in to Jira again to see it"). Drawn by `IssueGlance`, framed as the merge request's section is |
+| The review page | The same glance (`IssueGlance`) first in the column beside the conversation (`IssueRailSection`), framed as the column's sections are. A chip in the headline was tried and dropped: the headline is a sentence already, and the column has room for the status in words and who has it |
+| Every branch menu (`branchMenu`: the list, the Branch Explorer, the switcher, the top bar, the palette) | "Open VCS-12 in Jira" (`openIssueAction`, in the `open` group), and Copy ▸ Issue, the key. Only for one branch |
+| The palette | "Open VCS-12 in Jira" for the branch the workspace is on (`workspace.openIssue`) |
+
+**Settings** (the Projects section, `projectRows`' `branchNames`): the project row grows a second, quiet line only when
+there's something to say. While the repository keeps no rule and its branch names show a habit (`suggestedBranchNaming`:
+one word of two letters or more, maybe with a `-` or `_`, before a number, in at least three names and a quarter of
+them; names whose key the tracker reads already count for none), every project's row offers it, as the numbers may be
+any project's: "Branches like SCM1009636 are VCS-1009636", the sample as the name writes it, with Use it. A rule kept
+shows on its project's row, "Branches scm1234 → VCS-1234", removable on hover as a project is. The names are every
+visible branch, read under the palette's key (`useBranchNaming`, `suggestionBranchesQuery`), so a list the palette or a
+comment's suggestions read recently answers it with no command. Adding a project keeps the rule; removing its project
+removes it (`IssueTrackers.setBranchNames`, `removeProject`).
 
 ## Suggesting issues: `#` in the editor
 
@@ -408,9 +440,9 @@ click. Under a repository's connected tracker they're a quiet section with a sma
 **A repository with no tracker** (`RepositoryStart`; which of the repository's cards shows: `repositoryTrackerView`)
 reads as Home does: "Connect an issue tracker", what it does, the sign-ins that work (`usableSignIns`), each with Use
 and a ⋯ menu whose Sign out… asks first, as Home's does (`SignInMenu`, `signInMenuEntries`, `askToSignOut`), or "No
-sign-ins yet", and "Add a sign-in" in the header, signing in and connecting at once. When the branch comments the window
-already read hold issue addresses a grammar recognizes (`suggestedTrackerLink`, over the cached branch lists, no
-command), "Your branch comments link to Jira" above them, with "Use it", which fills the link. Never filled in silently.
+sign-ins yet", and "Add a sign-in" in the header, signing in and connecting at once. When the branch comments hold issue
+addresses a grammar recognizes (`suggestedTrackerLink`, over every branch read as the palette reads them,
+`suggestionBranchesQuery`), "Your branch comments link to Jira" above them, with "Use it", which fills the link. Never filled in silently.
 "Change tracker…" on a connected tracker opens it with Back. A big picker of tracker cards before any of this was tried
 and dropped: with sign-ins already kept, it hid that connecting was one click away.
 
@@ -449,10 +481,11 @@ it; "Use another tracker" read as adding one) and "Disconnect…", which asks fi
   Try again.
 - **Account**: the account's initials, name, and email or login (`accountLines`).
 - **Projects**: one line on what they're for, with a reference as written ("Keys like VCS-123 in this repository's
-  comments show as chips…", `projectsExplained`); a row each, its key in mono, its name and counts once read
+  comments show as chips… Branches named for one show it in their details.", `projectsExplained`; GitHub's says nothing of
+  branches, which need a rule first, and the rule's line says it); a row each, its key in mono, its name and counts once read
   (`projectRows`, from `readProjects`: each project's `projectAccess`, read as the card shows and kept five minutes,
   keyed by the connection, its credential's state and the projects: `useBoundProjects`), removable on hover or focus
-  while another stays (`removeProject`); "+ Add a project" opens a row of its own: a full-width field for a link to
+  while another stays (`removeProject`), with the branch rule's line when there's one ("A branch's issue"); "+ Add a project" opens a row of its own: a full-width field for a link to
   an issue of the other project, read back as pasted, with Add and Cancel.
 
 Each failure gets one plain sentence (`connectFailureWords`), and one a new token would fix gets "Create a new token".
@@ -517,9 +550,10 @@ A flow lives as long as the window that started it waits for it:
 
 - Its outcome waits until the window takes it (`finishDeviceSignIn`), even when it ended first.
 - Leaving the step cancels it (`cancelDeviceSignIn`); a flow that started after its step unmounted (Settings closed
-  while the code was asked for) is cancelled as it starts.
-- Closing the window, or reloading it (a main frame's navigation to another document), ends its flows
-  (`windowClosed`, watched once per window in `issueTrackersService`), and they're forgotten once ended.
+  while the code was asked for) is canceled as it starts.
+- Closing the window, or reloading it (once the main frame's navigation to another document is done: `did-navigate`;
+  one that starts may be canceled, the page staying), ends its flows (`windowClosed`, watched once per window in
+  `issueTrackersService`), and they're forgotten once ended.
 
 ### The token
 
@@ -605,6 +639,23 @@ The registries' `Record`s fail to compile until 2 and 3 exist.
 - **One connection per server for every kind**: a fine-grained GitHub token covers one owner; a second
   organization's would have replaced the first's.
 - **One connection per repository**: the second repository on the same site would sign in again.
+- **Importing the official client's branch prefix**: its tracker settings live in `cm`'s own config folders, which the
+  app doesn't read (ARCHITECTURE.md "`cm` owns its files"); the suggestion from the branch names makes it unneeded.
+- **Taking `scm1234` as `VCS-1234` without asking**: a number alone could be any project's, and some teams number
+  branches for other reasons. Offered, and kept only on a click.
+- **GitHub's own branch names (`12-fix-login`)**: a number alone starts many names that aren't issues (`2024-release`,
+  `3d-models`); a team that names branches so can keep a rule with a word (`issue-12`).
+- **Suggesting only from the branches the window already read**, to send no command: Settings then offered nothing
+  until the Branches view, the switcher or the palette had read them, so a fresh window never saw the suggestion.
+  Reading every branch under the palette's key costs one read the palette shares, and only while there's something
+  to suggest.
+- **A suggestion to dismiss**: it shows only while the names hold a habit, in one quiet line; a word of one letter (`v1`)
+  is never offered.
+- **A branch's issue as a column, or its name as a link**: a column mostly repeats the name's number and would read
+  issues for every row in view; a name that leaves the app on click breaks selecting it everywhere else. The details'
+  Issue section and the menus.
+- **The branch's issue on a line of the details' meta row**, or under it: its key and status read as loose words beside
+  the author and the parent. A section, as the merge request's.
 - **Reading the token only from the clipboard, in main**: it kept the token out of the window, but a hidden ⌘V a paste
   target took over was unlike any sign-in people know, and no field was there for the keyboard or a password manager.
   A masked field.
