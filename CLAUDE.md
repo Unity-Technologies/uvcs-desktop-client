@@ -165,7 +165,7 @@ npx playwright-cli attach --cdp=http://localhost:9333    # then snapshot, click 
   thousands of files, tens of thousands of branches. Sandboxes are small, and a list that felt instant in one showed
   nothing for a long while on a big repository. So see it work at that size, on a big repository the person names
   (reads only: "Safety") or a sandbox grown to it, and say what you saw under the pull request's "How it was
-  checked". Lists, "Something shows at once" and "Big lists render only the rows in view", and running-cm.md
+  checked". lists.md's "Something shows at once" and "Big lists render only the rows in view", and running-cm.md
   "Server budget" say how to build for it.
 - Check a **development build** too, where StrictMode mounts every component twice (ARCHITECTURE.md "Effects survive a
   second mount"): `npx electron-vite build --mode development`, then `npm run app:debug` (`-- --background` when on
