@@ -349,9 +349,9 @@ them on the server, and reading shell command lines cost more to keep right than
 
 1. **Branch first.** Before the first edit: `git pull --ff-only` then `git switch -c <kind>/<topic>` in the main
    checkout, or rename a worktree's generated branch (see "Commits"). One task, one branch, one pull request. A
-   feature built in several steps is still one pull request: each step on its own local branch, merged into the
-   feature's branch with `git merge --no-ff` (the history keeps the steps) once its tests, app check and clean-context
-   review pass; a step that needs an earlier one branches from the feature's branch. A change
+   feature built in several steps is still one pull request: each step on its own branch from the feature's branch
+   (`<kind>/<topic>-<step>`), merged back with `git merge --no-ff` (the history keeps the steps) once its tests, app
+   check and clean-context review pass; the feature's pull request still gets its own review (step 4). A change
    users will see: decide its release note's picture now (the `release-notes` skill, "Pictures"), since a "before"
    can only be taken before the change.
 2. **Build it** in small commits (see "Commits"), adjusting every place the change reaches: callers, other views that
