@@ -65,4 +65,12 @@ describe('Pierre typed into under a comparison method', () => {
     session.retokenize(2, ['threeX']);
     expect(await session.rowsInStep()).toBe(true);
   });
+
+  it("takes a line typed on the editor's empty last line that equals an original line by the comparison", async () => {
+    const session = await typedIntoPierre('a\n}\n', 'a\nb\n', 'ignoreEol');
+    session.type(2, '}');
+    expect(session.diff.additionLines).toEqual(['a\n', 'b\n', '}']);
+    expect(changesOf(session.diff)).toEqual([{ at: 1, removed: 1, added: 2 }]);
+    expect(await session.rowsInStep()).toBe(true);
+  });
 });
