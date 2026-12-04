@@ -1,19 +1,19 @@
 import type { DeletedItem } from '@shared/domain/deletedItem';
 import type { QueryFilter } from '@shared/domain/query';
 import { dateBoundsOf, type DateRange } from '../../lib/dateRange';
-import { formatCount } from '../../lib/text';
+import { formatCount, pluralize } from '../../lib/text';
 import { matchesWordFilter } from '../../lib/matchesAllWords';
 import { matchesPeople, pickedOwners, type PeoplePick } from '../../lib/peopleFilter';
 import { userFilterTexts } from '../../lib/userName';
 
 /**
- * The most deletions the view reads. `cm` sorts no deletion, so past it the view can't tell which are the newest: it
+ * The most deletions the dialog reads. `cm` sorts no deletion, so past it the dialog can't tell which are the newest: it
  * shows what it read and asks for a shorter time range.
  */
 export const DELETED_ITEMS_LIMIT = 5000;
 
 /**
- * What Deleted items asks `cm find removed` for: the time range and the people picked (once picking paused), one
+ * What the dialog asks `cm find removed` for: the time range and the people picked (once picking paused), one
  * deletion past `DELETED_ITEMS_LIMIT` to tell there are more. The text is matched locally.
  */
 export function deletedItemsQuery({ since, people }: { since: DateRange; people: PeoplePick }, today = new Date()): QueryFilter {
@@ -26,7 +26,7 @@ export function deletionsShown(read: readonly DeletedItem[]): { deletions: reado
   return { deletions: more ? read.slice(0, DELETED_ITEMS_LIMIT) : read, more };
 }
 
-/** What the header says when the time range holds more deletions than the view reads. */
+/** What the footer says when the time range holds more deletions than the dialog reads. */
 export function moreDeletionsNote(): string {
   return `More than ${formatCount(DELETED_ITEMS_LIMIT)}: pick a shorter time range`;
 }
@@ -41,8 +41,19 @@ export function visibleDeletions(rows: readonly DeletedItem[], { people, me, tex
   return rows.filter((item) => matchesPeople(people, me, item.owner) && matchesWordFilter(deletedItemFilterTexts(item), text));
 }
 
-/** Where a deletion was, as its details show it: its name, its folder and its path in the repository, from the root. */
-export function deletedItemPlace(path: string): { name: string; folder: string; serverPath: string } {
-  const nameStart = path.lastIndexOf('/') + 1;
-  return { name: path.slice(nameStart), folder: `/${path.slice(0, nameStart)}`, serverPath: `/${path}` };
+/** The deletions of what was under `folder`: all of them for the root (`''`). */
+export function deletionsUnder(rows: readonly DeletedItem[], folder: string): readonly DeletedItem[] {
+  if (folder === '') return rows;
+  return rows.filter((item) => item.path === folder || item.path.startsWith(`${folder}/`));
+}
+
+/** What the dialog says it lists: the repository's deletions, or those under the folder it was opened on. */
+export function deletedItemsAbout(folder = ''): string {
+  return folder === '' ? 'Files and folders deleted in this repository, on any branch.' : `Files and folders deleted from /${folder}, on any branch.`;
+}
+
+/** What the footer says of the rows: how many show, or that there were more than the dialog reads. */
+export function deletionsSummary({ shown, total, more }: { shown: number; total: number; more: boolean }): string {
+  if (more) return moreDeletionsNote();
+  return shown === total ? pluralize(total, 'deleted item') : `${formatCount(shown)} of ${pluralize(total, 'deleted item')}`;
 }

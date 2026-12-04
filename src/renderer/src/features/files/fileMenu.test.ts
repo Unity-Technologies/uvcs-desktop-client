@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const opened = vi.hoisted(() => [] as unknown[][]);
 vi.mock('../partialWorkspace/ChooseDownloadsDialog', () => ({ openChooseDownloads: (...args: unknown[]) => opened.push(args) }));
+const restoring = vi.hoisted(() => [] as unknown[][]);
+vi.mock('../deletedItems/RestoreDeletedDialog', () => ({ openRestoreDeleted: (...args: unknown[]) => restoring.push(args) }));
 
 import type { TreeItem } from '@shared/domain/explorer';
 import type { WorkspaceInfo } from '@shared/domain/workspace';
@@ -134,5 +136,22 @@ describe('fileMenu: Delete', () => {
   it('names one item alone, and counts several', () => {
     expect(entryIn(menuOf([item('src/main.c')]), 'delete')?.label).toBe('Delete…');
     expect(entryIn(menuOf([item('src/main.c'), item('src/util.c'), item('lib', 'directory')]), 'delete')?.label).toBe('Delete 3 items…');
+  });
+});
+
+describe('fileMenu: Restore deleted files', () => {
+  beforeEach(() => {
+    restoring.splice(0);
+    seed({});
+  });
+
+  it('finds what was deleted under a folder, from that folder', () => {
+    entryIn(menuOf([item('src', 'directory')]), 'restoreDeleted')!.run();
+    expect(restoring).toEqual([[ws, 'src']]);
+  });
+
+  it('is offered on one folder alone, never on a file or several items', () => {
+    expect(entryIn(menuOf([item('src/main.c')]), 'restoreDeleted')).toBeUndefined();
+    expect(entryIn(menuOf([item('src', 'directory'), item('lib', 'directory')]), 'restoreDeleted')).toBeUndefined();
   });
 });

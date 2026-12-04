@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DeletedItem } from '@shared/domain/deletedItem';
-import { deletedItemPairs, deletedItemRestores, restoreLabel } from './deletedItemRestores';
+import { activatedRestores, deletedItemPairs, deletedItemRestores, restoreLabel } from './deletedItemRestores';
 
 const repository = 'game@local';
 const deletion = (id: number, path: string, changesetId: number): DeletedItem => ({ id, itemId: id + 100, path, changesetId, branch: '/main', owner: 'ana', date: '', repository });
@@ -37,7 +37,13 @@ describe('deletedItemRestores', () => {
     expect(deletedItemRestores([deletedAgain, enemy], metaOf)).toEqual([{ revision: { itemId: 105, deletedIn: 15, repository }, path: 'src/Enemy.cs' }]);
   });
 
+  it('restores the selection a row opened belongs to, or the row alone', () => {
+    expect(activatedRestores(enemy, [hero, enemy], metaOf).map((restore) => restore.path)).toEqual(['Assets/Hero.png', 'Assets/Hero.png.meta', 'src/Enemy.cs']);
+    expect(activatedRestores(enemy, [hero], metaOf).map((restore) => restore.path)).toEqual(['src/Enemy.cs']);
+  });
+
   it('names what comes back', () => {
+    expect(restoreLabel([], [])).toBe('Restore');
     expect(restoreLabel([enemy], deletedItemRestores([enemy], metaOf))).toBe('Restore');
     expect(restoreLabel([hero], deletedItemRestores([hero], metaOf))).toBe('Restore with its .meta');
     expect(restoreLabel([hero, enemy], deletedItemRestores([hero, enemy], metaOf))).toBe('Restore 3 items');

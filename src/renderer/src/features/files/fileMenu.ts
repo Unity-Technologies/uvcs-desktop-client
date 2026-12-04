@@ -37,6 +37,7 @@ import { listedItems } from './directoryListing';
 import { editableXlinkOf, isUnderXlink, newXlinkDirectoryOf, unloadedXlinkOf, type XlinkSurroundings } from './xlinkItem';
 import { createXlink, editXlink, loadXlinkFiles } from '../xlinks/xlinkOperations';
 import { openChooseDownloads } from '../partialWorkspace/ChooseDownloadsDialog';
+import { openRestoreDeleted } from '../deletedItems/RestoreDeletedDialog';
 import { choosesDownloadsFor } from '../partialWorkspace/workspaceDownloads';
 import { hotkey } from '../../lib/shortcutRegistry';
 
@@ -124,6 +125,7 @@ export function fileMenu(workspacePath: string, items: TreeItem[], pendingChange
     single && menuAction('newFolder', () => void createItem(workspacePath, directory, 'directory'), { shortcut: keys.newFolder }),
     xlinkDirectory !== null && menuAction('newXlink', () => createXlink(workspacePath, xlinkDirectory)),
     single && choosesDownloads && menuAction('chooseDownloads', () => openChooseDownloads(workspacePath, single.path)),
+    single?.itemType === 'directory' && menuAction('restoreDeleted', () => openRestoreDeleted(workspacePath, single.path)),
     single && views?.changes && menuAction('changes', () => showSelected(workspacePath, single.path, 'diff'), { shortcut: keys.showChanges }),
     single && views?.history && menuAction('history', () => navigation.openPage(historyPageOf(single)), { shortcut: keys.history }),
     single && views?.annotate && menuAction('annotate', () => showSelected(workspacePath, single.path, 'annotate'), { shortcut: keys.annotate }),

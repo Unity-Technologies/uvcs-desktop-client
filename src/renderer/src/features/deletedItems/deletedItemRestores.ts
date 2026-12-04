@@ -27,8 +27,18 @@ export function deletedItemRestores(selected: readonly DeletedItem[], metaOf: (i
 
 /** "Restore", "Restore with its .meta" or "Restore 3 items": what the selected rows bring back. */
 export function restoreLabel(selected: readonly DeletedItem[], restores: readonly DeletedItemRestore[]): string {
+  if (selected.length === 0) return 'Restore';
   if (selected.length === 1) return restores.length > 1 ? 'Restore with its .meta' : 'Restore';
   return `Restore ${pluralize(restores.length, 'item')}`;
+}
+
+/** What opening a row (Enter, a double-click) restores: the selection it belongs to, or the row alone. */
+export function activatedRestores(
+  row: DeletedItem,
+  selected: readonly DeletedItem[],
+  metaOf: (item: DeletedItem) => DeletedItem | undefined,
+): DeletedItemRestore[] {
+  return deletedItemRestores(selected.includes(row) ? selected : [row], metaOf);
 }
 
 /** A deletion brought back from the changeset before the one that deleted it (`ItemDeletion`). */

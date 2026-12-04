@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { DeletedItem } from '@shared/domain/deletedItem';
 import { matchesWordFilter } from '../../lib/matchesAllWords';
 import { EVERYONE } from '../../lib/peopleFilter';
-import { DELETED_ITEMS_LIMIT, deletedItemFilterTexts, deletedItemPlace, deletedItemsQuery, deletionsShown, moreDeletionsNote, visibleDeletions } from './deletedItemFilters';
+import { DELETED_ITEMS_LIMIT, deletedItemFilterTexts, deletedItemsAbout, deletedItemsQuery, deletionsShown, deletionsSummary, deletionsUnder, moreDeletionsNote, visibleDeletions } from './deletedItemFilters';
 
 const today = new Date(2026, 11, 3);
 const enemy: DeletedItem = { id: 99, itemId: 87, path: 'src/Enemy.cs', changesetId: 42, branch: '/main/task', owner: 'ana.diaz@unity3d.com', date: '', repository: 'game@local' };
@@ -62,10 +62,30 @@ describe('visibleDeletions', () => {
   });
 });
 
-describe('deletedItemPlace', () => {
-  it('splits a path into its name and folder, both from the root', () => {
-    expect(deletedItemPlace('README.md')).toEqual({ name: 'README.md', folder: '/', serverPath: '/README.md' });
-    expect(deletedItemPlace('src/game/Enemy.cs')).toEqual({ name: 'Enemy.cs', folder: '/src/game/', serverPath: '/src/game/Enemy.cs' });
-    expect(deletedItemPlace('v1.2/notes.d')).toEqual({ name: 'notes.d', folder: '/v1.2/', serverPath: '/v1.2/notes.d' });
+describe('deletionsUnder', () => {
+  const docs = { ...enemy, id: 1, path: 'docs' };
+  const guide = { ...enemy, id: 2, path: 'docs/guide.md' };
+  const docsOld = { ...enemy, id: 3, path: 'docs-old/notes.md' };
+  const rows = [docs, guide, docsOld, enemy];
+
+  it('keeps the folder and what was under it, never a sibling that starts with its name', () => {
+    expect(deletionsUnder(rows, 'docs')).toEqual([docs, guide]);
+  });
+
+  it('keeps every deletion for the workspace root', () => {
+    expect(deletionsUnder(rows, '')).toEqual(rows);
+  });
+});
+
+describe('what the dialog says', () => {
+  it('names the folder it was opened on, from the root', () => {
+    expect(deletedItemsAbout()).toBe('Files and folders deleted in this repository, on any branch.');
+    expect(deletedItemsAbout('src/game')).toBe('Files and folders deleted from /src/game, on any branch.');
+  });
+
+  it('counts the rows, the ones the filters keep of all, or says there were too many', () => {
+    expect(deletionsSummary({ shown: 1, total: 1, more: false })).toBe('1 deleted item');
+    expect(deletionsSummary({ shown: 12, total: 1204, more: false })).toBe('12 of 1,204 deleted items');
+    expect(deletionsSummary({ shown: 12, total: 5000, more: true })).toBe('More than 5,000: pick a shorter time range');
   });
 });

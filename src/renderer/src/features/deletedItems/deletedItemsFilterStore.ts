@@ -7,4 +7,4 @@ interface DeletedItemsFilters extends ViewFilters {
 }
 
 /** Everyone's deletions of the last month: what someone else deleted is as likely to be missed as one's own. */
-export const useDeletedItemsViewStore = createViewFilters<DeletedItemsFilters>('deleted-items-view', { text: '', people: EVERYONE, since: 'lastMonth' });
+export const useDeletedItemsFilters = createViewFilters<DeletedItemsFilters>('deleted-items-view', { text: '', people: EVERYONE, since: 'lastMonth' });

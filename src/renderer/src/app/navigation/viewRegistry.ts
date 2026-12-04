@@ -11,7 +11,6 @@ import {
   RefreshCcw,
   Tag,
   Tags,
-  Trash2,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { useIncomingChangesBadge } from '../../features/incoming/useIncomingChangesBadge';
@@ -22,7 +21,6 @@ import { BranchesView } from '../../features/branches/BranchesView';
 import { ChangesetsView } from '../../features/changesets/ChangesetsView';
 import { useWaitingForMeBadge } from '../../features/codeReviews/useWaitingForMeBadge';
 import { CodeReviewsView } from '../../features/codeReviews/CodeReviewsView';
-import { DeletedItemsView } from '../../features/deletedItems/DeletedItemsView';
 import { PlaceFilesView } from '../../features/files/PlaceFilesView';
 import { IncomingChangesView } from '../../features/incoming/IncomingChangesView';
 import { LabelsView } from '../../features/labels/LabelsView';
@@ -66,7 +64,6 @@ const SIDEBAR_VIEWS: Omit<ViewDefinition, 'shortcut'>[] = [
   { id: 'labels', label: 'Labels', icon: Tag, group: 'History', component: LabelsView },
   { id: 'shelves', label: 'Shelves', icon: Archive, group: 'History', component: ShelvesView },
   { id: 'attributes', label: 'Attributes', icon: Tags, group: 'History', component: AttributesView },
-  { id: 'deletedItems', label: 'Deleted items', icon: Trash2, group: 'History', component: DeletedItemsView },
   { id: 'codeReviews', label: 'Merge requests', icon: GitPullRequest, group: 'Collaborate', component: CodeReviewsView, useBadge: useWaitingForMeBadge },
   { id: 'locks', label: 'Locks', icon: Lock, group: 'Collaborate', component: LocksView },
   { id: 'sync', label: 'Sync', icon: RefreshCcw, group: 'Collaborate', component: SyncView },

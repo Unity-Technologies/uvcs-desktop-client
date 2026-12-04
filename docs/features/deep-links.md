@@ -34,7 +34,7 @@ uvcs:///<workspace folder>[/-/<page>[/<path>]][#<lines>]                   works
 | Link | Opens |
 | --- | --- |
 | `…/repos/game` | the repository: a workspace on it (see "Opening a link") |
-| `…/repos/game/-/<view>` | a view of that workspace: `changes`, `incoming`, `files`, `changesets`, `branch-explorer`, `branches`, `labels`, `shelves`, `attributes`, `deleted-items`, `merge-requests` (written) or `code-reviews` (its older name, still read), `locks`, `sync` |
+| `…/repos/game/-/<view>` | a view of that workspace: `changes`, `incoming`, `files`, `changesets`, `branch-explorer`, `branches`, `labels`, `shelves`, `attributes`, `merge-requests` (written) or `code-reviews` (its older name, still read), `locks`, `sync` |
 | `…/repos/game/-/files/<path>`, `…/-/changes/<path>` | the Files view, the item revealed; Changes, its change selected |
 | `…/repos/game/-/browse[/<path>]` | the repository at the head of /main, the item selected |
 | `…/repos/game/-/history/<path>`, `…/-/annotate/<path>` | the item's history, or the item annotated, as the workspace has it |

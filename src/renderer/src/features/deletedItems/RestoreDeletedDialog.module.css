@@ -1,0 +1,25 @@
+.icon {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.filters {
+  margin-block-end: var(--space-2);
+}
+
+/* One height whatever the list shows (a skeleton, rows, nothing), so the dialog never jumps as the deletions arrive.
+   Below 1,040 px of window height it gives way to the window. */
+.frame {
+  display: flex;
+  flex-direction: column;
+  height: min(440px, 46vh);
+  min-height: 0;
+}
+
+/* How many rows show, at the footer's start, away from the buttons. */
+.summary {
+  align-self: center;
+  margin-inline-end: auto;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}

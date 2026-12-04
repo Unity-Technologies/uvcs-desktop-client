@@ -245,8 +245,8 @@ const MENUS: Record<string, () => MenuEntry[]> = {
   incomingSeveralConflicts: () => incomingFileMenu([incomingConflictFile, incomingConflictFile], incomingContext),
   revision: () => revisionMenu(workspacePlace(ws), 5, repository, [file]),
   lock: () => lockMenu(workspacePlace(ws), [lock]),
-  deletedItem: () => deletedItemMenu(workspacePlace(ws), [deletion], noMeta),
-  deletedItems: () => deletedItemMenu(workspacePlace(ws), [deletion, { ...deletion, id: 100, path: 'docs' }], noMeta),
+  deletedItem: () => deletedItemMenu(ws, [deletion], noMeta),
+  deletedItems: () => deletedItemMenu(ws, [deletion, { ...deletion, id: 100, path: 'docs' }], noMeta),
   syncBranch: () => syncBranchMenu([branch], 'game@cloud', { push: () => {}, pull: () => {} }),
   attributeType: () => attributeTypeMenu(workspacePlace(ws), [{ name: 'status', comment: '' } as never]),
   changelist: () => changelistMenu(ws, { name: 'ui', description: '' }, { changes: [{ ...change, changelist: 'ui' }], prepare: () => {}, changelists: [], clearFilter: () => {} }),
@@ -286,7 +286,6 @@ const REPOSITORY_MENUS: Record<string, () => MenuEntry[]> = {
   repositoryShelve: () => shelveMenu(onRepository, [shelve]),
   repositoryRevision: () => revisionMenu(onRepository, 5, repository, [file]),
   repositoryLock: () => lockMenu(onRepository, [lock]),
-  repositoryDeletedItem: () => deletedItemMenu(onRepository, [deletion], noMeta),
   repositoryDiffEntry: () =>
     diffEntryMenu(onRepository, { kind: 'changeset', changesetId: 5 }, [deletedEntry], { review: { statusOf: () => 'unreviewed', toggle: () => {} } as never, workspaceRepository: repository }),
   repositoryHistory: () =>
@@ -863,10 +862,9 @@ describe('opening', () => {
 describe('deleted items', () => {
   const ids = (menu: MenuEntry[]): (string | undefined)[] => topEntries(menu).map((entry) => entry.id);
 
-  it('restores into a workspace, one item anywhere too, and leads to the changeset that deleted it', () => {
-    expect(ids(MENUS.deletedItem!())).toEqual(['changesetDiff', 'restore', 'restoreTo', 'copy']);
+  it('restores where it was, one item anywhere too', () => {
+    expect(ids(MENUS.deletedItem!())).toEqual(['restore', 'restoreTo', 'copy']);
     expect(ids(MENUS.deletedItems!())).toEqual(['restore', 'copy']);
-    expect(ids(REPOSITORY_MENUS.repositoryDeletedItem!())).toEqual(['changesetDiff', 'copy']);
   });
 });
 

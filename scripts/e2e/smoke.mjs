@@ -19,7 +19,7 @@ import { fakeCmExecutable } from './fakeCm/executable.mjs';
 import { createWorkspace, WATCHED_FOLDER } from './workspaceFixture.mjs';
 
 /** The sidebar's views by their accessible names, in its order (`VIEWS` in viewRegistry.ts): a new view is one line. */
-const VIEWS = ['Changes', 'Incoming', 'Files', 'Branch Explorer', 'Changesets', 'Branches', 'Labels', 'Shelves', 'Attributes', 'Deleted items', 'Merge requests', 'Locks', 'Sync'];
+const VIEWS = ['Changes', 'Incoming', 'Files', 'Branch Explorer', 'Changesets', 'Branches', 'Labels', 'Shelves', 'Attributes', 'Merge requests', 'Locks', 'Sync'];
 /**
  * Every kind of page (`Page` in pages.ts), each opened by a step that waits for it (`pageShown`): a new kind is one
  * line here and a step, or `smokeOpensEveryPage.test.ts` fails.

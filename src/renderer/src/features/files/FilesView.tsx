@@ -1,4 +1,4 @@
-import { FolderDown, RefreshCw, Search } from 'lucide-react';
+import { ArchiveRestore, FolderDown, RefreshCw, Search } from 'lucide-react';
 import { NO_ROW_REVEAL, revealAsked, type RowReveal } from '../../ui/table/rowReveal';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { workspacePlace } from '@shared/domain/place';
@@ -43,6 +43,7 @@ import { singleSelection } from '../../lib/selection';
 import { alternativeKeys, hotkey } from '../../lib/shortcutRegistry';
 import { isPlainKey } from '../../lib/shortcuts';
 import { useShortcut } from '../../lib/useShortcut';
+import { openRestoreDeleted } from '../deletedItems/RestoreDeletedDialog';
 import { openChooseDownloads } from '../partialWorkspace/ChooseDownloadsDialog';
 import { showsChooseDownloadsButton } from '../partialWorkspace/workspaceDownloads';
 import { showsNothingDownloaded } from './nothingDownloaded';
@@ -113,6 +114,7 @@ export function FilesView() {
       actions={
         <>
           <IconButton icon={<Search size={14} />} label="Go to file" shortcut={hotkey('goToFile')} onClick={() => openGoToFile()} />
+          <IconButton icon={<ArchiveRestore size={14} />} label="Restore deleted files" onClick={() => openRestoreDeleted(workspacePath)} />
           {showsChooseDownloadsButton(workspace?.kind) && (
             // Labeled, not an icon: in a partial workspace choosing what to download is how its files get there.
             <Button icon={<FolderDown size={14} />} onClick={() => openChooseDownloads(workspacePath)}>
