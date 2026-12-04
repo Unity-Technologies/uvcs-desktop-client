@@ -1,5 +1,5 @@
 /**
- * The colors Pierre (1.6.2) tints a diff's removed and added rows with (`--diffs-bg-deletion`, `--diffs-bg-addition`,
+ * The colors Pierre (1.7.2) tints a diff's removed and added rows with (`--diffs-bg-deletion`, `--diffs-bg-addition`,
  * what a changed row's background is), and the translucent color it lays over them to mark the words that changed
  * (`--diffs-bg-deletion-emphasis`, `--diffs-bg-addition-emphasis`), on its `diffs-container` host. Pierre takes them
  * from the syntax theme (`gitDecoration.deletedResourceForeground` or `terminal.ansiRed`, and the added ones, mixed
