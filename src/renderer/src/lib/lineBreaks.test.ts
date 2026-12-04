@@ -72,6 +72,11 @@ describe('mixesLineBreaks', () => {
     expect(mixesLineBreaks('a\rb\r\n')).toBe(true);
     expect(mixesLineBreaks('a\r\nb\r\nc')).toBe(false);
     expect(mixesLineBreaks('')).toBe(false);
+    expect(mixesLineBreaks('\na\r\n')).toBe(true);
+    expect(mixesLineBreaks('a\r\n\n')).toBe(true);
+    expect(mixesLineBreaks('a\rb\n')).toBe(true);
+    expect(mixesLineBreaks('a\rb\r')).toBe(false);
+    expect(mixesLineBreaks(unix('a', 'b'))).toBe(false);
   });
 });
 

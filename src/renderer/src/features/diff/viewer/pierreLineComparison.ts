@@ -58,7 +58,7 @@ function asTypedFromOriginal(diff: FileDiffMetadata, key: (line: string) => stri
   const anOriginalLine = found && diff.deletionLines.find((line) => line !== found[1]);
   if (!found || anOriginalLine === undefined) return undefined;
   const [line] = found;
-  const was = diff.additionLines[line] ?? '';
+  const was = diff.additionLines[line]!;
   // The lines may be shared with the diff the session started from: replaced, never changed.
   diff.additionLines = diff.additionLines.slice();
   diff.additionLines[line] = anOriginalLine;

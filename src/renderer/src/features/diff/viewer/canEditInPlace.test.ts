@@ -73,6 +73,10 @@ describe('readOnlyReason', () => {
     expect(readOnlyReason(texts('a\r\nb\n', 'a\nb\n'), 'recognizeAll', false)).toBeNull();
   });
 
+  it('keeps read-only a file of lone CRs mixed with CRLFs: shown with LFs, it mixes LF and CRLF', () => {
+    expect(readOnlyReason(texts('', 'a\rb\r\n'), 'recognizeAll', false)).toBe('mixedLineBreaks');
+  });
+
   it('never takes the editor away from unsaved edits, the method changed meanwhile', () => {
     expect(readOnlyReason(texts('', 'a\r\nb\n'), 'recognizeAll', true)).toBeNull();
   });
