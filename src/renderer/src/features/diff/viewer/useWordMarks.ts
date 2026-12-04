@@ -19,8 +19,8 @@ export const MOVED_WORD_COLORS: WordMarkColors = { deletions: 'var(--diff-moved-
  * highlights (`CSS.highlights`) in each side's color (`colors`). They're drawn over the rows on screen, whatever Pierre
  * renders: its rows come and go as the diff scrolls (it renders the lines in view), is typed into or highlighted, and
  * the marks are drawn again each time (a `MutationObserver`).
- * Marking Pierre's own rows instead (`refreshWordMarks`) was rejected: every render of Pierre's (its worker's colors,
- * a keystroke) would draw its own marks back over them.
+ * Marking Pierre's own rows instead was rejected: every render of Pierre's (its worker's colors, a keystroke) would
+ * draw its own marks back over them.
  * Marks are on changed lines (`lineRowSelector`) unless `rowSelector` finds others too (a search's matches,
  * `sideLineRowSelector`).
  */

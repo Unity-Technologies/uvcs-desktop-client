@@ -1,4 +1,3 @@
-import { FileDiff } from '@pierre/diffs';
 import type { Editor, EditorFocusOptions } from '@pierre/diffs/edit';
 import { useImperativeHandle, useRef, useState, type RefObject } from 'react';
 import { shownText } from '../../../lib/lineBreaks';
@@ -19,8 +18,6 @@ interface Attachment {
 export interface PierreEditor {
   /** The editor holding the diff's modified text, once Pierre created it. */
   editor: RefObject<Editor | null>;
-  /** The diff the editor attached to (not the whole-file editor's file). */
-  fileDiff: RefObject<FileDiff<unknown, unknown> | null>;
   /** For `EditProvider`: creates the editors Pierre asks for, keeping the latest. */
   createEditor: CreateEditor;
   /**
@@ -42,7 +39,6 @@ export interface PierreEditor {
  */
 export function usePierreEditor(editorRef: RefObject<EditorHandle | null> | undefined, containerRef: RefObject<HTMLElement | null>, attachment: Attachment): PierreEditor {
   const editor = useRef<Editor | null>(null);
-  const fileDiff = useRef<FileDiff<unknown, unknown> | null>(null);
   const pendingFocus = useRef<{ place: EditorFocusOptions | undefined; typed: string; lateColors: ReturnType<typeof setTimeout> } | null>(null);
   const latestAttachment = useRef(attachment);
   latestAttachment.current = attachment;
@@ -50,7 +46,6 @@ export function usePierreEditor(editorRef: RefObject<EditorHandle | null> | unde
     const create: CreateEditor = (type, options, key) => {
       const onAttach: typeof options.onAttach = (attached, surface) => {
         options.onAttach?.(attached, surface);
-        fileDiff.current = surface instanceof FileDiff ? surface : null;
         const focus = pendingFocus.current;
         pendingFocus.current = null;
         if (focus) clearTimeout(focus.lateColors);
@@ -95,7 +90,7 @@ export function usePierreEditor(editorRef: RefObject<EditorHandle | null> | unde
     [containerRef, focusAt],
   );
 
-  return { editor, fileDiff, createEditor, focusAt, typeWhileAttaching };
+  return { editor, createEditor, focusAt, typeWhileAttaching };
 }
 
 /** Types `text` at a place (one-based line, as `focus` takes it) and leaves the caret after it. */

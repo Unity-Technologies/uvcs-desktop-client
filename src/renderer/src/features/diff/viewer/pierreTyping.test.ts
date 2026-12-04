@@ -1,9 +1,11 @@
+import { DiffHunksRenderer } from '@pierre/diffs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { diskText, mixesLineBreaks, shownText } from '../../../lib/lineBreaks';
 import { COMPARISON_METHODS, methodComparedUnder } from './comparisonMethod';
 import { hasLineChanges, lineDiff } from './lineDiff';
 import { DIFF_TEST_TEXTS } from './diffTestTexts';
 import { changesOf, fileChangesOf, typedIntoPierre, warmUpPierre } from './pierreSessionFixture';
+import { renderedWordMarks } from './renderedWordMarks';
 
 /**
  * Typing into a diff, under every comparison method and every kind of text the viewer takes: after each keystroke,
@@ -87,3 +89,28 @@ describe('typing into a file without a final line break', () => {
   });
 });
 
+
+describe('the words typed into', () => {
+  const ORIGINAL = 'namespace Codice;\nusing Codice.CM.Common;\nclass Main {}\n';
+
+  /** The words a diff of these texts marks as changed, rendered from scratch. */
+  async function freshWordMarks(original: string, modified: string) {
+    const diff = lineDiff(original, modified, 'recognizeAll', 'file.ts').meta;
+    const renderer = new DiffHunksRenderer({ theme: 'pierre-light', lineDiffType: 'word', useTokenTransformer: true });
+    return renderedWordMarks(renderer, await renderer.asyncRender(diff));
+  }
+
+  it('are marked on both sides as a diff of the text typed marks them', async () => {
+    const session = await typedIntoPierre(ORIGINAL, 'namespace Codice.Client;\nusing Codice.CM.Common;\nclass Main {}\n', 'recognizeAll');
+    session.type(1, 'Codice.CM.Common;');
+    session.type(0, 'namespace Codice.Server;');
+    expect(session.wordMarks()).toEqual(await freshWordMarks(ORIGINAL, 'namespace Codice.Server;\nCodice.CM.Common;\nclass Main {}\n'));
+  });
+
+  it('lose their marks once typed back to the original', async () => {
+    const session = await typedIntoPierre(ORIGINAL, ORIGINAL.replace('namespace Codice;', 'namespace Plastic;'), 'recognizeAll');
+    expect(session.wordMarks()).toEqual({ deletions: ['Codice'], additions: ['Plastic'] });
+    session.type(0, 'namespace Codice;');
+    expect(session.wordMarks()).toEqual({ deletions: [], additions: [] });
+  });
+});

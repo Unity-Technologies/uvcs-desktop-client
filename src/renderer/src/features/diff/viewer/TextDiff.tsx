@@ -61,7 +61,6 @@ import { usePierreEditor } from './usePierreEditor';
 import { POINTER_FOCUS_ATTRIBUTE, usePointerFocusMark } from './usePointerFocusMark';
 import { useShadowStyle } from './useShadowStyle';
 import { useSyntaxHighlighter } from './useSyntaxHighlighter';
-import { useWordMarksRefresh } from './useWordMarksRefresh';
 import styles from './TextDiff.module.css';
 
 const BOTH_SIDES: DiffSides = { original: true, modified: true };
@@ -177,7 +176,7 @@ export function TextDiff({ original, modified, current, diff, diffedText, wholeF
   const [readyToEdit, setReadyToEdit] = useState<unknown>(null);
   const edit = attachesEditor({ editable, highlighting, readyFor: readyToEdit, shown: fileDiff });
   const attachNow = useCallback(() => setReadyToEdit(fileDiff), [fileDiff]);
-  const { editor, fileDiff: shownFileDiff, createEditor, focusAt, typeWhileAttaching } = usePierreEditor(editorRef, container, { attached: edit, attach: attachNow });
+  const { editor, createEditor, focusAt, typeWhileAttaching } = usePierreEditor(editorRef, container, { attached: edit, attach: attachNow });
   const shownRef = useRef(fileDiff);
   shownRef.current = fileDiff;
   // The diff Pierre rendered, to unfold the region holding a line before scrolling to it.
@@ -204,8 +203,6 @@ export function TextDiff({ original, modified, current, diff, diffedText, wholeF
     return scrollToAnnotationRow(element, line, virtualizer);
   };
   const parseDiffOptions = diff.options;
-  // Pierre marks no words in the lines typed into, nor drops the original's old marks, until the file is saved.
-  useWordMarksRefresh({ fileDiff: shownFileDiff, containerRef: container, current, shown: fileDiff });
   const canHighlight = useSyntaxHighlighter(pierreThemeName(theme), fileName);
   // What the place adds under the lines (a review's comments), each row's line unfolded once rendered.
   const { annotations, revealRows } = useDiffAnnotations({ containerRef: container, renderedDiff, hunks: diff.meta.hunks, shown: canHighlight, scrollTo: scrollToShownRow });

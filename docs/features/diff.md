@@ -371,18 +371,9 @@ only for pairs of changed lines, whatever the file's length, so the bound is tho
 (`MAX_WORD_DIFFED_LINE_PAIRS`, 1,000: as many as Pierre already diffs for any diff of 1,000 lines). Past 1 MB (both versions), the text typed into is diffed again
 once typing pauses, not at every keystroke (`diffsEveryKeystroke`): the +N −M and the lines discards act on follow
 then, as Pierre's recoloring does; nothing is discarded until they do.
-While typing, Pierre rebuilds only the rows typed into, from the editor's tokens, without word marks, and keeps the
-original's rows with the marks they had; so once typing pauses (`TYPING_PAUSE_MS`; never while an input method
-composes text, which a redraw would end), the rows Pierre keeps are marked anew on both sides
-(`useWordMarksRefresh`, `pierreWordMarks`): each pair of changed lines gets the marks Pierre would give it
-(`lineWordMarks`), every other row loses its own, only the rows whose marks differ are rebuilt from their colored
-tokens (`markedRow`), and the diff is drawn again from them. Nothing is highlighted again, so a file of any size
-gets its marks, up to `MAX_WORD_DIFFED_LINE_PAIRS` changed pairs (past it they come with the save). Drawing again
-costs what Pierre's own redraw after Enter costs, for the rows in view: under a frame. A highlighted diff whose rows
-already have the right marks isn't drawn again. The redraw hands the editor its rows back, so the caret, selection
-and undo stay. Re-highlighting the whole diff instead was tried and rejected: 2 ms a KB at every pause, 0.7 s for 2 x 156 KB. Pierre has no row-level way to do it:
-`updateRenderCache` rebuilds only the addition rows it's handed, without marks, and the refreshes after a keystroke
-(`refreshSplitDiffView`) only recolor rows.
+While typing, Pierre marks the changed words of each line typed into and of its pair on the other side as it draws
+them (each row's marks worked out from the lines as they are, `DiffModel.pairFor`), so the marks follow the text at
+every keystroke, a line typed back to the original's losing them. `pierreTyping.test.ts` checks it.
 Every diff of two versions follows Split/Unified, one from or to an empty version (an empty base, a file emptied)
 too: `shownDiff` keeps both sides where Pierre would show a new or deleted file in one column, and the empty side is
 hatched like any added lines. An item with one version only (added, private, deleted; a revision that created the
@@ -904,7 +895,7 @@ What shows (`useMovedCode`, `MovedCode`):
   (`movedWordMarks`, `lineWordMarks`, `WORD_MARKS`). Pierre's own marks on moved lines compare them with whatever line
   stands beside them, so they're dropped (`movedCodeCss`) and these drawn with the browser's highlights
   (`useWordMarks`, `CSS.highlights`, drawn again as rows render). Marking Pierre's rows instead
-  (`refreshWordMarks`) was rejected: each of its renders (its worker's colors, a keystroke) draws its own marks back.
+  was rejected: each of its renders (its worker's colors, a keystroke) draws its own marks back.
 - Each place has a label, "Moved to line 143" or "Moved from line 4" with an arrow toward the other place, that scrolls
   there and lights it up (`scrollToChange`, `useChangeFlash`). It goes in the hatched gap across from the place when
   one is beside half of it at least (`labelSpot`: the space that says the code is gone tells where it went), else at
@@ -1201,8 +1192,6 @@ release that installs.
 - `pierreLineComparison`: typing re-diffs under the comparison method (see Comparison method).
 - `pierrePlainTextRender`: a diff shown as plain text renders once, not at every render (see Editing in the diff).
 - `pierreSessionEndRefresh`: a diff typed into isn't highlighted again as it goes away (see Editing in the diff).
-- `pierreWordMarks`: a diff typed into marks the changed words once typing pauses, in the rows Pierre keeps (see
-  Editing in the diff).
 - `pierrePlainTextWordDiffs`: a diff shown as plain text marks changed words past 1,000 lines (see Editing in the diff).
 - `pierreSearchKeys`: Pierre's editor would open its own search panel from its keymap (`openSearchPanel`,
   `openSearchReplacePanel`), with no option to turn it off; the code takes those keys first and opens the app's search
