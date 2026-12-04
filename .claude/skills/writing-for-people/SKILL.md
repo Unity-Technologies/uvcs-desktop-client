@@ -26,6 +26,7 @@ text sound machine-written. Use both, in that order, on everything listed in "Wh
 - **No comparisons the reader didn't ask for.** "Like the workspace and branch pills", "as a branch diff does", "the
   way the details panels do" make the reader picture a second thing to understand the first. Say what the thing now
   is. Keep a comparison only when matching the other place is the whole point, and even then put it second.
+- **American English**: behavior, color, canceled, never the British spelling.
 - **Concrete over abstract.** "Takes 2 seconds, down from 40" over "loads quickly"; "has its own card" over "reads as a
   control".
 

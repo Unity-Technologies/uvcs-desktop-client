@@ -28,7 +28,7 @@ A fast, beautiful desktop client for Unity Version Control (Plastic SCM). Electr
 - **`cm` economy: protect the server.** `cm` is not `git`: almost every command is a network round trip to a server
   many people share. See "Every `cm` command earns its place".
 - **Written for people.** Every text a person reads (pull request titles and bodies, release notes, commit messages,
-  error messages, toasts, labels, docs) says exactly what it does for that reader, in plain English, in the fewest
+  error messages, toasts, labels, docs) says exactly what it does for that reader, in plain American English, in the fewest
   words: the effect first, one idea, no comparisons they didn't ask for. Write it with the `writing-for-people` skill
   (`.claude/skills/writing-for-people`), then run it through the `humanizer` skill (`.claude/skills/humanizer`), which
   takes out the habits that make text sound machine-written.
