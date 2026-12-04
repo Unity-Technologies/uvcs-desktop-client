@@ -44,8 +44,6 @@ import { isReadyToEdit } from './pierreEditorReady';
 import { installPierreLineComparison } from './pierreLineComparison';
 import { pierreThemeName } from '../../../lib/codeTheme';
 import { pierreDiffOptions, pierreFileOptions } from './pierreOptions';
-import { installPierrePlainTextRender } from './pierrePlainTextRender';
-import { installPierrePlainTextWordDiffs } from './pierrePlainTextWordDiffs';
 import { installPierreSessionEndRefresh } from './pierreSessionEndRefresh';
 import { caretLineCss, followsLayout, shownDiff, type DiffSides } from './shownDiff';
 import { highlightedLanguage, syntaxHighlighting } from './syntaxHighlighting';
@@ -71,10 +69,6 @@ export type ChangeSteps = Pick<ChangeNavigation, 'regions' | 'count'>;
 
 // Typing re-diffs the text in Pierre: under the comparison method, like the diff it starts from.
 installPierreLineComparison();
-// A diff shown as plain text renders once, not again for every few rows scrolled into view.
-installPierrePlainTextRender();
-// A diff shown as plain text marks the words that changed, however long the file.
-installPierrePlainTextWordDiffs();
 // Leaving a diff typed into doesn't highlight it again on the way out.
 installPierreSessionEndRefresh();
 

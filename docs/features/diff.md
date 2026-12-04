@@ -363,12 +363,10 @@ for 2 x 190 KB of TypeScript, the app frozen). A click in the text (or ⌘E) bef
 typed meanwhile and typing it at the click once the editor is attached (`focusAt`, `typeWhileAttaching`); only a
 worker that failed (`MAX_WAIT_FOR_COLORS_MS`) attaches it anyway. That main-thread fallback is why a diff typed into
 goes to the worker only up to 400 KB (`MAX_HIGHLIGHTED_CHARS`). Anything bigger is plain text and renders only the
-lines in view too (Pierre renders a plain text diff whole at every render: `pierrePlainTextRender` keeps it), with a
+lines in view too (Pierre renders a plain text diff's text once, whatever is scrolled into view), with a
 quiet "Large file" in the header (its tooltip says why and past what size: `plainTextThresholdLabel`, 400 KB editable, 4 MB read-only); such a diff is the "text" language (`highlightedLanguage`),
-or the editor would color the lines typed into it. Plain text marks the words that changed like any diff
-(`pierrePlainTextWordDiffs`): Pierre marks none in a plain text diff of more than 1,000 lines, but words are diffed
-only for pairs of changed lines, whatever the file's length, so the bound is those pairs instead
-(`MAX_WORD_DIFFED_LINE_PAIRS`, 1,000: as many as Pierre already diffs for any diff of 1,000 lines). Past 1 MB (both versions), the text typed into is diffed again
+or the editor would color the lines typed into it. Plain text marks the words that changed like any diff: Pierre
+works out a row's marks as it draws it, so only the rows in view cost anything (`pierrePlainText.test.ts`). Past 1 MB (both versions), the text typed into is diffed again
 once typing pauses, not at every keystroke (`diffsEveryKeystroke`): the +N −M and the lines discards act on follow
 then, as Pierre's recoloring does; nothing is discarded until they do.
 While typing, Pierre marks the changed words of each line typed into and of its pair on the other side as it draws
@@ -1172,12 +1170,11 @@ and groups, whose files come next; a closed one holding a file to review is a st
 
 ## Pierre workarounds
 
-Each place the viewer reaches into Pierre (1.6.2) or `diff` past their public API is one module named for it. Those
+Each place the viewer reaches into Pierre (1.7.2) or `diff` past their public API is one module named for it. Those
 that patch or read internals have a test that fails when an update moves them, and a method they wrap hands Pierre's
 own every argument past the ones it reads (`pierreWrappedArguments.test.ts`), as Pierre adds some. package.json pins
-@pierre/diffs to exactly 1.6.2, not `^1.6.2`: 1.6.3 was published with unresolved `workspace:*` and `catalog:`
-dependencies and doesn't install, so a range would break `npm update`; it goes back to a `^` range with the first
-release that installs.
+@pierre/diffs to exactly 1.7.2, not `^1.7.2`: these reach into Pierre's internals, so every update is a change of its
+own, checked with these tests and on screen, with Pierre's skills reinstalled from its tag.
 
 - `pierreDom`: where Pierre renders (the `diffs-container` shadow root, its rows' `data-line-type`, `data-line` and
   `data-column-number`), the gutter button slot moved to the hovered line, hovering anew under a still pointer, and
@@ -1190,9 +1187,7 @@ release that installs.
   `--diffs-addition-base`, its labels in the gaps across from it (`data-content-buffer`), and its words marked over a
   row's text nodes, which hold its line in order (`rowTextRange`). Checked on screen too.
 - `pierreLineComparison`: typing re-diffs under the comparison method (see Comparison method).
-- `pierrePlainTextRender`: a diff shown as plain text renders once, not at every render (see Editing in the diff).
 - `pierreSessionEndRefresh`: a diff typed into isn't highlighted again as it goes away (see Editing in the diff).
-- `pierrePlainTextWordDiffs`: a diff shown as plain text marks changed words past 1,000 lines (see Editing in the diff).
 - `pierreSearchKeys`: Pierre's editor would open its own search panel from its keymap (`openSearchPanel`,
   `openSearchReplacePanel`), with no option to turn it off; the code takes those keys first and opens the app's search
   (`searchKeyMode`, see Find in the code). `pierreSearchKeys.test.ts` checks through Pierre's own
