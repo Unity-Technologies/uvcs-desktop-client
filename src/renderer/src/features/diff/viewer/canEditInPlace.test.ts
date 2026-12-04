@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ContentSource } from '@shared/domain/content';
 import { repositoryPlace, workspacePlace } from '@shared/domain/place';
-import { canEditInPlace, editedFileIn, readOnlyReason } from './canEditInPlace';
+import { canEditInPlace, editedFileIn, typesIntoDiff } from './canEditInPlace';
 import { LONGEST_DRAWN_LINE, LONGEST_EDITED_LINE } from './longLines';
 
 const onDisk: ContentSource = { kind: 'workspaceFile', path: 'src/a.cs' };
@@ -42,42 +42,24 @@ describe('editedFileIn', () => {
   });
 });
 
-describe('readOnlyReason', () => {
+describe('typesIntoDiff', () => {
   const minified = 'var a=b;'.repeat(LONGEST_DRAWN_LINE / 4);
-  const texts = (original: string, modified: string) => ({ original, modified });
 
   it('types into a file that can be edited in place', () => {
-    expect(readOnlyReason(texts('const a = 1;\n', 'const a = 2;\n'), 'recognizeAll', false)).toBeNull();
+    expect(typesIntoDiff(true, ['const a = 1;\n', 'const a = 2;\n'])).toBe(true);
   });
 
   it('keeps read-only a file with a line too long to draw unwrapped, on either side: typing there froze the window', () => {
-    expect(readOnlyReason(texts('', minified), 'recognizeAll', false)).toBe('lineTooLong');
-    expect(readOnlyReason(texts(minified, 'short\n'), 'recognizeAll', true)).toBe('lineTooLong');
+    expect(typesIntoDiff(true, ['', minified])).toBe(false);
+    expect(typesIntoDiff(true, [minified, 'short\n'])).toBe(false);
   });
 
   it(`keeps read-only a file with a line longer than ${LONGEST_EDITED_LINE} characters: typing into it wrapped took seconds a key`, () => {
-    expect(readOnlyReason(texts('', 'x'.repeat(LONGEST_EDITED_LINE + 1)), 'recognizeAll', false)).toBe('lineTooLong');
-    expect(readOnlyReason(texts('', 'x'.repeat(LONGEST_EDITED_LINE)), 'recognizeAll', false)).toBeNull();
+    expect(typesIntoDiff(true, ['', 'x'.repeat(LONGEST_EDITED_LINE + 1)])).toBe(false);
+    expect(typesIntoDiff(true, ['', 'x'.repeat(LONGEST_EDITED_LINE)])).toBe(true);
   });
 
-  it("keeps read-only a file mixing CRLF and LF while line endings count: Pierre's editor keeps one", () => {
-    const mixed = 'a\r\nb\nc\r\n';
-    expect(readOnlyReason(texts('a\r\nb\r\nc\r\n', mixed), 'recognizeAll', false)).toBe('mixedLineBreaks');
-    expect(readOnlyReason(texts('', mixed), 'ignoreWhitespace', false)).toBe('mixedLineBreaks');
-    expect(readOnlyReason(texts('', mixed), 'ignoreEol', false)).toBeNull();
-    expect(readOnlyReason(texts('', mixed), 'ignoreEolAndWhitespace', false)).toBeNull();
-  });
-
-  it('types into a file of lone CRs mixed with LFs, which shows with LFs only, and one whose original alone mixes', () => {
-    expect(readOnlyReason(texts('', 'a\rb\nc\r'), 'recognizeAll', false)).toBeNull();
-    expect(readOnlyReason(texts('a\r\nb\n', 'a\nb\n'), 'recognizeAll', false)).toBeNull();
-  });
-
-  it('keeps read-only a file of lone CRs mixed with CRLFs: shown with LFs, it mixes LF and CRLF', () => {
-    expect(readOnlyReason(texts('', 'a\rb\r\n'), 'recognizeAll', false)).toBe('mixedLineBreaks');
-  });
-
-  it('never takes the editor away from unsaved edits, the method changed meanwhile', () => {
-    expect(readOnlyReason(texts('', 'a\r\nb\n'), 'recognizeAll', true)).toBeNull();
+  it("keeps read-only what can't be edited in place", () => {
+    expect(typesIntoDiff(false, ['a\n', 'b\n'])).toBe(false);
   });
 });
