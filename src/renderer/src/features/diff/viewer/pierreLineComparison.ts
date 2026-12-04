@@ -50,12 +50,15 @@ function asTypedFromOriginal(diff: FileDiffMetadata, key: (line: string) => stri
     const compared = key(line);
     return compared !== null && original.keys.has(compared);
   };
-  const found = [...typed].find(([index, text]) => diff.additionLines[index] !== text && (loose(diff.additionLines[index]) || loose(text)));
+  // The editor's empty last line, after a final line break, isn't one of the diff's lines: Pierre adds what's typed
+  // there as a line of its own, which no shortcut keeps.
+  const lineCount = diff.additionLines.length;
+  const found = [...typed].find(([index, text]) => index < lineCount && diff.additionLines[index] !== text && (loose(diff.additionLines[index]) || loose(text)));
   // Any original line but the one typed: Pierre takes a line typed to the text it had as no change.
   const anOriginalLine = found && diff.deletionLines.find((line) => line !== found[1]);
   if (!found || anOriginalLine === undefined) return undefined;
   const [line] = found;
-  const was = diff.additionLines[line]!;
+  const was = diff.additionLines[line] ?? '';
   // The lines may be shared with the diff the session started from: replaced, never changed.
   diff.additionLines = diff.additionLines.slice();
   diff.additionLines[line] = anOriginalLine;

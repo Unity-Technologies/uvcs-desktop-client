@@ -1,6 +1,6 @@
 import { FileDiff, type DiffHunksRenderer } from '@pierre/diffs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { lineDiffOptions } from './lineDiff';
+import { lineDiff, lineDiffOptions } from './lineDiff';
 import { installPierreLineComparison } from './pierreLineComparison';
 import { changesOf, typedIntoPierre, warmUpPierre } from './pierreSessionFixture';
 
@@ -70,7 +70,7 @@ describe('Pierre typed into under a comparison method', () => {
     const session = await typedIntoPierre('a\n}\n', 'a\nb\n', 'ignoreEol');
     session.type(2, '}');
     expect(session.diff.additionLines).toEqual(['a\n', 'b\n', '}']);
-    expect(changesOf(session.diff)).toEqual([{ at: 1, removed: 1, added: 2 }]);
+    expect(changesOf(session.diff)).toEqual(changesOf(lineDiff('a\n}\n', 'a\nb\n}', 'ignoreEol').meta));
     expect(await session.rowsInStep()).toBe(true);
   });
 });
