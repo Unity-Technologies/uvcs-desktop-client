@@ -161,11 +161,10 @@ npx playwright-cli attach --cdp=http://localhost:9333    # then snapshot, click 
 - Check **both themes** and a narrow window, and that the console shows no errors (`playwright-cli console`).
 - Check **a short window holding more than fits**: more items than the list shows, a diff longer than its pane. Scroll
   every list, panel and diff to its end. Sandboxes are small: a page cut off with real data looks fine with theirs.
-- Check **at real scale** anything that reads a list or answers typing: on a very big repository on a shared server
-  (tens of thousands of branches, hundreds of thousands of changesets), reads only, never a check-in, shelve or save.
-  It shows a row or a state at once and never waits silently on a whole list: a small first read (a `limit`, a
-  server search as the typing pauses) comes before the rest. Give the timings and the commands counted. A list that
-  looked instant in a sandbox showed nothing for a long while on such a repository.
+- Check **at real scale** anything that reads a list or answers typing: on a very big repository the person names
+  (the sizes in running-cm.md "Server budget"), reads only ("Safety"). Give the timings and the commands counted
+  under the pull request's "How it was checked"; with no such repository at hand, say so there. A list that looked
+  instant in a sandbox showed nothing for a long while on one (lists.md "Something shows at once").
 - Check a **development build** too, where StrictMode mounts every component twice (ARCHITECTURE.md "Effects survive a
   second mount"): `npx electron-vite build --mode development`, then `npm run app:debug` (`-- --background` when on
   your own); or, only while the person watches, `npx electron-vite dev --remoteDebuggingPort 9333` and attach. A production build alone hid a crash of the model diff.
