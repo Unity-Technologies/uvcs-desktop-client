@@ -82,7 +82,7 @@ describe('switching a partial workspace', () => {
   it('switches to a changeset of its repository with cm partial switch too', async () => {
     const { deps, commands } = partialWorkspace();
 
-    expect(await switchTo(deps, 'cs:12')).toEqual({ kind: 'switched' });
+    expect(await switchTo(deps, 'cs:12')).toEqual({ kind: 'switched', notUpdated: [] });
     expect(commands.find((command) => command.args[0] === 'partial')).toMatchObject({ via: 'execute', args: ['partial', 'switch', 'cs:12', '--noinput'] });
   });
 
