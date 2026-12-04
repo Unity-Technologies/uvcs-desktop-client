@@ -27,6 +27,10 @@ banner in Changes (`features/leftChanges`), or restored automatically on arrival
 (`restoreOnArrival`). Changes still waiting to be brought (conflicts
 left for the merge view) are offered on the target, and as left ones on the source if the user goes back instead.
 
+The target can be the workspace's own branch: downloading the whole branch does so (`downloadWholeBranch`), and so does
+an update `cm` won't run over pending changes, past a read-only xlink it moves (`updateBringingChanges`,
+docs/features/incoming.md "A read-only xlink the update moves"): `cm switch` takes the workspace to the head.
+
 A record survives renames made anywhere, in this app, another client or `cm` (ARCHITECTURE.md "Settings survive
 renames"). It is the workspace's by its GUID, and what a rename changed is written back to it as `find` sees it
 (`followingRenames`, `withShelve`), so records stored before keep working and learn what they lack.

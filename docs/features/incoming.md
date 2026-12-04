@@ -86,7 +86,10 @@ before anything is merged (`readOnlyXlinkBar`):
 - **Changes inside a read-only xlink it moves** can't be shelved (`cm`: "It is not possible to modify items in a
   readonly xlink"): the bar asks to undo them, and offers no update.
 
-A folder `cm ls` can't list tells nothing; a plain update `cm` refuses for this leads to Incoming in plain words
+The listing costs each folder's children (the root's, for an xlink at the top), in one command, read for Incoming
+only: an update that merges reads no kinds. It lists the xlinks as loaded, so their kinds are the workspace's, and it
+reads only xlinks the update points elsewhere (`changed`), not those it adds, deletes or moves. A folder `cm ls` can't
+list fails the whole listing, which then tells nothing; a plain update `cm` refuses for this leads to Incoming in plain words
 (`explainUpdateConflicts`, `updateStoppedByReadOnlyXlinks`). The official clients' Incoming refuses any read-only xlink
 change, pending changes or not; a clean workspace updates here as usual. Sandbox: `scripts/sandboxes/xlink-conflicts.sh`
 (its `-behind-changed` workspace).
