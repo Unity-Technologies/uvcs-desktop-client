@@ -24,19 +24,19 @@ interface UpdateBarProps {
 export function UpdateBar({ incoming, pendingConflictCount, canUpdate, updating, onUpdate, onShelveBlockedAndUpdate, onUpdateBringingChanges, run }: UpdateBarProps) {
   const branch = incoming.branch ?? '';
   if (incoming.readOnlyXlinkStop) {
-    const { message, bringsChanges } = readOnlyXlinkBar(incoming.readOnlyXlinkStop, branch);
+    const { message, bringTip } = readOnlyXlinkBar(incoming.readOnlyXlinkStop, branch);
     return (
       <div className={styles.bar} data-tone="blocked">
         <AlertTriangle size={15} className={styles.icon} />
         <span className={styles.text}>{message}</span>
-        <Button variant={bringsChanges ? 'secondary' : 'primary'} disabled={updating} onClick={() => navigation.goToView('changes')}>
+        <Button variant={bringTip ? 'secondary' : 'primary'} disabled={updating} onClick={() => navigation.goToView('changes')}>
           Go to Changes
         </Button>
-        {bringsChanges && (
+        {bringTip && (
           <Button
             variant="primary"
             loading={updating}
-            data-tip="Shelves your changes, updates, then brings them back. A file changed on both sides waits for you to merge it."
+            data-tip={bringTip}
             onClick={onUpdateBringingChanges}
           >
             Update with my changes

@@ -4,7 +4,7 @@ import { spec } from '@shared/domain/specs';
 import { ApiError, api } from '../../api/client';
 import { navigation, useNavigation } from '../../app/navigation/navigationStore';
 import { runOperation } from '../../app/operations/runOperation';
-import { broughtBackToast } from '../../app/shell/switchToast';
+import { toastWithChanges } from '../../app/shell/switchToast';
 import { isAffectedByCheckinOrUpdate } from '../../app/refresh/refreshScopes';
 import { branchLabel } from '../../lib/branchLabels';
 import { pluralize } from '../../lib/text';
@@ -153,7 +153,7 @@ export async function updateBringingChanges(workspacePath: string, incoming: Bra
     // Once changes are shelved, stopping halfway would leave them in limbo.
     cancellable: false,
     run: (operationId) => api.workspaces.switchTo(workspacePath, spec.branch(incoming.branch), operationId, 'bring'),
-    success: (brought) => broughtBackToast(brought, updatedMessage(incoming)),
+    success: (brought) => toastWithChanges(brought, updatedMessage(incoming)),
   });
   if (!result) return false;
   showUpdatedMoment(workspacePath, incoming);

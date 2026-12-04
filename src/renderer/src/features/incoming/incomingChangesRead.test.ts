@@ -125,7 +125,7 @@ describe('what collides with the local changes', () => {
     expect(changed).toMatchObject({ readOnlyXlinkStop: { xlinks: ['Packages/Shaders'], changesInside: ['Packages/Shaders/Water.shader'] } });
 
     const undone = withLocalCollisions({ data: changed!, readAt: 300 }, { data: pending(), readAt: 400 });
-    expect(undone).not.toHaveProperty('readOnlyXlinkStop');
+    expect(undone).toMatchObject({ readOnlyXlinkStop: undefined });
   });
 
   it('works nothing out when nothing comes in that changes files', () => {

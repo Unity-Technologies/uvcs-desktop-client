@@ -14,20 +14,23 @@ export function blockedMessage(blockedCount: number, branch: string, pendingMerg
 }
 
 /**
- * The update bar while read-only xlinks the update moves stop it (`ReadOnlyXlinkStop`): what to do, and whether the
- * changes can go on a shelve and come back after the update (`bringsChanges`), which none inside those xlinks can.
+ * The update bar while read-only xlinks the update moves stop it (`ReadOnlyXlinkStop`): what to do, and the way to update
+ * with the changes set aside (`bringTip`, undefined when some are inside those xlinks, which no shelve can hold).
  */
-export function readOnlyXlinkBar({ xlinks, changesInside }: ReadOnlyXlinkStop, branch: string): { message: string; bringsChanges: boolean } {
+export function readOnlyXlinkBar({ xlinks, changesInside }: ReadOnlyXlinkStop, branch: string): { message: string; bringTip?: string } {
   const name = branchLabel(branch);
   if (changesInside.length > 0) {
     const message =
       changesInside.length === 1
         ? `A file you changed is in a read-only xlink ${name} moved. Undo it to update: changes there can't be kept.`
         : `${changesInside.length} files you changed are in read-only xlinks ${name} moved. Undo them to update: changes there can't be kept.`;
-    return { message, bringsChanges: false };
+    return { message };
   }
   const moved = xlinks.length === 1 ? `the read-only xlink ${xlinks[0]}` : `${xlinks.length} read-only xlinks`;
-  return { message: `${name} moved ${moved}. To update, your changes go on a shelve and come back after.`, bringsChanges: true };
+  return {
+    message: `${name} moved ${moved}. Updating moves your changes to a shelve and brings them back afterwards.`,
+    bringTip: 'Shelves your changes, updates, then brings them back. A file changed on both sides waits for you to merge it.',
+  };
 }
 
 /** The update bar otherwise: what updating does, or which merges it waits for. */

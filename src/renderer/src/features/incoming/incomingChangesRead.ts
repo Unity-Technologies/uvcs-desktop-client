@@ -98,8 +98,7 @@ export function withLocalCollisions(incoming: Read<IncomingChanges> | undefined,
   const blockedPaths = findUpdateBlockers(changes.files, localChanges);
   const readOnlyXlinkStop = findReadOnlyXlinkStop(changes.readOnlyXlinks, localChanges);
   if (sameConflicts(conflicts, changes.conflicts) && sameItems(blockedPaths, changes.blockedPaths) && sameStop(readOnlyXlinkStop, changes.readOnlyXlinkStop)) return changes;
-  const { readOnlyXlinkStop: _readStop, ...rest } = changes;
-  return { ...rest, conflicts, blockedPaths, ...(readOnlyXlinkStop && { readOnlyXlinkStop }) };
+  return { ...changes, conflicts, blockedPaths, readOnlyXlinkStop };
 }
 
 function sameStop(a: ReadOnlyXlinkStop | undefined, b: ReadOnlyXlinkStop | undefined): boolean {

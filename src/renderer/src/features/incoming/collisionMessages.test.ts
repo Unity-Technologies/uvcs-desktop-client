@@ -16,18 +16,17 @@ describe('blockedMessage', () => {
 describe('readOnlyXlinkBar', () => {
   it('offers to set the changes aside and bring them back, naming the one xlink or counting several', () => {
     expect(readOnlyXlinkBar({ xlinks: ['Packages/Shaders'], changesInside: [] }, '/main')).toEqual({
-      message: 'main moved the read-only xlink Packages/Shaders. To update, your changes go on a shelve and come back after.',
-      bringsChanges: true,
+      message: 'main moved the read-only xlink Packages/Shaders. Updating moves your changes to a shelve and brings them back afterwards.',
+      bringTip: 'Shelves your changes, updates, then brings them back. A file changed on both sides waits for you to merge it.',
     });
     expect(readOnlyXlinkBar({ xlinks: ['Packages/Shaders', 'Packages/Water'], changesInside: [] }, '/main').message).toBe(
-      'main moved 2 read-only xlinks. To update, your changes go on a shelve and come back after.',
+      'main moved 2 read-only xlinks. Updating moves your changes to a shelve and brings them back afterwards.',
     );
   });
 
   it('asks to undo the changes inside those xlinks first: no shelve can hold them', () => {
     expect(readOnlyXlinkBar({ xlinks: ['Packages/Shaders'], changesInside: ['Packages/Shaders/Water.shader'] }, '/main')).toEqual({
       message: "A file you changed is in a read-only xlink main moved. Undo it to update: changes there can't be kept.",
-      bringsChanges: false,
     });
     expect(readOnlyXlinkBar({ xlinks: ['Packages/Shaders'], changesInside: ['Packages/Shaders/a', 'Packages/Shaders/b'] }, '/main').message).toBe(
       "2 files you changed are in read-only xlinks main moved. Undo them to update: changes there can't be kept.",
