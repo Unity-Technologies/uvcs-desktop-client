@@ -862,8 +862,8 @@ describe('opening', () => {
 describe('deleted items', () => {
   const ids = (menu: MenuEntry[]): (string | undefined)[] => topEntries(menu).map((entry) => entry.id);
 
-  it('restores where it was, one item anywhere too', () => {
-    expect(ids(MENUS.deletedItem!())).toEqual(['restore', 'restoreTo', 'copy']);
+  it('restores where it was, one item anywhere too, and opens the changeset that deleted one', () => {
+    expect(ids(MENUS.deletedItem!())).toEqual(['changesetDiff', 'restore', 'restoreTo', 'copy']);
     expect(ids(MENUS.deletedItems!())).toEqual(['restore', 'copy']);
   });
 });

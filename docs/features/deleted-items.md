@@ -10,8 +10,8 @@ Finding a deleted file is rare, so it has no view of its own: a dialog does it, 
 
 - The command palette's "Restore deleted files…" (`workspace.restoreDeleted`) and the Files view's header button
   list the whole repository.
-- A folder's menu in Files ("Restore deleted files…", `fileMenu`) lists what was deleted under that folder
-  (`deletionsUnder`), the folder itself included; the workspace root lists everything.
+- A folder's menu in Files ("Restore deleted files…", `fileMenu`, last, after Delete) lists what was deleted under
+  that folder (`deletionsUnder`), the folder itself included; the workspace root lists everything.
 - Only a workspace opens it: a repository explored without one has nowhere to restore into.
 
 ## What it lists
@@ -43,7 +43,8 @@ Finding a deleted file is rare, so it has no view of its own: a dialog does it, 
 
 Restore (the footer's button, Enter, a double-click and the menu) and, for one item, Restore to… bring deletions back
 as pending changes (`deletedItemMenu`, `activatedRestores`, `restoreDeletedItems`). The dialog closes as the restore
-starts; its outcome shows as any operation's does.
+starts; its outcome shows as any operation's does. A row's menu also opens the diff of the changeset that deleted it,
+on the item, to see what else that changeset did; the dialog closes first.
 
 - **From the changeset before the deletion.** A listed deletion knows only the changeset that deleted it, which holds
   no revision of the item ("The selected changeset doesn't contain a revision for the item"). So it goes to main as an
