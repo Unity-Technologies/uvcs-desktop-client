@@ -249,6 +249,9 @@ names, item rows, lists of changed files and file icons. The summary every chang
   width left in a wide window never squeezes the code in a smaller one. Heights too: the command log's, a details panel's changes (`DetailsChangesPane`), the check-in message's,
   the changesets above a diff's files. A double-click goes back to the default. `splittersRemembered.test.ts` holds
   every `SplitPane` to it, each under a key no other splitter or details panel uses. An image's swipe divider isn't a splitter of the layout: it starts in the middle each time.
+- **Something shows at once**: a list read from the server, or one that answers typing, shows a row or a state at
+  once and never waits silently on the whole list: a small first read (a `limit`, a server search once the typing
+  pauses) comes before the rest.
 - **Big lists render only the rows in view**: anything a server can hold thousands of (branches, labels, repositories,
   users and groups) is virtualized, never a plain `.map` over every row: a 4,800-label `.map` built 29k DOM nodes and
   a 190 ms freeze on open. Pick from the virtualized pieces: `DataTable` for a view's list, `FilterChecklist` to check

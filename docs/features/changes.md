@@ -98,7 +98,7 @@ only as it opens).
 
 "Move to changelist ▸" on a header clears Changes' filters first, as readying a check-in does: the changes they hide
 move too, and the list then shows every one that moved ("New changelist…" clears them once a name is given, so
-cancelling leaves them). As every move to a changelist (`moveToChangelist`), it checks out the changed files that
+canceling leaves them). As every move to a changelist (`moveToChangelist`), it checks out the changed files that
 aren't yet (only checked-out and added items live in a changelist), then moves them all in one
 `cm changelist <name> add`, however many: `CmClient` runs it as a process of its own past a few paths (`runsLong`),
 which is a `cm shell` of its own like every operation (`processCommand`). Only the default changelist's header can need that

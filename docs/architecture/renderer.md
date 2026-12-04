@@ -317,6 +317,14 @@ module beside it, and the `.tsx` only maps the result to JSX (CLAUDE.md "Tests a
   plus). An empty state's "New …" button shows it too, and the menu entry and palette command that make the same
   thing show the same icon (`newLabel`, `newCodeReview` in `menuWords`). The test reads each `<Button>` with a
   written "New …" label and wants an icon whose name ends in `Plus` (`newButtonsShowTheirObject.test.ts`).
+- **Optional features stay quiet**: a capability few people need (Open in new window, Follow selection) gets the
+  quietest place that can still be found, a small icon button with a tooltip in a header it already has, a menu entry
+  or a shortcut, never a big button or a loud option competing with the main flow. It is named for what it does when
+  on ("Follow selection"), never for a default state ("Pinned" was unclear), in words someone new to UVCS follows.
+- **What the user picked stays in view**: a value they chose (dates, a filter, a person) is never hidden to fix a
+  layout. When it doesn't fit, the layout gives way: the menu widens to it (`Popover`'s `fit` width), the text keeps
+  to one line or is cut with a tooltip. A menu shows the choice even when a chip above it shows it too (lists.md
+  "Time range").
 - **Command log**: under the view past a `SplitPane` splitter, as tall as it was left (`COMMAND_LOG_HEIGHT`,
   remembered across sessions), the view keeping 200px. Its filter (⌘F or / from the log; "Failed" for failures only)
   is a list filter like any other (`commandLogFilterTexts`), kept for the session; each command is numbered by its

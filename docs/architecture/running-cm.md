@@ -58,7 +58,7 @@ installed one offered in Settings (`versionReader`, docs/features/cm-runtime.md)
 Every command is logged and pushed to the window whose call ran it (`commandLogged`), for the command log panel
 (renderer.md "Command log"), and written to the log file (main-process.md "The log file"); one that ended without an exit code
 (stopped on a prompt, `cm` not found) is logged with -1, which the log and the error dialog word as "Stopped"
-(`commandEnding`), and one its caller cancelled is not logged: it's no failure. One that gave up waiting is logged (its signal aborted with a `TimeoutError`:
+(`commandEnding`), and one its caller canceled is not logged: it's no failure. One that gave up waiting is logged (its signal aborted with a `TimeoutError`:
 `gaveUpWaiting`), as every read with a timeout is: a chip's read on another server, the repositories listed once
 (`repositoriesService`), a workspace's repository (`workspaceRepositories`).
 

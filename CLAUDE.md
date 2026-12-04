@@ -28,10 +28,10 @@ A fast, beautiful desktop client for Unity Version Control (Plastic SCM). Electr
 - **`cm` economy: protect the server.** `cm` is not `git`: almost every command is a network round trip to a server
   many people share. See "Every `cm` command earns its place".
 - **Written for people.** Every text a person reads (pull request titles and bodies, release notes, commit messages,
-  error messages, toasts, labels, docs) says exactly what it does for that reader, in plain English, in the fewest
-  words: the effect first, one idea, no comparisons they didn't ask for. Write it with the `writing-for-people` skill
-  (`.claude/skills/writing-for-people`), then run it through the `humanizer` skill (`.claude/skills/humanizer`), which
-  takes out the habits that make text sound machine-written.
+  error messages, toasts, labels, docs) says exactly what it does for that reader, in plain American English, in the
+  fewest words: the effect first, one idea, no comparisons they didn't ask for. Write it with the `writing-for-people`
+  skill (`.claude/skills/writing-for-people`), then run it through the `humanizer` skill (`.claude/skills/humanizer`),
+  which takes out the habits that make text sound machine-written.
 
 ## Read before changing code
 
@@ -161,6 +161,12 @@ npx playwright-cli attach --cdp=http://localhost:9333    # then snapshot, click 
 - Check **both themes** and a narrow window, and that the console shows no errors (`playwright-cli console`).
 - Check **a short window holding more than fits**: more items than the list shows, a diff longer than its pane. Scroll
   every list, panel and diff to its end. Sandboxes are small: a page cut off with real data looks fine with theirs.
+- Try it **big** when what you built can grow: a history of thousands of changesets, a branch diff touching
+  thousands of files, tens of thousands of branches. Sandboxes are small, and a list that felt instant in one showed
+  nothing for a long while on a big repository. So see it work at that size, on a big repository the person names
+  (reads only: "Safety") or a sandbox grown to it, and say what you saw under the pull request's "How it was
+  checked". lists.md's "Something shows at once" and "Big lists render only the rows in view", and running-cm.md
+  "Server budget" say how to build for it.
 - Check a **development build** too, where StrictMode mounts every component twice (ARCHITECTURE.md "Effects survive a
   second mount"): `npx electron-vite build --mode development`, then `npm run app:debug` (`-- --background` when on
   your own); or, only while the person watches, `npx electron-vite dev --remoteDebuggingPort 9333` and attach. A production build alone hid a crash of the model diff.
@@ -344,7 +350,10 @@ A Claude Code hook refusing local writes to `main` was tried and dropped: GitHub
 them on the server, and reading shell command lines cost more to keep right than it saved.
 
 1. **Branch first.** Before the first edit: `git pull --ff-only` then `git switch -c <kind>/<topic>` in the main
-   checkout, or rename a worktree's generated branch (see "Commits"). One task, one branch, one pull request. A change
+   checkout, or rename a worktree's generated branch (see "Commits"). One task, one branch, one pull request. A
+   feature built in several steps is still one pull request: each step on its own branch from the feature's branch
+   (`<kind>/<topic>-<step>`), merged back with `git merge --no-ff` (the history keeps the steps) once its tests, app
+   check and clean-context review pass; the feature's pull request still gets its own review (step 4). A change
    users will see: decide its release note's picture now (the `release-notes` skill, "Pictures"), since a "before"
    can only be taken before the change.
 2. **Build it** in small commits (see "Commits"), adjusting every place the change reaches: callers, other views that
@@ -380,7 +389,8 @@ them on the server, and reading shell command lines cost more to keep right than
    (`misplacedPicture`).
 7. **Stop there**, and report the pull request's link to the user, with what to try in the app for anything visible.
    A person approves and merges it: don't approve or merge it yourself. Comments on the pull request are answered
-   with new commits on the same branch, never a force push.
+   with new commits on the same branch, never a force push; a conflict with `main` is solved by merging `main` into
+   the branch, never by rebasing it.
 
 Only when the user asks you to merge it: `gh pr merge --auto --merge` puts it in the merge queue, which tests it on
 top of the latest `main` and joins it with a merge commit, never squashed or rebased; never update a branch just to

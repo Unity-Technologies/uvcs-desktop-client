@@ -92,7 +92,7 @@ The rule that no tool ever opens by itself is in ARCHITECTURE.md ("No external t
 - `mergeTools.resolve` saves the three versions to temp files named after the file (`a.BASE.ts`...), writes the result
   file with the file as it stands in the app (the automatic merge with its markers, or the user's picks), runs the
   tool without a shell (`.cmd` launchers through `cmd.exe`, arguments quoted: `spawnCommand`), and waits. Few tools tell saving from
-  cancelling by their exit code, so the result file decides (`judgeToolResult`): unchanged means nothing was resolved;
+  canceling by their exit code, so the result file decides (`judgeToolResult`): unchanged means nothing was resolved;
   saved text becomes the file's decision (markers left count as conflicts left). Text files only: no tool really
   merges binaries, so a binary keeps one of its versions, picked in the app (`waitsForTool`). "Stop waiting" kills the tool process and takes what was saved so far, as soon as it exits: a launcher's
   app still holding its output doesn't keep the file open.
@@ -258,7 +258,7 @@ it when it writes back byte for byte, UTF-8); the incoming versions and bases of
 encodings are saved by `cm` straight into the workspace (the item at the source's point or at the base's changeset,
 `sourceVersionSpec`, `baseVersionSpec`), all of them with one `cm cat` per batch (`catBatchesOf`), in a process: the page never holds their
 bytes, and keeping yours reads nothing. `cm merge` has no option to keep the base: the app writes it like any decided
-text. Once `cm merge` ran, cancelling doesn't stop these writes: the merge is in the
+text. Once `cm merge` ran, canceling doesn't stop these writes: the merge is in the
 workspace by then, so a version kept that can't be saved leaves its file as yours, and the merge's toast names it
 ("Merge applied, but 2 files still hold yours", `keptVersionNotSaved`). `cm cat` goes on after a problem: it prints a
 `not found <spec>` line per revision it can't resolve, a purged line naming the file of each revision whose content

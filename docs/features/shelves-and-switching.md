@@ -158,7 +158,7 @@ Changes put aside, whoever put them there, are in one place: "N shelves" in the 
   saving, a new `.meta`) stays out, and checking files by hand adds or takes them there. While it lasts, a quiet
   "Changelist ui" under the panel's button says why only its files are checked. It ends, and the files the user had left
   out before are the only ones left out again, in three ways: a successful check-in or shelve (`endPrepared`; a failed
-  or cancelled one keeps it, and so does one while a filter typed since hides some of its checked files, still to go
+  or canceled one keeps it, and so does one while a filter typed since hides some of its checked files, still to go
   in: `endPreparedUnlessHidden`); no pending change left in the changelist (undone, shelved away by a switch, checked in
   from outside the app: `preparedStillPending`, `currentChoice`; an added file undone stays on disk, private, but is no
   longer the changelist's), or else every change made later would stay unchecked; and checking every file with the
