@@ -26,6 +26,9 @@ uvcs:///<workspace folder>[/-/<page>[/<path>]][#<lines>]                   works
   path (`\\server\share\wk`) has no workspace link: the link has no room for the share's host.
 - **`/-/`** separates the object from a page inside it, after every object, as GitLab does: a branch's name holds `/`,
   so nothing else could tell where it ends. A branch or folder named `-` is written `%2D`.
+- **Paths, never parameters**: what a link names (an object, a page in it, a file) is a path segment and its lines
+  the fragment, so a link reads as what it opens (`…/branches/main/task001/-/files/Assets/Player.cs#L42`, never
+  `?file=…&line=42`). A new kind of link follows the same shape.
 - **Lines** go in the fragment: `#L42`, `#L40-L52`; in a diff, a line only the older side has (a deleted one) is
   `#old-L42`.
 
