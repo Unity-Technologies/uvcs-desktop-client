@@ -115,6 +115,17 @@ describe('diskText', () => {
     expect(diskText('a\r\nb\r\nc\r\nd\r\n', disk)).toBe(disk);
   });
 
+  it("gives a line split in two its line break at the end of its second part, as an editor's Enter leaves it", () => {
+    const disk = 'a\r\nb\nc\r\nd\r\n';
+    expect(diskText('a\r\nbX\r\nnew\r\nc\r\nd\r\n', disk)).toBe('a\r\nbX\r\nnew\nc\r\nd\r\n');
+  });
+
+  it('gives two lines joined in one the second line break, as deleting the first one leaves it', () => {
+    const disk = 'a\r\nb\nc\r\nd\r\n';
+    expect(diskText('a\r\nbc\r\nd\r\n', disk)).toBe('a\r\nbc\r\nd\r\n');
+    expect(diskText('a\r\nbX\r\nd\r\n', 'a\r\nb\r\nc\nd\r\n')).toBe('a\r\nbX\nd\r\n');
+  });
+
   it('keeps a final line break added or taken away', () => {
     expect(diskText('a\r\nb\r\nc', 'a\r\nb\nc\n')).toBe('a\r\nb\nc');
     expect(diskText('a\nb\nc\n', 'a\r\nb\nc')).toBe('a\r\nb\nc\n');
