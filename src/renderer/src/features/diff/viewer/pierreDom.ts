@@ -179,6 +179,15 @@ export function rowTextRange(row: Element, start: number, end: number): Range | 
 }
 
 /**
+ * Whether Pierre cut `row`'s line before character `end`: a read-only line past `tokenizeMaxLineLength` (1,000
+ * characters) shows its start and a "Show full line" button (`data-expand-line`) until it's shown whole
+ * (`FileDiff.expandLine`).
+ */
+export function lineCutBefore(row: Element, end: number): boolean {
+  return row.querySelector('[data-expand-line]') !== null && rowTextRange(row, 0, end) === null;
+}
+
+/**
  * The row a pointer event is on, as Pierre marks it (`lineUnderPointer` reads it): the line number of its number cell
  * (`data-column-number`) or code (`data-line`), its type, and side by side the pane it's in. Null off a row, and over
  * a row of a diff shown in a comment on the code (a suggested change in a thread): its rows come first in the event's

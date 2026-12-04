@@ -822,7 +822,9 @@ docs/features/find-in-files.md.
   which reads a unified diff's unchanged line by its older number, `data-alt-line`, and a whole file's, `data-file`). The
   match shown is scrolled to when the search moves to another (a step, the text searched for, an option, a
   replacement), never because typing moved it, and only when it isn't in view (`rowNeedsScroll`), unfolding the
-  collapsed lines that hold it; a long line scrolls sideways to it (`sidewaysScrollBy`). The text typed into is searched
+  collapsed lines that hold it; a long line scrolls sideways to it (`sidewaysScrollBy`). A read-only line past 1,000
+  characters, which Pierre shows cut with its "Show full line" button, is shown whole first when the match is past the
+  cut (`showLineWhole`, `lineCutBefore`). The text typed into is searched
   again in a render after each keystroke shows, which further typing can skip (`useDeferredValue`), so a big file's
   search never holds up the text typed.
 

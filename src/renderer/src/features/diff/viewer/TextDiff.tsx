@@ -255,6 +255,7 @@ export function TextDiff({ original, modified, current, diff, diffedText, wholeF
     typedInto: codeSides.typedInto,
     editor,
     scrollTo: scrollToShownLine,
+    showLineWhole: ({ side, lineNumber }) => renderedDiff.current?.expandLine(side === 'additions' ? { additionLineNumber: lineNumber } : { deletionLineNumber: lineNumber }),
   });
   // The line Find in files opened the file at: its matches marked, as the list marked them.
   useFoundLineMarks(container, findSeed, (side) => (side === 'deletions' ? original : current));
