@@ -824,7 +824,7 @@ docs/features/find-in-files.md.
   replacement), never because typing moved it, and only when it isn't in view (`rowNeedsScroll`), unfolding the
   collapsed lines that hold it; a long line scrolls sideways to it (`sidewaysScrollBy`). A read-only line past 1,000
   characters, which Pierre shows cut with its "Show full line" button, is shown whole first when the match is past the
-  cut (`showLineWhole`, `lineCutBefore`). The text typed into is searched
+  cut (`showLineWhole`, `cutLineExpansion`). The text typed into is searched
   again in a render after each keystroke shows, which further typing can skip (`useDeferredValue`), so a big file's
   search never holds up the text typed.
 

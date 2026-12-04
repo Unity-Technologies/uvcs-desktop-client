@@ -1,3 +1,4 @@
+import type { LineExpansion } from '@pierre/diffs';
 import type { Editor } from '@pierre/diffs/edit';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
 import { focusAs } from '../../../lib/focusRing';
@@ -23,7 +24,7 @@ import {
 } from './codeFind';
 import { findInText, MAX_MATCHES, type CodeMatch, type FindOptions } from '@shared/textSearch';
 import { lineUnderPointer } from './lineActions';
-import { lineCutBefore, paneRect, pierreShadowRoot, rowTextRange, rowUnderPointer, sideLineRowSelector, typedOutsideCode } from './pierreDom';
+import { cutLineExpansion, paneRect, pierreShadowRoot, rowTextRange, rowUnderPointer, sideLineRowSelector, typedOutsideCode } from './pierreDom';
 import { useDiffShadowRoot } from './useDiffShadowRoot';
 import { useWordMarks, type WordMarkColors } from './useWordMarks';
 import { searchKeyMode } from './pierreSearchKeys';
@@ -42,10 +43,10 @@ interface CodeFindOptions {
   /** Scrolls the diff to a line, unfolding the region that holds it (`scrollToShownLine`). */
   scrollTo: (container: HTMLElement, line: ChangedLine) => void;
   /**
-   * Shows a line Pierre cut whole (`lineCutBefore`), so a match past the cut is marked and scrolled to; none where
-   * nothing is cut (text typed into, which Pierre never cuts).
+   * Shows a line Pierre cut whole (`FileDiff.expandLine`, with what `cutLineExpansion` read off the cut row), so a
+   * match past the cut is marked and scrolled to; none where nothing is cut (text typed into, which Pierre never cuts).
    */
-  showLineWhole?: (line: ChangedLine) => void;
+  showLineWhole?: (expansion: LineExpansion) => void;
 }
 
 /** What `CodeFindBar` shows and does. */
@@ -283,13 +284,14 @@ function barRight(container: HTMLElement, root: ShadowRoot, side: DiffSide): num
  * Scrolls the match into view, only where it isn't already (`rowNeedsScroll`, `sidewaysScrollBy`): stepping through
  * matches on screen leaves the code still, and a long line scrolls sideways to its match. A row not drawn yet is
  * scrolled to through `scrollTo`, which unfolds a collapsed region; a match past where Pierre cut its line is shown
- * whole first (`showLineWhole`), and brought into view once the line is drawn again.
+ * whole first (`showLineWhole`, `cutLineExpansion`), and brought into view once the line is drawn again.
  */
 function bringIntoView(container: HTMLElement, side: DiffSide, match: CodeMatch, { scrollTo, showLineWhole }: Pick<CodeFindOptions, 'scrollTo' | 'showLineWhole'>): void {
   const line = { side, lineNumber: match.line };
   const row = pierreShadowRoot(container)?.querySelector(sideLineRowSelector(line));
-  if (row && showLineWhole && lineCutBefore(row, match.end)) {
-    showLineWhole(line);
+  const cut = row && showLineWhole ? cutLineExpansion(row, match.end) : null;
+  if (cut && showLineWhole) {
+    showLineWhole(cut);
     requestAnimationFrame(() => bringIntoView(container, side, match, { scrollTo }));
     return;
   }
