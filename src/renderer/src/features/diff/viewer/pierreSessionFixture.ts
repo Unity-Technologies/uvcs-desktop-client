@@ -104,6 +104,11 @@ export async function typedIntoPierre(
     type(index: number, text: string): void {
       edit(lineRange(index), text, new Map([[index, [[0, '', text]]]]));
     },
+    /** Presses Enter at the end of line `index` (0-based), as the editor puts a line break in. */
+    enterAtEnd(index: number): void {
+      const end = { line: index, character: document.getLineLength(index) };
+      edit({ start: end, end }, '\n', new Map([[index, [[0, '', document.getLineText(index)]]]]));
+    },
     /** Types over line `index` outside the rows the editor renders (a paste that reaches past them): no tokens for it. */
     typeOutOfView(index: number, text: string): void {
       edit(lineRange(index), text);

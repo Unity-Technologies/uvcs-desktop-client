@@ -1,6 +1,6 @@
 import { DiffHunksRenderer } from '@pierre/diffs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { diskText, shownText } from '../../../lib/lineBreaks';
+import { diskText, dominantLineBreak, hasLoneCr, lineBreakOf, shownText } from '../../../lib/lineBreaks';
 import { COMPARISON_METHODS } from './comparisonMethod';
 import { hasLineChanges, lineDiff } from './lineDiff';
 import { DIFF_TEST_TEXTS } from './diffTestTexts';
@@ -31,6 +31,7 @@ describe('typing into a diff', () => {
         const problems: string[] = [];
         const compare = async (what: string): Promise<void> => {
           const text = diskText(lines.join(''), modified);
+          if (session.text() !== lines.join('')) problems.push(`${what}: the editor holds ${JSON.stringify(session.text())}, not ${JSON.stringify(lines.join(''))}`);
           const saved = diskText(session.text(), modified);
           if (saved !== text) problems.push(`${what}: saves ${JSON.stringify(saved)}, not ${JSON.stringify(text)}`);
           const expected = changesOf(lineDiff(original, text, method).meta);
@@ -58,6 +59,21 @@ describe('typing into a diff', () => {
           await type(index, before);
           await type(index, `\t${before.trimStart()}`);
           await type(index, before);
+        }
+        // Enter at a line's end: the line ends with the line break put in (the file's most common), the new empty line
+        // with the line's own; then undone. Not in a file mixing lone CRs with LFs: a lone CR before an empty line
+        // ending with a LF reads back as one CRLF, which no text of lone CRs and LFs can tell apart.
+        const enters = hasLoneCr(modified) && /\n/.test(modified.replace(/\r\n/g, '')) ? [] : [0, 5, lines.length - 1];
+        for (const index of [...new Set(enters)].filter((index) => index >= 0 && index < lines.length)) {
+          const before = lines;
+          const own = lines[index]!;
+          const typed = dominantLineBreak(lines) ?? '\n';
+          lines = [...lines.slice(0, index), withoutBreak(own) + typed, ...(lineBreakOf(own) ? [lineBreakOf(own)] : []), ...lines.slice(index + 1)];
+          session.enterAtEnd(index);
+          await compare(`Enter at the end of line ${index + 1}`);
+          lines = before;
+          session.undo();
+          await compare(`Enter at the end of line ${index + 1} undone`);
         }
         const eol = lines[0]?.endsWith('\r\n') ? '\r\n' : '\n';
         const start = lines;
