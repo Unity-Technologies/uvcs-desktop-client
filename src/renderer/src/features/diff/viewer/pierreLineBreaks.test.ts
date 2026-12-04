@@ -39,6 +39,13 @@ describe('a document of a text mixing line breaks', () => {
     expect(document.getText()).toBe('a\r\nb\nnew\r\nc\r\nd\r\n');
   });
 
+  it("keeps a line typed into its own line break, and gives a line Enter opens after it the file's most common", () => {
+    const document = documentOf('a\r\nb\nc\r\nd\r\n');
+    typeAt(document, 1, 1, ' // typed');
+    typeAt(document, 1, 10, '\nint y;');
+    expect(document.getText()).toBe('a\r\nb // typed\nint y;\r\nc\r\nd\r\n');
+  });
+
   it('gives the lines an undo brings back the line breaks they had, and a redo the ones it takes away', () => {
     const document = documentOf(MIXED);
     document.applyEdits([{ range: { start: { line: 1, character: 0 }, end: { line: 3, character: 0 } }, newText: '' }], true, undefined, undefined, true);
