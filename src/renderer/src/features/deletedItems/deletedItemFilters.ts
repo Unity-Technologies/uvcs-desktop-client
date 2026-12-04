@@ -2,8 +2,7 @@ import type { DeletedItem } from '@shared/domain/deletedItem';
 import type { QueryFilter } from '@shared/domain/query';
 import { dateBoundsOf, type DateRange } from '../../lib/dateRange';
 import { formatCount, pluralize } from '../../lib/text';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
-import { matchesPeople, pickedOwners, type PeoplePick } from '../../lib/peopleFilter';
+import { peopleRowFilter, pickedOwners, type PeoplePick } from '../../lib/peopleFilter';
 import { userFilterTexts } from '../../lib/userName';
 
 /**
@@ -36,9 +35,9 @@ export function deletedItemFilterTexts(item: DeletedItem): string[] {
   return [item.path, item.branch, String(item.changesetId), ...userFilterTexts(item.owner)];
 }
 
-/** The rows the people picked and the text keep, in their order. */
-export function visibleDeletions(rows: readonly DeletedItem[], { people, me, text }: { people: PeoplePick; me: string | undefined; text: string }): DeletedItem[] {
-  return rows.filter((item) => matchesPeople(people, me, item.owner) && matchesWordFilter(deletedItemFilterTexts(item), text));
+/** The rows of the people picked, as the list's filter takes them (`useListFilter`'s `alsoMatches`). */
+export function deletionsByPeople(people: PeoplePick, me: string | undefined): ((item: DeletedItem) => boolean) | undefined {
+  return peopleRowFilter(people, me, (item: DeletedItem) => item.owner);
 }
 
 /** The deletions of what was under `folder`: all of them for the root (`''`). */

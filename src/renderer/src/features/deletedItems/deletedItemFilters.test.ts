@@ -1,9 +1,9 @@
 import '../../testing/fakeWindow';
 import { describe, expect, it } from 'vitest';
 import type { DeletedItem } from '@shared/domain/deletedItem';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
 import { EVERYONE } from '../../lib/peopleFilter';
-import { DELETED_ITEMS_LIMIT, deletedItemFilterTexts, deletedItemsAbout, deletedItemsQuery, deletionsShown, deletionsSummary, deletionsUnder, moreDeletionsNote, visibleDeletions } from './deletedItemFilters';
+import { filteredNow } from '../../testing/filteredNow';
+import { DELETED_ITEMS_LIMIT, deletedItemFilterTexts, deletedItemsAbout, deletedItemsQuery, deletionsShown, deletionsSummary, deletionsByPeople, deletionsUnder, moreDeletionsNote } from './deletedItemFilters';
 
 const today = new Date(2026, 11, 3);
 const enemy: DeletedItem = { id: 99, itemId: 87, path: 'src/Enemy.cs', changesetId: 42, branch: '/main/task', owner: 'ana.diaz@unity3d.com', date: '', repository: 'game@local' };
@@ -40,7 +40,7 @@ describe('deletionsShown', () => {
 });
 
 describe('the deleted items filter', () => {
-  const matches = (search: string) => matchesWordFilter(deletedItemFilterTexts(enemy), search);
+  const matches = (search: string) => filteredNow([enemy], deletedItemFilterTexts, { query: search }).length === 1;
 
   it('looks through the path, branch, changeset and who deleted it', () => {
     expect(['enemy', 'src/Enemy', 'main/task', '42', 'Ana Diaz', 'ana.diaz@unity3d'].every(matches)).toBe(true);
@@ -48,17 +48,17 @@ describe('the deleted items filter', () => {
   });
 });
 
-describe('visibleDeletions', () => {
+describe('the rows the people picked and the text keep', () => {
   const mine = { ...enemy, id: 1, owner: 'me@unity3d.com' };
   const zoes = { ...enemy, id: 2, path: 'docs', owner: 'zoe@unity3d.com' };
+  const rows = [mine, zoes, enemy];
+  const shown = (people: typeof EVERYONE, query: string) => filteredNow(rows, deletedItemFilterTexts, { query, alsoMatches: deletionsByPeople(people, 'me@unity3d.com') });
 
   it('keeps the rows of the people picked that hold every word typed, in their order', () => {
-    const rows = [mine, zoes, enemy];
-
-    expect(visibleDeletions(rows, { people: EVERYONE, me: 'me@unity3d.com', text: '' })).toEqual(rows);
-    expect(visibleDeletions(rows, { people: { mine: true, others: [] }, me: 'me@unity3d.com', text: '' })).toEqual([mine]);
-    expect(visibleDeletions(rows, { people: EVERYONE, me: 'me@unity3d.com', text: 'docs zoe' })).toEqual([zoes]);
-    expect(visibleDeletions(rows, { people: { mine: true, others: [] }, me: 'me@unity3d.com', text: 'docs' })).toEqual([]);
+    expect(shown(EVERYONE, '')).toEqual(rows);
+    expect(shown({ mine: true, others: [] }, '')).toEqual([mine]);
+    expect(shown(EVERYONE, 'docs zoe')).toEqual([zoes]);
+    expect(shown({ mine: true, others: [] }, 'docs')).toEqual([]);
   });
 });
 

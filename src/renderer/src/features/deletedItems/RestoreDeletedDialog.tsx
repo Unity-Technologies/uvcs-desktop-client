@@ -14,6 +14,7 @@ import { longerRangeHint } from '../../lib/longerRangeHint';
 import { PICKING_PAUSE_MS } from '../../lib/peopleFilter';
 import { EMPTY_SELECTION, type SelectionState } from '../../lib/selection';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { isFiltering } from '../../lib/viewFilters';
 import { UserLabel } from '../../ui/Avatar';
 import { Button } from '../../ui/Button';
@@ -30,7 +31,7 @@ import { dateFilter, textFilter, userFilter } from '../../ui/table/columnFilterK
 import { DataTable } from '../../ui/table/DataTable';
 import { TableSkeleton } from '../../ui/table/TableSkeleton';
 import { restoreDeletedItems, restoreDeletedItemTo } from '../diff/restoreDeleted';
-import { deletedItemsAbout, deletedItemsQuery, deletionsUnder, deletionsShown, deletionsSummary, visibleDeletions } from './deletedItemFilters';
+import { deletedItemFilterTexts, deletedItemsAbout, deletedItemsQuery, deletionsByPeople, deletionsUnder, deletionsShown, deletionsSummary } from './deletedItemFilters';
 import { deletedItemMenu } from './deletedItemMenu';
 import { activatedRestores, deletedItemPairs, deletedItemRestores, restoreLabel } from './deletedItemRestores';
 import { useDeletedItemsFilters } from './deletedItemsFilterStore';
@@ -100,7 +101,8 @@ function RestoreDeletedDialog({ workspacePath, folder, close }: { workspacePath:
   const pairs = useMemo(() => deletedItemPairs(deletions), [deletions]);
   const columns = useMemo(() => columnsOf(pairs.metaOf), [pairs]);
   const inFolder = useMemo(() => deletionsUnder(pairs.shown, folder), [pairs, folder]);
-  const visible = useMemo(() => visibleDeletions(inFolder, { people, me, text }), [inFolder, people, me, text]);
+  const byPeople = useMemo(() => deletionsByPeople(people, me), [people, me]);
+  const { shown: visible, shownQuery } = useListFilter(inFolder, deletedItemFilterTexts, text, byPeople);
   const selected = visible.filter((item) => selection.selected.has(deletionKey(item)));
   const restores = deletedItemRestores(selected, pairs.metaOf);
   const state = objectListState({ loading: isPending, rowCount: visible.length, filtering: isFiltering(filters) });
@@ -146,7 +148,7 @@ function RestoreDeletedDialog({ workspacePath, folder, close }: { workspacePath:
         ) : state === 'loading' ? (
           <TableSkeleton columns={columns} />
         ) : (
-          <HighlightQuery query={text}>
+          <HighlightQuery query={shownQuery}>
             <DataTable
               label="Deleted files"
               empty={
