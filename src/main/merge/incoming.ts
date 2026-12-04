@@ -122,7 +122,7 @@ export async function readIncomingChanges(cm: CmClient, workspacePath: string, l
   const { selector, loadedChangeset } = load;
   if (selector.kind === 'branch' && loadedChangeset === null) return readPartialIncomingChanges(cm, workspacePath, selector.name);
   if (selector.kind === 'branch' && loadedChangeset !== null && hasDownloadedNothing({ branch: selector.name, loadedChangeset })) return readNothingDownloadedChanges(cm, workspacePath, selector.name);
-  return changesetIncomingChangesOf(cm, workspacePath, load);
+  return changesetIncomingChangesOf(cm, workspacePath, load, { readsXlinkKinds: true });
 }
 
 /** What Incoming lists for a workspace that has downloaded nothing: no changesets nor files, only its branch head. */
@@ -142,13 +142,19 @@ async function readPartialIncomingChanges(cm: CmClient, workspacePath: string, b
 
 /**
  * What updating a workspace loaded from one changeset brings: what `cm update` merges, and so what an update that
- * resolves conflicts or shelves blocking files works from.
+ * resolves conflicts or shelves blocking files works from. The kinds of the xlinks it moves are Incoming's alone to
+ * read: such an update uses only the conflicts and the blocked files.
  */
 export async function readChangesetIncomingChanges(cm: CmClient, workspacePath: string): Promise<ChangesetIncomingChanges> {
-  return changesetIncomingChangesOf(cm, workspacePath, await readWorkspaceLoad(cm, workspacePath));
+  return changesetIncomingChangesOf(cm, workspacePath, await readWorkspaceLoad(cm, workspacePath), { readsXlinkKinds: false });
 }
 
-async function changesetIncomingChangesOf(cm: CmClient, workspacePath: string, load: WorkspaceLoad): Promise<ChangesetIncomingChanges> {
+async function changesetIncomingChangesOf(
+  cm: CmClient,
+  workspacePath: string,
+  load: WorkspaceLoad,
+  { readsXlinkKinds }: { readsXlinkKinds: boolean },
+): Promise<ChangesetIncomingChanges> {
   const { summary, changesets, moreChangesets } = await readNewestIncomingChangesets(cm, workspacePath, load);
   if (!summary.branch || changesets.length === 0) return { ...summary, changesets, moreChangesets, files: [], conflicts: [], blockedPaths: [] };
 
@@ -157,7 +163,7 @@ async function changesetIncomingChangesOf(cm: CmClient, workspacePath: string, l
     readPendingChanges(cm, workspacePath, ['--controlledchanged', '--changed']),
   ]);
 
-  const readOnlyXlinks = await readMovedReadOnlyXlinks(cm, workspacePath, files);
+  const readOnlyXlinks = readsXlinkKinds ? await readMovedReadOnlyXlinks(cm, workspacePath, files) : [];
   const readOnlyXlinkStop = findReadOnlyXlinkStop(readOnlyXlinks, local);
   return {
     ...summary,
