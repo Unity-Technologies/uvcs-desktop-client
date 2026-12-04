@@ -82,13 +82,21 @@ export interface ItemMove {
 }
 
 /**
- * A deleted item to bring back as a pending change: its last revision, the one the deletion removed (a diff's
- * `baseRevisionId`), restored at `path` (workspace-relative, forward slashes), where it was or anywhere else. A folder
- * comes back with everything it held then.
+ * A deleted item to bring back as a pending change: its last revision, the one the deletion removed, restored at
+ * `path` (workspace-relative, forward slashes), where it was or anywhere else. A folder comes back with everything it
+ * held then. A diff knows that revision (its `baseRevisionId`); a deletion listed alone knows only its changeset.
  */
 export interface DeletedItemRestore {
-  revision: RevisionRef;
+  revision: RevisionRef | ItemDeletion;
   path: string;
+}
+
+/** An item as a changeset deleted it (`DeletedItem`): its last revision is the one the changeset's parent holds. */
+export interface ItemDeletion {
+  itemId: number;
+  /** The changeset that deleted it. */
+  deletedIn: number;
+  repository: string;
 }
 
 /**

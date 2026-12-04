@@ -1,7 +1,8 @@
-import { ArrowDownToLine, CodeXml, Copy, ExternalLink, FolderDown, FolderGit2, FolderSearch, HardDriveDownload, Pause, Play, SquareTerminal } from 'lucide-react';
+import { ArchiveRestore, ArrowDownToLine, CodeXml, Copy, ExternalLink, FolderDown, FolderGit2, FolderSearch, HardDriveDownload, Pause, Play, SquareTerminal } from 'lucide-react';
 import { useMemo } from 'react';
 import { defaultEditor, defaultTerminal, useExternalApps } from '../../components/externalApps/externalApps';
 import { openInEditor } from '../../components/externalApps/externalAppOperations';
+import { openRestoreDeleted } from '../../features/deletedItems/RestoreDeletedDialog';
 import { openChooseDownloads } from '../../features/partialWorkspace/ChooseDownloadsDialog';
 import { choosesDownloads, downloadsWholeBranch } from '../../features/partialWorkspace/workspaceDownloads';
 import { openTaskWorkspaceDialog } from '../../features/taskWorkspace/TaskWorkspaceDialog';
@@ -53,6 +54,14 @@ export function useWorkspaceCommands(): void {
         icon: autoRefresh ? Pause : Play,
         keywords: ['refresh', 'watch', 'live'],
         run: () => updateSettings({ autoRefresh: !autoRefresh }),
+      },
+      {
+        id: 'workspace.restoreDeleted',
+        group: 'Workspace',
+        label: 'Restore deleted files…',
+        icon: ArchiveRestore,
+        keywords: ['deleted', 'removed', 'recover', 'undelete', 'trash', 'lost'],
+        run: () => openRestoreDeleted(workspacePath),
       },
       // A partial workspace chooses its files; a standard one on a branch too, and becomes partial.
       ...(offersDownloads

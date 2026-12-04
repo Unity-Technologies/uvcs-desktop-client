@@ -29,7 +29,7 @@ command in a few ms:
   session (`--username`, `--server`, `-path`…: `STICKY_SHELL_OPTIONS`; docs/features/accounts.md "Options that stick
   to a shell").
 - `execute()` for long or cancellable work (update, switch, checkin, shelve, merge, sync; the Branch Explorer's
-  merges `find`, the slowest query on big repositories): a dedicated process that streams progress lines.
+  merges `find`, the slowest query on big repositories; `cm find removed`, seconds on a big one): a dedicated process that streams progress lines.
 - A command that takes a process runs in a `cm shell` of its own, which reads its command line and exits after
   it (`processCommand`), for one of three reasons; anything else starts `cm` as it is:
   - It is an operation (`isOperation`: what changes the workspace, a shelve, a sync, a push or a pull), on every
@@ -145,7 +145,7 @@ and many people use the same server. Every `cm` command other than local reads (
   Incoming read every older page for that head (`knownIncomingSummary`, never lower): one count per screen.
 - **Focus**: the incoming check if older than 20 s, and the server views on screen once stale (30 s by default). Lists
   that hardly change by themselves and are heavy to read use `SLOW_CHANGING_QUERY` (every branch, every label, attribute
-  types, attribute values, the working object's comment, the palette's lists, the recent shelves in Changes, the user's and everyone's): five minutes, and focus never re-reads them. The Branch
+  types, attribute values, the working object's comment, the palette's lists, the deleted items, the recent shelves in Changes, the user's and everyone's): five minutes, and focus never re-reads them. The Branch
   Explorer is kept five minutes and focus never re-reads all history. Local views (pending changes, the Files view,
   review marks, the workspace info) keep the client's 30 s too, so showing one again or in a second view reads nothing;
   focus never re-reads them while the watcher sees the whole workspace with auto refresh on, and always re-reads those

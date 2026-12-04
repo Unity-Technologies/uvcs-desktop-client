@@ -312,10 +312,12 @@ export const MENU_WORDS = {
   pathPermissions: word('edit', FolderLock, 'Path permissions…'),
   serverPermissions: word('edit', ServerCog, 'Server permissions…'),
 
-  // What undoes or deletes it.
+  // What undoes or deletes it, and what brings deleted files back.
   undo: word('danger', Undo2, undefined, true),
   remove: word('danger', X, undefined, true),
   delete: word('danger', Trash2, 'Delete…', true),
+  // Files and folders deleted under a folder, found and brought back (`openRestoreDeleted`): next to Delete, not red.
+  restoreDeleted: word('danger', ArchiveRestore, 'Restore deleted files…'),
 } satisfies Record<string, MenuWord>;
 
 export type MenuWordId = keyof typeof MENU_WORDS;
@@ -346,6 +348,7 @@ export const NEEDS_A_WORKSPACE = [
   'startOver',
   'restore',
   'restoreTo',
+  'restoreDeleted',
   'add',
   'checkout',
   'loadXlink',

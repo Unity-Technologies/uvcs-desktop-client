@@ -24,6 +24,7 @@ import { createChangesetsService } from './changesetsService';
 import { createCodeReviewsService } from './codeReviewsService';
 import { createReviewCommentsService } from './reviewCommentsService';
 import { createContentService } from './contentService';
+import { createDeletedItemsService } from './deletedItemsService';
 import { createDiffService } from './diffService';
 import { createExplorerService } from './explorerService';
 import { createDownloadsService } from './downloadsService';
@@ -72,6 +73,7 @@ export function createServices(context: ServiceContext): UvcsApi {
     codeReviews: createCodeReviewsService(context, naming),
     reviewComments: createReviewCommentsService(context, naming),
     content: createContentService(context),
+    deletedItems: createDeletedItemsService(context),
     diff: createDiffService(context),
     downloads: createDownloadsService(context),
     explorer: createExplorerService(context),

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Builds a repository whose changesets delete files and folders, to restore them from a diff: a file, a folder with
-# files and a subfolder in it, a name with spaces and accents, a file whose path a new file took afterwards, and 25
-# files deleted one by one (more than are restored without asking).
+# Builds a repository whose changesets delete files and folders, to restore them from a diff or Restore deleted files: a
+# file, a folder with files and a subfolder in it, a name with spaces and accents, a file whose path a new file took
+# afterwards, and 25 files deleted one by one (more than are restored without asking).
 # Usage: scripts/sandboxes/deletes.sh [repo-name [workspace-folder]]   → repo undelete-demo@local, workspace /tmp/uvcs-undelete
 # It deletes and recreates both, so it takes only names: the repository is always on the local server, the
 # workspace always a folder of /tmp. A `cm undelete` typed by hand there takes /private/tmp/…, as cm names it on macOS:

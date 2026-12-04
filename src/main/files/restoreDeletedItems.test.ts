@@ -13,6 +13,7 @@ const docs = { revision: { revisionId: 24, repository }, path: 'docs' };
 function restorer(existing: string[] = [WORKSPACE, join(WORKSPACE, 'src')]) {
   return {
     cm: vi.fn(async () => undefined),
+    parentsOf: vi.fn(async (): Promise<ReadonlyMap<number, number>> => new Map()),
     exists: vi.fn(async (path: string) => existing.includes(path)),
   };
 }
@@ -89,6 +90,35 @@ describe('restoreDeletedItems', () => {
     });
     await expect(restoreDeletedItems(WORKSPACE, repository, [enemy, docs], items, context(controller.signal))).resolves.toEqual({ restored: 1, total: 2, stopped: true });
     expect(items.cm).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the changesets before the deletions listed alone once, before restoring any', async () => {
+    const items = restorer();
+    items.parentsOf.mockResolvedValueOnce(new Map([[14, 13]]));
+    const enemyDeletion = { revision: { itemId: 87, deletedIn: 14, repository }, path: 'src/Enemy.cs' };
+    const docsDeletion = { revision: { itemId: 48, deletedIn: 14, repository }, path: 'docs' };
+
+    await restoreDeletedItems(WORKSPACE, repository, [enemyDeletion, docsDeletion, enemy], items, context());
+
+    expect(items.parentsOf.mock.calls).toEqual([[[14]]]);
+    expect(items.cm.mock.calls).toEqual([
+      [['undelete', 'itemid:87#cs:13', join(WORKSPACE, 'src', 'Enemy.cs')]],
+      [['undelete', 'itemid:48#cs:13', join(WORKSPACE, 'docs')]],
+      [['undelete', 'revid:18', join(WORKSPACE, 'src', 'Enemy.cs')]],
+    ]);
+  });
+
+  it('reads no changeset when every revision is known by its id', async () => {
+    const items = restorer();
+    await restoreDeletedItems(WORKSPACE, repository, [enemy, docs], items, context());
+    expect(items.parentsOf).not.toHaveBeenCalled();
+  });
+
+  it("refuses a deletion of another repository than the workspace's before reading anything", async () => {
+    const items = restorer();
+    const outcome = await restoreDeletedItems(WORKSPACE, repository, [{ revision: { itemId: 5, deletedIn: 3, repository: 'lib@local' }, path: 'lib' }], items, context());
+    expect(outcome).toMatchObject({ restored: 0, refused: { kind: 'otherRepository' } });
+    expect(items.parentsOf).not.toHaveBeenCalled();
   });
 
   it('counts the items restored', async () => {
