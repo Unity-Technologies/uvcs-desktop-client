@@ -1,11 +1,10 @@
-import { Fragment } from 'react';
+import { Fragment, useMemo } from 'react';
 import type { ShortcutArea } from '@shared/shortcuts/shortcutRegistry';
 import { useKeymap } from '../../lib/keymapStore';
-import { isMac } from '../../lib/platform';
 import { Highlight, HighlightQuery } from '../../ui/Highlight';
 import { emptyTextOf } from '../settings/keyboard/keyboardRows';
 import { ShortcutFindBar } from '../settings/keyboard/ShortcutFindBar';
-import { useShortcutFind } from '../settings/keyboard/useShortcutFind';
+import { useFoundShortcuts, useShortcutFind } from '../settings/keyboard/useShortcutFind';
 import { openSettingsDialogAt } from '../settings/SettingsDialog';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/dialog/Dialog';
@@ -34,7 +33,8 @@ export function openShortcutsDialog(): void {
 function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   const keymap = useKeymap();
   const find = useShortcutFind();
-  const sheet = shortcutSheet(VIEWS, keymap, find.filter, isMac);
+  const listed = useMemo(() => shortcutSheet(VIEWS, keymap), [keymap]);
+  const { areas: sheet, highlight } = useFoundShortcuts(listed, find.filter);
   const emptyText = emptyTextOf(sheet.length, find.filter);
   const changeShortcuts = (): void => {
     onClose();
@@ -57,7 +57,7 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
         <ShortcutFindBar find={find} autoFocus />
       </div>
       {emptyText && <p className={styles.none}>{emptyText}</p>}
-      <HighlightQuery query={find.highlight}>
+      <HighlightQuery query={highlight}>
         <div className={styles.columns}>
           {sheet.map(([area, rows]) => (
             <section key={area} aria-labelledby={headingId(area)}>

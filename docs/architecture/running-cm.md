@@ -29,7 +29,7 @@ command in a few ms:
   session (`--username`, `--server`, `-path`…: `STICKY_SHELL_OPTIONS`; docs/features/accounts.md "Options that stick
   to a shell").
 - `execute()` for long or cancellable work (update, switch, checkin, shelve, merge, sync; the Branch Explorer's
-  merges `find`, the slowest query on big repositories): a dedicated process that streams progress lines.
+  merges `find`, the slowest query on big repositories; `cm find removed`, seconds on a big one): a dedicated process that streams progress lines.
 - A command that takes a process runs in a `cm shell` of its own, which reads its command line and exits after
   it (`processCommand`), for one of three reasons; anything else starts `cm` as it is:
   - It is an operation (`isOperation`: what changes the workspace, a shelve, a sync, a push or a pull), on every
@@ -44,9 +44,8 @@ command in a few ms:
   through `-commentsfile`. The shell reads `exit` after the command, so an operation never asks a question.
 - A pooled command may take two minutes, a workspace write half an hour (a few paths can still be a whole tree).
 - `queryRecords()` and `executeRecords()` run a command that prints `--format` records as `query()` and
-  `execute()` do, routing included, and read each record as it arrives (cm-output.md "Records are read as they arrive"); `queryXmlElements()`
-  reads an XML list element by element the same way (`cm history`), and `queryLines()` a list of one item a line
-  (`cm listusers`).
+  `execute()` do, routing included, and read each record as it arrives (cm-output.md "Records are read as they arrive"); `queryLines()`
+  reads a list of one item a line the same way (`cm listusers`).
 - No output is held as one string unless it is a small answer (cm-output.md "No list is one string"): a list is read as
   it arrives with no size limit but one on the item still arriving (`MAX_ITEM_BYTES`), an answer stops past
   `MAX_TEXT_OUTPUT_LENGTH` (4 MB) with a `CmError` (`CmOutputTooLargeError`; a session starts a new process), and an
@@ -59,7 +58,7 @@ installed one offered in Settings (`versionReader`, docs/features/cm-runtime.md)
 Every command is logged and pushed to the window whose call ran it (`commandLogged`), for the command log panel
 (renderer.md "Command log"), and written to the log file (main-process.md "The log file"); one that ended without an exit code
 (stopped on a prompt, `cm` not found) is logged with -1, which the log and the error dialog word as "Stopped"
-(`commandEnding`), and one its caller cancelled is not logged: it's no failure. One that gave up waiting is logged (its signal aborted with a `TimeoutError`:
+(`commandEnding`), and one its caller canceled is not logged: it's no failure. One that gave up waiting is logged (its signal aborted with a `TimeoutError`:
 `gaveUpWaiting`), as every read with a timeout is: a chip's read on another server, the repositories listed once
 (`repositoriesService`), a workspace's repository (`workspaceRepositories`).
 
@@ -140,12 +139,13 @@ and many people use the same server. Every `cm` command other than local reads (
   (`showMoreStep`), and a failed page says so once. Counts past what was read show as "200+". Those pages and the card's
   read are keyed by the head and left out of the automatic refreshes (new changesets, check-ins, updates, switches,
   focus: `isIncomingChangesetPage`, `staleTime: Infinity`): a new head is a new key. Refresh reads the newest page
-  again; the older pages stay until the head moves. Once the incoming changes are in for the check's head, the chip, the
-  sidebar, the status bar, the check-in note, the merge page and the success moment count with them, exactly once
+  again; the older pages stay until the head moves. Once the incoming changes are in for the branch, loaded changeset and
+  head the check saw (a read from before an update, still on screen until the next one, never counts; Incoming shows
+  it as reading, `incomingViewState`), the chip, the sidebar, the status bar, the check-in note, the merge page and the success moment count with them, exactly once
   Incoming read every older page for that head (`knownIncomingSummary`, never lower): one count per screen.
 - **Focus**: the incoming check if older than 20 s, and the server views on screen once stale (30 s by default). Lists
   that hardly change by themselves and are heavy to read use `SLOW_CHANGING_QUERY` (every branch, every label, attribute
-  types, attribute values, the working object's comment, the palette's lists, the recent shelves in Changes, the user's and everyone's): five minutes, and focus never re-reads them. The Branch
+  types, attribute values, the working object's comment, the palette's lists, the deleted items, the recent shelves in Changes, the user's and everyone's): five minutes, and focus never re-reads them. The Branch
   Explorer is kept five minutes and focus never re-reads all history. Local views (pending changes, the Files view,
   review marks, the workspace info) keep the client's 30 s too, so showing one again or in a second view reads nothing;
   focus never re-reads them while the watcher sees the whole workspace with auto refresh on, and always re-reads those

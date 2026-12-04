@@ -1,5 +1,4 @@
 import type { TreeItem } from '@shared/domain/explorer';
-import { matchesAllWords } from '../../lib/matchesAllWords';
 import type { TreeArrowRow } from '../../lib/treeArrowMove';
 import type { ColumnFilterTree } from '../../ui/table/columnFilters';
 
@@ -15,22 +14,18 @@ interface BuildFileTreeRowsInput {
   /** Children per directory path; the root is `''`. Missing entries have not been listed yet. */
   childrenByDirectory: ReadonlyMap<string, TreeItem[]>;
   expanded: ReadonlySet<string>;
-  /** Words every shown name must hold, in any case; directories stay visible when something inside them matches. */
-  filter?: string;
   /** The workspace root as the top row (path `''`), everything else under it. */
   root?: { item: TreeItem; expanded: boolean };
 }
 
 /** Flattens the listed part of a file tree into visible rows, directories first. */
-export function buildFileTreeRows({ childrenByDirectory, expanded, filter = '', root }: BuildFileTreeRowsInput): FileTreeRow[] {
+export function buildFileTreeRows({ childrenByDirectory, expanded, root }: BuildFileTreeRowsInput): FileTreeRow[] {
   const rows: FileTreeRow[] = [];
-  const matches = filter.trim() ? matcherFor(filter, childrenByDirectory) : () => true;
 
   const visit = (directory: string, depth: number): void => {
     for (const item of sortItems(childrenByDirectory.get(directory) ?? [])) {
       const isDirectory = item.itemType === 'directory';
       const isExpanded = isDirectory && expanded.has(item.path);
-      if (!matches(item)) continue;
 
       rows.push({ item, depth, isExpanded, isLoading: isExpanded && !childrenByDirectory.has(item.path) });
       if (isExpanded) visit(item.path, depth + 1);
@@ -72,7 +67,7 @@ const sortedListings = new WeakMap<readonly TreeItem[], TreeItem[]>();
 
 /**
  * As the official client lists them: folders (and xlinks) first, then files, each with the controlled ones before the
- * private ones, then by name. Each listing is sorted once: the tree is rebuilt on every expand and filter keystroke.
+ * private ones, then by name. Each listing is sorted once: the tree is rebuilt on every expand.
  */
 export function sortItems(items: readonly TreeItem[]): TreeItem[] {
   let sorted = sortedListings.get(items);
@@ -91,21 +86,4 @@ function isFolder(item: TreeItem): boolean {
 export function ancestorsOf(path: string): string[] {
   const segments = path.split('/');
   return segments.slice(0, -1).map((_, index) => segments.slice(0, index + 1).join('/'));
-}
-
-/** Whether an item's name, or a name listed anywhere below it, holds every word of the filter; each directory is searched once. */
-function matcherFor(filter: string, childrenByDirectory: ReadonlyMap<string, TreeItem[]>): (item: TreeItem) => boolean {
-  const directoryMatches = new Map<string, boolean>();
-  const matches = (item: TreeItem): boolean => {
-    if (matchesAllWords(item.name, filter)) return true;
-    const children = childrenByDirectory.get(item.path);
-    if (!children) return false;
-    let found = directoryMatches.get(item.path);
-    if (found === undefined) {
-      found = children.some(matches);
-      directoryMatches.set(item.path, found);
-    }
-    return found;
-  };
-  return matches;
 }

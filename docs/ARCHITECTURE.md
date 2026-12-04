@@ -38,6 +38,7 @@ Each feature area's own rules live in `docs/features/`:
 | `features/files-history-annotate.md`    | Files, Browse repository, Go to file, cut and paste, history, annotate         |
 | `features/branch-explorer.md`           | The graph's canvas, keeping the place, the pending changeset, the branch switcher |
 | `features/updates.md`                   | The About dialog, reporting an issue, how the app updates (unsigned macOS too), What's New, releases, the app icon and CI |
+| `features/deleted-items.md`             | Restore deleted files: where it opens, what `cm find removed` lists and can't (no sort, no item type, seconds on a large repository), the cap, restoring a deletion from the changeset before it |
 | `features/changes.md`                   | Changes: Search matches, pairing a deleted item and a new one by hand as a move |
 | `features/locks.md`                     | Lock rules: where they are edited, and why not in the app                      |
 | `features/permissions.md`               | Permissions: the ACL model, `cm showacl`/`cm acl` quirks, the dialog, where it's reachable |
@@ -63,7 +64,7 @@ Each feature area's own rules live in `docs/features/`:
    commands, reads and small writes alike, in a pooled `cm shell` (a process costs 100–150 ms before the command runs);
    `execute()` for long, streamed or cancellable work, in a process of its own. A workspace write that may run long
    (`runsLong`) takes a process through `query()` too. A list is read as it arrives (`queryRecords`, `executeRecords`,
-   `queryXmlElements`, `queryLines`), never held as one string. No quick command carries an option a `cm shell` keeps
+   `queryLines`), never held as one string. No quick command carries an option a `cm shell` keeps
    for its whole session (`STICKY_SHELL_OPTIONS`).
 5. Every command is logged and pushed to the window whose call ran it (`commandLogged`), and written to the log file.
 
@@ -145,7 +146,7 @@ Each rule in full, with the quirks of each command: architecture/cm-output.md "P
   item by item), an answer (read whole, refused past 4 MB) or an operation (its start and end kept, never stopped for its size).
   `query` and `execute` refuse a list, in `CmClient` and `fakeCmClient` alike.
 - **Records, not XML**: a command that has `--format` is read as records, through a `RecordLayout` and `RecordReader`.
-  XML remains only where `--format` can't say it (the `cm status` header, `cm fileinfo`, `cm history`). Never parse
+  XML remains only where `--format` can't say it (the `cm status` header). Never parse
   human-readable output when a machine format exists.
 - **Text**: UTF-8 on every OS, CRLF turned into LF before any parser sees it. On Windows a process that prints text
   runs as a `cm shell` of its own (`printsInConsoleCodePage`); on macOS local paths go to `cm` decomposed
@@ -492,7 +493,7 @@ The conventions every view follows, in full in architecture/renderer.md and arch
 - **Menus, actions, keyboard, focus**: one grammar for every object's menu (`lib/menuGroups`); menus and the palette
   share `Action`/`MenuEntry`; every shortcut is in `shared/shortcuts/shortcutRegistry.ts`; the list a view works on carries
   `MAIN_FOCUS`.
-- **Lists**: one filter rule for every list, every column with a title filtered from it (`Column.filter`, required),
+- **Lists**: one filter rule for every list, through one engine that never holds up typing (`useListFilter`), every column with a title filtered from it (`Column.filter`, required),
   `ListWithDetails`, big lists render only the rows in view, long names fit, every row's "…" follows one rule (`RowActionsButton`),
   lists of changed files read and work the same everywhere: architecture/lists.md.
 - **Styling**: CSS modules using the tokens in `styles/tokens.css`; no raw colors.

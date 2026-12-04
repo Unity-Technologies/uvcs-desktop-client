@@ -107,6 +107,21 @@ export interface ConflictSide {
   oldPath?: string;
   /** Human readable, e.g. "Moved from /a to /b". */
   description: string;
+  /** Set on each side of an xlink conflict: where that side points the xlink. */
+  xlink?: XlinkConflictTarget;
+}
+
+/** Where one side of an xlink conflict points the xlink: a changeset (and folder) of another repository. */
+export interface XlinkConflictTarget {
+  /** `name@server`. */
+  repository: string;
+  /** The folder of the repository the xlink shows, `/` for all of it. */
+  folder: string;
+  /**
+   * Unset when `cm` named the changeset by its GUID alone, which it does once a directory decision is applied, and the
+   * merge before any decision didn't list the conflict.
+   */
+  changeset?: number;
 }
 
 /** Both contributors changed the directory structure in incompatible ways (moves, deletes, adds...). */

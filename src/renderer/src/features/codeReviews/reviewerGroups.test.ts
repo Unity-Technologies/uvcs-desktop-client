@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { filteredNow } from '../../testing/filteredNow';
 import { isGroup, NO_GROUPS, reviewerFilterTexts, reviewerGroups, reviewerLabel, reviewerRef } from './reviewerGroups';
 
 // As `cm listusers <server> --onlygroups` prints them, one per line: names may hold spaces.
@@ -36,5 +37,15 @@ describe('reviewer groups', () => {
   it('finds a group by its name, and a user by the name shown and as stored', () => {
     expect(reviewerFilterTexts('qa-team', GROUPS)).toEqual(['qa-team']);
     expect(reviewerFilterTexts('jane.doe@acme.com', GROUPS)).toEqual(['Jane Doe', 'jane.doe@acme.com']);
+  });
+
+  it("lets the reviewer picker's search find users and groups alike", () => {
+    const offered = ['Web Devs', 'jane.doe@acme.com', 'bo@acme.com'];
+    const found = (query: string) => filteredNow(offered, (name) => reviewerFilterTexts(name, GROUPS), { query });
+
+    expect(found('web')).toEqual(['Web Devs']);
+    expect(found('jane doe')).toEqual(['jane.doe@acme.com']);
+    expect(found('acme')).toEqual(['jane.doe@acme.com', 'bo@acme.com']);
+    expect(found(' ')).toBe(offered);
   });
 });

@@ -14,7 +14,7 @@ export interface WorkspaceListSection {
   id: string;
   /** Shown above its rows; a list of one section can go without. */
   title?: string;
-  entries: WorkspaceEntry[];
+  entries: readonly WorkspaceEntry[];
   /** Shown instead of the rows when there are none, without a search. */
   empty?: ReactNode;
 }

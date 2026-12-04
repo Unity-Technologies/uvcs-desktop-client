@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { repositoryPlace, workspacePlace } from '@shared/domain/place';
-import { formatOutput, UNITY_ORGANIZATION } from '../cm/testing/cmOutput';
+import { HISTORY_RECORDS } from '../cm/itemHistory';
+import { formatOutput, recordsOutput, UNITY_ORGANIZATION } from '../cm/testing/cmOutput';
 import { cmFails, fakeCmClient, optionValue, type CmAnswer } from '../cm/testing/fakeCmClient';
 import { contentHashOf } from '../files/WorkspaceCopies';
 import { createContentService } from './contentService';
@@ -15,27 +16,25 @@ vi.mock('electron', () => ({ dialog: {}, shell: {} }));
 const WORKSPACE = join(tmpdir(), 'wkspaces', 'game');
 const README = join(WORKSPACE, 'README.md');
 
-const revision = (changeset: number, itemId = '7', server = 'local'): string => `
-  <Revision>
-    <RevisionSpec>README.md#cs:${changeset}</RevisionSpec>
-    <Branch>/main</Branch>
-    <CreationDate>2026-09-25T09:40:43+02:00</CreationDate>
-    <RevisionType>txt</RevisionType>
-    <ChangesetNumber>${changeset}</ChangesetNumber>
-    <Owner>ana</Owner>
-    <Comment>Change ${changeset}</Comment>
-    <Repository>game</Repository>
-    <Server>${server}</Server>
-    <RepositorySpec><Server>${server}</Server><Name>game</Name></RepositorySpec>
-    <ItemId>${itemId}</ItemId>
-    <Size>42</Size>
-  </Revision>`;
+/** A revision of README.md as `cm history --format` prints it. */
+const revision = (changeset: number, itemid: string | number = 7, server = 'local') => ({
+  changesetid: changeset,
+  'date:o': '2026-09-25T09:40:43.0000000+02:00',
+  branch: '/main',
+  owner: 'ana',
+  comment: `Change ${changeset}`,
+  repository: 'game',
+  server,
+  path: README,
+  itemid,
+  size: 42,
+  datastatus: 'Available',
+});
 
-const historyXml = (revisions: string): string => `<?xml version="1.0" encoding="utf-8"?>
-<RevisionHistoriesResult><RevisionHistories><RevisionHistory>
-  <ItemName>${README}</ItemName>
-  <Revisions>${revisions}</Revisions>
-</RevisionHistory></RevisionHistories></RevisionHistoriesResult>`;
+/** The `--format` the history asks of `cm history`. */
+const HISTORY_FORMAT = '--format={changesetid}\u001f{date:o}\u001f{branch}\u001f{owner}\u001f{comment}\u001f{repository}\u001f{server}\u001f{path}\u001f{itemid}\u001f{size}\u001f{datastatus}\u001e';
+
+const historyOutput = (...revisions: ReturnType<typeof revision>[]): string => recordsOutput(HISTORY_RECORDS, ...revisions);
 
 function history(answers: Record<string, CmAnswer>) {
   const fake = fakeCmClient(answers);
@@ -43,15 +42,15 @@ function history(answers: Record<string, CmAnswer>) {
 }
 
 const TWO_REVISIONS: Record<string, CmAnswer> = {
-  history: historyXml(revision(1) + revision(4)),
-  'find revision': formatOutput([1, 15, -1], [4, 45, 15]),
+  history: historyOutput(revision(1), revision(4)),
+  'find revision': formatOutput([1, 15, -1, 'txt'], [4, 45, 15, 'txt']),
 };
 
 describe('file history', () => {
-  it("names a Unity organization's revisions as cm does everywhere else, though cm history --xml prints its id", async () => {
+  it("names a Unity organization's revisions as cm does everywhere else, though cm history prints its id", async () => {
     const { service, lines } = history({
-      history: historyXml(revision(1, '7', UNITY_ORGANIZATION.byId) + revision(4, '7', UNITY_ORGANIZATION.byId)),
-      'find revision': formatOutput([1, 15, -1], [4, 45, 15]),
+      history: historyOutput(revision(1, 7, UNITY_ORGANIZATION.byId), revision(4, 7, UNITY_ORGANIZATION.byId)),
+      'find revision': formatOutput([1, 15, -1, 'txt'], [4, 45, 15, 'txt']),
       ls: formatOutput([45, `rep:game@${UNITY_ORGANIZATION.byName}`]),
     });
 
@@ -66,8 +65,8 @@ describe('file history', () => {
 
   it("names a Unity organization's revisions after the revision the history starts from", async () => {
     const { service, lines } = history({
-      history: historyXml(revision(1, '7', UNITY_ORGANIZATION.byId) + revision(4, '7', UNITY_ORGANIZATION.byId)),
-      'find revision': formatOutput([1, 15, -1], [4, 45, 15]),
+      history: historyOutput(revision(1, 7, UNITY_ORGANIZATION.byId), revision(4, 7, UNITY_ORGANIZATION.byId)),
+      'find revision': formatOutput([1, 15, -1, 'txt'], [4, 45, 15, 'txt']),
     });
 
     const itemHistory = await service.forItem(workspacePlace(WORKSPACE), 'README.md', { revisionId: 45, repository: 'game@AcmeStudio@unity' });
@@ -83,8 +82,8 @@ describe('file history', () => {
 
     expect(commands.map(({ via, args }) => [via, args])).toEqual([
       ['query', ['ls', README, '--format={revid}\u001f{repspec}\u001f{hash}\u001f{size}\u001e', '--symlink']],
-      ['query', ['history', README, '--moveddeleted', '--xml', '--symlink']],
-      ['query', ['find', 'revision', "where itemid = 7 on repository 'game@local'", '--format={changeset}\u001f{id}\u001f{parent}\u001e', '--nototal']],
+      ['query', ['history', README, '--moveddeleted', HISTORY_FORMAT, '--symlink']],
+      ['query', ['find', 'revision', "where itemid = 7 on repository 'game@local'", '--format={changeset}\u001f{id}\u001f{parent}\u001f{type}\u001e', '--nototal']],
     ]);
     expect(itemHistory.revisions.map((item) => [item.changesetId, item.revisionId, item.parentRevisionId])).toEqual([
       [4, 45, 15],
@@ -98,7 +97,7 @@ describe('file history', () => {
 
     const itemHistory = await service.forItem(workspacePlace(WORKSPACE), 'README.md', { revisionId: 45, repository: 'lib@local' });
 
-    expect(lines()[0]).toBe('history rev:revid:45@lib@local --moveddeleted --xml --symlink');
+    expect(lines()[0]).toBe(`history rev:revid:45@lib@local --moveddeleted ${HISTORY_FORMAT} --symlink`);
     expect(lines().some((line) => line.startsWith('ls'))).toBe(false);
     expect(itemHistory.workspaceRevisionId).toBeUndefined();
   });
@@ -113,10 +112,26 @@ describe('file history', () => {
   });
 
   it('asks for no revision ids when the history has no revisions', async () => {
-    const { service, lines } = history({ history: historyXml(''), ls: '' });
+    const { service, lines } = history({ history: historyOutput(), ls: '' });
 
     expect((await service.forItem(workspacePlace(WORKSPACE), 'README.md')).revisions).toEqual([]);
     expect(lines().some((line) => line.startsWith('find'))).toBe(false);
+  });
+});
+
+describe('a history whose comments hold control characters', () => {
+  it("lists them, which cm history --xml can't print: its XML writer fails on the first one", async () => {
+    // As cm answers: `--xml` exits 1 with what its XML writer says, `--format` prints the comment as it is.
+    const records = historyOutput({ ...revision(12), branch: '/main/fix-build', comment: 'Fix the build\u0010: retry', size: 0 });
+    const { service } = history({
+      history: ({ args }) => (args.includes('--xml') ? cmFails("Error: There was an error generating the XML document.\n'\u0010', hexadecimal value 0x10, is an invalid character.") : records),
+      'find revision': formatOutput([12, 15, -1, 'dir']),
+      ls: formatOutput([15, 'rep:game@local']),
+    });
+
+    const { revisions } = await service.forItem(workspacePlace(WORKSPACE), 'README.md');
+
+    expect(revisions).toMatchObject([{ changesetId: 12, revisionId: 15, comment: 'Fix the build\u0010: retry', itemType: 'directory' }]);
   });
 });
 
@@ -158,8 +173,8 @@ describe("the workspace's revision in a cloud repository's history", () => {
     const workspace = await mkdtemp(join(tmpdir(), 'history-cloud-wk-'));
     await writeFile(join(workspace, 'README.md'), '# Game\n');
     const fake = fakeCmClient({
-      history: historyXml(revision(1, '7', UNITY_ORGANIZATION.byId) + revision(4, '7', UNITY_ORGANIZATION.byId)),
-      'find revision': formatOutput([1, 15, -1], [4, 45, 15]),
+      history: historyOutput(revision(1, 7, UNITY_ORGANIZATION.byId), revision(4, 7, UNITY_ORGANIZATION.byId)),
+      'find revision': formatOutput([1, 15, -1, 'txt'], [4, 45, 15, 'txt']),
       ls: formatOutput([45, `rep:game@${UNITY_ORGANIZATION.byName}`, contentHashOf(Buffer.from('# Game\n')), 7]),
     });
     const context = serviceContext(fake.cm);

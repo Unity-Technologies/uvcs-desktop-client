@@ -1,5 +1,5 @@
 import type { Keymap } from '@shared/shortcuts/keymap';
-import { matchesFilter, type KeyboardFilter } from '../settings/keyboard/keyboardRows';
+import { listedByArea, type ListedShortcut } from '../settings/keyboard/keyboardRows';
 import { SHORTCUT_AREAS, SHORTCUTS, type ShortcutArea, type ShortcutId } from '@shared/shortcuts/shortcutRegistry';
 
 export interface SheetRow {
@@ -9,16 +9,11 @@ export interface SheetRow {
 
 /**
  * The shortcuts sheet's rows, area by area in the registry's order: the views first under "Go to", in sidebar order,
- * then every shortcut with keys in the keymap (contextual ones included), a person's own keys among them, those the
- * filter keeps (`matchesFilter`). Shortcuts without keys on this OS, or that a person removed, are left out, and so
- * are areas left with nothing to show.
+ * then every shortcut with keys in the keymap (contextual ones included), a person's own keys among them. Shortcuts
+ * without keys on this OS, or that a person removed, are left out. Its find keeps some (`shortcutFindRequest`), shown
+ * by area (`byArea`).
  */
-export function shortcutSheet(
-  views: readonly { label: string; shortcut: string }[],
-  keymap: Keymap,
-  filter: KeyboardFilter,
-  mac: boolean,
-): [ShortcutArea, SheetRow[]][] {
+export function shortcutSheet(views: readonly { label: string; shortcut: string }[], keymap: Keymap): ListedShortcut<SheetRow>[] {
   const rows = new Map<ShortcutArea, SheetRow[]>(SHORTCUT_AREAS.map((area) => [area, []]));
   rows.set(
     'Go to',
@@ -28,7 +23,5 @@ export function shortcutSheet(
     const keys = keymap[id];
     if (keys.length > 0) rows.get(SHORTCUTS[id].area)!.push({ label: SHORTCUTS[id].label, keys });
   }
-  return [...rows]
-    .map(([area, areaRows]): [ShortcutArea, SheetRow[]] => [area, areaRows.filter((row) => matchesFilter(row.label, area, row.keys, filter, mac))])
-    .filter(([, areaRows]) => areaRows.length > 0);
+  return listedByArea(rows);
 }

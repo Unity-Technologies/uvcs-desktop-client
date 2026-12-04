@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Shelve } from '@shared/domain/shelve';
 import type { SwitchShelveRecord } from '@shared/domain/switchWithChanges';
-import { matchesShelveFilter, myShelves, myShelvesLabel, withFoundShelves } from './myShelves';
+import { filteredNow } from '../../testing/filteredNow';
+import { myShelveFilterTexts, myShelves, myShelvesLabel, withFoundShelves, type MyShelve } from './myShelves';
 import { shelveGuidFor } from '@shared/testing/stableIdsFor';
 
 const NOW = Date.parse('2026-09-27T12:00:00Z');
@@ -84,7 +85,8 @@ describe('myShelves', () => {
   });
 });
 
-describe('matchesShelveFilter', () => {
+describe('myShelveFilterTexts', () => {
+  const matchesShelveFilter = (row: MyShelve, filter: string) => filteredNow([row], myShelveFilterTexts, { query: filter }).length === 1;
   const [row] = myShelves([shelve(12, 'Half-done Login\n\nWith the new form')], [], MINE, NOW);
 
   it('finds a shelve by its comment in any case, or by its number', () => {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Changeset } from '@shared/domain/changeset';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { singleSelection, type SelectionState } from '../../lib/selection';
 import { hotkey } from '../../lib/shortcutRegistry';
 import { useShortcut } from '../../lib/useShortcut';
@@ -10,7 +11,7 @@ import {
   changesetListRowKey,
   changesetListSelection,
   changesetStep,
-  filterChangesets,
+  changesetStepListTexts,
   focusRevealKey,
   focusSelection,
   oldestFirst,
@@ -35,6 +36,8 @@ export interface ChangesetStepListState {
   changesets: readonly Changeset[] | undefined;
   /** The changesets the filter shows, oldest first: the list's rows. */
   shown: readonly Changeset[];
+  /** The query `shown` was filtered by (`useListFilter`), which the rows' marks follow. */
+  shownQuery: string;
   query: string;
   setQuery: (query: string) => void;
   selection: SelectionState;
@@ -60,7 +63,7 @@ export function useChangesetStepList({ changesets, focus, onSelect, stepsEnabled
   const [revealKey, setRevealKey] = useState<string | null>(() => focusRevealKey(focus));
   // Oldest on top, as the changesets were checked in; the read stays newest first for what asks for the newest.
   const listed = useMemo(() => oldestFirst(changesets ?? []), [changesets]);
-  const shown = useMemo(() => filterChangesets(listed, query), [listed, query]);
+  const { shown, shownQuery } = useListFilter(listed, changesetStepListTexts, query);
   const rowKeys = useMemo(() => shown.map(changesetListRowKey), [shown]);
 
   const select = (next: SelectionState, reveal: string | null = null): void => {
@@ -90,5 +93,5 @@ export function useChangesetStepList({ changesets, focus, onSelect, stepsEnabled
   useShortcut(hotkey('previousChangeset'), () => stepTo(-1), stepsEnabled, { whileTyping: false });
 
   const choice = changesetListChoice(changesets, selectedChangesetIds(selection));
-  return { changesets, shown, query, setQuery, selection, select, revealKey, stepsTo, stepTo, choice };
+  return { changesets, shown, shownQuery, query, setQuery, selection, select, revealKey, stepsTo, stepTo, choice };
 }

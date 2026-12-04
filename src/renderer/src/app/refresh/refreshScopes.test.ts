@@ -370,3 +370,17 @@ describe("the review that stands for a branch", () => {
     expect(isAffectedByCheckinOrUpdate(ofBranch)).toBe(false);
   });
 });
+
+describe('the deleted items', () => {
+  const deletions = key('deletedItems', { sinceDate: '2026-11-03' });
+
+  it('are read again when a changeset may delete items: a check-in, an update, a merge, anyone’s new changesets', () => {
+    expect(isAffectedByCheckinOrUpdate(deletions)).toBe(true);
+    expect(isAffectedByNewChangesets(deletions)).toBe(true);
+    expect(isAffectedByServerMerge(deletions)).toBe(true);
+  });
+
+  it('are left alone by restoring some: a deletion stays one after the item comes back', () => {
+    expect(isAffectedByRestoredItems(deletions)).toBe(false);
+  });
+});

@@ -18,7 +18,7 @@ export interface ListReview<T> {
 
 export interface ReviewMode<T> extends ListReview<T> {
   /** Leaves out what's reviewed while the "Unreviewed" filter is on. */
-  narrow: (items: T[]) => T[];
+  narrow: (items: readonly T[]) => readonly T[];
   showAll: () => void;
   /** Under the filter bar, beneath the review mode toggle: the progress and actions in review mode, or the one-time offer to turn it on. */
   bar: ReactNode;
@@ -44,7 +44,7 @@ export function useReviewMode<T>({ place, items, statusOf: storedStatusOf, setRe
   const progress = useMemo(() => reviewProgress(items, statusOf), [items, statusOf]);
   const hasMarks = useMemo(() => on && items.some((item) => hasMark(statusOf, item)), [on, items, statusOf]);
   const filtering = on && onlyUnreviewed;
-  const narrow = useCallback((shown: T[]) => (filtering ? shown.filter((item) => needsReview(statusOf, item)) : shown), [filtering, statusOf]);
+  const narrow = useCallback((shown: readonly T[]) => (filtering ? shown.filter((item) => needsReview(statusOf, item)) : shown), [filtering, statusOf]);
 
   const toggle = (selected: T[]): void => {
     const reviewable = reviewableOf(selected, statusOf);

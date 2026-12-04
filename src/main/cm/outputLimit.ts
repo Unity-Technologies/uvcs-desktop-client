@@ -2,7 +2,7 @@ import type { CmOutputKind } from './commandOutputs';
 
 /**
  * The most characters of a command's text output that are kept (`TextLimit`). Text is what answers (`whoami`, a
- * workspace's header, an item's details: a few KB) and operations print; every list is streamed (`cmOutputKind`), so
+ * workspace's header, an xlink's rules: a few KB) and operations print; every list is streamed (`cmOutputKind`), so
  * no text gets near it but a write's line per item, of which only the ends are kept.
  */
 export const MAX_TEXT_OUTPUT_LENGTH = 4 * 1024 * 1024;
@@ -39,8 +39,8 @@ export class CmOutputTooLargeError extends Error {
 }
 
 /**
- * The most bytes a list's item still arriving may take (`RecordReader`, `LineReader`, `XmlElementReader`): far past any
- * real record, line or element, so only an output that never ends one reaches it. `cm` asking which system to sign in
+ * The most bytes a list's item still arriving may take (`RecordReader`, `LineReader`): far past any real
+ * record or line, so only an output that never ends one reaches it. `cm` asking which system to sign in
  * with, its input closed, asks again and again, without a line break, until stopped: kept whole, that filled the main
  * process's memory within minutes.
  */

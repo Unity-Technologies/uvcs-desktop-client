@@ -2,7 +2,6 @@ import type { Changeset } from '@shared/domain/changeset';
 import type { ChangesetSpan } from '../../app/navigation/pages';
 import { commentLineText } from '../../lib/comments/commentText';
 import { formatDateTime } from '../../lib/formatDate';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
 import type { SelectionState } from '../../lib/selection';
 import { pluralize } from '../../lib/text';
 import { displayName, userFilterTexts } from '../../lib/userName';
@@ -33,12 +32,11 @@ export function oldestFirst(changesets: readonly Changeset[]): Changeset[] {
 }
 
 /**
- * The changesets the filter shows: every word in the number, the comment or the author, by the name shown and as
- * stored (`userFilterTexts`, docs/architecture/lists.md "Filters"). A blank filter shows them all.
+ * What the list's filter looks through in a changeset: the number, the comment and the author, by the name shown and
+ * as stored (`userFilterTexts`, docs/architecture/lists.md "Filters").
  */
-export function filterChangesets(changesets: readonly Changeset[], query: string): readonly Changeset[] {
-  if (!query.trim()) return changesets;
-  return changesets.filter((changeset) => matchesWordFilter([String(changeset.id), changeset.comment, ...userFilterTexts(changeset.owner)], query));
+export function changesetStepListTexts(changeset: Changeset): readonly string[] {
+  return [String(changeset.id), changeset.comment, ...userFilterTexts(changeset.owner)];
 }
 
 /** The filter field's placeholder: "Filter 11 changesets"; "Filter changesets" while they're read (undefined). */

@@ -3,6 +3,8 @@
 // diff, are longer than the window (`LONGER_THAN_THE_WINDOW`), so content that can't scroll is cut off and the
 // smoke test's cut-off check fails (scripts/e2e/README.md "Cut-off content").
 
+const { join } = require('node:path');
+
 const REPOSITORY = 'demo';
 const SERVER = 'local';
 const REPOSITORY_SPEC = `${REPOSITORY}@${SERVER}`;
@@ -237,12 +239,30 @@ const LOCKS = [
   },
 ];
 
+/**
+ * What changesets deleted (`cm find removed`), by path in the repository: an asset with its `.meta`, a folder, and
+ * more levels than the window shows.
+ */
+const DELETIONS = [
+  { id: 300, itemid: 120, path: 'src/boss.cs', changeset: 3, branch: 'br:/main', date: daysAgo(12), ...common },
+  { id: 301, itemid: 121, path: 'Assets/rock.png', changeset: 4, branch: 'br:/main/task-001', date: daysAgo(6), ...common },
+  { id: 302, itemid: 122, path: 'Assets/rock.png.meta', changeset: 4, branch: 'br:/main/task-001', date: daysAgo(6), ...common },
+  { id: 303, itemid: 123, path: 'docs', changeset: 5, branch: 'br:/main/task-001', date: daysAgo(2), ...common },
+  ...numbered(LONGER_THAN_THE_WINDOW).map((level) => ({ id: 400 + level, itemid: 400 + level, path: `levels/level${level}.txt`, changeset: 4, branch: 'br:/main/task-001', date: daysAgo(6), ...common })),
+];
+
+/** The deletions as `cm` prints them in a workspace: where each would be on disk. */
+function deletedItems() {
+  return DELETIONS.map(({ path, ...deletion }) => ({ ...deletion, path: join(WORKSPACE.path, ...path.split('/')) }));
+}
+
 /** An absolute path's place in the workspace, with forward slashes, or undefined for one outside it. */
 function workspacePathOf(path) {
   return path.startsWith(WORKSPACE.path) ? path.slice(WORKSPACE.path.length + 1).replaceAll('\\', '/') : undefined;
 }
 
 module.exports = {
+  deletedItems,
   workspacePathOf,
   ATTRIBUTES,
   ATTRIBUTE_TYPES,

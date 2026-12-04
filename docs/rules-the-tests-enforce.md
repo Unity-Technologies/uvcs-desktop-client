@@ -19,6 +19,7 @@ A new static test joins this list.
 | `lib/menuGroups.test.ts`, `components/menuGrammar.test.ts` | every object menu follows one grammar                            |
 | `styles/tokens.test.ts`, `focusRings.test.ts`             | text 4.5:1 and focus rings 3:1 in both themes                     |
 | `styles/noRawColors.test.ts`                              | colors come from `styles/tokens.css`; the few written out say why |
+| `renderer/src/listsFilterThroughOneEngine.test.ts`       | every list's filter goes through `useListFilter`: nothing else matches a filter's words row by row (`matchesAllWords`…), but the searches that rank, each saying why |
 | `renderer/src/noAiLookalikeIcons.test.ts`                 | no sparkles or wands: "Automatic" never reads as an AI feature    |
 | `renderer/src/hoverKeepsLayout.test.ts`                   | no hover rule changes a box's size: a box that grows on hover can wrap away from the pointer and flicker |
 | `renderer/src/viewWrappersMakeNoStackingContext.test.ts`  | the boxes the views sit in make no stacking context: a view's overlay lies over the window |
@@ -46,6 +47,7 @@ A new static test joins this list.
 | `scripts/build/noInvisibleCharacters.test.ts`               | no source, script or doc holds an invisible formatting character (bidirectional controls, zero-width joiners): an emoji that needs one writes it as an escape |
 | `scripts/build/pierreSkillVersion.test.ts`                | the `pierre-diffs` and `pierre-highlights` skills describe the @pierre/diffs and @pierre/highlights versions installed |
 | `scripts/build/linuxDesktopName.test.ts`                  | the Linux `.desktop` file is named as Electron names the app (`desktopName`) |
+| `scripts/build/uncompressedAppImage.test.ts`              | the Linux AppImage is built uncompressed: electron-builder.yml runs the `afterPack` and `artifactBuildCompleted` hooks, names no `toolsets.appimage`, and no `compression` at the top level or for Linux and the AppImage |
 | `shared/links/parseLink.test.ts`                          | every link shape reads back as written; the official client's links keep opening |
 | `app/links/linkNavigation.test.ts`                        | every sidebar view has a link name, and every link name opens a view |
 | `components/menuGrammar.test.ts` (Copy)                   | every object's Copy menu offers its link                          |

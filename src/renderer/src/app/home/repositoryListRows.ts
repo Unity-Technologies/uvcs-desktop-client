@@ -1,7 +1,6 @@
 import type { RepositorySummary } from '@shared/domain/repository';
 import type { WorkspaceKind, WorkspaceSummary } from '@shared/domain/workspace';
 import { navigationTarget } from '../../lib/listNavigation';
-import { matchesAllWords } from '../../lib/matchesAllWords';
 
 /**
  * A row of the home screen's repositories, read as one flat list so that only the rows in view render (a server
@@ -33,9 +32,9 @@ export function workspaceKindsByPath(entries: readonly { workspace: WorkspaceSum
   return kinds;
 }
 
-/** The repositories whose name holds every word of `filter` (all of them for a blank one), in their order. */
-export function matchingRepositories(repositories: readonly RepositorySummary[], filter: string): RepositorySummary[] {
-  return filter.trim() ? repositories.filter((repository) => matchesAllWords(repository.name, filter)) : [...repositories];
+/** What the repositories' filter looks through: a repository's name. */
+export function repositoryTexts(repository: RepositorySummary): string[] {
+  return [repository.name];
 }
 
 /** The rows the repositories show: each one, and under each expanded one its workspaces and "New workspace". */

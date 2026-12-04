@@ -3,10 +3,10 @@ import { codeReviewSummary } from '../../testing/codeReviewSummary';
 import { describe, expect, it } from 'vitest';
 import type { CodeReview } from '@shared/domain/codeReview';
 import { compactFilter } from '../../lib/compactFilter';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
 import { EVERYONE, MINE } from '../../lib/peopleFilter';
 import { isFiltering, restoredFilters } from '../../lib/viewFilters';
-import { codeReviewsListQuery, codeReviewsQuery, isNarrowed, matchesKind, matchesOpenedByMe, matchesReviewers, showsStateChip, statesUnderKind, matchesWaiting, openedByMeCount, openedChipLabel, reviewFilterTexts, waitingChipLabel } from './codeReviewFilters';
+import { filteredNow } from '../../testing/filteredNow';
+import { codeReviewsListQuery, codeReviewsQuery, isNarrowed, matchesKind, matchesOpenedByMe, matchesReviewers, showsStateChip, statesUnderKind, matchesWaiting, openedByMeCount, openedChipLabel, reviewFilterTexts, reviewsShownFilter, waitingChipLabel, type ReviewsShownFilters } from './codeReviewFilters';
 import { CLEARED_CODE_REVIEW_FILTERS, restoredCodeReviewFilters, restoredReviewersFilter, restoredStatesFilter, useCodeReviewsViewStore } from './codeReviewsViewStore';
 import { EVERY_STATE, STILL_TO_MERGE } from './mergeRequestStatesFilter';
 
@@ -77,7 +77,7 @@ describe('the code reviews filter', () => {
     ...codeReviewSummary({ id: 31, title: 'Login screen', owner: 'ana.diaz', reviewers: [{ name: 'bob.smith', status: 'Reviewed' }, { name: 'qa-team', status: 'Under review' }] }),
     target: { kind: 'branch', branch: '/main/login' },
   };
-  const matches = (search: string, shown = review) => matchesWordFilter(reviewFilterTexts(shown), search);
+  const matches = (search: string, shown = review) => filteredNow([shown], reviewFilterTexts, { query: search }).length === 1;
 
   it('looks through the number, title, target, author and every reviewer', () => {
     expect(['31', 'login screen', '/main/login', 'Ana Diaz', 'Bob Smith', 'bob.smith', 'qa-team'].every((search) => matches(search))).toBe(true);
@@ -202,5 +202,27 @@ describe('the Kind chip', () => {
     expect(statesUnderKind('mergeRequests', ['Merged'])).toEqual(['Merged']);
     expect(statesUnderKind('any', STILL_TO_MERGE)).toEqual(STILL_TO_MERGE);
     expect([showsStateChip('any'), showsStateChip('mergeRequests'), showsStateChip('codeReviews')]).toEqual([true, true, false]);
+  });
+});
+
+describe("the Merge requests view's chips", () => {
+  const KEEP_EVERY: ReviewsShownFilters = { people: EVERYONE, kind: 'any', mergeRequestStates: EVERY_STATE, reviewers: EVERYONE, waitingForMe: false, openedByMe: false, me: 'ana' };
+  const login = codeReviewSummary({ id: 1, title: 'Login screen', owner: 'ana', reviewers: [{ name: 'bob', status: 'Under review' }] });
+  const shop = codeReviewSummary({ id: 2, title: 'Shop', owner: 'bob' });
+  const merged = codeReviewSummary({ id: 3, title: 'Login fix', owner: 'bob', mergeRequest: { state: 'Merged', destination: '/main' } });
+  const shown = (query: string, chips: Partial<ReviewsShownFilters>) =>
+    filteredNow([login, shop, merged], reviewFilterTexts, { query, alsoMatches: reviewsShownFilter({ ...KEEP_EVERY, ...chips }) }).map((review) => review.id);
+
+  it('filter nothing while each keeps every review, so a blank filter keeps the very list', () => {
+    expect(reviewsShownFilter(KEEP_EVERY)).toBeUndefined();
+    expect(shown('', {})).toEqual([1, 2, 3]);
+  });
+
+  it('keep the reviews every chip keeps that hold every word typed', () => {
+    expect(shown('login', { mergeRequestStates: STILL_TO_MERGE })).toEqual([1]);
+    expect(shown('', { people: MINE })).toEqual([1]);
+    expect(shown('login', { kind: 'mergeRequests' })).toEqual([3]);
+    expect(shown('', { reviewers: { mine: false, others: ['bob'] } })).toEqual([1]);
+    expect(shown('shop', { people: MINE })).toEqual([]);
   });
 });

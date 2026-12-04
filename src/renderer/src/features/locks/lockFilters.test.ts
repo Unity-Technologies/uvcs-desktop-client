@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Lock } from '@shared/domain/lock';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
 import { EVERYONE, MINE } from '../../lib/peopleFilter';
+import { filteredNow } from '../../testing/filteredNow';
 import { lockFilterTexts, readsOnlyMyLocks } from './lockFilters';
 
 describe('whose locks Locks reads', () => {
@@ -31,7 +31,7 @@ describe('the locks filter', () => {
   };
 
   it('looks through the item, its owner, both branches and the workspace', () => {
-    const matches = (search: string) => matchesWordFilter(lockFilterTexts(lock), search);
+    const matches = (search: string) => filteredNow([lock], lockFilterTexts, { query: search }).length === 1;
     expect(['hero.psd', 'Ana Diaz', 'ana.diaz', '/main/art', 'art-wk'].every(matches)).toBe(true);
     expect(matches('villain')).toBe(false);
   });

@@ -164,7 +164,7 @@ function ReleaseRowHeading({ row, open, onToggle }: { row: ReleaseRow; open: boo
 function NoteGroupView({ group }: { group: NoteGroup }) {
   return (
     <div className={styles.group}>
-      <SectionTitle as="h4" count={group.notes.length}>
+      <SectionTitle as="h4" large count={group.notes.length}>
         {group.label}
       </SectionTitle>
       {group.notes.map((note, index) => (
@@ -203,7 +203,7 @@ function AllReleasesLink({ url }: { url: string }) {
       }}
     >
       All releases
-      <ArrowUpRight size={12} />
+      <ArrowUpRight size={14} />
     </a>
   );
 }

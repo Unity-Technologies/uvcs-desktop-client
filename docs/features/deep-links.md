@@ -6,7 +6,9 @@ write them so the user can click and see.
 
 ## The grammar
 
-A link reads as a path, never a query (no `?file=…&line=…`): what it names, then a page inside it, then lines.
+A link reads as a path, never a query: what it names, then a page inside it, then lines
+(`…/branches/main/task001/-/files/Assets/Player.cs#L42`, never `?file=…&line=42`). A new kind of link takes the same
+shape.
 
 ```
 uvcs://<server>/repos/<repo>[/<object>][/-/<page>[/<path>]][#<lines>]     repository links: shareable

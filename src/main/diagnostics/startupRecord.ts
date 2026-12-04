@@ -109,7 +109,8 @@ const STEPS_HEADING: Record<ProcessStart['from'], string> = {
   nodeWithoutProcessStart: 'Steps, in ms after Node.js started (the OS gave no usable time for when the process started):',
 };
 
-const SHOWN_WORDS: Record<FirstScreen, string> = {
+/** What the first screen's data line says once its frame with the data painted. */
+const DATA_SHOWN_WORDS: Record<FirstScreen, string> = {
   workspace: 'the workspace showed its changes',
   repository: "the repository's window showed",
   home: 'the home screen showed its workspaces',
@@ -122,14 +123,6 @@ const SCREEN_NAMES: Record<FirstScreen, string> = {
   repository: "the repository's window",
   home: 'the home screen',
   cmSetup: 'the setup screen',
-};
-
-/** What showed when the page took the answer of a read that failed (its line in the cm list says which). */
-const SHOWN_WITH_A_FAILED_READ: Record<FirstScreen, string> = {
-  workspace: 'the workspace showed, but a read for it failed',
-  repository: "the repository's window showed, but a read for it failed",
-  home: 'the home screen showed, but a read for it failed',
-  cmSetup: 'the setup screen showed, but a read for it failed',
 };
 
 const LAUNCH_WORDS: Record<LaunchKind, string> = {
@@ -163,15 +156,19 @@ interface TimedStep {
 }
 
 /**
- * The launch's start-up record (docs/architecture/main-process.md "Start-up"): how long the first screen took to show
- * its data, or where a start-up that never got there ended; every step of the main process and the page in the order
+ * The launch's start-up record (docs/architecture/main-process.md "The start-up record"): how long the app took to load
+ * (`loadedAt`), or where a start-up that never got there ended; when the first screen's data showed, apart, since that
+ * time is `cm`'s (a large workspace's status) more than the app's; every step of the main process and the page in the order
  * they came, the `cm` reads started ahead of the window and its `cm shell`s, then the launch and the machine. Times are
  * milliseconds after the OS created the process.
  */
 export function startupRecordText(facts: StartupFacts, context: StartupContext): string {
   const steps = timedSteps(facts);
+  const loaded = facts.ending === 'shown' ? loadedAt(facts) : undefined;
+  const data = loaded ? dataLine(facts) : undefined;
   return [
-    `${headline(facts, steps)} · ${LAUNCH_WORDS[facts.launch]}${facts.readAheadFailed ? ' (reading it ahead failed)' : ''}`,
+    `${headline(facts, steps, loaded)} · ${LAUNCH_WORDS[facts.launch]}${facts.readAheadFailed ? ' (reading it ahead failed)' : ''}`,
+    ...(data ? [data] : []),
     STEPS_HEADING[facts.processStart.from],
     ...steps.map((step) => `${column(step.at)}  ${step.label}`),
     ...cmLines(facts),
@@ -203,27 +200,47 @@ function timedSteps(facts: StartupFacts): TimedStep[] {
   return steps.sort((a, b) => a.at - b.at);
 }
 
-/** How long the first screen took, or where the start-up ended and why. */
-function headline(facts: StartupFacts, steps: TimedStep[]): string {
-  const { page } = facts;
-  const shownAt = firstScreenShownAt(facts);
-  if (facts.ending === 'shown' && shownAt !== undefined && page) {
-    const shown = tookAFailedRead(facts) ? SHOWN_WITH_A_FAILED_READ[page.firstScreen] : SHOWN_WORDS[page.firstScreen];
-    return `Start-up took ${whole(shownAt)} ms: ${shown}`;
-  }
-  if (facts.ending === 'shown' && page && TIMED_BY_FIRST_PAINT.includes(page.firstScreen)) {
-    return `Start-up reported at ${whole(facts.endedAt - facts.processStart.at)} ms that ${SCREEN_NAMES[page.firstScreen]} painted no frame (hidden or covered)`;
-  }
-  const read = page?.steps.firstScreenRead;
-  if (facts.ending === 'shown' && page && read !== undefined) {
-    return `Start-up read the first screen's data in ${whole(page.timeOrigin + read - facts.processStart.at)} ms; the window painted no frame after it (hidden or covered)`;
-  }
+/** How long the app took to load (`loadedAt`), or where the start-up ended and why. */
+function headline(facts: StartupFacts, steps: TimedStep[], loaded: { at: number; words: string } | undefined): string {
+  if (loaded) return `Start-up took ${whole(loaded.at)} ms: ${loaded.words}`;
   const last = steps.at(-1);
   const lastStep = last ? `its last step was ${last.label}, at ${whole(last.at)} ms` : 'no step was reached';
   const endedAt = whole(facts.endedAt - facts.processStart.at);
   if (facts.ending === 'timedOut') return `Start-up didn't finish within ${endedAt} ms: ${lastStep}`;
   if (facts.ending === 'windowClosed') return `Start-up ended at ${endedAt} ms as the window closed: ${lastStep}`;
-  return `Start-up ended at ${endedAt} ms without its first screen's data: ${lastStep}`;
+  // The page reports after its window's `ready-to-show`, which comes before `show`: true when the record was decided.
+  return `Start-up ended at ${endedAt} ms without its window showing: ${lastStep}`;
+}
+
+/**
+ * When the app was loaded, as its user sees it, after the process started: the window shown with its first screen
+ * painted, whichever came last. No `cm` time counts: what `cm` takes, starting or answering (the workspace's status
+ * above all), is `cm`'s, told in the record's `cm` lines and the first screen's data line (`dataLine`).
+ */
+function loadedAt({ page, mainSteps, processStart }: StartupFacts): { at: number; words: string } | undefined {
+  const shown = mainSteps.windowShown;
+  if (!page || shown === undefined) return undefined;
+  const painted = page.steps.firstContentfulPaint ?? page.steps.firstPaint;
+  const at = Math.max(shown, painted === undefined ? shown : page.timeOrigin + painted) - processStart.at;
+  return { at, words: `${SCREEN_NAMES[page.firstScreen]} showed${painted === undefined ? ', but painted no frame (hidden or covered)' : ''}` };
+}
+
+/**
+ * When the first screen's data showed: the workspace's changes or the home screen's workspaces, which wait for `cm`'s
+ * answers (a large workspace's status takes seconds). None for a screen timed by its first paint, which reads nothing
+ * of its own first. Told only once the app loaded (`loadedAt`).
+ */
+function dataLine(facts: StartupFacts): string | undefined {
+  const { page, processStart } = facts;
+  if (!page || TIMED_BY_FIRST_PAINT.includes(page.firstScreen)) return undefined;
+  const since = (time: number): number => whole(page.timeOrigin + time - processStart.at);
+  const { firstScreenPainted, firstScreenRead } = page.steps;
+  if (firstScreenPainted !== undefined) {
+    if (tookAFailedRead(facts)) return `First screen's data: a read failed; ${SCREEN_NAMES[page.firstScreen]} showed its error at ${since(firstScreenPainted)} ms`;
+    return `First screen's data: ${DATA_SHOWN_WORDS[page.firstScreen]} at ${since(firstScreenPainted)} ms`;
+  }
+  if (firstScreenRead !== undefined) return `First screen's data: read at ${since(firstScreenRead)} ms; the window painted no frame after it (hidden or covered)`;
+  return `First screen's data: not shown when the record was written, at ${whole(facts.endedAt - processStart.at)} ms`;
 }
 
 /**
@@ -235,18 +252,10 @@ function tookAFailedRead({ earlyCalls }: StartupFacts): boolean {
 }
 
 /**
- * The screens timed by their first contentful paint: the setup screen reads nothing, and what a repository's window
- * reads first isn't its own data (the page's `isTimedByItsData`).
+ * The screens with no data line: the setup screen reads nothing, and what a repository's window reads first isn't its
+ * own data (the page's `isTimedByItsData`).
  */
 const TIMED_BY_FIRST_PAINT: readonly FirstScreen[] = ['cmSetup', 'repository'];
-
-/** When the first screen showed what it's for, after the process started: the frame with its data, or its first contentful paint. */
-function firstScreenShownAt({ page, processStart }: StartupFacts): number | undefined {
-  if (!page) return undefined;
-  const { steps } = page;
-  const shown = TIMED_BY_FIRST_PAINT.includes(page.firstScreen) ? (steps.firstContentfulPaint ?? steps.firstPaint) : steps.firstScreenPainted;
-  return shown === undefined ? undefined : page.timeOrigin + shown - processStart.at;
-}
 
 /** The reads started for the first screen before its page asked, and the `cm shell`s started meanwhile, in the order they started. */
 function cmLines(facts: StartupFacts): string[] {

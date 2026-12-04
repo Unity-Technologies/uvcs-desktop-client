@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { APPLICABLE_PERMISSIONS, type ObjectPermissions, type PermissionName, type PermissionTarget } from '@shared/domain/permissions';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { HighlightQuery } from '../../ui/Highlight';
 import { SearchField } from '../../ui/SearchField';
 import { levelsAbove, readOwnBits, resolvePermissions, type OwnState } from './aclResolution';
@@ -9,7 +9,7 @@ import { MemberList } from './MemberList';
 import { pickMember } from './MemberPickerDialog';
 import { cannotRemoveReason, memberRows, memberStatus, type MemberRow } from './members';
 import { OwnerRow } from './OwnerRow';
-import { groupPermissions, PERMISSION_INFO } from './permissionCatalog';
+import { groupPermissions, permissionTexts } from './permissionCatalog';
 import { PermissionGrid } from './PermissionGrid';
 import {
   addMember,
@@ -36,7 +36,8 @@ interface PermissionsEditorProps {
 
 /** The owner, the users and groups with an entry, and what the one picked may do here, all edited in the draft. */
 export function PermissionsEditor({ target, permissions, groups, draft, onDraft }: PermissionsEditorProps) {
-  const rows = memberRows(permissions, draft, groups);
+  // Kept between renders: the member list filters them (`useListFilter`).
+  const rows = useMemo(() => memberRows(permissions, draft, groups), [permissions, draft, groups]);
   const [picked, setPicked] = useState(() => (rows.find((row) => row.setHere) ?? rows[0])?.member.name);
   const selected = rows.find((row) => row.member.name === picked) ?? rows[0];
   const isServer = target.kind === 'server';
@@ -109,7 +110,8 @@ function MemberPermissions({ target, permissions, row, draft, onDraft }: MemberP
   const own = draftBits(permissions, draft, name);
   const resolutions = useMemo(() => resolvePermissions(permissions, name, own, applicable), [permissions, name, own, applicable]);
   const saved = useMemo(() => savedChoices(readOwnBits(permissions, name), own, applicable), [permissions, name, own, applicable]);
-  const groups = groupPermissions(applicable.filter((permission) => matchesWordFilter([PERMISSION_INFO[permission].label, permission], filter)));
+  const { shown: matching, shownQuery } = useListFilter(applicable, permissionTexts, filter);
+  const groups = groupPermissions(matching);
   const shown = groups.flatMap((group) => group.permissions);
 
   const set = useCallback((permission: PermissionName, state: OwnState) => onDraft(setOwnState(permissions, draft, row.member, [permission], state)), [permissions, draft, row.member, onDraft]);
@@ -118,7 +120,7 @@ function MemberPermissions({ target, permissions, row, draft, onDraft }: MemberP
     [permissions, draft, row.member, onDraft],
   );
   const setAll = (state: OwnState): void => onDraft(setOwnState(permissions, draft, row.member, shown, state));
-  const allWord = filter.trim() ? 'shown' : 'all';
+  const allWord = shownQuery.trim() ? 'shown' : 'all';
   const shownActive = active && shown.includes(active) ? active : undefined;
   const hasAbove = levelsAbove(permissions).length > 0;
 
@@ -134,7 +136,7 @@ function MemberPermissions({ target, permissions, row, draft, onDraft }: MemberP
           <SearchField value={filter} onChange={setFilter} placeholder="Filter permissions" width={200} />
         </span>
       </header>
-      <HighlightQuery query={filter}>
+      <HighlightQuery query={shownQuery}>
         {shown.length > 0 ? (
           <PermissionGrid
             groups={groups}

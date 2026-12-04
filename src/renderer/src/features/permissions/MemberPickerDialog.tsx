@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import type { MemberRef } from '@shared/domain/member';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { Dialog } from '../../ui/dialog/Dialog';
 import { askDialog } from '../../ui/dialog/dialogStore';
 import { Highlight } from '../../ui/Highlight';
 import { PickList } from '../../ui/PickList';
-import { matchingCandidates, memberCandidates, type MemberCandidate } from './memberCandidates';
+import { memberCandidates, memberCandidateTexts, type MemberCandidate } from './memberCandidates';
 import { MemberIcon } from './MemberIcon';
 import { useMemberNames } from './permissionsQueries';
 import styles from './MemberPickerDialog.module.css';
@@ -46,7 +47,7 @@ function MemberPickerDialog({ server, title, description, listed = NONE_LISTED, 
   const userNames = users.data ?? searchedUsers.data ?? NO_NAMES;
   const groupNames = groups.data ?? searchedGroups.data ?? NO_NAMES;
   const everyone = useMemo(() => memberCandidates({ users: userNames, groups: groupNames, specials, listed }), [userNames, groupNames, specials, listed]);
-  const candidates = useMemo(() => matchingCandidates(everyone, search), [everyone, search]);
+  const { shown: candidates, shownQuery } = useListFilter(everyone, memberCandidateTexts, search);
 
   return (
     <Dialog title={title} description={description} width={480} onClose={() => finish(undefined)}>
@@ -54,6 +55,7 @@ function MemberPickerDialog({ server, title, description, listed = NONE_LISTED, 
         items={candidates}
         itemKey={(candidate) => `${candidate.role}:${candidate.member.name}`}
         search={search}
+        shownQuery={shownQuery}
         onSearchChange={setSearch}
         placeholder="Find a user or group"
         label="Users and groups"

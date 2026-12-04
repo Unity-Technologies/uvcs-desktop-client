@@ -425,7 +425,8 @@ An item a diff shows deleted (a changeset's, branch's, shelve's or range's; a fi
 menu, in the diff page and a details panel's changed files, as a pending change: "Restore file", "Restore folder" or
 "Restore N items" where it was, and for one item "Restore to…" any path in the workspace, typed with `/` (or `\`
 on Windows: `typedRestorePath`) (`restoreMenuEntries`, `restoreDeleted`). `cm undelete <revid:N> <path>` writes the revision the deletion removed (the entry's
-`baseRevisionId`) and records it as copied; a folder comes back with everything it held then. It is offered only when
+`baseRevisionId`) and records it as copied; a folder comes back with everything it held then. Restore deleted files restores the same way, from the changeset before the deletion instead of a
+revision id (docs/features/deleted-items.md "Restoring"). It is offered only when
 every selected item was deleted, in the workspace's own repository, and none is an xlink (`deletedItemRestores`):
 `cm` restores no xlink nor xlinked item, and finds a bare id only there (`undeleteArgs`). Incoming offers none: what
 it deletes is still in the workspace (`diffEntryMenu` without `workspaceRepository`).
@@ -730,7 +731,7 @@ so: "Full screen" names the OS's.
   object (a page replaced at the same depth). It belongs to the window and is never remembered.
 - **Esc** collapses only once nothing else took it (`escapeCollapsesDiff`): a menu, the palette or a dialog closing, the
   picked change dropped, the editor leaving the text, a field typed into, a command bound to Esc (a pending cut in Files
-  cancelled). History's and Files' "Esc back to the list" give way to it while expanded (`escapeBackToList`): the list
+  canceled). History's and Files' "Esc back to the list" give way to it while expanded (`escapeBackToList`): the list
   is out of sight.
 - With no diff in front, the shortcut does nothing (`expandedAfterToggle`) and the palette greys the command out
   (`expandDiffOffered`). View ▸ Expand Diff stays enabled in every place (the native menu knows only the place shown,
@@ -1085,7 +1086,7 @@ docs/features/code-reviews.md "Comments in the code"):
 - `EntryFlagContext`: what a place flags among a `DiffBrowser`'s files (`EntryFlag`): an icon by the status letter of
   each flagged file's row (`ItemMark`, after the review mark, its words in the tooltip), and, where the place names
   one (`filterLabel`), a chip after the status chips showing only those files (`useChangeFilter`'s `flag`,
-  `matchesChangeFilter`'s `onlyFlagged`): a review's files with comments, "Commented".
+  `changeChipsFilter`): a review's files with comments, "Commented".
 - A `DiffBrowser` in a dialog (See in context's) names nothing for Copy link or a new window (`publishes={false}`: the
   page behind keeps its file and lines named) and offers no Expand Diff (`DiffBrowserLayout`'s `expandable={false}`:
   the window isn't the dialog's to lay out).

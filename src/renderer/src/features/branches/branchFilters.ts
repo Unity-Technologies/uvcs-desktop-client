@@ -1,6 +1,5 @@
 import type { Branch } from '@shared/domain/branch';
 import type { QueryFilter } from '@shared/domain/query';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
 import { pickedOwners, type PeoplePick } from '../../lib/peopleFilter';
 import { dateBoundsOf, type DateRange } from '../../lib/dateRange';
 import { userFilterTexts } from '../../lib/userName';
@@ -15,11 +14,6 @@ interface BranchesQueryFilters {
 /** What Branches asks `cm find branch` for: the time range, the people picked and the hidden ones; the text is matched locally. */
 export function branchesQuery({ since, people, showHidden }: BranchesQueryFilters, today = new Date()): QueryFilter {
   return { ...dateBoundsOf(since, today), owners: pickedOwners(people), includeHidden: showHidden };
-}
-
-/** The branches by the people picked (`isPicked`) whose name, comment or creator has every word typed. */
-export function filterBranches(branches: Branch[], search: string, isPicked: (owner: string) => boolean): Branch[] {
-  return branches.filter((branch) => isPicked(branch.owner) && matchesWordFilter(branchFilterTexts(branch), search));
 }
 
 /** What a branch's row shows, which the Branches view's filter looks through, and the `br:` suggestions too. */

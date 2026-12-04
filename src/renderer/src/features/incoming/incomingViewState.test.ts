@@ -53,6 +53,16 @@ describe('incomingViewState', () => {
     expect(incomingViewState(upToDate, false, false, NO_NEWS)).toEqual({ kind: 'upToDate' });
     expect(incomingViewState(behind, false, false, NO_NEWS)).toEqual({ kind: 'incoming', incoming: behind });
   });
+
+  it('reads again, never listing what an update just brought, once the workspace loads another changeset', () => {
+    const updated = { summary: { ...behind, loadedChangeset: 43, changesetCount: 0, authors: [] }, downloading: false };
+    expect(incomingViewState(behind, false, false, updated)).toEqual({ kind: 'reading' });
+  });
+
+  it('keeps listing what came in while the check sees the head move on', () => {
+    const headMoved = { summary: { ...behind, headChangeset: 45, changesetCount: 5 }, downloading: false };
+    expect(incomingViewState(behind, false, false, headMoved)).toEqual({ kind: 'incoming', incoming: behind });
+  });
 });
 
 describe('incomingViewState in a partial workspace', () => {

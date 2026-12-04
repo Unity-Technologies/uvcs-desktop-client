@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { Highlight, HighlightQuery } from '../../ui/Highlight';
-import { attributeTone, outgrowsQuickField } from './attributeValues';
+import { attributeTone, offeredSuggestions, outgrowsQuickField, suggestionTexts } from './attributeValues';
 import styles from './AttributeChips.module.css';
 
 interface AttributeValueEditorProps {
@@ -24,7 +24,8 @@ export function AttributeValueEditor({ initialValue, suggestions, onSave, onCanc
   const handedOn = useRef(false);
   // Until the user types, every suggestion shows: the selected value is replaced by the first keystroke anyway.
   const typed = draft === initialValue ? '' : draft;
-  const offered = suggestions.filter((suggestion) => suggestion !== draft.trim() && matchesWordFilter([suggestion], typed));
+  const { shown: matching, shownQuery } = useListFilter(suggestions, suggestionTexts, typed);
+  const offered = offeredSuggestions(matching, draft);
 
   // A value left as it was is no edit.
   const finish = (value: string): void => {
@@ -59,7 +60,7 @@ export function AttributeValueEditor({ initialValue, suggestions, onSave, onCanc
         }}
       />
       {offered.length > 0 && (
-        <HighlightQuery query={typed}>
+        <HighlightQuery query={shownQuery}>
           <div className={styles.suggestions}>
             {offered.map((suggestion) => (
               <button

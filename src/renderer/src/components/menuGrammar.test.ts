@@ -38,6 +38,7 @@ import { fileMenu } from '../features/files/fileMenu';
 import { PendingChangesIndex } from '../features/files/itemStatus';
 import { historyMenu } from '../features/history/historyMenu';
 import { labelMenu } from '../features/labels/labelMenu';
+import { deletedItemMenu } from '../features/deletedItems/deletedItemMenu';
 import { lockMenu } from '../features/locks/lockMenu';
 import { WORKSPACE_ROLES } from '../features/merge/mergeDescription';
 import { incomingFileMenu, type IncomingFileMenuContext } from '../features/incoming/incomingFileMenu';
@@ -189,6 +190,9 @@ const mergeDirectoryConflict = {
 const deletedEntry = { status: 'deleted', path: 'src/Enemy.cs', itemType: 'file', revisionId: -1, baseRevisionId: 18, repository } as const;
 const deletedFolder = { ...deletedEntry, path: 'docs', itemType: 'directory', baseRevisionId: 24 } as const;
 
+const deletion = { id: 99, itemId: 87, path: 'src/Enemy.cs', changesetId: 5, branch: '/main', owner: 'ana', date: '', repository };
+const noMeta = () => undefined;
+
 const deletedChange: PendingChange = { path: 'src/Player.cs', kinds: ['locallyDeleted'], itemType: 'file', size: 0, lastModified: '' };
 const privateChange: PendingChange = { ...deletedChange, path: 'src/Hero.cs', kinds: ['private'] };
 
@@ -241,6 +245,8 @@ const MENUS: Record<string, () => MenuEntry[]> = {
   incomingSeveralConflicts: () => incomingFileMenu([incomingConflictFile, incomingConflictFile], incomingContext),
   revision: () => revisionMenu(workspacePlace(ws), 5, repository, [file]),
   lock: () => lockMenu(workspacePlace(ws), [lock]),
+  deletedItem: () => deletedItemMenu(ws, [deletion], noMeta),
+  deletedItems: () => deletedItemMenu(ws, [deletion, { ...deletion, id: 100, path: 'docs' }], noMeta),
   syncBranch: () => syncBranchMenu([branch], 'game@cloud', { push: () => {}, pull: () => {} }),
   attributeType: () => attributeTypeMenu(workspacePlace(ws), [{ name: 'status', comment: '' } as never]),
   changelist: () => changelistMenu(ws, { name: 'ui', description: '' }, { changes: [{ ...change, changelist: 'ui' }], prepare: () => {}, changelists: [], clearFilter: () => {} }),
@@ -850,6 +856,15 @@ describe('opening', () => {
     expect(opening(MENUS.revision!())).toEqual(words);
     expect(opening(MENUS.history!())).toEqual(words);
     expect(opening(MENUS.diffEntry!())).toEqual(words);
+  });
+});
+
+describe('deleted items', () => {
+  const ids = (menu: MenuEntry[]): (string | undefined)[] => topEntries(menu).map((entry) => entry.id);
+
+  it('restores where it was, one item anywhere too, and opens the changeset that deleted one', () => {
+    expect(ids(MENUS.deletedItem!())).toEqual(['changesetDiff', 'restore', 'restoreTo', 'copy']);
+    expect(ids(MENUS.deletedItems!())).toEqual(['restore', 'copy']);
   });
 });
 

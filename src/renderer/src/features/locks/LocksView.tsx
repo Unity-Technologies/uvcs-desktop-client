@@ -12,14 +12,14 @@ import { UserLabel } from '../../ui/Avatar';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { Highlight } from '../../ui/Highlight';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import type { Column } from '../../ui/table/column';
 import { dateFilter, textFilter, userFilter } from '../../ui/table/columnFilterKinds';
 import { lockFilterTexts, readsOnlyMyLocks } from './lockFilters';
 import { usePlaceUser } from '../../app/account/accounts';
 import { PeopleFilter } from '../../components/people/PeopleFilter';
 import { usePeopleSeen } from '../../components/people/usePeopleSeen';
-import { isOnlyMine, matchesPeople } from '../../lib/peopleFilter';
+import { isOnlyMine, peopleRowFilter } from '../../lib/peopleFilter';
 import { isFiltering } from '../../lib/viewFilters';
 import { FilterBar } from '../../ui/FilterBar';
 import { FilterField } from '../../ui/FilterField';
@@ -109,6 +109,8 @@ const COLUMNS: Column<Lock>[] = [
 
 const ownerOf = (lock: Lock): string => lock.owner;
 
+const NO_LOCKS: Lock[] = [];
+
 /** Exclusive checkouts on the repository: who holds what, and releasing them. */
 export function LocksView() {
   const place = usePlace();
@@ -122,10 +124,8 @@ export function LocksView() {
   useLockRulesCommand(lockRules);
 
   // The same rows while only the selection changes: the table sorts them again only when they change.
-  const visible = useMemo(
-    () => (locks ?? []).filter((lock) => matchesPeople(people, me, lock.owner) && matchesWordFilter(lockFilterTexts(lock), filter)),
-    [locks, people, me, filter],
-  );
+  const byPeople = useMemo(() => peopleRowFilter(people, me, ownerOf), [people, me]);
+  const { shown: visible, shownQuery } = useListFilter(locks ?? NO_LOCKS, lockFilterTexts, filter, byPeople);
   const selected = visible.filter((lock) => selection.selected.has(lockKey(lock)));
   const releasable = selected.filter(isReleasable);
   const focused = visible.find((lock) => lockKey(lock) === selection.anchor);
@@ -167,10 +167,10 @@ export function LocksView() {
         loading={isPending}
         error={error}
         errorTitle="Couldn't read the locks"
-        filtering={isFiltering(filters)}
-        noMatches={<NoMatches icon={<LockIcon size={22} />} noun="locks" hint={isOnlyMine(people) && !filter.trim() ? 'You hold no locks.' : undefined} onClear={filters.clear} />}
+        filtering={isFiltering({ ...filters, text: shownQuery })}
+        noMatches={<NoMatches icon={<LockIcon size={22} />} noun="locks" hint={isOnlyMine(people) && !shownQuery.trim() ? 'You hold no locks.' : undefined} onClear={filters.clear} />}
         emptyState={<EmptyState icon={<LockIcon size={22} />} title="Nothing is locked" description={RULES} />}
-        query={filter}
+        query={shownQuery}
         rows={visible}
         columns={COLUMNS}
         rowKey={lockKey}

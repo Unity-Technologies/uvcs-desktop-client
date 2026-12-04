@@ -30,12 +30,12 @@ export function pickBranch(options: PickBranchOptions): Promise<Branch | undefin
 function BranchPickerDialog({ title, description, exclude, place, overDialog, finish }: PickBranchOptions & { finish: (branch: Branch | undefined) => void }) {
   const windowPlace = usePlace();
   const branchesQuery = useBranches({}, place);
-  const branches = useMemo(() => (branchesQuery.data ?? []).filter((branch) => branch.name !== exclude), [branchesQuery.data, exclude]);
+  const groups = useMemo(() => [{ title: 'Branches', branches: (branchesQuery.data ?? []).filter((branch) => branch.name !== exclude) }], [branchesQuery.data, exclude]);
 
   return (
     <Dialog title={title} description={description} width={520} onClose={() => finish(undefined)}>
       <BranchSearchList
-        groups={[{ title: 'Branches', branches }]}
+        groups={groups}
         onPick={finish}
         read={branchesRead(branchesQuery)}
         // Another repository's branches (an xlink's) show no reviews: they don't bear on the pick.

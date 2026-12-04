@@ -187,7 +187,7 @@ in how Chromium forces `:focus-visible` can't pass every step unchecked.
   --machinereadable --printcontributors` prints them, the listing of its files at its three changesets (`cm ls
   --tree=cs:N`) and their versions (`cm cat` by revision, item or path). Its 32 files, in `Assets/Lighting`, which the
   workspace hasn't, are a conflict to decide, one that merges by itself and 30 changes to apply: more than the list
-  shows at the smoke test's window size. `history.cjs` answers `cm history --xml` and `cm find revision` with a
+  shows at the smoke test's window size. `history.cjs` answers `cm history --format` and `cm find revision` with a
   workspace file's one revision, the one it loaded.
 - A command, `find` object or `--format` field it doesn't know fails with exit code 1, naming it, and the smoke test
   fails listing it. A failure `cm` itself would give (`CmRefusal`: previewing a merge of task-001 into any branch, or

@@ -16,8 +16,7 @@ import { NoMatches } from '../../ui/NoMatches';
 import { RelativeTime } from '../../ui/RelativeTime';
 import { FilterField } from '../../ui/FilterField';
 import { UserLabel } from '../../ui/Avatar';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
-import { userFilterTexts } from '../../lib/userName';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import type { ActionsColumn, Column } from '../../ui/table/column';
 import { dateFilter, textFilter, userFilter } from '../../ui/table/columnFilterKinds';
 import { DataTable } from '../../ui/table/DataTable';
@@ -27,6 +26,7 @@ import { useBranches } from '../branches/useBranches';
 import { syncBranchMenu, type BranchSync } from './syncBranchMenu';
 import { syncRemoteChange, useSyncRemote } from './syncRemote';
 import { pullBranch, pushBranch } from './syncOperations';
+import { syncBranchFilterTexts } from './syncBranchFilterTexts';
 import styles from './SyncView.module.css';
 
 /**
@@ -57,10 +57,7 @@ export function RepositorySyncPanel({ localRepository }: { localRepository: stri
     [workspacePath, localRepository, remote],
   );
   const columns = useMemo(() => [...BRANCH_COLUMNS, syncActionsColumn(remote, sync)], [remote, sync]);
-  const shown = useMemo(
-    () => (branches ?? []).filter((branch) => matchesWordFilter([branch.name, ...userFilterTexts(branch.owner)], filter)),
-    [branches, filter],
-  );
+  const { shown, shownQuery } = useListFilter(branches ?? NO_BRANCHES, syncBranchFilterTexts, filter);
 
   const pullRemoteBranch = async (): Promise<void> => {
     const branch = await prompt({
@@ -108,7 +105,7 @@ export function RepositorySyncPanel({ localRepository }: { localRepository: stri
       ) : reading ? (
         <TableSkeleton columns={columns} />
       ) : (
-        <HighlightQuery query={filter}>
+        <HighlightQuery query={shownQuery}>
           <DataTable
             empty={
               hidesEveryRow(branches?.length ?? 0, shown.length) ? <NoMatches noun="branches" onClear={() => setFilter('')} /> : <EmptyState title="No branches" />
@@ -128,6 +125,8 @@ export function RepositorySyncPanel({ localRepository }: { localRepository: stri
 }
 
 const branchName = (branch: Branch): string => branch.name;
+
+const NO_BRANCHES: Branch[] = [];
 
 const BRANCH_COLUMNS: Column<Branch>[] = [
   { id: 'name', header: 'Branch', grow: 2, render: (branch) => <PathLabel path={branch.name} />, sortValue: branchName, filter: textFilter(branchName) },

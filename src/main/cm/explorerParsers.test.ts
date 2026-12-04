@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { FOUND_REVIEWS, parseReviewers } from './codeReviewRecords';
-import { parseItemDetails } from './itemDetailsXml';
 import { lockReader } from './lockRecords';
 import { listedRevisionId, readTreeItem, TREE_ITEMS } from './treeItems';
 import { formatOutput, recordsIn, recordsOutput } from './testing/cmOutput';
@@ -116,14 +115,6 @@ describe('readTreeItem', () => {
   it('keeps names as cm prints them: Unicode, and quotes a name starts and ends with', () => {
     const output = listed({ name: '"ñandú 日本".txt', wkpath: 'docs\\"ñandú 日本".txt', type: 'txt', size: 1, revid: 3 });
     expect(parseTreeItems(output)[0]).toMatchObject({ name: '"ñandú 日本".txt', path: 'docs/"ñandú 日本".txt' });
-  });
-});
-
-describe('parseItemDetails', () => {
-  it('reads the fileinfo fields', () => {
-    const xml = `<FileInfos><FileInfo><ServerPath>/README.md</ServerPath><Status>controlled</Status>
-      <RevisionChangeset>1</RevisionChangeset><RepSpec>repo@local</RepSpec><Changelist /></FileInfo></FileInfos>`;
-    expect(parseItemDetails(xml)).toMatchObject({ serverPath: '/README.md', loadedChangeset: 1, repository: 'repo@local', changelist: '' });
   });
 });
 

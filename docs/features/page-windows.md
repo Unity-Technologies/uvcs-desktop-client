@@ -8,7 +8,7 @@ leave it: they are the workspace window, and "one window per workspace" holds (A
 
 ## Where it's offered
 
-The feature is optional, so it stays quiet:
+The feature is optional, so it stays quiet (renderer.md "Optional features stay quiet"):
 
 - **A page's breadcrumb**: a small icon button at its end, "Open in new window" (`PageFrame`). The page moves: it opens
   in the new window on the file being read in it (`useShownDiffFile`), and the workspace window goes back to what was

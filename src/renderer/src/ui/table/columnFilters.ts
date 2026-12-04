@@ -14,6 +14,11 @@ export function columnFilterLabel(value: string): string {
   return value === NO_VALUE ? 'None' : value;
 }
 
+/** What a column's list's search looks through in a value: what the list calls it (`columnFilterLabel`). */
+export function columnFilterTexts(value: string): readonly string[] {
+  return [columnFilterLabel(value)];
+}
+
 /** A column's filter: a column with a title has one, a headerless or actions column none. */
 export function filterOf<Row>(column: HeaderlessColumn<Row>): ColumnFilter<Row> | undefined {
   return (column as { filter?: ColumnFilter<Row> }).filter;

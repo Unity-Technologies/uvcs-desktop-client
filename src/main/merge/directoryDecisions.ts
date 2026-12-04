@@ -8,6 +8,7 @@ import { mergePlanOf, type PrintedMergePlan } from '../cm/mergeOutput';
 import { createTempDirectory, removeTempDirectory } from '../files/tempFile';
 import type { WorkspaceCopies } from '../files/WorkspaceCopies';
 import { withConflictRepositories } from './conflictRepositories';
+import { withKnownXlinkChangesets } from './knownXlinkChangesets';
 import { mergePlanArgs } from './mergeArgs';
 import { assertDecisionValid } from './mergeRules';
 import { copyMergeState, mergeStateArgs, mergeStateFilesIn, type MergeStateFiles } from './mergeStateFiles';
@@ -149,8 +150,9 @@ export class DirectoryDecisions {
     const initial = await this.initialOf(merge, workspacePath, request);
     const last = applied.at(-1);
     if (!last) return { plan: initial, decisions: [] };
+    const plan = await withConflictRepositories(this.cm, workspacePath, request, last.plan, this.copies, initial.fileConflicts);
     return {
-      plan: await withConflictRepositories(this.cm, workspacePath, request, last.plan, this.copies, initial.fileConflicts),
+      plan: { ...plan, directoryConflicts: withKnownXlinkChangesets(plan.directoryConflicts, initial.directoryConflicts) },
       decisions: applied.map((one) => one.decision),
     };
   }
