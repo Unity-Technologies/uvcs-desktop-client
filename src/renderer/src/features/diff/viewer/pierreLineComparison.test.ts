@@ -58,9 +58,11 @@ describe('Pierre typed into under a comparison method', () => {
     expect(changesOf(session.diff)).toEqual(EVERY_LINE);
   });
 
-  it("re-renders the diff whole when a keystroke reaches the editor's empty last line, which has no row in it", async () => {
+  it("keeps the rows the diff's when a keystroke reaches the editor's empty last line, which has no row in it", async () => {
     const session = await typedIntoPierre('one\ntwo\nthree\n', 'one\ntwo\nthreeX\n', 'recognizeAll');
-    expect(session.retokenize(2, ['threeXY', ''])).toBe(true);
-    expect(session.retokenize(2, ['threeX'])).toBe(false);
+    session.retokenize(2, ['threeXY', '']);
+    expect(await session.rowsInStep()).toBe(true);
+    session.retokenize(2, ['threeX']);
+    expect(await session.rowsInStep()).toBe(true);
   });
 });

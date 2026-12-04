@@ -1,9 +1,10 @@
-import { FileDiff, type DiffHunksRenderer, type FileDiffMetadata } from '@pierre/diffs';
+import { DiffHunksRenderer, FileDiff, type FileDiffMetadata, type HighlightedToken, type HunksRenderResult } from '@pierre/diffs';
+import { TextDocument, type Position } from '@pierre/diffs/edit';
 import { shownText } from '../../../lib/lineBreaks';
 import type { ComparisonMethod } from './comparisonMethod';
 import { lineDiff, lineDiffOptions } from './lineDiff';
 import { installPierreLineComparison } from './pierreLineComparison';
-import { renderedWordMarks, type WordMarks } from './renderedWordMarks';
+import { renderedWordMarks, type RenderedNode, type WordMarks } from './renderedWordMarks';
 import { shownDiff, type DiffSides } from './shownDiff';
 
 /** A change block of a diff: where it starts in the original (0-based) and how many lines it removes and adds. */
@@ -35,8 +36,6 @@ export function fileChangesOf(diff: FileDiffMetadata): Change[] {
   );
 }
 
-/** How many rows (gutter, content) each column of a rendered diff has. */
-type Rows = Record<'deletions' | 'additions' | 'unified', number[]>;
 
 const BOTH_SIDES: DiffSides = { original: true, modified: true };
 
@@ -59,7 +58,9 @@ interface TypedIntoPierreOptions {
 
 /**
  * For tests: Pierre's renderer as its `FileDiff` makes it, in the edit session of a diff typed into, as the viewer has
- * it (`lineDiff` of `original` and `modified`, shown by `shownDiff` and rendered) before the first keystroke.
+ * it (`lineDiff` of `original` and `modified`, shown by `shownDiff` and rendered) before the first keystroke. Typing
+ * goes through Pierre's own `TextDocument`, the editor's document, and each change reaches the renderer as the editor
+ * hands it over (`applyChange`, with the tokens of the lines it re-tokenized).
  */
 export async function typedIntoPierre(
   original: string,
@@ -69,85 +70,100 @@ export async function typedIntoPierre(
 ) {
   installPierreLineComparison();
   const parseDiffOptions = lineDiffOptions(original, current, method);
-  const component = new FileDiff({ parseDiffOptions, theme: 'pierre-light', lineDiffType: 'word' });
+  const options = { parseDiffOptions, theme: 'pierre-light', lineDiffType: 'word', useTokenTransformer: true } as const;
+  const component = new FileDiff(options);
   // Its own renderer, made as Pierre makes it (`getHunksRendererOptions`, which hands it `parseDiffOptions`).
   const renderer = (component as unknown as { hunksRenderer: DiffHunksRenderer }).hunksRenderer;
-  const diff = shownDiff(lineDiff(original, modified, method, fileName).meta, sides, original, modified, true);
-  renderer.beginEditSession(diff);
-  await renderer.asyncRender(diff);
-  const rowsNow = (): Rows => {
-    const result = renderer.renderDiff(diff)!;
-    const count = (column: 'deletions' | 'additions' | 'unified') => (renderer.renderCodeAST(column, result) ?? []).map((part) => (part as { children?: unknown[] }).children?.length ?? 0);
-    return { deletions: count('deletions'), additions: count('additions'), unified: count('unified') };
+  const input = shownDiff(lineDiff(original, modified, method, fileName).meta, sides, original, modified, true);
+  await renderer.asyncRender(input);
+  renderer.renderDiff(input);
+  const diff = renderer.startEditSession(input);
+  const document = new TextDocument(`file:///${fileName}`, shownText(modified));
+  const rowsOf = (shown: DiffHunksRenderer, result: HunksRenderResult): Rows => ({
+    deletions: lineRows(shown.renderCodeAST('deletions', result)),
+    additions: lineRows(shown.renderCodeAST('additions', result)),
+    unified: lineRows(shown.renderCodeAST('unified', result)),
+  });
+  /** Applies an edit as the editor does, with the tokens of the lines it re-tokenized (none: drawn as plain text). */
+  const edit = (range: { start: Position; end: Position }, newText: string, tokens?: Map<number, HighlightedToken[]>): void => {
+    const change = document.applyEdits([{ range, newText: document.normalizeEol(newText) }]);
+    if (change) renderer.applyChange(change, document, tokens);
   };
-  // The rows on screen: rendered whole at first, and whenever the renderer asks for it or the lines move.
-  let onScreen = rowsNow();
-  // As Pierre's editor reports a keystroke that keeps the line count: the lines it re-tokenized (`dirtyLines`), the
-  // line typed into as its document holds it, line break and all (`changedDocumentLines`), and its document's line
-  // count, an empty last line after a final line break included (`documentLineCount`).
-  const keystroke = (dirtyLines: Map<number, [number, string, string][]>, typed: [number, string]): boolean => {
-    const [index, text] = typed;
-    const changedDocumentLines = new Map([[index, `${text}${lineBreakOf(diff.additionLines[index] ?? '')}`]]);
-    const whole = renderer.updateRenderCache(dirtyLines, 'light', false, changedDocumentLines, documentLineCount(diff.additionLines));
-    if (whole) onScreen = rowsNow();
-    return whole;
-  };
+  const lineRange = (index: number) => ({ start: { line: index, character: 0 }, end: { line: index, character: document.getLineLength(index) } });
   return {
     diff,
     /** The component the renderer is part of, as the editor attaches to it; it has no page to render into. */
     component,
-    /** Types over line `index` (0-based) so it reads `text`, as the editor reports a keystroke within a line. Whether
-     * the renderer asks for the diff to be rendered whole. */
-    type(index: number, text: string): boolean {
-      return keystroke(new Map([[index, [[0, '', text]]]]), [index, text]);
+    /** The editor's text, as it hands it to the viewer (`onEditChange`). */
+    text: (): string => document.getText(),
+    /** Types over line `index` (0-based) so it reads `text`, re-tokenizing it as the editor does. */
+    type(index: number, text: string): void {
+      edit(lineRange(index), text, new Map([[index, [[0, '', text]]]]));
     },
-    /**
-     * Types over line `index` outside the rows the editor renders (a paste that reaches past them): the editor hands
-     * the renderer the line's text, and no tokens for it. Whether the renderer asks for the diff to be rendered whole.
-     */
-    typeOutOfView(index: number, text: string): boolean {
-      return keystroke(new Map(), [index, text]);
+    /** Types over line `index` outside the rows the editor renders (a paste that reaches past them): no tokens for it. */
+    typeOutOfView(index: number, text: string): void {
+      edit(lineRange(index), text);
     },
-    /**
-     * Types over line `index` as the editor reports it when it re-tokenizes from there: `lines` from it on. Whether
-     * the renderer asks for the diff to be rendered whole.
-     */
-    retokenize(index: number, lines: string[]): boolean {
+    /** Types over line `index` as the editor reports it when it re-tokenizes from there: `lines` from it on. */
+    retokenize(index: number, lines: string[]): void {
       const [typed] = lines;
-      if (typed === undefined) return false;
-      return keystroke(new Map(lines.map((text, offset) => [index + offset, [[0, '', text]]])), [index, typed]);
+      if (typed === undefined) return;
+      edit(lineRange(index), typed, new Map(lines.map((text, offset): [number, HighlightedToken[]] => [index + offset, [[0, '', text]]])));
     },
     /**
-     * The editor's text is now `text` (lone CRs shown as LFs), as it reports an edit that moves lines: its lines, each
-     * with its line break, and an empty last one after a final line break (where the caret goes), as its document has.
+     * The editor's text is now `text` (lone CRs shown as LFs), as one edit from the first character that changed to
+     * the last, the way typing or a paste changes it.
      */
     replace(text: string): void {
-      const lines = `${shownText(text)}\0`.split(/(?<=\n)/).map((line) => line.replace('\0', ''));
-      renderer.applyDocumentChange({ lineCount: lines.length, getLineText: (line: number) => lines[line] ?? '' } as never);
-      onScreen = rowsNow();
+      const before = document.getText();
+      const after = document.normalizeEol(shownText(text));
+      const was = document.normalizeEol(before);
+      let start = 0;
+      while (start < was.length && start < after.length && was[start] === after[start]) start++;
+      let end = 0;
+      while (end < was.length - start && end < after.length - start && was[was.length - 1 - end] === after[after.length - 1 - end]) end++;
+      edit({ start: document.positionAt(start), end: document.positionAt(was.length - end) }, after.slice(start, after.length - end));
     },
     /**
-     * Whether the rows on screen are still the diff's: after a keystroke within a line that isn't rendered whole,
-     * Pierre recolors the rows it has in place, and only while there are as many as the diff has now
-     * (`refreshSplitDiffView`); otherwise they keep the colors they had.
+     * Whether the rows Pierre renders for the diff typed into are the rows a renderer of its own shows for the same
+     * diff: the lines, their text and their kind, side by side and unified.
      */
-    rowsInStep(): boolean {
-      return JSON.stringify(onScreen) === JSON.stringify(rowsNow());
+    async rowsInStep(): Promise<boolean> {
+      const fresh = new DiffHunksRenderer(options);
+      const copy = { ...diff, hunks: structuredClone(diff.hunks), deletionLines: diff.deletionLines.slice(), additionLines: diff.additionLines.slice() };
+      const expected = rowsOf(fresh, await fresh.asyncRender(copy));
+      const shown = rowsOf(renderer, renderer.renderDiff(diff)!);
+      // The editor's empty last line, after a final line break: a row the session draws for the caret, not the diff's.
+      // Pierre draws it as added after a change that removes more lines than it adds; the viewer shows it as unchanged
+      // either way (`caretLineCss`).
+      const caretLine = document.lineCount > 1 && document.getLineLength(document.lineCount - 1) === 0;
+      const withoutCaretLine = (rows: string[]) => (caretLine && (rows.at(-1) === 'context:' || rows.at(-1) === 'change-addition:') ? rows.slice(0, -1) : rows);
+      const actual = { deletions: withoutCaretLine(shown.deletions), additions: withoutCaretLine(shown.additions), unified: withoutCaretLine(shown.unified) };
+      return JSON.stringify(actual) === JSON.stringify(expected);
     },
-    /** The words the rows mark as changed, rendered now (from what the renderer keeps, or anew once it keeps nothing). */
+    /** The words the rows mark as changed, as they're rendered now. */
     wordMarks(): WordMarks {
       return renderedWordMarks(renderer, renderer.renderDiff(diff)!);
     },
   };
 }
 
-/** The line break a line ends with, as the editor's document keeps it: none for the last line without one. */
-function lineBreakOf(line: string): string {
-  return /\r\n$|\n$|\r$/.exec(line)?.[0] ?? '';
+/** Each line row of a rendered column: its kind and its text. */
+type Rows = Record<'deletions' | 'additions' | 'unified', string[]>;
+
+function lineRows(nodes: RenderedNode[] | undefined): string[] {
+  const rows: string[] = [];
+  const visit = (node: RenderedNode): void => {
+    if (node.type !== 'element') return;
+    const type = node.properties?.['data-line-type'];
+    if (type !== undefined && node.properties?.['data-line'] !== undefined) rows.push(`${String(type)}:${textOf(node)}`);
+    else node.children.forEach(visit);
+  };
+  nodes?.forEach(visit);
+  return rows;
 }
 
-/** How many lines the editor's document has for these lines: one more, empty, after a final line break. */
-function documentLineCount(lines: readonly string[]): number {
-  const last = lines.at(-1);
-  return last === undefined || lineBreakOf(last) !== '' ? lines.length + 1 : lines.length;
+function textOf(node: RenderedNode): string {
+  if (node.type === 'text') return node.value;
+  return node.type === 'element' ? node.children.map(textOf).join('') : '';
 }
