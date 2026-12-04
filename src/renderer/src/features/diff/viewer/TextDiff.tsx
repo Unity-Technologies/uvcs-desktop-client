@@ -44,7 +44,7 @@ import { isReadyToEdit } from './pierreEditorReady';
 import { installPierreLineComparison } from './pierreLineComparison';
 import { pierreThemeName } from '../../../lib/codeTheme';
 import { pierreDiffOptions, pierreFileOptions } from './pierreOptions';
-import { installPierreLineBreaks, textToType } from './pierreLineBreaks';
+import { installPierreLineBreaks, rememberLineBreaks, textToType } from './pierreLineBreaks';
 import { installPierreSessionEndRefresh } from './pierreSessionEndRefresh';
 import { caretLineCss, followsLayout, shownDiff, type DiffSides } from './shownDiff';
 import { highlightedLanguage, syntaxHighlighting } from './syntaxHighlighting';
@@ -165,7 +165,12 @@ export function TextDiff({ original, modified, current, diff, diffedText, wholeF
   const lang = highlightedLanguage(highlighting, fileName);
   const newFile = useMemo(() => ({ name: fileName, lang, contents: textToType(latest.current.current) }), [fileName, lang, shownFrom, comparisonMethod, wholeFile]);
   const fileDiff = useMemo(
-    () => ({ ...shownDiff(latest.current.diff.meta, sides, original, latest.current.current, editable), lang }),
+    () => {
+      const shown = shownDiff(latest.current.diff.meta, sides, original, latest.current.current, editable);
+      // The editor's document is made of the diff's lines: their line breaks remembered too (`pierreLineBreaks`).
+      rememberLineBreaks(shown.additionLines.join(''));
+      return { ...shown, lang };
+    },
     [fileName, lang, original, shownFrom, comparisonMethod, wholeFile, sides.original, sides.modified, editable],
   );
   // A diff highlighted in the workers gets the editor once it's highlighted in the editor's markup, or at once when

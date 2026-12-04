@@ -23,10 +23,10 @@ interface HandEditorProps {
   onChange: (text: string) => void;
 }
 
-/** A merge's hand-editing shows one side, the newer one, always typed into. */
 // A file mixing CRLF and LF keeps each line's own line break while typed into.
 installPierreLineBreaks();
 
+/** A merge's hand-editing shows one side, the newer one, always typed into. */
 const ONE_TYPED_TEXT = { onlySide: 'additions' as const, typedInto: true };
 
 /**

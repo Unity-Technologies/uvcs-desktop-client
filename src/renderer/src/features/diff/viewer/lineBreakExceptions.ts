@@ -45,6 +45,8 @@ export function lineBreakExceptions(text: string): LineBreakExceptions | null {
  * or takes away. Edits apply from the last, so the lines of the ones before stay where they were.
  */
 export function exceptionsAfterEdits(exceptions: LineBreakExceptions, edits: readonly LineEdit[]): LineBreakExceptions {
+  // Typing within lines moves no line break: the same exceptions, shared by every version they stand for.
+  if (edits.every((edit) => edit.startLine === edit.endLine && edit.insertedLineBreaks.length === 0)) return exceptions;
   let lines = new Map(exceptions.lines);
   for (const { startLine, endLine, insertedLineBreaks } of [...edits].reverse()) {
     const lastNewLine = startLine + insertedLineBreaks.length;
@@ -65,12 +67,13 @@ export function exceptionsAfterEdits(exceptions: LineBreakExceptions, edits: rea
 }
 
 /**
- * `text` as the editor writes it, every line ending with `eol`, with each line's own line break, starting at line
- * `firstLine` (a range of the text starts there). A line's text never holds `eol`: the editor keeps line breaks apart.
+ * `text` as the editor writes it, every line ending with `eol` (the document's, which a file read anew may change),
+ * with each line's own line break, starting at line `firstLine` (a range of the text starts there). A line's text never
+ * holds `eol`: the editor keeps line breaks apart.
  */
-export function withLineBreaks(text: string, exceptions: LineBreakExceptions, firstLine = 0): string {
-  if (exceptions.lines.size === 0 && exceptions.normal === exceptions.eol) return text;
-  const pieces = text.split(exceptions.eol);
+export function withLineBreaks(text: string, eol: string, exceptions: LineBreakExceptions, firstLine = 0): string {
+  if (exceptions.lines.size === 0 && exceptions.normal === eol) return text;
+  const pieces = text.split(eol);
   let written = '';
   pieces.forEach((piece, index) => {
     written += piece;
@@ -81,7 +84,8 @@ export function withLineBreaks(text: string, exceptions: LineBreakExceptions, fi
 
 /**
  * A short mark of a text, to tell the editor's document of it among the texts handed to the editor without keeping
- * them: its length and two 32-bit FNV-1a hashes of its characters.
+ * them: its length and two 32-bit multiplicative hashes of its characters (FNV-1a, and the same with MurmurHash's
+ * multiplier).
  */
 export function textFingerprint(text: string): string {
   let first = 0x811c9dc5;

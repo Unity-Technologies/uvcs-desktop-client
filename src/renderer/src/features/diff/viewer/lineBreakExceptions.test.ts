@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { exceptionsAfterEdits, lineBreakExceptions, textFingerprint, withLineBreaks, type LineBreakExceptions, type LineEdit } from './lineBreakExceptions';
 
 /** The editor's text, every line ending with `eol`, and what it writes once given its exceptions. */
-const written = (exceptions: LineBreakExceptions, lines: string[]) => withLineBreaks(lines.map((line) => `${line}${exceptions.eol}`).join(''), exceptions);
+const written = (exceptions: LineBreakExceptions, lines: string[]) => withLineBreaks(lines.map((line) => `${line}${exceptions.eol}`).join(''), exceptions.eol, exceptions);
 const edit = (startLine: number, endLine: number, insertedLineBreaks: LineEdit['insertedLineBreaks'] = []): LineEdit => ({ startLine, endLine, insertedLineBreaks });
 
 describe('lineBreakExceptions', () => {
@@ -33,8 +33,12 @@ describe('withLineBreaks', () => {
   });
 
   it('writes a range from its first line', () => {
-    expect(withLineBreaks('b\r\nc', exceptions, 1)).toBe('b\nc');
-    expect(withLineBreaks('c', exceptions, 2)).toBe('c');
+    expect(withLineBreaks('b\r\nc', '\r\n', exceptions, 1)).toBe('b\nc');
+    expect(withLineBreaks('c', '\r\n', exceptions, 2)).toBe('c');
+  });
+
+  it("splits by the editor's own line break, which a file read anew may have changed", () => {
+    expect(withLineBreaks('a\nb\nc\n', '\n', exceptions)).toBe('a\r\nb\nc\r\n');
   });
 });
 
@@ -42,8 +46,9 @@ describe('exceptionsAfterEdits', () => {
   const MIXED = lineBreakExceptions('a\r\nb\nc\r\nd\nend\r\n')!;
   const after = (...edits: LineEdit[]) => [...exceptionsAfterEdits(MIXED, edits).lines].sort(([a], [b]) => a - b);
 
-  it('keeps every line break where an edit stays within a line', () => {
+  it('keeps every line break where an edit stays within a line, the same exceptions shared', () => {
     expect(after(edit(1, 1))).toEqual([[1, '\n'], [3, '\n']]);
+    expect(exceptionsAfterEdits(MIXED, [edit(1, 1), edit(3, 3)])).toBe(MIXED);
   });
 
   it("moves the line breaks after a line break typed, which takes the most common, the line's own ending what follows", () => {

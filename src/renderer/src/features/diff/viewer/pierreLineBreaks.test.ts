@@ -1,4 +1,4 @@
-import { DiffModel } from '@pierre/diffs';
+import { DiffModel, normalizeLineBreaks } from '@pierre/diffs';
 import { TextDocument } from '@pierre/diffs/edit';
 import { describe, expect, it } from 'vitest';
 import { lineDiff } from './lineDiff';
@@ -108,5 +108,48 @@ describe("an edit session of a diff mixing line breaks", () => {
     model.applyChange(change!, document);
     expect(model.diff.additionLines).toEqual(['A\r\n', 'bX\n', 'c\r\n']);
     expect(input.additionLines).toEqual(lines);
+  });
+});
+
+/**
+ * The file read anew while its document is open, as Pierre's editor takes it (`#applyExternalDocumentReplacement`):
+ * the document takes the new text's first line break, then the new text in one edit when its lines differ.
+ */
+function readAnew(document: TextDocument, contents: string): void {
+  textToType(contents);
+  document.adoptLineEnding(contents);
+  const text = normalizeLineBreaks(contents);
+  const lastLine = document.lineCount - 1;
+  const end = document.offsetAt({ line: lastLine, character: document.getLineLength(lastLine) });
+  if (document.getTextSlice(0, end) !== text) document.applyResolvedEdits([{ start: 0, end, text }], true, undefined, undefined, true);
+}
+
+describe('a document whose file is read anew while it is open', () => {
+  it('takes a text of the same lines made one kind of line break, its first line break the other one', () => {
+    const document = documentOf('a\nb\r\nc\r\n');
+    document.getText();
+    readAnew(document, 'a\r\nb\r\nc\r\n');
+    expect(document.getText()).toBe('a\r\nb\r\nc\r\n');
+  });
+
+  it('takes a text of the same lines made one kind of line break, its first line break the same', () => {
+    const document = documentOf('a\r\nb\nc\r\n');
+    document.getText();
+    readAnew(document, 'a\r\nb\r\nc\r\n');
+    expect(document.getText()).toBe('a\r\nb\r\nc\r\n');
+  });
+
+  it('takes another text mixing line breaks with its own line breaks', () => {
+    const document = documentOf('a\r\nb\nc\r\n');
+    document.getText();
+    readAnew(document, 'a\r\nB\nc\r\nd\n');
+    expect(document.getText()).toBe('a\r\nB\nc\r\nd\n');
+  });
+
+  it('takes a text mixing line breaks once read anew, its text of one kind before', () => {
+    const document = documentOf('a\r\nb\r\n');
+    document.getText();
+    readAnew(document, 'a\r\nb\nc\r\n');
+    expect(document.getText()).toBe('a\r\nb\nc\r\n');
   });
 });
