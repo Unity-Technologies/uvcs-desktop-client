@@ -363,26 +363,15 @@ for 2 x 190 KB of TypeScript, the app frozen). A click in the text (or ⌘E) bef
 typed meanwhile and typing it at the click once the editor is attached (`focusAt`, `typeWhileAttaching`); only a
 worker that failed (`MAX_WAIT_FOR_COLORS_MS`) attaches it anyway. That main-thread fallback is why a diff typed into
 goes to the worker only up to 400 KB (`MAX_HIGHLIGHTED_CHARS`). Anything bigger is plain text and renders only the
-lines in view too (Pierre renders a plain text diff whole at every render: `pierrePlainTextRender` keeps it), with a
+lines in view too (Pierre renders a plain text diff's text once, whatever is scrolled into view), with a
 quiet "Large file" in the header (its tooltip says why and past what size: `plainTextThresholdLabel`, 400 KB editable, 4 MB read-only); such a diff is the "text" language (`highlightedLanguage`),
-or the editor would color the lines typed into it. Plain text marks the words that changed like any diff
-(`pierrePlainTextWordDiffs`): Pierre marks none in a plain text diff of more than 1,000 lines, but words are diffed
-only for pairs of changed lines, whatever the file's length, so the bound is those pairs instead
-(`MAX_WORD_DIFFED_LINE_PAIRS`, 1,000: as many as Pierre already diffs for any diff of 1,000 lines). Past 1 MB (both versions), the text typed into is diffed again
+or the editor would color the lines typed into it. Plain text marks the words that changed like any diff: Pierre
+works out a row's marks as it draws it, so only the rows in view cost anything (`pierrePlainText.test.ts`). Past 1 MB (both versions), the text typed into is diffed again
 once typing pauses, not at every keystroke (`diffsEveryKeystroke`): the +N −M and the lines discards act on follow
 then, as Pierre's recoloring does; nothing is discarded until they do.
-While typing, Pierre rebuilds only the rows typed into, from the editor's tokens, without word marks, and keeps the
-original's rows with the marks they had; so once typing pauses (`TYPING_PAUSE_MS`; never while an input method
-composes text, which a redraw would end), the rows Pierre keeps are marked anew on both sides
-(`useWordMarksRefresh`, `pierreWordMarks`): each pair of changed lines gets the marks Pierre would give it
-(`lineWordMarks`), every other row loses its own, only the rows whose marks differ are rebuilt from their colored
-tokens (`markedRow`), and the diff is drawn again from them. Nothing is highlighted again, so a file of any size
-gets its marks, up to `MAX_WORD_DIFFED_LINE_PAIRS` changed pairs (past it they come with the save). Drawing again
-costs what Pierre's own redraw after Enter costs, for the rows in view: under a frame. A highlighted diff whose rows
-already have the right marks isn't drawn again. The redraw hands the editor its rows back, so the caret, selection
-and undo stay. Re-highlighting the whole diff instead was tried and rejected: 2 ms a KB at every pause, 0.7 s for 2 x 156 KB. Pierre has no row-level way to do it:
-`updateRenderCache` rebuilds only the addition rows it's handed, without marks, and the refreshes after a keystroke
-(`refreshSplitDiffView`) only recolor rows.
+While typing, Pierre marks the changed words of each line typed into and of its pair on the other side as it draws
+them (each row's marks worked out from the lines as they are, `DiffModel.pairFor`), so the marks follow the text at
+every keystroke, a line typed back to the original's losing them. `pierreTyping.test.ts` checks it.
 Every diff of two versions follows Split/Unified, one from or to an empty version (an empty base, a file emptied)
 too: `shownDiff` keeps both sides where Pierre would show a new or deleted file in one column, and the empty side is
 hatched like any added lines. An item with one version only (added, private, deleted; a revision that created the
@@ -777,8 +766,8 @@ menu takes. What it holds depends on the side right-clicked (`codeMenuTarget`):
   Copy and Paste are Pierre's own, as ⌘X, ⌘C and ⌘V (`runEditorClipboard`): the editor is focused and the page runs
   `document.execCommand('cut' | 'copy')`, and since Chromium refuses a page's paste, the window pastes
   (`windows.pasteClipboard`, Electron's `webContents.paste`). So several carets copy and paste their own pieces, a bare
-  caret's Cut and Copy take its whole line, and a paste takes the file's line breaks (Pierre's `TextDocument` keeps the
-  first one it reads: a CRLF file stays CRLF, which `diskText` wouldn't repair). Delete removes what every selection
+  caret's Cut and Copy take its whole line, and a paste takes the file's line breaks (Pierre's `TextDocument` keeps every
+  line break as a LF and writes the first one it read: a CRLF file stays CRLF). Delete removes what every selection
   holds (`deletionEdits`), Pierre's `applyEdits` moving the carets; Select all selects the whole text.
 - **Read-only** (every other side): only what reads it. Copy copies the text selected in the page, read from its rows
   (`pageTextSelection`, `copiedPageText`), or from a review comment shown among them; lines picked by their numbers have
@@ -833,7 +822,9 @@ docs/features/find-in-files.md.
   which reads a unified diff's unchanged line by its older number, `data-alt-line`, and a whole file's, `data-file`). The
   match shown is scrolled to when the search moves to another (a step, the text searched for, an option, a
   replacement), never because typing moved it, and only when it isn't in view (`rowNeedsScroll`), unfolding the
-  collapsed lines that hold it; a long line scrolls sideways to it (`sidewaysScrollBy`). The text typed into is searched
+  collapsed lines that hold it; a long line scrolls sideways to it (`sidewaysScrollBy`). A read-only line past 1,000
+  characters, which Pierre shows cut (see Long lines), is shown whole first when the match is past the cut
+  (`showLineWhole`, `cutLineExpansion`). The text typed into is searched
   again in a render after each keystroke shows, which further typing can skip (`useDeferredValue`), so a big file's
   search never holds up the text typed.
 
@@ -904,7 +895,7 @@ What shows (`useMovedCode`, `MovedCode`):
   (`movedWordMarks`, `lineWordMarks`, `WORD_MARKS`). Pierre's own marks on moved lines compare them with whatever line
   stands beside them, so they're dropped (`movedCodeCss`) and these drawn with the browser's highlights
   (`useWordMarks`, `CSS.highlights`, drawn again as rows render). Marking Pierre's rows instead
-  (`refreshWordMarks`) was rejected: each of its renders (its worker's colors, a keystroke) draws its own marks back.
+  was rejected: each of its renders (its worker's colors, a keystroke) draws its own marks back.
 - Each place has a label, "Moved to line 143" or "Moved from line 4" with an arrow toward the other place, that scrolls
   there and lights it up (`scrollToChange`, `useChangeFlash`). It goes in the hatched gap across from the place when
   one is beside half of it at least (`labelSpot`: the space that says the code is gone tells where it went), else at
@@ -943,24 +934,36 @@ Every line diff (`diff`'s, Pierre's too) compares lines by id, each line's key r
 only within a budget (`boundedLineDiff`, `boundedDiff`): past it, lines found once in each text anchor them (patience
 diff) and what's between is diffed on its own, so a rewritten or much-changed file takes linear time, not minutes.
 While the file is typed into, Pierre re-diffs it itself, with the same `parseDiffOptions`: `pierreLineComparison`
-patches the places Pierre 1.6.2 doesn't (a keystroke's shortcut takes lines equal only when they're the same
-text, and text typed back to the original's shows no change), re-renders the diff whole when a keystroke leaves rows the diff doesn't have, and its
-test fails when a Pierre update moves them. `pierreTyping.test.ts` types into diffs of every kind of text (line
-breaks, final line breaks, whitespace, empty sides) under every method, checking after each keystroke that Pierre's
-diff is `lineDiff`'s and that the rows on screen are the diff's (`pierreSessionFixture`, which hands Pierre each
-keystroke as its editor does, with the line typed into and the document's line count). `cm` commands keep their own
-comparison: merges don't change with it.
+patches the places Pierre 1.7.2 doesn't (a keystroke's shortcut takes lines equal only when they're the same
+text, and text typed back to the original's shows no change), and its test fails when a Pierre update moves them.
+`pierreTyping.test.ts` types into diffs of every kind of text (line breaks, final line breaks, whitespace, empty sides)
+under every method through Pierre's own `TextDocument`, checking after each keystroke that Pierre's diff is
+`lineDiff`'s, that the rows it renders are the ones a render of that diff shows, and that what the editor's text saves
+is the file's (`pierreSessionFixture`, which hands Pierre each change as its editor does). A file mixing CRLF and LF
+is typed into like any other, as code editors do: each line keeps its own line break, a line whose line break changed
+shows as changed under the methods that count line endings and the others don't, and it's saved as it shows
+(`pierreLineBreaks`). Pierre (1.7.2) keeps one line break per document, the file's first, and wrote it on every line:
+under Recognize all, every line ending with the other one showed as changed though nothing changed on disk.
+Showing such a file read-only under those methods, and comparing it with line endings ignored behind the method
+shown, were both tried and dropped: one took typing away from many Unity scripts, the other hid a real change of line
+endings.
+`cm` commands keep their own comparison: merges don't change with it.
 
 ## Line breaks
 
 Lines end with LF, CRLF or the lone CR of classic Mac files (`lib/lineBreaks`). Pierre and `diff`
 break lines only at LF, so everything they get (diffs, the editors, conflicts, whole versions) shows each lone CR as
 a LF (`shownText`), with the same lines. Everything else keeps the files' own text: the editor's text goes back to
-the file's line breaks as it's typed (`diskText`: kept lines keep theirs, new ones take the file's most common),
+the file's line breaks as it's typed (`pierreLineBreaks`, then `diskText` against the file on disk: kept lines keep theirs, a line typed into its own, a line break typed takes the file's most common, an undo gives lines back the ones they had),
 discards and merges split lines at all three, and one side of lone CRs against one of LFs still differs under the
 methods that recognize line endings (`crAgainstLf`); a file mixing both can't tell which of its LFs were CRs.
 
 ## Long lines
+
+Pierre (1.7) shows a read-only line longer than `tokenizeMaxLineLength` (1,000 characters) cut: its first 1,000
+characters and a "Show full line" button, in diffs, the merge page's texts and Annotate alike; a line typed into is
+never cut. Find in the code shows the line whole when it goes to a match past the cut (see Find in the code); Find in
+files' marks on such a line wait until it's shown whole. A line shown whole follows the rules below.
 
 Chromium draws nothing of a line of text past some 1,300,000 characters (measured: 1.3M drawn, 1.4M blank, at any font
 size), so the one line of a minified file of 1.6 MB showed as an empty row. A text with a line longer than
@@ -981,8 +984,9 @@ the middle of an edit, unsaved text and all, would be worse than a slow keystrok
 
 Everything else a long line costs is already bounded: Pierre highlights no line past `tokenizeMaxLineLength` (1,000
 characters, its default) and marks no words in lines past `maxLineDiffLength` (`WORD_MARKS`), and comparisons of moved
-code are bounded by their work (`MOVE_WORK_BUDGET`, "Moved code"). Opening a pending diff of a 3.9 MB one-line file
-takes about 2 s, most of it Chromium laying out the wrapped line; 1.6 MB, about 1 s.
+code are bounded by their work (`MOVE_WORK_BUDGET`, "Moved code"). On Pierre 1.6, which showed such a line whole,
+opening a pending diff of a 3.9 MB one-line file took about 2 s, most of it Chromium laying out the wrapped line;
+1.6 MB, about 1 s.
 
 ## Images
 
@@ -1178,12 +1182,11 @@ and groups, whose files come next; a closed one holding a file to review is a st
 
 ## Pierre workarounds
 
-Each place the viewer reaches into Pierre (1.6.2) or `diff` past their public API is one module named for it. Those
+Each place the viewer reaches into Pierre (1.7.2) or `diff` past their public API is one module named for it. Those
 that patch or read internals have a test that fails when an update moves them, and a method they wrap hands Pierre's
 own every argument past the ones it reads (`pierreWrappedArguments.test.ts`), as Pierre adds some. package.json pins
-@pierre/diffs to exactly 1.6.2, not `^1.6.2`: 1.6.3 was published with unresolved `workspace:*` and `catalog:`
-dependencies and doesn't install, so a range would break `npm update`; it goes back to a `^` range with the first
-release that installs.
+@pierre/diffs to exactly 1.7.2, not `^1.7.2`: these reach into Pierre's internals, so every update is a change of its
+own, checked with these tests and on screen, with Pierre's skills reinstalled from its tag.
 
 - `pierreDom`: where Pierre renders (the `diffs-container` shadow root, its rows' `data-line-type`, `data-line` and
   `data-column-number`), the gutter button slot moved to the hovered line, hovering anew under a still pointer, and
@@ -1196,11 +1199,18 @@ release that installs.
   `--diffs-addition-base`, its labels in the gaps across from it (`data-content-buffer`), and its words marked over a
   row's text nodes, which hold its line in order (`rowTextRange`). Checked on screen too.
 - `pierreLineComparison`: typing re-diffs under the comparison method (see Comparison method).
-- `pierrePlainTextRender`: a diff shown as plain text renders once, not at every render (see Editing in the diff).
+- `pierreLineBreaks`: a file mixing CRLF and LF keeps each line's own line break while typed into, in Pierre's
+  `TextDocument` (`getText`, `getLineText`) and the edit session it starts (`DiffModel.startEditSession`). It keeps
+  no text: only the lines whose line break isn't the file's most common (`lineBreakExceptions`), moved by each edit
+  Pierre reports as an editor moves them (an edit's last line keeps the line break of the last line it replaced, a
+  line break typed or pasted takes the most common), one set a version that moved lines, for undo and redo. The viewer's own edits
+  (`setText`, a discard) replace only the runs of lines that differ (`replacementEdits`), and the lines they put back
+  keep their line breaks (`insertingLineBreaks`). A file read anew while its document is open gives it its line
+  breaks again (`adoptLineEnding`). Pierre's editor doesn't say which document it made of which text:
+  the viewer hands the text (`textToType`), and the document whose text has the same fingerprint and first line break
+  takes its exceptions, the last handed winning (see Comparison method). Upstream, `TextDocument` would keep them
+  itself (pierrecomputer/pierre#1358); this goes once it does.
 - `pierreSessionEndRefresh`: a diff typed into isn't highlighted again as it goes away (see Editing in the diff).
-- `pierreWordMarks`: a diff typed into marks the changed words once typing pauses, in the rows Pierre keeps (see
-  Editing in the diff).
-- `pierrePlainTextWordDiffs`: a diff shown as plain text marks changed words past 1,000 lines (see Editing in the diff).
 - `pierreSearchKeys`: Pierre's editor would open its own search panel from its keymap (`openSearchPanel`,
   `openSearchReplacePanel`), with no option to turn it off; the code takes those keys first and opens the app's search
   (`searchKeyMode`, see Find in the code). `pierreSearchKeys.test.ts` checks through Pierre's own

@@ -1,6 +1,6 @@
 import { FileDiff, type DiffHunksRenderer } from '@pierre/diffs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { lineDiffOptions } from './lineDiff';
+import { lineDiff, lineDiffOptions } from './lineDiff';
 import { installPierreLineComparison } from './pierreLineComparison';
 import { changesOf, typedIntoPierre, warmUpPierre } from './pierreSessionFixture';
 
@@ -58,9 +58,19 @@ describe('Pierre typed into under a comparison method', () => {
     expect(changesOf(session.diff)).toEqual(EVERY_LINE);
   });
 
-  it("re-renders the diff whole when a keystroke reaches the editor's empty last line, which has no row in it", async () => {
+  it("keeps the rows the diff's when a keystroke reaches the editor's empty last line, which has no row in it", async () => {
     const session = await typedIntoPierre('one\ntwo\nthree\n', 'one\ntwo\nthreeX\n', 'recognizeAll');
-    expect(session.retokenize(2, ['threeXY', ''])).toBe(true);
-    expect(session.retokenize(2, ['threeX'])).toBe(false);
+    session.retokenize(2, ['threeXY', '']);
+    expect(await session.rowsInStep()).toBe(true);
+    session.retokenize(2, ['threeX']);
+    expect(await session.rowsInStep()).toBe(true);
+  });
+
+  it("takes a line typed on the editor's empty last line that equals an original line by the comparison", async () => {
+    const session = await typedIntoPierre('a\n}\n', 'a\nb\n', 'ignoreEol');
+    session.type(2, '}');
+    expect(session.diff.additionLines).toEqual(['a\n', 'b\n', '}']);
+    expect(changesOf(session.diff)).toEqual(changesOf(lineDiff('a\n}\n', 'a\nb\n}', 'ignoreEol').meta));
+    expect(await session.rowsInStep()).toBe(true);
   });
 });

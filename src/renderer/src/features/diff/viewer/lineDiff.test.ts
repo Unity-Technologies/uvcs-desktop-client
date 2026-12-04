@@ -124,10 +124,11 @@ describe('one diff, typed or saved, counted or discarded', () => {
   for (const { value: method } of COMPARISON_METHODS) {
     for (const { name, saved, typed, shows } of EDITS) {
       it(`${method}: ${name}`, async () => {
-        // Typing: Pierre re-diffs the text in its edit session, keystroke by keystroke or as a whole.
-        const session = await typedIntoPierre(original, modified, method, { current: saved });
-        if (typed === undefined) session.replace(saved);
-        else for (let length = 1; length <= typed.length; length++) session.type(editedLine, typed.slice(0, length));
+        // Typing: Pierre re-diffs the text in its edit session, keystroke by keystroke. A file changed on disk shows
+        // anew (`heldModifiedText`), in an edit session of the new text: Pierre's editor keeps one line break, so
+        // other line breaks never reach it by typing.
+        const session = await typedIntoPierre(original, typed === undefined ? saved : modified, method, { current: saved });
+        if (typed !== undefined) for (let length = 1; length <= typed.length; length++) session.type(editedLine, typed.slice(0, length));
         const typing = changesOf(session.diff);
 
         // Saved: the diff shown anew, which the header counts and discards read, from the file as it is now.

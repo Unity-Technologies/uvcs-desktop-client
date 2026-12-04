@@ -1,3 +1,4 @@
+import type { LineExpansion } from '@pierre/diffs';
 import type { Editor } from '@pierre/diffs/edit';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
 import { focusAs } from '../../../lib/focusRing';
@@ -23,7 +24,7 @@ import {
 } from './codeFind';
 import { findInText, MAX_MATCHES, type CodeMatch, type FindOptions } from '@shared/textSearch';
 import { lineUnderPointer } from './lineActions';
-import { paneRect, pierreShadowRoot, rowTextRange, rowUnderPointer, sideLineRowSelector, typedOutsideCode } from './pierreDom';
+import { cutLineExpansion, paneRect, pierreShadowRoot, rowTextRange, rowUnderPointer, sideLineRowSelector, typedOutsideCode } from './pierreDom';
 import { useDiffShadowRoot } from './useDiffShadowRoot';
 import { useWordMarks, type WordMarkColors } from './useWordMarks';
 import { searchKeyMode } from './pierreSearchKeys';
@@ -41,6 +42,11 @@ interface CodeFindOptions {
   editor?: RefObject<Editor | null>;
   /** Scrolls the diff to a line, unfolding the region that holds it (`scrollToShownLine`). */
   scrollTo: (container: HTMLElement, line: ChangedLine) => void;
+  /**
+   * Shows a line Pierre cut whole (`FileDiff.expandLine`, with what `cutLineExpansion` read off the cut row), so a
+   * match past the cut is marked and scrolled to; none where nothing is cut (text typed into, which Pierre never cuts).
+   */
+  showLineWhole?: (expansion: LineExpansion) => void;
 }
 
 /** What `CodeFindBar` shows and does. */
@@ -82,7 +88,7 @@ const NO_MATCHES: CodeMatch[] = [];
  * the bar's state, puts replacements into the editor as one change each, marks the matches on the rows on screen (`useWordMarks`, every line's row: `sideLineRowSelector`) and
  * brings the match shown into view.
  */
-export function useCodeFind({ containerRef, textOf, onlySide, typedInto, editor, scrollTo }: CodeFindOptions) {
+export function useCodeFind({ containerRef, textOf, onlySide, typedInto, editor, scrollTo, showLineWhole }: CodeFindOptions) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<FindMode>('find');
   const [replacement, setReplacement] = useState('');
@@ -96,8 +102,8 @@ export function useCodeFind({ containerRef, textOf, onlySide, typedInto, editor,
   const [startLine, setStartLine] = useState(1);
   const pressed = useRef<ChangedLine | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const latest = useRef({ scrollTo });
-  latest.current = { scrollTo };
+  const latest = useRef({ scrollTo, showLineWhole });
+  latest.current = { scrollTo, showLineWhole };
 
   const shownSide = onlySide ?? side;
   const replaceable = canReplace(shownSide, typedInto);
@@ -150,7 +156,7 @@ export function useCodeFind({ containerRef, textOf, onlySide, typedInto, editor,
     if (!asked || (asked.afterMatch !== null && shownMatch && asked.afterMatch === matchKey)) return;
     revealAsked.current = null;
     const container = containerRef.current;
-    if (container && shownMatch) bringIntoView(container, shownSide, shownMatch, latest.current.scrollTo);
+    if (container && shownMatch) bringIntoView(container, shownSide, shownMatch, latest.current);
   }, [matchKey, revealCount]);
 
   /**
@@ -277,13 +283,21 @@ function barRight(container: HTMLElement, root: ShadowRoot, side: DiffSide): num
 /**
  * Scrolls the match into view, only where it isn't already (`rowNeedsScroll`, `sidewaysScrollBy`): stepping through
  * matches on screen leaves the code still, and a long line scrolls sideways to its match. A row not drawn yet is
- * scrolled to through `scrollTo`, which unfolds a collapsed region.
+ * scrolled to through `scrollTo`, which unfolds a collapsed region; a match past where Pierre cut its line is shown
+ * whole first (`showLineWhole`, `cutLineExpansion`), and brought into view once the line is drawn again.
  */
-function bringIntoView(container: HTMLElement, side: DiffSide, match: CodeMatch, scrollTo: CodeFindOptions['scrollTo']): void {
-  const row = pierreShadowRoot(container)?.querySelector(sideLineRowSelector({ side, lineNumber: match.line }));
+function bringIntoView(container: HTMLElement, side: DiffSide, match: CodeMatch, { scrollTo, showLineWhole }: Pick<CodeFindOptions, 'scrollTo' | 'showLineWhole'>): void {
+  const line = { side, lineNumber: match.line };
+  const row = pierreShadowRoot(container)?.querySelector(sideLineRowSelector(line));
+  const cut = row && showLineWhole ? cutLineExpansion(row, match.end) : null;
+  if (cut && showLineWhole) {
+    showLineWhole(cut);
+    requestAnimationFrame(() => bringIntoView(container, side, match, { scrollTo }));
+    return;
+  }
   const view = container.getBoundingClientRect();
   const rowBox = row?.getBoundingClientRect();
-  if (rowNeedsScroll(rowBox ? { start: rowBox.top, end: rowBox.bottom } : null, { start: view.top, end: view.bottom })) scrollTo(container, { side, lineNumber: match.line });
+  if (rowNeedsScroll(rowBox ? { start: rowBox.top, end: rowBox.bottom } : null, { start: view.top, end: view.bottom })) scrollTo(container, line);
   const characters = row && rowTextRange(row, match.start, match.end)?.getBoundingClientRect();
   const pane = row?.closest('[data-code]');
   if (!characters || !(pane instanceof HTMLElement)) return;

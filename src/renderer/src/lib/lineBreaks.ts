@@ -53,39 +53,88 @@ export function dominantLineBreak(lines: string[]): LineBreak | undefined {
 }
 
 /**
+ * Whether a text ends its lines with more than one kind of line break (CRLF, LF, lone CR). Run on the saved text at
+ * every keystroke (`diskText`), so it reads the text without splitting it: a text with no CR has LFs only.
+ */
+export function mixesLineBreaks(text: string): boolean {
+  if (!text.includes('\r')) return false;
+  const kinds = [text.includes('\r\n'), BARE_LF.test(text), LONE_CR.test(text)];
+  return kinds.filter(Boolean).length > 1;
+}
+
+/**
  * The text to write for `shown`, the file's text as the diff showed it (typed into, lines discarded) when it was
- * `disk`. The lines kept keep their line break from `disk`; new lines ending with a LF take the file's most common
- * line break, so a file of lone CRs stays one. Only a file with lone CRs needs it: any other is written as shown.
+ * `disk`. The lines kept keep their line break from `disk`, and so does a line typed into (a change that puts in as
+ * many lines as it takes out); in a change that puts in more or fewer, its last line keeps the last one's, as an
+ * editor's Enter or a join leaves it; other new lines take the file's most common line break, so a file of lone CRs
+ * stays one. Only a file with lone CRs, or one mixing line breaks, needs it: Pierre's editor keeps one line
+ * break, the file's first, and writes every line with it (`TextDocument.getText`). Any other file is written as shown.
  */
 export function diskText(shown: string, disk: string): string {
-  if (!hasLoneCr(disk)) return shown;
+  if (!hasLoneCr(disk) && !mixesLineBreaks(disk)) return shown;
   const diskLines = splitLines(disk);
-  const diskShown = diskLines.map((line) => (line.endsWith('\r') ? `${line.slice(0, -1)}\n` : line));
   const shownLines = splitLines(shown);
+  // Lines compare by their text and whether they end the line, whatever their line break.
+  const diskKeys = diskLines.map(lineKey);
+  const shownKeys = shownLines.map(lineKey);
   const lineBreak = dominantLineBreak(diskLines) ?? '\n';
-  const adopt = (line: string): string => (lineBreakOf(line) === '\n' ? line.slice(0, -1) + lineBreak : line);
+  const adopt = (line: string): string => (lineBreakOf(line) ? withoutLineBreak(line) + lineBreak : line);
+  const typedInto = (line: string, own: string): string => (lineBreakOf(line) && lineBreakOf(own) ? withoutLineBreak(line) + lineBreakOf(own) : adopt(line));
 
   let start = 0;
-  while (start < diskLines.length && start < shownLines.length && diskShown[start] === shownLines[start]) start++;
+  while (start < diskKeys.length && start < shownKeys.length && diskKeys[start] === shownKeys[start]) start++;
   let end = 0;
-  while (end < diskLines.length - start && end < shownLines.length - start && diskShown[diskLines.length - 1 - end] === shownLines[shownLines.length - 1 - end]) end++;
+  while (end < diskKeys.length - start && end < shownKeys.length - start && diskKeys[diskKeys.length - 1 - end] === shownKeys[shownKeys.length - 1 - end]) end++;
+
+  /**
+   * Lines that replace others: as many as they replace, each was typed into and keeps its own line break; more or fewer
+   * (a line split by Enter, two joined), the last ends with the last one's, which an editor leaves at the end of what
+   * was typed, and the rest take the file's most common.
+   */
+  const replacedLines = (lines: string[], replaced: string[]): string[] =>
+    lines.map((line, index) => {
+      if (lines.length === replaced.length) return typedInto(line, replaced[index]!);
+      return index === lines.length - 1 ? typedInto(line, replaced.at(-1)!) : adopt(line);
+    });
 
   const middle: string[] = [];
-  const changes = diffArrays(diskShown.slice(start, diskLines.length - end), shownLines.slice(start, shownLines.length - end), { maxEditLength: MAX_MATCHED_EDITS });
+  const changes = diffArrays(diskKeys.slice(start, diskKeys.length - end), shownKeys.slice(start, shownKeys.length - end), { maxEditLength: MAX_MATCHED_EDITS });
   if (changes) {
     let diskIndex = start;
-    for (const change of changes) {
-      if (change.removed) diskIndex += change.count;
-      else if (change.added) middle.push(...change.value.map(adopt));
-      else {
+    let shownIndex = start;
+    for (let index = 0; index < changes.length; index++) {
+      const change = changes[index]!;
+      const next = changes[index + 1];
+      if (change.removed && next?.added) {
+        middle.push(...replacedLines(shownLines.slice(shownIndex, shownIndex + next.count), diskLines.slice(diskIndex, diskIndex + change.count)));
+        diskIndex += change.count;
+        shownIndex += next.count;
+        index++;
+      } else if (change.removed) {
+        diskIndex += change.count;
+      } else if (change.added) {
+        middle.push(...shownLines.slice(shownIndex, shownIndex + change.count).map(adopt));
+        shownIndex += change.count;
+      } else {
         middle.push(...diskLines.slice(diskIndex, diskIndex + change.count));
         diskIndex += change.count;
+        shownIndex += change.count;
       }
     }
   } else {
     middle.push(...shownLines.slice(start, shownLines.length - end).map(adopt));
   }
   return [...diskLines.slice(0, start), ...middle, ...diskLines.slice(diskLines.length - end)].join('');
+}
+
+/** A line as `diskText` compares it: its text, and whether a line break ends it (any kind). */
+function lineKey(line: string): string {
+  const text = withoutLineBreak(line);
+  return text.length === line.length ? text : `${text}\n`;
+}
+
+function withoutLineBreak(line: string): string {
+  return line.slice(0, line.length - lineBreakOf(line).length);
 }
 
 /**

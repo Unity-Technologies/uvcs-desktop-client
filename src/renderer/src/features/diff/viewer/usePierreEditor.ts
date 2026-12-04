@@ -1,4 +1,3 @@
-import { FileDiff } from '@pierre/diffs';
 import type { Editor, EditorFocusOptions } from '@pierre/diffs/edit';
 import { useImperativeHandle, useRef, useState, type RefObject } from 'react';
 import { shownText } from '../../../lib/lineBreaks';
@@ -6,7 +5,8 @@ import type { EditorHandle } from './editorHandle';
 import { MAX_WAIT_FOR_COLORS_MS } from './editorAttachment';
 import { isTypingIn } from './pierreDom';
 import { createAppEditor, type CreateEditor } from './appEditor';
-import { replacementEdit } from './replacementEdit';
+import { insertingLineBreaks } from './pierreLineBreaks';
+import { replacementEdits } from './replacementEdit';
 
 
 interface Attachment {
@@ -19,8 +19,6 @@ interface Attachment {
 export interface PierreEditor {
   /** The editor holding the diff's modified text, once Pierre created it. */
   editor: RefObject<Editor | null>;
-  /** The diff the editor attached to (not the whole-file editor's file). */
-  fileDiff: RefObject<FileDiff<unknown, unknown> | null>;
   /** For `EditProvider`: creates the editors Pierre asks for, keeping the latest. */
   createEditor: CreateEditor;
   /**
@@ -42,7 +40,6 @@ export interface PierreEditor {
  */
 export function usePierreEditor(editorRef: RefObject<EditorHandle | null> | undefined, containerRef: RefObject<HTMLElement | null>, attachment: Attachment): PierreEditor {
   const editor = useRef<Editor | null>(null);
-  const fileDiff = useRef<FileDiff<unknown, unknown> | null>(null);
   const pendingFocus = useRef<{ place: EditorFocusOptions | undefined; typed: string; lateColors: ReturnType<typeof setTimeout> } | null>(null);
   const latestAttachment = useRef(attachment);
   latestAttachment.current = attachment;
@@ -50,7 +47,6 @@ export function usePierreEditor(editorRef: RefObject<EditorHandle | null> | unde
     const create: CreateEditor = (type, options, key) => {
       const onAttach: typeof options.onAttach = (attached, surface) => {
         options.onAttach?.(attached, surface);
-        fileDiff.current = surface instanceof FileDiff ? surface : null;
         const focus = pendingFocus.current;
         pendingFocus.current = null;
         if (focus) clearTimeout(focus.lateColors);
@@ -82,8 +78,10 @@ export function usePierreEditor(editorRef: RefObject<EditorHandle | null> | unde
     editorRef,
     () => ({
       setText: (text) => {
-        const edit = editor.current && replacementEdit(editor.current.getText(), shownText(text));
-        if (edit) editor.current!.applyEdits([edit]);
+        if (!editor.current) return;
+        const edits = replacementEdits(editor.current.getText(), shownText(text));
+        // The lines put back keep their own line breaks (`pierreLineBreaks`).
+        if (edits.length > 0) insertingLineBreaks(edits.map((edit) => edit.newText), () => editor.current!.applyEdits(edits));
       },
       undo: () => editor.current?.undo(),
       focus: () => {
@@ -95,7 +93,7 @@ export function usePierreEditor(editorRef: RefObject<EditorHandle | null> | unde
     [containerRef, focusAt],
   );
 
-  return { editor, fileDiff, createEditor, focusAt, typeWhileAttaching };
+  return { editor, createEditor, focusAt, typeWhileAttaching };
 }
 
 /** Types `text` at a place (one-based line, as `focus` takes it) and leaves the caret after it. */
