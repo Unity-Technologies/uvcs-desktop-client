@@ -52,11 +52,14 @@ export function dominantLineBreak(lines: string[]): LineBreak | undefined {
   return count > 0 ? most : undefined;
 }
 
-/** Whether a text ends its lines with more than one kind of line break. */
+/**
+ * Whether a text ends its lines with more than one kind of line break (CRLF, LF, lone CR). Run on the saved text at
+ * every keystroke (`diskText`), so it reads the text without splitting it: a text with no CR has LFs only.
+ */
 export function mixesLineBreaks(text: string): boolean {
-  const kinds = new Set(splitLines(text).map(lineBreakOf));
-  kinds.delete('');
-  return kinds.size > 1;
+  if (!text.includes('\r')) return false;
+  const kinds = [text.includes('\r\n'), BARE_LF.test(text), LONE_CR.test(text)];
+  return kinds.filter(Boolean).length > 1;
 }
 
 /**
