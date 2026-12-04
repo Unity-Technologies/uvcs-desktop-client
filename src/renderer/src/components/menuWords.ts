@@ -189,8 +189,6 @@ export const MENU_WORDS = {
   // A deleted item brought back as a pending change; the words name it ("Restore file", "Restore 3 items").
   restore: word('act', ArchiveRestore),
   restoreTo: word('act', FolderInput, 'Restore to…'),
-  // Files and folders deleted under a folder, found and brought back (`openRestoreDeleted`).
-  restoreDeleted: word('act', ArchiveRestore, 'Restore deleted files…'),
   add: word('act', Plus),
   // An item deleted from disk and a new one paired by hand as one moved item (`pickMoveMatch`).
   searchMatches: word('act', FileSearch, 'Search matches…'),
@@ -314,10 +312,12 @@ export const MENU_WORDS = {
   pathPermissions: word('edit', FolderLock, 'Path permissions…'),
   serverPermissions: word('edit', ServerCog, 'Server permissions…'),
 
-  // What undoes or deletes it.
+  // What undoes or deletes it, and what brings deleted files back.
   undo: word('danger', Undo2, undefined, true),
   remove: word('danger', X, undefined, true),
   delete: word('danger', Trash2, 'Delete…', true),
+  // Files and folders deleted under a folder, found and brought back (`openRestoreDeleted`): next to Delete, not red.
+  restoreDeleted: word('danger', ArchiveRestore, 'Restore deleted files…'),
 } satisfies Record<string, MenuWord>;
 
 export type MenuWordId = keyof typeof MENU_WORDS;

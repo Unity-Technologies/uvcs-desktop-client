@@ -154,4 +154,9 @@ describe('fileMenu: Restore deleted files', () => {
     expect(entryIn(menuOf([item('src/main.c')]), 'restoreDeleted')).toBeUndefined();
     expect(entryIn(menuOf([item('src', 'directory'), item('lib', 'directory')]), 'restoreDeleted')).toBeUndefined();
   });
+
+  it('comes right after Delete, last', () => {
+    const ids = menuOf([item('src', 'directory')]).flatMap((entry) => (typeof entry === 'object' && 'id' in entry ? [entry.id] : []));
+    expect(ids.slice(-2)).toEqual(['delete', 'restoreDeleted']);
+  });
 });

@@ -125,7 +125,6 @@ export function fileMenu(workspacePath: string, items: TreeItem[], pendingChange
     single && menuAction('newFolder', () => void createItem(workspacePath, directory, 'directory'), { shortcut: keys.newFolder }),
     xlinkDirectory !== null && menuAction('newXlink', () => createXlink(workspacePath, xlinkDirectory)),
     single && choosesDownloads && menuAction('chooseDownloads', () => openChooseDownloads(workspacePath, single.path)),
-    single?.itemType === 'directory' && menuAction('restoreDeleted', () => openRestoreDeleted(workspacePath, single.path)),
     single && views?.changes && menuAction('changes', () => showSelected(workspacePath, single.path, 'diff'), { shortcut: keys.showChanges }),
     single && views?.history && menuAction('history', () => navigation.openPage(historyPageOf(single)), { shortcut: keys.history }),
     single && views?.annotate && menuAction('annotate', () => showSelected(workspacePath, single.path, 'annotate'), { shortcut: keys.annotate }),
@@ -154,5 +153,6 @@ export function fileMenu(workspacePath: string, items: TreeItem[], pendingChange
         label: single ? 'Delete…' : `Delete ${formatCount(items.length)} items…`,
         shortcut: keys.delete,
       }),
+    single?.itemType === 'directory' && menuAction('restoreDeleted', () => openRestoreDeleted(workspacePath, single.path)),
   ]);
 }

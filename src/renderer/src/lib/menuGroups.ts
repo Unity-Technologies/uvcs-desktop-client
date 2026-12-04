@@ -12,7 +12,7 @@ import { SEPARATOR, type Action, type MenuEntry, type Submenu } from './actions'
  * - `external`: the OS and the user's own programs: save a copy of a revision, "Tools ▸".
  * - `clipboard`: its one "Copy" submenu (names, specs and paths), and Cut and Paste where items move.
  * - `edit`: what it is called, says or is filed under: rename, comments, changelists, ignore rules, hiding.
- * - `danger`: what undoes or deletes it, last.
+ * - `danger`: what undoes or deletes it, and what brings deleted files back, last.
  */
 export const MENU_GROUPS = ['primary', 'open', 'act', 'merge', 'create', 'navigate', 'external', 'clipboard', 'edit', 'danger'] as const;
 
