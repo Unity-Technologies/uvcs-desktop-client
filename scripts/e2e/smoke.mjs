@@ -480,7 +480,7 @@ try {
     await window.getByRole('navigation').getByRole('button', { name: /^Files( \d+)?$/ }).click();
     await main.getByRole('button', { name: 'Restore deleted files' }).click();
     const dialog = window.getByRole('dialog', { name: 'Restore deleted files' });
-    await dialog.getByText('src/boss.cs', { exact: true }).waitFor({ timeout: TIMEOUT_MS });
+    await dialog.getByText('docs', { exact: true }).waitFor({ timeout: TIMEOUT_MS });
     await nothingCutOff(window);
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await dialog.waitFor({ state: 'detached' });
