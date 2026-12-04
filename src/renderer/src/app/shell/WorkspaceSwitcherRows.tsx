@@ -1,7 +1,9 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import type { WorkspaceSummary } from '@shared/domain/workspace';
 import { MissingChip } from '../../components/MissingChip';
 import { RepositoryAvatar } from '../../components/RepositoryAvatar';
 import { shownWorkspaceKind } from '../../components/workspaceKindWords';
+import { useSectionedListFilter } from '../../lib/listFilter/useSectionedListFilter';
 import { navigationTarget } from '../../lib/listNavigation';
 import { isRowMenuKey, ROW_CONTENT, rowActionsShown, showsRowActions } from '../../lib/rowMenu';
 import { hotkey } from '../../lib/shortcutRegistry';
@@ -9,7 +11,7 @@ import { Highlight, HighlightQuery } from '../../ui/Highlight';
 import { KeyHints } from '../../ui/KeyHints';
 import { RowActionsButton } from '../../ui/menu/RowActionsButton';
 import { missingWorkspaceMenu, workspaceMenu } from '../home/homeMenus';
-import { unlistedRecentPaths, type WorkspaceEntry } from '../home/recentWorkspaces';
+import { unlistedRecentPaths, workspaceEntryTexts, type WorkspaceEntry } from '../home/recentWorkspaces';
 import { useDescribeWorkspace } from '../home/useDescribeWorkspace';
 import { useSettings } from '../settings/useSettings';
 import { usePlaceRepository } from '../workspace/useWorkspace';
@@ -34,12 +36,20 @@ export function WorkspaceSwitcherRows({ currentPath, onChoose }: { currentPath: 
   const filterRef = useRef<HTMLInputElement>(null);
   const listboxId = useId();
   const { recentWorkspacePaths } = useSettings();
-  const { data: workspaces = [] } = useWorkspaceList();
+  const { data: workspaces = NO_WORKSPACES } = useWorkspaceList();
   const describe = useDescribeWorkspace(workspaces);
   const currentRepository = usePlaceRepository();
-  const { data: missingPaths = [] } = useMissingWorkspacePaths(unlistedRecentPaths(workspaces, recentWorkspacePaths));
+  const { data: missingPaths = NO_PATHS } = useMissingWorkspacePaths(unlistedRecentPaths(workspaces, recentWorkspacePaths));
 
-  const { recent, others } = workspaceSwitcherList(workspaces, recentWorkspacePaths, missingPaths, currentPath, describe, filter);
+  const listed = useMemo(
+    () => workspaceSwitcherList(workspaces, recentWorkspacePaths, missingPaths, currentPath, describe),
+    [workspaces, recentWorkspacePaths, missingPaths, currentPath, describe],
+  );
+  const sections = useMemo(() => [listed.recent, listed.others], [listed]);
+  const {
+    shown: [recent = [], others = []],
+    shownQuery,
+  } = useSectionedListFilter(sections, workspaceEntryTexts, filter);
   const flat = [...recent, ...others];
   const highlighted = highlightedRow(flat, highlightedPath);
 
@@ -143,8 +153,8 @@ export function WorkspaceSwitcherRows({ currentPath, onChoose }: { currentPath: 
         autoFocus
       />
       <div ref={listRef} id={listboxId} role="listbox" aria-label="Workspaces" className={styles.list}>
-        {flat.length === 0 && <div className={styles.empty}>{filter ? 'No matching workspaces' : 'No other workspaces'}</div>}
-        <HighlightQuery query={filter}>
+        {flat.length === 0 && <div className={styles.empty}>{shownQuery.trim() ? 'No matching workspaces' : 'No other workspaces'}</div>}
+        <HighlightQuery query={shownQuery}>
           {recent.length > 0 && (
             <div role="presentation" className={styles.groupTitle}>
               Recent
@@ -168,3 +178,6 @@ export function WorkspaceSwitcherRows({ currentPath, onChoose }: { currentPath: 
     </>
   );
 }
+
+const NO_WORKSPACES: WorkspaceSummary[] = [];
+const NO_PATHS: string[] = [];

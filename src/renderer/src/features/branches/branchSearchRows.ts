@@ -1,5 +1,4 @@
 import type { Branch } from '@shared/domain/branch';
-import { matchesAllWords } from '../../lib/matchesAllWords';
 
 export interface BranchGroup {
   title: string;
@@ -9,14 +8,26 @@ export interface BranchGroup {
 /** A line of the branch list: a group title, or a branch with its position among the branches (for the keyboard highlight). */
 export type BranchSearchRow = { type: 'group'; title: string } | { type: 'branch'; branch: Branch; index: number };
 
-/** The groups' rows, keeping the branches whose name or comment contains every word of the query. Empty groups are left out. */
-export function branchSearchRows(groups: BranchGroup[], query: string): { rows: BranchSearchRow[]; branches: Branch[] } {
+/** What a branch list's filter looks through: a branch's name and comment. */
+export function branchSearchTexts(branch: Branch): string[] {
+  return [branch.name, branch.comment];
+}
+
+/** Every branch of the groups, in their order: what a branch list's filter looks through (`branchSearchTexts`). */
+export function branchesOfGroups(groups: readonly BranchGroup[]): Branch[] {
+  return groups.flatMap((group) => group.branches);
+}
+
+/**
+ * The groups' rows, keeping the branches the filter found (`found`, told by name, so a branch read again is still
+ * found). Empty groups are left out.
+ */
+export function branchSearchRows(groups: readonly BranchGroup[], found: readonly Branch[]): { rows: BranchSearchRow[]; branches: Branch[] } {
+  const foundNames = new Set(found.map((branch) => branch.name));
   const rows: BranchSearchRow[] = [];
   const branches: Branch[] = [];
   for (const group of groups) {
-    const matching = query.trim()
-      ? group.branches.filter((branch) => matchesAllWords(`${branch.name}\n${branch.comment}`, query))
-      : group.branches;
+    const matching = group.branches.filter((branch) => foundNames.has(branch.name));
     if (matching.length === 0) continue;
     rows.push({ type: 'group', title: group.title });
     for (const branch of matching) {

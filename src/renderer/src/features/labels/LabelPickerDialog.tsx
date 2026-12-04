@@ -6,7 +6,8 @@ import { Dialog } from '../../ui/dialog/Dialog';
 import { askDialog } from '../../ui/dialog/dialogStore';
 import { Highlight } from '../../ui/Highlight';
 import { PickList } from '../../ui/PickList';
-import { labelChoices } from './labelFilters';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
+import { labelChoices, labelChoiceTexts } from './labelFilters';
 import { useLabels } from './useLabels';
 import styles from './LabelPickerDialog.module.css';
 
@@ -18,6 +19,8 @@ interface PickLabelOptions {
   place?: Place;
 }
 
+const NO_LABELS: readonly Label[] = [];
+
 /** Asks the user to choose a label. Resolves to it, or undefined if dismissed. */
 export function pickLabel(options: PickLabelOptions): Promise<Label | undefined> {
   return askDialog<Label>((finish) => <LabelPickerDialog {...options} finish={finish} />);
@@ -26,7 +29,8 @@ export function pickLabel(options: PickLabelOptions): Promise<Label | undefined>
 function LabelPickerDialog({ title, exclude, place, finish }: PickLabelOptions & { finish: (label: Label | undefined) => void }) {
   const { data: labels, error } = useLabels({}, place);
   const [search, setSearch] = useState('');
-  const choices = useMemo(() => labelChoices(labels ?? [], exclude, search), [labels, exclude, search]);
+  const { shown, shownQuery } = useListFilter(labels ?? NO_LABELS, labelChoiceTexts, search);
+  const choices = useMemo(() => labelChoices(shown, exclude), [shown, exclude]);
 
   return (
     <Dialog title={title} width={460} onClose={() => finish(undefined)}>
@@ -34,6 +38,7 @@ function LabelPickerDialog({ title, exclude, place, finish }: PickLabelOptions &
         items={choices}
         itemKey={(label) => String(label.id)}
         search={search}
+        shownQuery={shownQuery}
         onSearchChange={setSearch}
         placeholder="Find a label"
         label="Labels"

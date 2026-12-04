@@ -76,7 +76,7 @@ held while dropping or opening); those aren't window-wide.
 
 `KeyboardPane` lists every shortcut by area, the views' keys under Go to (`keyboardRows`): every key the app shows is
 there. The ones that can't change are quieter, with no button, and say why on hover (`FixedShortcutRow`). The field finds them by the words of their
-names, areas or keys as the screen writes them (⇧⌘W); **Find by keys**, a button beside it that stays pressed while on, finds them by pressing the keys instead; there
+names, areas or keys as the screen writes them (⇧⌘W, `shortcutFindRequest`); **Find by keys**, a button beside it that stays pressed while on, finds them by pressing the keys instead; there
 Backspace empties the field, and Esc empties it, then goes back to finding by name (`findKey`), with Settings still
 open (`findTakesEscape`). A
 row's keys are a button: clicked, it records the next keys pressed (`pressedShortcut`, the inverse of
@@ -84,7 +84,7 @@ row's keys are a button: clicked, it records the next keys pressed (`pressedShor
 the shortcut. A changed row's name is heavier, its keys take the accent color, and it has a button that gives it its keys back (`resetOutcome`), which asks
 first when a shortcut a person gave those keys to since would lose them; Reset all shortcuts asks first. Esc while
 recording stops it and leaves Settings open: the button is marked `TAKES_ESCAPE` (`lib/modalDialog`), which the dialog
-leaves Esc to, as Radix would otherwise close the dialog before the button sees the key. The shortcuts sheet finds shortcuts the same way (`ShortcutFindBar`, `useShortcutFind`, `matchesFilter`), and its
+leaves Esc to, as Radix would otherwise close the dialog before the button sees the key. The shortcuts sheet finds shortcuts the same way (`ShortcutFindBar`, `useShortcutFind`, `useFoundShortcuts`), and its
 Change shortcuts… opens the pane.
 
 While Settings is open, no window shortcut runs (the dialog is modal), so recording a key never runs its old command.

@@ -14,7 +14,7 @@ import styles from './ChangesSummaryBar.module.css';
 
 interface ChangesSummaryBarProps {
   /** The changes the filter lets through. */
-  changes: PendingChange[];
+  changes: readonly PendingChange[];
   /** How many changes were read; undefined until they are, when the count is a placeholder. */
   totalCount: number | undefined;
   /** How many Unity `.meta` files share their asset's row, left out of `totalCount` (`pairPendingMetas`). */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RepositorySummary } from '@shared/domain/repository';
-import { repositoryChoices, repositoryRow, repositoryTrigger, type RepositoryChoice } from './repositoryChoices';
+import { filteredNow } from '../testing/filteredNow';
+import { repositoryChoiceTexts, repositoryPick, repositoryRow, repositoryTrigger, type RepositoryChoice } from './repositoryChoices';
 
 const repository = (name: string, more: Partial<RepositorySummary> = {}): RepositorySummary => ({
   id: name,
@@ -13,7 +14,13 @@ const repository = (name: string, more: Partial<RepositorySummary> = {}): Reposi
 
 const names = (choices: RepositoryChoice[]) => choices.map((choice) => (choice.kind === 'new' ? `+${choice.name}` : choice.repository.name));
 
-describe('repositoryChoices', () => {
+/** The rows a repository picker lists for `search`, filtered as its `ChoiceField` filters them. */
+function repositoryChoices(repositories: readonly RepositorySummary[] | undefined, search: string, options: Parameters<typeof repositoryPick>[1]): RepositoryChoice[] {
+  const pick = repositoryPick(repositories, options);
+  return pick.arrange(filteredNow(pick.choices, repositoryChoiceTexts, { query: search }), search);
+}
+
+describe('repositoryPick', () => {
   const repositories = [repository('Racing/Game', { project: 'Racing' }), repository('Racing/Art', { project: 'Racing' }), repository('tools'), repository('old', { deleted: true })];
 
   it('offers every repository but the deleted ones for an empty search, and nothing to create', () => {

@@ -64,7 +64,7 @@ Each feature area's own rules live in `docs/features/`:
    commands, reads and small writes alike, in a pooled `cm shell` (a process costs 100–150 ms before the command runs);
    `execute()` for long, streamed or cancellable work, in a process of its own. A workspace write that may run long
    (`runsLong`) takes a process through `query()` too. A list is read as it arrives (`queryRecords`, `executeRecords`,
-   `queryXmlElements`, `queryLines`), never held as one string. No quick command carries an option a `cm shell` keeps
+   `queryLines`), never held as one string. No quick command carries an option a `cm shell` keeps
    for its whole session (`STICKY_SHELL_OPTIONS`).
 5. Every command is logged and pushed to the window whose call ran it (`commandLogged`), and written to the log file.
 
@@ -146,7 +146,7 @@ Each rule in full, with the quirks of each command: architecture/cm-output.md "P
   item by item), an answer (read whole, refused past 4 MB) or an operation (its start and end kept, never stopped for its size).
   `query` and `execute` refuse a list, in `CmClient` and `fakeCmClient` alike.
 - **Records, not XML**: a command that has `--format` is read as records, through a `RecordLayout` and `RecordReader`.
-  XML remains only where `--format` can't say it (the `cm status` header, `cm fileinfo`, `cm history`). Never parse
+  XML remains only where `--format` can't say it (the `cm status` header). Never parse
   human-readable output when a machine format exists.
 - **Text**: UTF-8 on every OS, CRLF turned into LF before any parser sees it. On Windows a process that prints text
   runs as a `cm shell` of its own (`printsInConsoleCodePage`); on macOS local paths go to `cm` decomposed
@@ -276,10 +276,10 @@ threads".
 
 ## The log file
 
-Main keeps one log file for bug reports (`uvcs-desktop.log`, `appLog`): the launch, every command, errors nothing
-caught. Secrets are hidden (`textForLog`), it never leaves the device by itself, and there are no crash dumps. A new
-record is an event a bug report needs (`DiagnosticWriter.write`), never one per item, frame or keystroke. Details:
-architecture/main-process.md "The log file".
+Main keeps one log file for bug reports (`uvcs-desktop.log`, `appLog`): the launch and where its start-up's time
+went, every command, errors nothing caught. Secrets are hidden (`textForLog`), it never leaves the device by itself,
+and there are no crash dumps. A new record is an event a bug report needs (`DiagnosticWriter.write`), never one per
+item, frame or keystroke. Details: architecture/main-process.md "The log file".
 
 ## Own config
 
@@ -457,8 +457,9 @@ that started it, until it finishes. Details: architecture/main-process.md "Windo
 The first frame is the window's final screen, themed, its data asked for before the first render; the first `cm`
 reads start as the main module loads, before Electron is ready (`readFirstScreenAhead`). Only the app's own `cm` not
 set up yet gates the first screen, and nothing waits for a server (a repository window reopened at launch lists its
-server once as it reopens, which nothing waits for: "Settings survive renames"). Measure with `scripts/perf/startup.mjs`. The
-steps in order, and what was tried and dropped: architecture/main-process.md "Start-up".
+server once as it reopens, which nothing waits for: "Settings survive renames"). Measure with
+`scripts/perf/startup.mjs`; each launch also writes its own steps to the log file, at no cost to them
+(`launchTimeline`). The steps in order, and what was tried and dropped: architecture/main-process.md "Start-up".
 
 ## Renderer
 
@@ -492,7 +493,7 @@ The conventions every view follows, in full in architecture/renderer.md and arch
 - **Menus, actions, keyboard, focus**: one grammar for every object's menu (`lib/menuGroups`); menus and the palette
   share `Action`/`MenuEntry`; every shortcut is in `shared/shortcuts/shortcutRegistry.ts`; the list a view works on carries
   `MAIN_FOCUS`.
-- **Lists**: one filter rule for every list, every column with a title filtered from it (`Column.filter`, required),
+- **Lists**: one filter rule for every list, through one engine that never holds up typing (`useListFilter`), every column with a title filtered from it (`Column.filter`, required),
   `ListWithDetails`, big lists render only the rows in view, long names fit, every row's "…" follows one rule (`RowActionsButton`),
   lists of changed files read and work the same everywhere: architecture/lists.md.
 - **Styling**: CSS modules using the tokens in `styles/tokens.css`; no raw colors.

@@ -42,7 +42,7 @@
 .releaseBody {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-6);
 }
 
 .rowHeading {
@@ -91,29 +91,23 @@ button.row:hover {
   font-size: var(--text-sm);
 }
 
+/* Notes are told apart by their larger titles and the space between them; lines between them only cut the reading. */
 .group {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 
 .note {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.note:last-child {
-  padding-bottom: 0;
-  border-bottom: none;
 }
 
 .noteTitle {
   margin: 0;
   color: var(--text-primary);
-  font-size: var(--text-md);
+  font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
   line-height: 1.4;
   text-wrap: pretty;
@@ -128,7 +122,7 @@ button.row:hover {
 .description h5,
 .description h6 {
   color: var(--text-primary);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
 }
 
 .allReleases {
@@ -138,7 +132,7 @@ button.row:hover {
   margin-right: auto;
   align-self: center;
   color: var(--text-secondary);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   text-decoration: none;
 }
 

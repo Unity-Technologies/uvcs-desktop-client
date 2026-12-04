@@ -1,5 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { changeFilterPlaceholder, countTones, filtersNothing, matchesChangeFilter, offeredTones, ownTone, statusTones, toneRank } from './changeFilter';
+import { filteredNow } from '../testing/filteredNow';
+import { changeChipsFilter, changeFilterPlaceholder, changeTextsOf, countTones, offeredTones, ownTone, statusTones, toneRank, type ChangeChips } from './changeFilter';
+import type { StatusTone } from './StatusBadge';
+
+interface Change {
+  path: string;
+  statuses: readonly StatusTone[];
+  flagged: boolean;
+}
+
+const textsOf = changeTextsOf((change: Change) => change.path);
+const shownBy = (changes: readonly Change[], { query, ...chips }: ChangeChips & { query: string }) =>
+  filteredNow(changes, textsOf, {
+    query,
+    alsoMatches: changeChipsFilter(
+      chips,
+      (change: Change) => change.statuses,
+      (change) => change.flagged,
+    ),
+  });
+
+/** Whether the change shows for the filter's words and chips. */
+function matchesChangeFilter(path: string, statuses: readonly StatusTone[], filter: ChangeChips & { query: string }, flagged = false): boolean {
+  return shownBy([{ path, statuses, flagged }], filter).length === 1;
+}
 
 describe('offeredTones', () => {
   it('always offers the common statuses and adds the others only when present', () => {
@@ -8,7 +32,7 @@ describe('offeredTones', () => {
   });
 });
 
-describe('matchesChangeFilter', () => {
+describe("a list of changes' filter", () => {
   it('matches everything when nothing is set', () => {
     expect(matchesChangeFilter('src/a.ts', ['added'], { query: '', tones: new Set() })).toBe(true);
   });
@@ -38,7 +62,7 @@ describe('matchesChangeFilter', () => {
   });
 });
 
-describe('matchesChangeFilter with a flag', () => {
+describe("a list of changes' filter with a flag", () => {
   it('keeps only the flagged changes while asked, with the rest of the filter', () => {
     const onlyFlagged = { query: '', tones: new Set<never>(), onlyFlagged: true };
     expect(matchesChangeFilter('src/a.ts', ['added'], onlyFlagged, true)).toBe(true);
@@ -52,12 +76,24 @@ describe('matchesChangeFilter with a flag', () => {
   });
 });
 
-describe('filtersNothing', () => {
-  it('is true only with no words, no status and not only the flagged', () => {
-    expect(filtersNothing({ query: '  ', tones: new Set() })).toBe(true);
-    expect(filtersNothing({ query: 'a', tones: new Set() })).toBe(false);
-    expect(filtersNothing({ query: '', tones: new Set(['added'] as const) })).toBe(false);
-    expect(filtersNothing({ query: '', tones: new Set(), onlyFlagged: true })).toBe(false);
+describe('nothing to filter by', () => {
+  const changes: Change[] = [
+    { path: 'src/a.ts', statuses: ['added'], flagged: false },
+    { path: 'src/b.ts', statuses: ['changed'], flagged: true },
+  ];
+
+  it('keeps the very list with no words, no status and not only the flagged', () => {
+    expect(shownBy(changes, { query: '  ', tones: new Set() })).toBe(changes);
+  });
+
+  it('filters by the words, a status or the flag alone', () => {
+    expect(shownBy(changes, { query: 'a', tones: new Set() })).not.toBe(changes);
+    expect(shownBy(changes, { query: '', tones: new Set(['added'] as const) })).toEqual([changes[0]]);
+    expect(shownBy(changes, { query: '', tones: new Set(), onlyFlagged: true })).toEqual([changes[1]]);
+  });
+
+  it('leaves the chips out of the filter while none is on', () => {
+    expect(changeChipsFilter({ tones: new Set() }, (change: Change) => change.statuses, undefined)).toBeUndefined();
   });
 });
 

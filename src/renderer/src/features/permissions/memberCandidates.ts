@@ -1,6 +1,5 @@
 import type { MemberRef } from '@shared/domain/member';
 import { EVERYONE, OWNER } from '@shared/domain/permissions';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
 import { naturalCompare } from '../../lib/naturalCompare';
 import { memberLabel, type MemberRole } from './members';
 
@@ -40,7 +39,7 @@ export function memberCandidates({ users, groups, specials, listed }: CandidateS
   ];
 }
 
-/** The candidates matching `search` by the name shown, in their order. */
-export function matchingCandidates(candidates: readonly MemberCandidate[], search: string): MemberCandidate[] {
-  return candidates.filter((entry) => matchesWordFilter([entry.label], search));
+/** What the member picker's search looks through in a candidate: the name shown. */
+export function memberCandidateTexts(candidate: MemberCandidate): readonly string[] {
+  return [candidate.label];
 }

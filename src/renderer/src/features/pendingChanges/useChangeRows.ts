@@ -10,7 +10,7 @@ import { changeKey, collapseRows, layoutChangeRows, type ChangeRow, type Changes
 
 interface ChangeRowsInput {
   /** The changes shown, in `sortChanges` order and filtered: they are laid out as they come. */
-  changes: PendingChange[];
+  changes: readonly PendingChange[];
   changelists: Changelist[];
   layout: FileListLayout;
   grouping: ChangesGrouping;

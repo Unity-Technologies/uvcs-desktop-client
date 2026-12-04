@@ -330,7 +330,7 @@ as its chip while the caret is away, and stays the address as written.
   /rest/api/3/issue/bulkfetch`, Jira Data Center's `GET /rest/api/2/search` (`key in (…)`; a read-only token allows only
   GET, and an address past `MAX_SEARCH_URL_LENGTH`, 6,000 characters, splits into more searches: `searchUrls`), GitHub's
   GraphQL with one `issueOrPullRequest` alias per issue, the repositories as variables. The shared request belongs to no
-  one query: cancelling one never aborts it.
+  one query: canceling one never aborts it.
 - **Cached**: `staleTime` five minutes (`ISSUE_FRESH_MS`), a missing issue too; `refetchOnWindowFocus`, so a focus
   reads again only the issues on screen and only once stale; no reconnect read and no retry, as `TrackerHttp` and its
   cooldown decide when to ask again. A failure is an answer (`unreadable`, with when to try again), fresh for
@@ -550,9 +550,9 @@ A flow lives as long as the window that started it waits for it:
 
 - Its outcome waits until the window takes it (`finishDeviceSignIn`), even when it ended first.
 - Leaving the step cancels it (`cancelDeviceSignIn`); a flow that started after its step unmounted (Settings closed
-  while the code was asked for) is cancelled as it starts.
+  while the code was asked for) is canceled as it starts.
 - Closing the window, or reloading it (once the main frame's navigation to another document is done: `did-navigate`;
-  one that starts may be cancelled, the page staying), ends its flows (`windowClosed`, watched once per window in
+  one that starts may be canceled, the page staying), ends its flows (`windowClosed`, watched once per window in
   `issueTrackersService`), and they're forgotten once ended.
 
 ### The token

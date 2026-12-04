@@ -84,7 +84,7 @@ export function collidesWithLocal(file: DiffEntry, conflictPaths: ReadonlySet<st
  * own, first, when there are any (they are what the update needs the user for), then the changes to apply; without
  * groups otherwise.
  */
-export function incomingFileContent(files: DiffEntry[], collides: (file: DiffEntry) => boolean): FileListContent<DiffEntry, IncomingListGroup> {
+export function incomingFileContent(files: readonly DiffEntry[], collides: (file: DiffEntry) => boolean): FileListContent<DiffEntry, IncomingListGroup> {
   const conflicts = files.filter(collides);
   if (conflicts.length === 0) return { sorted: files };
   const changes = files.filter((file) => !collides(file));

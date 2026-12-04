@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useState } from 'react';
 import { usePlaceUser } from '../../app/account/accounts';
-import { EVERYONE, type PeoplePick } from '../../lib/peopleFilter';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
+import { EVERYONE, peopleRowFilter, type PeoplePick } from '../../lib/peopleFilter';
 import { useLabelsByChangeset } from '../labels/useLabelsByChangeset';
-import { filteredHistoryRows } from './historyFilters';
+import { historyTextsOf } from './historyFilters';
 import { ownerOf, type HistoryRow } from './historyRows';
 
 /**
@@ -15,10 +16,12 @@ export function useHistoryFilters(rows: readonly HistoryRow[], otherRepository: 
   const me = usePlaceUser();
   const labelsByChangeset = useLabelsByChangeset(otherRepository);
   const authors = useMemo(() => rows.map(ownerOf), [rows]);
-  const visible = useMemo(() => filteredHistoryRows(rows, { search, people, me, labelsByChangeset }), [rows, search, people, me, labelsByChangeset]);
+  const textsOf = useMemo(() => historyTextsOf(labelsByChangeset), [labelsByChangeset]);
+  const byPeople = useMemo(() => peopleRowFilter(people, me, ownerOf), [people, me]);
+  const { shown: visible, shownQuery } = useListFilter(rows, textsOf, search, byPeople);
   const clear = useCallback(() => {
     setSearch('');
     setPeople(EVERYONE);
   }, []);
-  return { search, setSearch, people, setPeople, authors, visible, clear };
+  return { search, setSearch, shownQuery, people, setPeople, authors, visible, clear };
 }

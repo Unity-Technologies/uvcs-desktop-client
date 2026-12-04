@@ -15,7 +15,7 @@ export function pathQueryWords(query: string): string[] {
 }
 
 /**
- * Whether an item of a tree matches a search by words, the list filter's rule (`matchesWordFilter`) on a path: every
+ * Whether an item of a tree matches a search by words, the list filter's rule (`ListFilter`) on a path: every
  * word is in the item's name or the names of the folders above it, in any order and case, each as a whole substring
  * (never letters scattered along the path), and at least one word is in the item's own name, or ends in it when it
  * holds a slash ("scripts/player" finds `Assets/Scripts/Player.cs`). So "network unix" finds `network/UNIX tools.pdf`,

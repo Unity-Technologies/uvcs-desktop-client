@@ -1,6 +1,5 @@
 import type { Label } from '@shared/domain/label';
 import type { QueryFilter } from '@shared/domain/query';
-import { matchesWordFilter } from '../../lib/matchesAllWords';
 import { pickedOwners, type PeoplePick } from '../../lib/peopleFilter';
 import { dateBoundsOf, type DateRange } from '../../lib/dateRange';
 import { userFilterTexts } from '../../lib/userName';
@@ -15,7 +14,12 @@ export function labelFilterTexts(label: Pick<Label, 'name' | 'comment' | 'branch
   return [label.name, label.comment, label.branch, ...userFilterTexts(label.owner)];
 }
 
-/** The labels a label picker offers for `search`: by the name it shows, leaving out `exclude` (the one being compared). */
-export function labelChoices(labels: readonly Label[], exclude: string | undefined, search: string): Label[] {
-  return labels.filter((label) => label.name !== exclude && matchesWordFilter([label.name], search));
+/** What a label picker's search looks through: the name it shows. */
+export function labelChoiceTexts(label: Pick<Label, 'name'>): readonly string[] {
+  return [label.name];
+}
+
+/** The labels a label picker offers of those its search left (`matching`): all but `exclude`, the one being compared. */
+export function labelChoices(matching: readonly Label[], exclude: string | undefined): Label[] {
+  return matching.filter((label) => label.name !== exclude);
 }

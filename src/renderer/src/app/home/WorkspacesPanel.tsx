@@ -1,5 +1,6 @@
 import { FolderOpen, FolderPlus, Layers } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { SearchField } from '../../ui/SearchField';
@@ -7,7 +8,8 @@ import { ViewHeader } from '../../ui/ViewHeader';
 import { openCreateWorkspaceDialog } from './dialogs/CreateWorkspaceDialog';
 import { PlaceFilter } from './PlaceFilter';
 import { useWorkspaceEntries } from './useWorkspaceEntries';
-import { organizationsOf, placeChoices, workspacesShown, type WorkspacePlace } from './workspacePlaces';
+import { workspaceEntryTexts } from './recentWorkspaces';
+import { organizationsOf, placeChoices, placeFilter, type WorkspacePlace } from './workspacePlaces';
 import { useReadProjects } from '../workspace/workspaceQueries';
 import { WorkspaceList, type WorkspaceListHandle } from './WorkspaceList';
 import { WorkspaceListSkeleton } from './WorkspaceListSkeleton';
@@ -22,19 +24,18 @@ interface WorkspacesPanelProps {
 export function WorkspacesPanel({ onOpen, onOpenFolder }: WorkspacesPanelProps) {
   const [filter, setFilter] = useState('');
   const [place, setPlace] = useState<WorkspacePlace | null>(null);
-  const { workspaces, all: everyEntry, isLoading, error } = useWorkspaceEntries('');
-  const organizations = organizationsOf(everyEntry);
+  const { workspaces, all: everyEntry, isLoading, error } = useWorkspaceEntries();
+  const organizations = useMemo(() => organizationsOf(everyEntry), [everyEntry]);
   const readProjects = useReadProjects(organizations);
-  // Every render: the entries are new each time (`useWorkspaceEntries`), and a few hundred cost nothing to place.
-  const choices = placeChoices(everyEntry, readProjects);
-  const all = workspacesShown(everyEntry, filter, place);
+  const choices = useMemo(() => placeChoices(everyEntry, readProjects), [everyEntry, readProjects]);
+  const inPlace = useMemo(() => placeFilter(place), [place]);
+  const { shown: all, shownQuery } = useListFilter(everyEntry, workspaceEntryTexts, filter, inPlace);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<WorkspaceListHandle>(null);
 
   return (
     <>
       <ViewHeader
-        inTitleBar
         title="All workspaces"
         count={workspaces && all.length}
         total={workspaces?.length}
@@ -66,7 +67,7 @@ export function WorkspacesPanel({ onOpen, onOpenFolder }: WorkspacesPanelProps) 
         {workspaces && (
           <WorkspaceList
             ref={listRef}
-            query={filter}
+            query={shownQuery}
             narrowed={place !== null}
             onOpen={onOpen}
             onLeaveTop={() => searchRef.current?.focus()}

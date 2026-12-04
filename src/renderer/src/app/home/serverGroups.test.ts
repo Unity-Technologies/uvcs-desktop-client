@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { canBeFavorite, favoriteButtonLabel, ORGANIZATION_FILTER_MIN, serverEntryDetail, serverGroups, showsOrganizationFilter } from './serverGroups';
+import type { ServerProfile } from '@shared/domain/repository';
+import { filteredNow } from '../../testing/filteredNow';
+import {
+  canBeFavorite,
+  favoriteButtonLabel,
+  filterableServers,
+  ORGANIZATION_FILTER_MIN,
+  organizationTexts,
+  serverEntryDetail,
+  serverGroups,
+  serversFound,
+  showsOrganizationFilter,
+} from './serverGroups';
 
 const profile = (server: string) => ({ server, user: 'ana', workingMode: 'SSOWorkingMode' });
 
@@ -56,11 +68,17 @@ describe('serverGroups with favorites', () => {
   });
 });
 
+/** The sidebar's groups as it filters them: its organizations through the list filter, the other servers always. */
+function filteredGroups(servers: readonly ServerProfile[], { favorites = [], filter }: { favorites?: string[]; filter: string }) {
+  const found = filteredNow(filterableServers(servers), organizationTexts, { query: filter });
+  return serverGroups(serversFound(servers, found), { favorites });
+}
+
 describe('serverGroups with a filter', () => {
   const servers = ['local', 'core_prod_az_eastus@cloud', 'core_int_gcp_westeu@cloud', 'codice@cloud', 'Core-Tools@unity'].map(profile);
 
   it('lists the organizations whose name holds the text, whatever its case', () => {
-    expect(serverGroups(servers, { filter: 'CORE' }).map(({ label, servers: inGroup }) => [label, inGroup.map((entry) => entry.server)])).toEqual([
+    expect(filteredGroups(servers, { filter: 'CORE' }).map(({ label, servers: inGroup }) => [label, inGroup.map((entry) => entry.server)])).toEqual([
       ['Unity organizations', ['Core-Tools@unity']],
       ['Cloud organizations', ['core_int_gcp_westeu@cloud', 'core_prod_az_eastus@cloud']],
       ['Servers', ['local']],
@@ -68,21 +86,21 @@ describe('serverGroups with a filter', () => {
   });
 
   it('takes each word typed, in any order, as every list filter does', () => {
-    expect(serverGroups(servers, { filter: 'eastus prod' })[0]).toEqual({ label: 'Cloud organizations', servers: [profile('core_prod_az_eastus@cloud')] });
+    expect(filteredGroups(servers, { filter: 'eastus prod' })[0]).toEqual({ label: 'Cloud organizations', servers: [profile('core_prod_az_eastus@cloud')] });
   });
 
   it('matches the name shown, not the kind after it', () => {
-    expect(serverGroups(servers, { filter: 'cloud' }).map((group) => group.label)).toEqual(['Servers']);
+    expect(filteredGroups(servers, { filter: 'cloud' }).map((group) => group.label)).toEqual(['Servers']);
   });
 
   it('keeps this computer and the servers, which it never filters', () => {
-    expect(serverGroups([...servers, profile('build:8087')], { filter: 'zzz' }).map(({ servers: inGroup }) => inGroup.map((entry) => entry.server))).toEqual([
+    expect(filteredGroups([...servers, profile('build:8087')], { filter: 'zzz' }).map(({ servers: inGroup }) => inGroup.map((entry) => entry.server))).toEqual([
       ['local', 'build:8087'],
     ]);
   });
 
   it('filters the favorites too', () => {
-    const groups = serverGroups(servers, { favorites: ['codice@cloud', 'core_prod_az_eastus@cloud'], filter: 'prod' });
+    const groups = filteredGroups(servers, { favorites: ['codice@cloud', 'core_prod_az_eastus@cloud'], filter: 'prod' });
     expect(groups.map(({ label, servers: inGroup }) => [label, inGroup.map((entry) => entry.server)])).toEqual([
       ['Favorites', ['core_prod_az_eastus@cloud']],
       ['Servers', ['local']],
@@ -90,7 +108,7 @@ describe('serverGroups with a filter', () => {
   });
 
   it('lists everything with no text, or only spaces', () => {
-    expect(serverGroups(servers, { filter: '  ' })).toEqual(serverGroups(servers));
+    expect(filteredGroups(servers, { filter: '  ' })).toEqual(serverGroups(servers));
   });
 });
 

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { CircleX, Trash2, X } from 'lucide-react';
-import { useDeferredValue, useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import { hotkey, hotkeys } from '../../lib/shortcutRegistry';
 import { matchesShortcut } from '../../lib/shortcuts';
 import { pluralize } from '../../lib/text';
@@ -13,7 +13,8 @@ import { ToggleChip } from '../../ui/ToggleChip';
 import { cmVersionQuery } from '../startup/useCmAvailability';
 import { usePlace } from '../workspace/useWorkspace';
 import { CommandLogEntryRow } from './CommandLogEntryRow';
-import { commandLogRows, isFiltering, NO_FILTER } from './commandLogFilter';
+import { useListFilter } from '../../lib/listFilter/useListFilter';
+import { commandLogRows, commandLogRowTexts, failedCommandsFilter, isFiltering, NO_FILTER } from './commandLogFilter';
 import { numberDigits } from './commandLogNumbering';
 import { commandLogScopes, ranInPlace } from './commandLogScope';
 import { useCommandLogStore } from './commandLogStore';
@@ -32,9 +33,9 @@ export function CommandLogPanel() {
   const listRef = useRef<HTMLDivElement>(null);
   const filterRef = useRef<HTMLInputElement>(null);
   const log = useMemo(() => ({ entries, firstNumber }), [entries, firstNumber]);
+  const listed = useMemo(() => commandLogRows(log, scope, place), [log, scope, place]);
   // Filtering reads every command's output, megabytes of it: the field takes each key at once, the rows follow.
-  const shownFilter = useDeferredValue(filter);
-  const rows = useMemo(() => commandLogRows(log, scope, place, shownFilter), [log, scope, place, shownFilter]);
+  const { shown: rows, shownQuery } = useListFilter(listed, commandLogRowTexts, filter.query, failedCommandsFilter(filter.failedOnly));
 
   // The entry asked for shows even if the filter or the scope hid it; only when asked, so filtering can hide it again.
   useEffect(() => {
@@ -81,12 +82,12 @@ export function CommandLogPanel() {
         <IconButton size="small" icon={<X size={14} />} label="Close" onClick={toggle} />
       </header>
       <div ref={listRef} className={`${styles.list} selectable`} style={{ '--number-digits': numberDigits(log) } as CSSProperties}>
-        <HighlightQuery query={shownFilter.query}>
+        <HighlightQuery query={shownQuery}>
           {rows.map((row) => (
             <CommandLogEntryRow key={row.entry.id} entry={row.entry} number={row.number} revealed={row.entry.id === revealedId} cwd={row.cwd} />
           ))}
         </HighlightQuery>
-        {rows.length === 0 && isFiltering(shownFilter) && (
+        {rows.length === 0 && isFiltering({ query: shownQuery, failedOnly: filter.failedOnly }) && (
           <div className={styles.empty}>
             No commands match
             <Button size="small" variant="ghost" onClick={() => setFilter(NO_FILTER)}>

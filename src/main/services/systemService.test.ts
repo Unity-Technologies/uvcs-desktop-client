@@ -2,13 +2,15 @@ import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { net, shell } from 'electron';
+import { net, shell, type WebContents } from 'electron';
 import { gravatarChoice } from '@shared/domain/gravatarChoice';
 import { DEFAULT_SETTINGS, type AppSettings } from '@shared/domain/settings';
+import type { PageStartupReport } from '@shared/domain/startup';
 import { ACCOUNT_FORMAT } from '../cm/accounts';
 import { formatOutput } from '../cm/testing/cmOutput';
 import { cmFails, fakeCmClient, type CmAnswer } from '../cm/testing/fakeCmClient';
 import type { CmRuntime } from '../cmRuntime/CmRuntime';
+import { runForCaller } from '../ipc/caller';
 import { memorySettings } from '../settings/testing/memorySettings';
 import { readDraggedPath } from '../system/dragPasteboard';
 import { gravatarUrl } from '../system/gravatar';
@@ -192,6 +194,20 @@ describe('a window’s unexpected error', () => {
     await service.logUnexpectedError({ message: 'boom', details: 'Error: boom\n    at render (App.tsx:3)' });
 
     expect(logged).toEqual(['Unexpected error in a window: Error: boom\n    at render (App.tsx:3)']);
+  });
+});
+
+describe("a page's start-up", () => {
+  it("goes to the start-up record with the window that reported it, which keeps the first of the launch's windows'", async () => {
+    const pageReported = vi.fn();
+    const fake = fakeCmClient({});
+    const service = createSystemService(serviceContext(fake.cm, { cmRuntime: fakeCmRuntime(), startup: { pageReported } }), profilesContext(fake.cm));
+    const report: PageStartupReport = { timeOrigin: 1_780_000_000_300, firstScreen: 'home', steps: { firstScreenPainted: 212 } };
+
+    await runForCaller({ id: 7 } as WebContents, () => service.reportPageStartup(report));
+
+    expect(pageReported).toHaveBeenCalledWith(7, report);
+    expect(fake.commands).toEqual([]);
   });
 });
 

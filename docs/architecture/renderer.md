@@ -68,6 +68,12 @@ module beside it, and the `.tsx` only maps the result to JSX (CLAUDE.md "Tests a
   A page opened from a list starts from the row that list already read, so it shows at once: a shelve
   (`cachedShelve`), a code review (`listedReview`, as `initialData` as fresh as that list, never from a list an
   operation marked stale).
+- **A read kept on screen is for its old key**: a query with `placeholderData` (`keepPreviousData`, `(previous) =>
+  previous`) hands its readers the answer for the key it just left while the new one is read; after an update or a
+  switch that is what the workspace held before. Whatever combines it with another read first checks that it was read
+  for the same thing, every part of the key that can move (the branch, the loaded changeset and the head:
+  `changesReadForCheck`; the merged check: `keepsPreviousMergedCheck`; a review's changesets: `ownBranchChangesets`),
+  and a test hands it a read from before the move: one part alike (the head alone) is not the same read.
 - **Refresh**: views refresh themselves when something changes, never on a timer except the incoming check (the app's
   own update check runs hourly too, against GitHub, never the server: features/updates.md).
   - `main/watch/WorkspaceWatcher` watches an open workspace, each platform its own way and never opening what changed
@@ -311,6 +317,14 @@ module beside it, and the `.tsx` only maps the result to JSX (CLAUDE.md "Tests a
   plus). An empty state's "New …" button shows it too, and the menu entry and palette command that make the same
   thing show the same icon (`newLabel`, `newCodeReview` in `menuWords`). The test reads each `<Button>` with a
   written "New …" label and wants an icon whose name ends in `Plus` (`newButtonsShowTheirObject.test.ts`).
+- **Optional features stay quiet**: a capability few people need (Open in new window, Follow selection) gets the
+  quietest place that can still be found, a small icon button with a tooltip in a header it already has, a menu entry
+  or a shortcut, never a big button or a loud option competing with the main flow. It is named for what it does when
+  on ("Follow selection"), never for a default state ("Pinned" was unclear), in words someone new to UVCS follows.
+- **What the user picked stays in view**: a value they chose (dates, a filter, a person) is never hidden to fix a
+  layout. When it doesn't fit, the layout gives way: the menu widens to it (`Popover`'s `fit` width), the text keeps
+  to one line or is cut with a tooltip. A menu shows the choice even when a chip above it shows it too (lists.md
+  "Time range").
 - **Command log**: under the view past a `SplitPane` splitter, as tall as it was left (`COMMAND_LOG_HEIGHT`,
   remembered across sessions), the view keeping 200px. Its filter (⌘F or / from the log; "Failed" for failures only)
   is a list filter like any other (`commandLogFilterTexts`), kept for the session; each command is numbered by its

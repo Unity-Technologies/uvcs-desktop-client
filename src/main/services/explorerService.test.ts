@@ -5,8 +5,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { repositoryPlace, workspacePlace } from '@shared/domain/place';
 import { deletionParentsReads, FOUND_CHANGESET_PARENTS } from '../cm/deletionParents';
-import { recordsOutput, statusHeader } from '../cm/testing/cmOutput';
-import { fakeCmClient, type CmAnswer } from '../cm/testing/fakeCmClient';
+import { ITEM_DETAILS, itemDetailsArgs } from '../cm/itemDetails';
+import { formatOutput, recordsOutput, statusHeader } from '../cm/testing/cmOutput';
+import { cmFails, fakeCmClient, type CmAnswer } from '../cm/testing/fakeCmClient';
 import { TREE_ITEM_FORMAT, TREE_ITEMS } from '../cm/treeItems';
 import { contentHashOf } from '../files/WorkspaceCopies';
 import { cmHeaderReaders, WorkspaceHeaders } from '../workspace/WorkspaceHeaders';
@@ -39,9 +40,8 @@ const A_CS = {
 const listing = (changed: Partial<Record<(typeof TREE_ITEMS.fields)[number], string | number>> = {}) =>
   recordsOutput(TREE_ITEMS, { name: '.', wkpath: 'src', type: 'dir', size: 0, revid: 1 }, { ...A_CS, ...changed });
 
-const FILEINFO_XML = `<?xml version="1.0" encoding="utf-8"?>
-<FileInfos><FileInfo><ServerPath>/src/a.cs</ServerPath><Status>Controlled</Status><RevisionChangeset>2</RevisionChangeset>
-<Owner>ana</Owner><Hash>abc=</Hash><RepSpec>game@local</RepSpec><Changelist /></FileInfo></FileInfos>`;
+/** `cm fileinfo src/a.cs --format=…` of `ITEM_DETAILS`. */
+const FILEINFO = recordsOutput(ITEM_DETAILS, { ServerPath: '/src/a.cs', Status: 'controlled', RevisionChangeset: 2, Owner: 'ana', Hash: 'abc=', RepSpec: 'game@local' });
 
 describe('browsing the workspace', () => {
   it('lists a folder of the workspace with one quick cm ls, links as themselves', async () => {
@@ -104,10 +104,21 @@ describe('browsing the workspace', () => {
   });
 
   it("reads an item's details with one quick cm fileinfo", async () => {
-    const { service, commands } = explorer({ fileinfo: FILEINFO_XML });
+    const { service, commands } = explorer({ fileinfo: FILEINFO });
 
     expect(await service.details(WORKSPACE, 'src/a.cs')).toMatchObject({ serverPath: '/src/a.cs', loadedChangeset: 2, repository: 'game@local' });
-    expect(commands[0]?.args).toEqual(['fileinfo', join(WORKSPACE, 'src', 'a.cs'), '--xml', '--symlink']);
+    expect(commands).toMatchObject([{ via: 'query', readsRecords: true, args: itemDetailsArgs(join(WORKSPACE, 'src', 'a.cs')), options: { cwd: WORKSPACE } }]);
+  });
+
+  it("reads the details of an item whose path and owner hold a control character, which cm can't print as XML", async () => {
+    const { service } = explorer({
+      fileinfo: ({ args }) =>
+        args.includes('--xml')
+          ? cmFails("Error: There was an error generating the XML document. '\u0010', hexadecimal value 0x10, is an invalid character.")
+          : formatOutput(['/src/odd\u0010name.cs', 'controlled', 2, 'ana\u0010', 'abc=', 'game@local', '', '', '']),
+    });
+
+    expect(await service.details(WORKSPACE, 'src/odd\u0010name.cs')).toMatchObject({ serverPath: '/src/odd\u0010name.cs', owner: 'ana\u0010', loadedChangeset: 2 });
   });
 });
 

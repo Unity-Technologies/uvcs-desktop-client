@@ -5,12 +5,38 @@ names, item rows, lists of changed files and file icons. The summary every chang
 "Renderer".
 
 - **Filters**: every list's filter marks what made a row match, by the same rule. A filter field takes each word typed
-  in any order, each found in one of the texts the row shows (`matchesWordFilter`; users by the name shown and as
+  in any order, each found in one of the texts the row shows (`ListFilter`; users by the name shown and as
   stored, `userFilterTexts`), and `HighlightQuery` marks those words in each cell; a path cut to fit finds them in the
   whole path first (`PathLabel`, `positionsInTrimmed`). Words are found in the lower-cased text and marked where they
   are in the text itself (`lowerCasedText`): a letter may grow when lower-cased (a Turkish İ), moving what follows.
   Fuzzy finders (the palette, Go to file) pass the positions they ranked by (`fuzzyMatchPositions`). Text a row shows
   but its filter doesn't look at is never marked.
+  - **Every list filters through one engine** (`useListFilter`, `lib/listFilter/`), whatever its size: ten rows or a
+    million, typing never waits for the list. Each row's texts (its `textsOf`, what the row shows) are lower-cased once
+    per list, by the first pass that needs them (`FilterTexts`), so a list nobody filters keeps no second copy; the
+    field shows each key at once and the list follows (`useDeferredValue`); a query that only adds to the last one looks
+    only at the rows that one found (`narrows`); and a pass that doesn't fit in a slice (`SLICE_MS`) goes on a slice at
+    a time between frames, the list keeping the rows it showed until the new ones are ready: a list read again under the
+    same query too, so a refresh never flashes the whole list, while one under another query shows unfiltered until
+    then, never the rows another query found (`shownWhileFiltering`). The list's other filters (people, statuses, kinds)
+    go in as `alsoMatches`, `undefined` while they pick everything, so a blank query keeps the very list. `rows`,
+    `textsOf` and `alsoMatches` stay the same between renders (a module-level constant or function, `useMemo`, never an
+    inline `?? []` or `.map`), or every row is worked out again: the console warns when a list is filtered anew render
+    after render with the same rows and query (`RebuildWatch`; an inline `.map` makes new rows, which it can't tell from
+    a list read again). `HighlightQuery` and the empty states follow `shownQuery`, the query the rows shown were
+    filtered by; a list in sections that one field filters (Home's recent workspaces and the rest) filters in one pass
+    (`useSectionedListFilter`). A view's module exports its `textsOf` and `alsoMatches`, which its tests check through
+    `filteredNow`. Nothing else matches a list's words row by row (`listsFilterThroughOneEngine.test.ts`); the
+    exceptions rank or cap what they find, each named in the test with why (the palette, the comment editor's
+    suggestions, the paths a server search found). Measured on a folder's history of 209,440 revisions in a production
+    build, typing a key every 60 ms and timing each key to the next frame drawn: 95–140 ms frozen per key before,
+    filtering every row's texts anew; 8–21 ms through the engine, the first key too (it builds the texts, in slices),
+    with no task over 50 ms. On 100,211 pending changes in Changes: 50–80 ms per key and a task over 50 ms on almost
+    every key before; 35–44 ms after, the rest being the view's own work on the rows shown, with a task over 50 ms only
+    on the first key (99 ms) and on emptying the field (81 ms). A debounce was rejected: it delays every list, ten rows
+    too, and only starts the same freeze later; so was a worker: every list would cross to it, copied, as it changes,
+    while a million rows filter in about 17 ms a pass once their texts are built, which slices already keep off the
+    typing.
   - **The palette's branches and labels** are found by name (fuzzily) and by the words of their name and description,
     the list filter's rule over texts lower-cased once per list (`createWordFilterIndex`), from the every-branch and
     every-label lists it reads anyway (their `cm find` already prints the comment): no command of its own. Each
@@ -223,6 +249,9 @@ names, item rows, lists of changed files and file icons. The summary every chang
   width left in a wide window never squeezes the code in a smaller one. Heights too: the command log's, a details panel's changes (`DetailsChangesPane`), the check-in message's,
   the changesets above a diff's files. A double-click goes back to the default. `splittersRemembered.test.ts` holds
   every `SplitPane` to it, each under a key no other splitter or details panel uses. An image's swipe divider isn't a splitter of the layout: it starts in the middle each time.
+- **Something shows at once**: a list read from the server, or one that answers typing, shows a row or a state at
+  once and never waits silently on the whole list: a small first read (a `limit`, a server search once the typing
+  pauses) comes before the rest.
 - **Big lists render only the rows in view**: anything a server can hold thousands of (branches, labels, repositories,
   users and groups) is virtualized, never a plain `.map` over every row: a 4,800-label `.map` built 29k DOM nodes and
   a 190 ms freeze on open. Pick from the virtualized pieces: `DataTable` for a view's list, `FilterChecklist` to check

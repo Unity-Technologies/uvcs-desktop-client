@@ -18,6 +18,7 @@ import { TextField } from '../../../ui/TextField';
 import { FileDiffViewer } from '../../diff/viewer/FileDiffViewer';
 import type { MergeLabels } from '../mergeDescription';
 import { applyToNextBox, canKeepBothAs, decidesNextToo, pickedChoice } from './directoryDecisions';
+import { conflictSideText } from './conflictSideText';
 import { comparedVersions, comparisonSegments, comparisonsOf, FIRST_COMPARISON, identicalNoteOf, type DirectoryConflictComparison } from './directoryConflictComparison';
 import { renameNameProblem } from './renameNameProblem';
 import { suggestRename } from './renameSuggestion';
@@ -168,9 +169,12 @@ function Comparison({ workspacePath, request, contributors, conflict, labels }: 
 
 /** "Added /shared.cfg   /main/…/task": what the side did, and where. */
 function SideDetail({ side, branch }: { side: ConflictSide; branch: string }) {
+  const { text, isPath } = conflictSideText(side);
   return (
     <>
-      <span className={styles.sideDescription}>{side.description}</span>
+      <span className={styles.sideDescription} data-path={isPath}>
+        {text}
+      </span>
       <PathLabel path={branch} />
     </>
   );

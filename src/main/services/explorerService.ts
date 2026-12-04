@@ -7,7 +7,7 @@ import { repositorySpec, treePointSpec } from '@shared/domain/specs';
 import { cmPlace } from '../cm/cmPlace';
 import { deletionParentsReads, FOUND_CHANGESET_PARENTS } from '../cm/deletionParents';
 import { layoutReader } from '../cm/formatRecords';
-import { parseItemDetails } from '../cm/itemDetailsXml';
+import { ITEM_DETAILS, itemDetailsArgs, theItemDetails } from '../cm/itemDetails';
 import { onLinksThemselves } from '../cm/symlinkArgs';
 import { readTreeItem, TREE_ITEM_FORMAT, withoutHash, type ListedTreeItem } from '../cm/treeItems';
 import { listWorkspacePaths } from '../files/listWorkspacePaths';
@@ -50,8 +50,8 @@ export function createExplorerService({ cm, operations, workspaceCopies, headers
   }
 
   async function details(workspacePath: string, path: string) {
-    const xml = await cm.query(onLinksThemselves('fileinfo', toAbsolutePath(workspacePath, path), '--xml'), inWorkspace(workspacePath));
-    return parseItemDetails(xml);
+    const told = await cm.queryRecords(itemDetailsArgs(toAbsolutePath(workspacePath, path)), layoutReader(ITEM_DETAILS), inWorkspace(workspacePath));
+    return theItemDetails(told);
   }
 
   async function addRecursive(workspacePath: string, paths: string[]) {

@@ -1,9 +1,9 @@
-import { useCallback, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { RepositorySummary } from '@shared/domain/repository';
 import { useRepositories } from '../app/workspace/workspaceQueries';
 import { splitRepositorySpec } from '../lib/servers';
 import { ChoiceField } from './pick/ChoiceField';
-import { repositoryChoices, repositoryRow, repositoryTrigger, type RepositoryChoice } from './repositoryChoices';
+import { repositoryChoiceTexts, repositoryPick, repositoryRow, repositoryTrigger, type RepositoryChoice } from './repositoryChoices';
 import styles from './RepositoryPicker.module.css';
 import { ServerPicker } from './ServerPicker';
 
@@ -22,7 +22,7 @@ interface RepositoryPickerProps {
 export function RepositoryPicker({ value, onChange, exclude, label = 'Repository', disabled = false }: RepositoryPickerProps) {
   const [server, setServer] = useState(() => (value ? splitRepositorySpec(value).server : 'local'));
   const { data: listed, isLoading, error } = useRepositories(server);
-  const rowsFor = useCallback((search: string) => repositoryChoices(listed, search, { offersNew: false, exclude }), [listed, exclude]);
+  const pick = useMemo(() => repositoryPick(listed, { offersNew: false, exclude }), [listed, exclude]);
   const pickedName = value && splitRepositorySpec(value).server === server ? splitRepositorySpec(value).name : '';
 
   return (
@@ -32,7 +32,9 @@ export function RepositoryPicker({ value, onChange, exclude, label = 'Repository
         label={label}
         picked={repositoryTrigger(pickedName, listed)}
         placeholder={isLoading ? 'Loading repositories…' : 'Choose a repository'}
-        rowsFor={rowsFor}
+        choices={pick.choices}
+        textsOf={repositoryChoiceTexts}
+        arrange={pick.arrange}
         rowOf={(choice) => repositoryRow(choice, pickedName)}
         onPick={(choice) => choice.kind === 'existing' && onChange(choice.repository)}
         rowsLabel="Repositories"

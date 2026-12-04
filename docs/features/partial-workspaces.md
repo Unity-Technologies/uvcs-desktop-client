@@ -68,7 +68,7 @@ choice would be lost. Rejected alternatives:
 
 - **A plain `cm update`** after creating it: it downloads everything and the workspace is standard.
 - **`cm partial update --silent`** with no paths to mark it partial, then the picks: a command more, and the workspace
-  opened empty, asking what to download in another dialog that left an empty partial workspace when cancelled.
+  opened empty, asking what to download in another dialog that left an empty partial workspace when canceled.
 - **`cm partial configure -/`** to mark it partial: `cm` refuses it on an empty repository.
 - **Opening the workspace first** and downloading in its window, as a standard workspace updates: a failed download
   would have to delete the workspace the window shows.

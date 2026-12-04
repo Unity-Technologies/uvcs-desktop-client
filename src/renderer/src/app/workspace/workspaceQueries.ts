@@ -1,4 +1,5 @@
-import { queryOptions, useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { queryOptions, useQueries, useQuery, useQueryClient, type QueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { useCallback } from 'react';
 import type { RepositoryListing, RepositorySummary, UnityProject } from '@shared/domain/repository';
 import type { WorkspaceKind, WorkspaceSummary } from '@shared/domain/workspace';
 import { api } from '../../api/client';
@@ -178,9 +179,14 @@ export function useProjects(server: string | null) {
  * organization (All workspaces' places). Nothing is asked of a server for them.
  */
 export function useReadProjects(servers: readonly string[]): ReadonlyMap<string, UnityProject[]> {
+  // Kept while `servers` stays: a new `combine` builds a new map on every render, and the place picker's choices with it.
+  const combine = useCallback(
+    (results: UseQueryResult<UnityProject[]>[]) => new Map(results.flatMap((result, index) => (result.data ? [[servers[index]!, result.data] as const] : []))),
+    [servers],
+  );
   return useQueries({
     queries: servers.map((server) => ({ ...repositoryListingQuery(server), enabled: false, select: projectsOf })),
-    combine: (results) => new Map(results.flatMap((result, index) => (result.data ? [[servers[index]!, result.data] as const] : []))),
+    combine,
   });
 }
 

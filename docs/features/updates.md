@@ -117,8 +117,8 @@ While an update downloads or waits to install, "What's New" on the update card a
 in one quiet line, "All releases" still in its footer (`whatsNewBody`'s `empty`). While About or What's New is open
 the update card steps aside (`updateCardOf`): it would repeat them, over the dialog's own buttons.
 
-- **Header**: the app's mark, "What's new in <version>", and under it the version running (`appInfoQuery`) and the
-  day the update was released (`whatsNewSubtitle`).
+- **Header**: the app's mark, "What's new in <version>" at the size the mark beside it calls for (`Dialog` with an
+  `icon`), and under it the version running (`appInfoQuery`) and the day the update was released (`whatsNewSubtitle`).
 - **Notes** (`whatsNewRelease`): a release written as the Release workflow writes it has groups under level-2
   headings named exactly New, Improved, Fixed and Other changes (`NOTE_KIND_LABELS`); each note in them is a level-3
   heading, its title, and everything up to the next h2 or h3 is its description, rendered as full Markdown: smaller
@@ -134,11 +134,11 @@ the update card steps aside (`updateCardOf`): it would repeat them, over the dia
 - **Releases** (`releaseSections`): the update's own release is open under the title; each older one is a row ("0.2.3
   · 6 notes") the user unfolds (`toggledRelease`). A release with nothing to show is left out; when that's the
   update's own, the first release shown opens in its place, named by its row. Each group is titled as the app titles
-  a section (`SectionTitle`, as Home's "Recent"): its name, small and uppercase, and how many notes it holds; no color
-  of its own. A
-  filter shows its kind from every release at once, each older release named by its row (no longer a toggle), so
-  "Fixed" lists every fix since the running version; releases with none of that kind are left out, and so is what a
-  release says outside its notes. Going back to All keeps the releases the user had unfolded.
+  a section (`SectionTitle`, as Home's "Recent", a step larger: `large`): its name, uppercase, and how many notes it
+  holds; no color of its own. Each note's title is larger than its description, and space, not a line, sets the notes
+  apart. A filter shows its kind from every release at once, each older release named by its row (no longer a
+  toggle), so "Fixed" lists every fix since the running version; releases with none of that kind are left out, and so
+  is what a release says outside its notes. Going back to All keeps the releases the user had unfolded.
 - **Footer**: "All releases", the repository's releases page (`AppInfo.releasesUrl`), and "Later" with the install
   button once the update is ready (`installLabel`), or just "Close".
 
@@ -155,12 +155,12 @@ address whose token expires five minutes after the feed is read, long before Wha
 attachment's lasting address, `https://github.com/user-attachments/assets/<id>` (`lastingPictureUrl`).
 
 What's New shows the pictures themselves (`MarkdownBlocks` with `images="inline"`, `InlinePicture`): as wide as the
-note and 360 pixels tall at most, never larger than they are, at their own proportions, framed by a subtle border. A
-click on one shown smaller than it is (`pictureEnlarges`, measured again as the window resizes: `usePictureEnlarges`)
-shows it larger over the dialog, as large as the window allows (`PictureViewer`): a click, Esc or its close button
-returns, and "Open in Browser" shows it at full size there. How to take a picture that reads at that size, cropped to
-what it shows: the `release-notes` skill, "Pictures" (a GIF plays in place, as a picture). While one loads it
-holds a quiet place of a stable height; one that can't load falls back to the chip comments show
+note and 360 pixels tall at most, never larger than they are, at their own proportions, centered under the text and
+framed by a subtle border. A click on one shown smaller than it is (`pictureEnlarges`, measured again as the window
+resizes: `usePictureEnlarges`) shows it larger over the dialog, as large as the window allows (`PictureViewer`): a
+click, Esc or its close button returns, and "Open in Browser" shows it at full size there. How to take a picture that
+reads at that size, cropped to what it shows: the `release-notes` skill, "Pictures" (a GIF plays in place, as a
+picture). While one loads it holds a quiet place of a stable height; one that can't load falls back to the chip comments show
 (`inlinePictureView`), so its description and link stay. Comments keep their chips (`CommentImage`, fetched only on
 hover): anyone may link anything there. Showing the HTML as it comes (`dangerouslySetInnerHTML`) was rejected: the
 renderer is untrusted and must never run markup from the network.
@@ -218,6 +218,30 @@ update card shows after the first check, `FIRST_CHECK_DELAY_MS` after launch.
   signing repository and a local `npm run dist` needs it too. Building arm64 alone with it was rejected: the combined
   installer the updater downloads holds the arm64 archive too. Drop it once electron-builder's nsis-resources ship an
   `nsis7z` that reads the ARM64 filter.
+- **Linux AppImage**: releases ship one Linux AppImage, for x64 (the Release workflow's `build-linux`), and its image
+  is uncompressed. Each launch mounts the AppImage afresh, and its runtime, one FUSE thread, decompresses a whole 128 KB
+  block for each page of Electron's binary and libraries the app touches. On a Linux laptop (an i9, warm launches, the
+  median of 4 to 7) the window showed after 1644 ms from the gzip AppImage electron-builder builds by default, 547 ms
+  uncompressed, and 486 ms from the extracted folder; on an arm64 Ubuntu 24.04 VM, 844 ms against 329 ms (8 launches
+  each, "app code started" at 346 against 91 ms). The download grows from 132 MB to 335 MB; an update downloads only
+  the blocks that changed (electron-updater's differential download, from the block map embedded in the AppImage):
+  7.2 MB from 0.3.8 to 0.3.9 (7.3 MB gzip), and 229 MB for the release that moved to a new Electron (117 MB gzip).
+  electron-builder (26.15) has no setting for an uncompressed AppImage: its `compression` reaches mksquashfs only as
+  `-comp xz` or `-comp gzip` (`buildLegacyFuse2AppImage`). So electron-builder.yml's `afterPack` hook
+  (`scripts/build/uncompressedAppImage.ts`) copies electron-builder's AppImage tools into `dist/` with a `mksquashfs`
+  that adds `-noI -noD -noF -noX` (`UNCOMPRESSED_SQUASHFS_OPTIONS`) after electron-builder's arguments, and points the
+  build at them (`APPIMAGE_TOOLS_PATH`); its `artifactBuildCompleted` hook reads the built AppImage's squashfs
+  superblock and fails the build unless its inodes and data are uncompressed (`appImageCompressionProblem`). A
+  `compression` setting changes nothing for the AppImage, since the added options come after its `-comp`, so
+  `uncompressedAppImage.test.ts` refuses one at the top level or under `linux` or `appImage`, where it would look as
+  if it chose the AppImage's. `toolsets.appimage` switches electron-builder to its static runtime, whose tools are laid
+  out otherwise: the staged tools aren't found and the build fails, so the test refuses it too. Rejected: xz (the
+  window took 10.8 s), gzip in 16 KB blocks (1234 ms: a third of the gain), zstd (electron-builder's FUSE2 runtime
+  refuses it, and its static runtime, `toolsets.appimage` 1.0.x, builds no uncompressed image). A `.deb` or `.tar.gz`
+  beside the AppImage would start like the extracted folder, but electron-updater can't update a `.tar.gz`, and each
+  is one more installer to build and test: a separate decision. A `.deb` would also bring back Chromium's sandbox on
+  Ubuntu 24.04, where the AppImage runs without it: AppArmor blocks the unprivileged user namespaces the sandbox needs,
+  so the AppImage's `AppRun` adds `--no-sandbox`, and a `.deb` installs `chrome-sandbox` setuid instead.
 - The **app icon** is the mark the About dialog draws (`APP_MARK`, `shared/appMark.ts`, which `AppMark` renders in the
   theme's colors), in the light theme's colors (`APP_ICON_COLORS`, checked against `tokens.css`). `npm run icons`
   (`scripts/icons/makeAppIcons.mjs`) makes the committed files in `build/` from `appIconSvg`, drawing each size from

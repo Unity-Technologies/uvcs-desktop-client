@@ -100,6 +100,22 @@ describe('the first window', () => {
     ]);
   });
 
+  it('says what it tried to read ahead when that fails, for the start-up record', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const failing = {
+      cm: { warmUp: () => undefined, showWhileOpening: () => undefined },
+      windows: { firstWorkspace: () => '/wk' },
+      early: {
+        start: () => {
+          throw new Error('no such method');
+        },
+      },
+      settings: { get: () => SETTINGS },
+    };
+
+    expect(readFirstScreenAhead(failing, false)).toEqual({ workspacePath: '/wk', failed: true });
+  });
+
   it('still opens the window, reading its screen then, when reading ahead fails', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 

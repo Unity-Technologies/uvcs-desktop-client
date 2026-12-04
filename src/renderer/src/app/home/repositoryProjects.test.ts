@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { RepositorySummary } from '@shared/domain/repository';
 import { parseProjectGuid } from '@shared/domain/stableIds';
 import { projectGuidFor } from '@shared/testing/stableIdsFor';
-import { homeProjectKept, homeProjectOfLink, matchingProjects, movedHomeProject, noRepositoriesState, projectChoices, repositoriesInProject, repositoryLabels, shownProject } from './repositoryProjects';
+import { filteredNow } from '../../testing/filteredNow';
+import { repositoryTexts } from './repositoryListRows';
+import { homeProjectKept, homeProjectOfLink, movedHomeProject, noRepositoriesState, projectChoices, projectFilter, projectTexts, repositoryLabels, shownProject } from './repositoryProjects';
 
 const SERVER = 'racing@unity';
 
@@ -33,16 +35,17 @@ describe('projectChoices', () => {
   });
 });
 
-describe('matchingProjects', () => {
+describe("the project pickers' search", () => {
   const choices = projectChoices(['Cloud Repositories', 'Racing', 'Racing Tools'].map(unityProject), REPOSITORIES);
+  const found = (search: string) => filteredNow(choices, projectTexts, { query: search });
 
   it('finds the projects holding every word typed, in any order and case', () => {
-    expect(matchingProjects(choices, 'tools rac').map((choice) => choice.name)).toEqual(['Racing Tools']);
-    expect(matchingProjects(choices, 'RACING').map((choice) => choice.name)).toEqual(['Racing', 'Racing Tools']);
+    expect(found('tools rac').map((choice) => choice.name)).toEqual(['Racing Tools']);
+    expect(found('RACING').map((choice) => choice.name)).toEqual(['Racing', 'Racing Tools']);
   });
 
   it('keeps them all for a blank search', () => {
-    expect(matchingProjects(choices, '  ')).toHaveLength(3);
+    expect(found('  ')).toHaveLength(3);
   });
 });
 
@@ -104,7 +107,10 @@ describe('movedHomeProject', () => {
   });
 });
 
-describe('repositoriesInProject', () => {
+describe('projectFilter', () => {
+  const repositoriesInProject = (repositories: readonly RepositorySummary[], project: string | null) =>
+    filteredNow(repositories, repositoryTexts, { query: '', alsoMatches: projectFilter(project) });
+
   it("keeps the project's repositories only, in their order", () => {
     expect(repositoriesInProject(REPOSITORIES, 'Racing')).toEqual([ART, GAME]);
     expect(repositoriesInProject(REPOSITORIES, 'Archived')).toEqual([]);
@@ -112,6 +118,7 @@ describe('repositoriesInProject', () => {
 
   it('keeps every repository for all projects, those in none too', () => {
     expect(repositoriesInProject(REPOSITORIES, null)).toEqual(REPOSITORIES);
+    expect(projectFilter(null)).toBeUndefined();
   });
 });
 

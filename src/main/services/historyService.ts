@@ -1,15 +1,16 @@
 import type { HistoryApi } from '@shared/api/history';
 import type { Place } from '@shared/domain/place';
 import { cmPlace, workspaceOf } from '../cm/cmPlace';
+import { layoutReader } from '../cm/formatRecords';
 import {
   itemHistoryArgs,
   itemHistoryTarget,
   type HistoryItem,
-  HISTORY_RECORD,
+  HISTORY_RECORDS,
   itemHistoryOf,
   itemRevisionsArgs,
   loadedRevisionOf,
-  readFoundRevisionIds,
+  readFoundRevision,
   readWorkspaceItem,
   withServerOf,
   workspaceItemArgs,
@@ -45,10 +46,10 @@ export function createHistoryService({ cm, workspaceCopies }: ServiceContext, { 
       const { options } = cmPlace(place);
       const item: HistoryItem = revision ? { revision } : { workspacePath: workspaceOf(place, 'The history of a workspace file'), path };
       const workspaceItem = 'workspacePath' in item ? workspaceItemOf(item) : Promise.resolve(undefined);
-      const history = await cm.queryXmlElements(itemHistoryArgs(itemHistoryTarget(item)), HISTORY_RECORD, (record) => record, options);
+      const history = await cm.queryRecords(itemHistoryArgs(itemHistoryTarget(item)), layoutReader(HISTORY_RECORDS), options);
       const records = withServerOf(history, revision?.repository ?? (await workspaceItem)?.repository);
       const revisionsArgs = itemRevisionsArgs(records);
-      const revisions = revisionsArgs ? await cm.queryRecords(revisionsArgs, readFoundRevisionIds, options) : [];
+      const revisions = revisionsArgs ? await cm.queryRecords(revisionsArgs, readFoundRevision, options) : [];
       return itemHistoryOf(records, revisions, (await workspaceItem)?.revisionId);
     },
 

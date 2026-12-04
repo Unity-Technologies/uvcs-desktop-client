@@ -9,6 +9,24 @@ export const IDLE_DIRECTORY_MS = 10 * 60_000;
 type Session = Pick<CmShellSession, 'pendingCount' | 'isReady' | 'start' | 'run' | 'dispose'>;
 type CreateSession = (cwd: string) => Session;
 
+/**
+ * A session starting in `cwd`, and whether it answered its first command (`CmShellSession.start`; about a second): what
+ * the start-up record times (`CmClient.onShellStarting`).
+ */
+export interface ShellStarting {
+  cwd: string;
+  answered: Promise<boolean>;
+}
+
+export type ShellStartingListener = (starting: ShellStarting) => void;
+
+export interface CmShellPoolOptions {
+  /** Makes a session; tests pass fakes. */
+  createSession?: CreateSession;
+  /** Hears of each session the pool starts. */
+  sessionStarting?: ShellStartingListener;
+}
+
 interface Waiting {
   args: string[];
   reading?: OutputReading;
@@ -38,10 +56,13 @@ export class CmShellPool {
    */
   private readonly shown = new Map<string, NodeJS.Timeout | null>();
 
-  constructor(
-    cmPath: string,
-    private readonly createSession: CreateSession = (cwd) => new CmShellSession(cmPath, cwd),
-  ) {}
+  private readonly createSession: CreateSession;
+  private readonly sessionStarting: ShellStartingListener | undefined;
+
+  constructor(cmPath: string, { createSession = (cwd) => new CmShellSession(cmPath, cwd), sessionStarting }: CmShellPoolOptions = {}) {
+    this.createSession = createSession;
+    this.sessionStarting = sessionStarting;
+  }
 
   /** Runs `cm <args>` in a session of the directory, its output read as `reading` says (`CmShellSession.run`). */
   run(cwd: string, args: string[], reading?: OutputReading): Promise<CmResult> {
@@ -93,16 +114,30 @@ export class CmShellPool {
   /** Starts the sessions for a directory so the first queries there don't pay the startup cost. */
   warmUp(cwd: string): void {
     const directory = this.directory(cwd);
-    while (directory.sessions.length < SESSIONS_PER_DIRECTORY) directory.sessions.push(this.createSession(cwd));
+    const created: Session[] = [];
+    while (directory.sessions.length + created.length < SESSIONS_PER_DIRECTORY) created.push(this.createSession(cwd));
+    directory.sessions.push(...created);
     for (const session of directory.sessions) {
+      // Told before it starts, as starting its process can take a while (on Windows above all).
+      const told = created.includes(session) ? this.tellStarting(cwd) : undefined;
+      const started = session.start();
+      void started.then(() => told?.(session.isReady));
       // A session answering its first command is free for the commands waiting, and may leave the directory idle.
-      void session.start().then(() => {
+      void started.then(() => {
         if (this.directories.get(cwd) !== directory) return disposeWhenIdle(session);
         this.dispatch(cwd, directory);
         this.letGoWhenIdle(cwd, directory);
       });
     }
     this.letGoWhenIdle(cwd, directory);
+  }
+
+  /** Tells `sessionStarting` of a session about to start; returns what is told whether it answered its first command. */
+  private tellStarting(cwd: string): ((answered: boolean) => void) | undefined {
+    if (!this.sessionStarting) return undefined;
+    let tell = (_answered: boolean): void => undefined;
+    this.sessionStarting({ cwd, answered: new Promise((resolve) => (tell = resolve)) });
+    return tell;
   }
 
   /** Lets a workspace's sessions go once the commands already asked for are done; a later command starts new ones. */

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CommandLogEntry } from '@shared/events';
 import { CmClient, OPENING_SHOW_MS, type CmRunners, type SignInGate } from './CmClient';
-import { CmShellPool } from './CmShellPool';
+import { CmShellPool, type ShellStartingListener } from './CmShellPool';
 import { CmError } from './CmError';
 import { CmSignInError } from './CmSignInError';
 import { WaitingForInputError } from './consolePrompts';
@@ -18,7 +18,6 @@ import { formatOutput } from './testing/cmOutput';
 import { MAX_QUICK_WRITE_PATHS } from './longCommands';
 import type { CmProcessOptions } from './runCmProcess';
 import { SHELL_ARGS } from './shellCommandLine';
-import { XmlElementReader } from './XmlElementReader';
 import { LineReader } from './LineReader';
 
 const CM_PATH = join('opt', 'plasticscm', 'cm');
@@ -159,7 +158,7 @@ describe('CmClient routing', () => {
       dispose: async () => undefined,
     });
     const runProcess = async () => ({ output: '', exitCode: 0 });
-    const cm = new CmClient(() => CM_PATH, OUTSIDE_WORKSPACES, 'linux', { runProcess, createShellPool: (cmPath) => new CmShellPool(cmPath, session) });
+    const cm = new CmClient(() => CM_PATH, OUTSIDE_WORKSPACES, 'linux', { runProcess, createShellPool: (cmPath) => new CmShellPool(cmPath, { createSession: session }) });
 
     cm.showWhileOpening(WORKSPACE);
     await cm.query(['whoami'], { anyDirectory: true });
@@ -214,7 +213,7 @@ describe('CmClient routing', () => {
   ])('runs a %s query as a process of its own', async (_kind, options) => {
     const { cm, processes, shellCommands } = fakeClient();
 
-    await cm.query(['fileinfo', 'a.cs'], options);
+    await cm.query(['showowner', 'a.cs'], options);
 
     expect(shellCommands).toEqual([]);
     expect(processes).toHaveLength(1);
@@ -444,16 +443,6 @@ describe('CmClient output', () => {
     await expect(cm.queryLines(['listusers', 'local', '--onlyusers'], (line) => line)).resolves.toEqual(['ana@corp.com']);
     expect(processes[0]?.args).toEqual(SHELL_ARGS);
   });
-
-  it('reads the elements of an XML list as they arrive, into what its caller builds of each', async () => {
-    const history = '<RevisionHistoriesResult><RevisionHistories><RevisionHistory><Revisions><Revision><ChangesetNumber>3</ChangesetNumber></Revision><Revision><ChangesetNumber>7</ChangesetNumber></Revision></Revisions></RevisionHistory></RevisionHistories></RevisionHistoriesResult>';
-    const { cm, shellReadings } = fakeClient({ answer: () => ({ output: history, exitCode: 0 }) });
-
-    const changesets = await cm.queryXmlElements(['history', 'a.cs', '--xml'], 'Revision', (revision) => revision.ChangesetNumber, { cwd: WORKSPACE });
-
-    expect(changesets).toEqual(['3', '7']);
-    expect(shellReadings).toEqual([{ stream: expect.any(XmlElementReader) }]);
-  });
 });
 
 describe('CmClient arguments', () => {
@@ -578,7 +567,7 @@ describe('CmClient commands that end without an exit code', () => {
       },
     });
 
-    await expect(cm.query(['fileinfo', 'a.cs', '--xml'])).rejects.toThrow('waiting for input');
+    await expect(cm.query(['showowner', 'a.cs'])).rejects.toThrow('waiting for input');
 
     expect(logged).toMatchObject([{ exitCode: -1, viaShell: true, output: 'cm is waiting for input ("Password:").' }]);
   });
@@ -590,11 +579,11 @@ describe('CmClient commands that end without an exit code', () => {
       },
     });
 
-    const error = await failureOf(cm.query(['fileinfo', 'a.cs', '--xml'], { cwd: WORKSPACE }));
+    const error = await failureOf(cm.query(['status', '--header', '--xml'], { cwd: WORKSPACE }));
 
     expect(error).toMatchObject({
       message: 'The command printed more than 4 MB, too much to read, and was stopped.',
-      command: { commandLine: 'cm fileinfo a.cs --xml --encoding=utf-8', exitCode: -1, logEntryId: logged[0]?.id },
+      command: { commandLine: 'cm status --header --xml --encoding=utf-8', exitCode: -1, logEntryId: logged[0]?.id },
     });
   });
 
@@ -638,9 +627,9 @@ describe('CmClient command log', () => {
   it('logs the command as cm ran it', async () => {
     const { cm, logged } = fakeClient();
 
-    await cm.query(['fileinfo', 'a.cs', '--xml']);
+    await cm.query(['status', '--header', '--xml']);
 
-    expect(logged[0]?.commandLine).toBe('cm fileinfo a.cs --xml --encoding=utf-8');
+    expect(logged[0]?.commandLine).toBe('cm status --header --xml --encoding=utf-8');
   });
 
   it('logs a failed command with its output', async () => {
@@ -668,9 +657,9 @@ describe('CmClient command log', () => {
     const started: { args: readonly string[]; cwd: string; finished: Promise<unknown> }[] = [];
     cm.onCommandStarted((command) => started.push(command));
 
-    await cm.query(['fileinfo', 'a.cs', '--xml'], { cwd: WORKSPACE });
+    await cm.query(['status', '--header', '--xml'], { cwd: WORKSPACE });
 
-    expect(started).toMatchObject([{ args: ['fileinfo', 'a.cs', '--xml', '--encoding=utf-8'], cwd: WORKSPACE }]);
+    expect(started).toMatchObject([{ args: ['status', '--header', '--xml', '--encoding=utf-8'], cwd: WORKSPACE }]);
     await expect(started[0]?.finished).resolves.toEqual({ output: 'done\n', exitCode: 0 });
   });
 });
@@ -684,6 +673,27 @@ describe('CmClient sessions', () => {
     cm.release(WORKSPACE);
 
     expect(pools[0]).toMatchObject({ warmed: [homedir()], shown: [WORKSPACE], released: [WORKSPACE] });
+  });
+
+  it("tells its listeners each session its pools start, a pool made for another cm's included", () => {
+    const listeners: ShellStartingListener[] = [];
+    const locations = [CM_PATH, join('usr', 'local', 'bin', 'cm')];
+    const cm = new CmClient(() => locations[0]!, OUTSIDE_WORKSPACES, 'linux', {
+      runProcess: vi.fn(),
+      createShellPool: (_cmPath, sessionStarting) => {
+        listeners.push(sessionStarting);
+        return { run: vi.fn(), isReady: () => false, shownDirectory: () => undefined, show: vi.fn(), warmUp: vi.fn(), release: vi.fn(), disposeAll: vi.fn(), restartSessions: vi.fn(), endSessions: async () => undefined, warmUpShown: vi.fn() };
+      },
+    });
+    const starting: string[] = [];
+    cm.onShellStarting(({ cwd }) => starting.push(cwd));
+
+    listeners[0]!({ cwd: WORKSPACE, answered: Promise.resolve(true) });
+    locations.shift();
+    cm.relocate();
+    listeners[1]!({ cwd: WORKSPACE, answered: Promise.resolve(true) });
+
+    expect(starting).toEqual([WORKSPACE, WORKSPACE]);
   });
 
   it('starts over with new sessions when cm is found somewhere else', async () => {
@@ -921,9 +931,8 @@ describe('CmClient options that stick to a cm shell', () => {
   it.each(STICKY)('refuses a quick command carrying %s before any shell runs it', async (option) => {
     const { cm, shellCommands, processes } = fakeClient();
 
-    await expect(cm.query(['fileinfo', 'a.cs', '--xml', option], { cwd: WORKSPACE })).rejects.toThrow(option.split('=')[0]!.toLowerCase());
+    await expect(cm.query(['showowner', 'a.cs', option], { cwd: WORKSPACE })).rejects.toThrow(option.split('=')[0]!.toLowerCase());
     await expect(cm.queryRecords(['find', 'branch', '--format={name}', option], (fields) => fields, { cwd: WORKSPACE })).rejects.toThrow(option.split('=')[0]!.toLowerCase());
-    await expect(cm.queryXmlElements(['history', 'a.cs', '--xml', option], 'Revision', (element) => element, { cwd: WORKSPACE })).rejects.toThrow(option.split('=')[0]!.toLowerCase());
     await expect(cm.queryLines(['listusers', 'acme@cloud', option], (line) => line, { cwd: WORKSPACE })).rejects.toThrow(option.split('=')[0]!.toLowerCase());
 
     expect([...shellCommands, ...processes]).toEqual([]);
@@ -932,7 +941,7 @@ describe('CmClient options that stick to a cm shell', () => {
   it('runs the same command in a process of its own, where the option ends with it', async () => {
     const { cm, processes } = fakeClient();
 
-    await cm.execute(['fileinfo', 'a.cs', '--xml', '--username=ana'], { cwd: WORKSPACE });
+    await cm.execute(['showowner', 'a.cs', '--username=ana'], { cwd: WORKSPACE });
 
     expect(processes).toHaveLength(1);
   });
@@ -940,7 +949,7 @@ describe('CmClient options that stick to a cm shell', () => {
   it("refuses no longer an option cm doesn't have", async () => {
     const { cm, shellCommands } = fakeClient();
 
-    await cm.query(['fileinfo', 'a.cs', '--xml', '--cachesrv=cache:8085'], { cwd: WORKSPACE });
+    await cm.query(['showowner', 'a.cs', '--cachesrv=cache:8085'], { cwd: WORKSPACE });
 
     expect(shellCommands).toHaveLength(1);
   });
@@ -948,7 +957,7 @@ describe('CmClient options that stick to a cm shell', () => {
   it('runs quick commands whose values only look like those options', async () => {
     const { cm, shellCommands } = fakeClient();
 
-    await cm.query(['fileinfo', 'docs/--server=notes.txt', '--xml'], { cwd: WORKSPACE });
+    await cm.query(['showowner', 'docs/--server=notes.txt'], { cwd: WORKSPACE });
 
     expect(shellCommands).toHaveLength(1);
   });
@@ -959,12 +968,12 @@ describe('CmClient sign-in gate', () => {
     const { cm, processes, shellCommands, logged } = fakeClient();
     cm.gateSignIns(fakeGate({ needsSignIn: ['acme@cloud'] }).gate);
 
-    const error = await failureOf(cm.query(['fileinfo', 'a.cs', '--xml'], { cwd: WORKSPACE }));
+    const error = await failureOf(cm.query(['showowner', 'a.cs'], { cwd: WORKSPACE }));
 
     expect(error).toBeInstanceOf(CmSignInError);
     expect((error as CmSignInError).problem).toEqual(ENDED);
     expect([...processes, ...shellCommands]).toEqual([]);
-    expect(logged).toMatchObject([{ commandLine: 'cm fileinfo a.cs --xml --encoding=utf-8', exitCode: -1, notRun: true, output: 'Not run: sign in to acme@cloud first.' }]);
+    expect(logged).toMatchObject([{ commandLine: 'cm showowner a.cs', exitCode: -1, notRun: true, output: 'Not run: sign in to acme@cloud first.' }]);
     expect(error.command.logEntryId).toBe(logged[0]?.id);
   });
 
@@ -972,7 +981,7 @@ describe('CmClient sign-in gate', () => {
     const { cm, processes, shellCommands } = fakeClient();
     cm.gateSignIns(fakeGate({ needsSignIn: ['acme@cloud'] }).gate);
 
-    const reads = Array.from({ length: 5 }, () => cm.query(['fileinfo', 'b.cs', '--xml'], { cwd: WORKSPACE }).catch((error: unknown) => error));
+    const reads = Array.from({ length: 5 }, () => cm.query(['showowner', 'b.cs'], { cwd: WORKSPACE }).catch((error: unknown) => error));
 
     expect((await Promise.all(reads)).every((error) => error instanceof CmSignInError)).toBe(true);
     expect([...processes, ...shellCommands]).toEqual([]);
@@ -983,10 +992,10 @@ describe('CmClient sign-in gate', () => {
     cm.gateSignIns(fakeGate({ needsSignIn: ['acme@cloud'] }).gate);
 
     await cm.query(['status', '--header', '--machinereadable', '--compact'], { cwd: WORKSPACE });
-    await cm.query(['fileinfo', 'a.cs', '--xml'], { outsideWorkspaces: true, server: 'build.acme.com:8087' });
+    await cm.query(['showowner', 'a.cs'], { outsideWorkspaces: true, server: 'build.acme.com:8087' });
     await cm.execute(['checkconnection', 'acme@cloud'], { server: 'acme@cloud' });
 
-    expect([...shellCommands, ...processes].map(({ args }) => args[0])).toEqual(['status', 'fileinfo', 'checkconnection']);
+    expect([...shellCommands, ...processes].map(({ args }) => args[0])).toEqual(['status', 'showowner', 'checkconnection']);
   });
 
   it("refuses a workspace header that asks the server for its branch's head", async () => {
@@ -1014,7 +1023,7 @@ describe('CmClient sign-in gate', () => {
     const { cm, shellCommands } = fakeClient();
     cm.gateSignIns(fakeGate({ needsSignIn: ['acme@cloud'] }).gate);
 
-    await cm.query(['fileinfo', 'a.cs', '--xml'], { cwd: join(homedir(), 'elsewhere') });
+    await cm.query(['showowner', 'a.cs'], { cwd: join(homedir(), 'elsewhere') });
 
     expect(shellCommands).toHaveLength(1);
   });
@@ -1024,7 +1033,7 @@ describe('CmClient sign-in gate', () => {
     const { gate, confirms } = fakeGate({ confirmed: ENDED });
     cm.gateSignIns(gate);
 
-    const error = await failureOf(cm.query(['fileinfo', 'a.cs', '--xml'], { cwd: WORKSPACE }));
+    const error = await failureOf(cm.query(['showowner', 'a.cs'], { cwd: WORKSPACE }));
 
     // A pooled shell's: the gate restarts the shells should the server turn out signed in.
     expect(confirms).toEqual(['acme@cloud (shell)']);
@@ -1036,7 +1045,7 @@ describe('CmClient sign-in gate', () => {
     const { cm } = fakeClient({ answer: () => ({ output: 'Error: The auth token expired. User: dev@other.com.\n', exitCode: 1 }) });
     cm.gateSignIns(fakeGate({ confirmed: null }).gate);
 
-    const error = await failureOf(cm.query(['fileinfo', 'a.cs', '--xml'], { cwd: WORKSPACE }));
+    const error = await failureOf(cm.query(['showowner', 'a.cs'], { cwd: WORKSPACE }));
 
     expect(error).not.toBeInstanceOf(CmSignInError);
     expect(error.message).toBe('The auth token expired. User: dev@other.com.');
@@ -1047,7 +1056,7 @@ describe('CmClient sign-in gate', () => {
     const { gate, confirms } = fakeGate({ confirmed: ENDED });
     cm.gateSignIns(gate);
 
-    await failureOf(cm.query(['fileinfo', 'a.cs', '--xml'], { cwd: WORKSPACE }));
+    await failureOf(cm.query(['showowner', 'a.cs'], { cwd: WORKSPACE }));
 
     expect(confirms).toEqual([]);
   });
@@ -1060,7 +1069,7 @@ describe('CmClient sign-in gate', () => {
     });
     cm.gateSignIns(fakeGate({ confirmed: ENDED }).gate);
 
-    expect(await failureOf(cm.query(['fileinfo', 'a.cs', '--xml'], { cwd: WORKSPACE }))).toBeInstanceOf(CmSignInError);
+    expect(await failureOf(cm.query(['showowner', 'a.cs'], { cwd: WORKSPACE }))).toBeInstanceOf(CmSignInError);
   });
 
   it("learns a workspace's server with a local read when a command there fails for a sign-in before its header was read", async () => {
@@ -1080,7 +1089,7 @@ describe('CmClient sign-in gate', () => {
     const { gate, learned } = fakeGate();
     cm.gateSignIns(gate);
 
-    await failureOf(cm.query(['fileinfo', 'a.cs', '--xml'], { cwd: LEARNED }));
+    await failureOf(cm.query(['showowner', 'a.cs'], { cwd: LEARNED }));
 
     expect(learned).toEqual([]);
   });
@@ -1094,7 +1103,7 @@ describe('CmClient sign-in gate', () => {
     const { gate, confirms } = fakeGate({ confirmed: ENDED });
     cm.gateSignIns(gate);
 
-    expect(await failureOf(cm.query(['fileinfo', 'a.cs', '--xml'], { cwd: WORKSPACE }))).not.toBeInstanceOf(CmSignInError);
+    expect(await failureOf(cm.query(['showowner', 'a.cs'], { cwd: WORKSPACE }))).not.toBeInstanceOf(CmSignInError);
     expect(confirms).toEqual([]);
   });
 
@@ -1107,7 +1116,7 @@ describe('CmClient sign-in gate', () => {
     const { gate, confirms, learned } = fakeGate({ confirmed: ENDED });
     cm.gateSignIns(gate);
 
-    const error = await failureOf(cm.query(['fileinfo', 'a.cs', '--xml'], { cwd: join(homedir(), 'elsewhere') }));
+    const error = await failureOf(cm.query(['showowner', 'a.cs'], { cwd: join(homedir(), 'elsewhere') }));
     expect(learned).toEqual([join(homedir(), 'elsewhere')]);
 
     expect(error).not.toBeInstanceOf(CmSignInError);

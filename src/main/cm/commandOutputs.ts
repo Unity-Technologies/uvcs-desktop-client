@@ -5,9 +5,9 @@
  * weighs, twice.
  *
  * - `list`: rows that grow with the repository or the workspace (branches, a tree, a diff, pending changes, an item's
- *   history, an organization's members). Read as they arrive (`queryRecords`, `executeRecords`, `queryXmlElements`,
- *   `queryLines`); `query` and `execute` refuse it.
- * - `answer`: one small object (the user, a workspace's header, an item's details), read whole as text, and stopped
+ *   history, an organization's members). Read as they arrive (`queryRecords`, `executeRecords`, `queryLines`); `query`
+ *   and `execute` refuse it.
+ * - `answer`: one small object (the user, a workspace's header, an xlink's rules), read whole as text, and stopped
  *   past `MAX_TEXT_OUTPUT_LENGTH`.
  * - `operation`: a write, which may print a line per item it touched (an undo of 100,000 files). Its output only
  *   explains it (its result, its error, `cm` prints them last), so only its start and end are kept, and it is never
@@ -30,9 +30,9 @@ const COMMAND_OUTPUTS: Readonly<Record<string, KindOf>> = {
   // One name a line, read as they arrive (`queryLines`): an organization's every member when unfiltered.
   listusers: 'list',
   ls: 'list',
-  // `--format` prints a record per item asked (`removedItemsArgs`: every file a search reads); `--xml` one item's
-  // details.
-  fileinfo: (args) => (args.some((arg) => arg.startsWith('--format')) ? 'list' : 'answer'),
+  // A record per item asked, read as they arrive whether one (`ITEM_DETAILS`) or every file a search reads
+  // (`removedItemsArgs`). Never `--xml`, which fails on a control character (cm-output.md).
+  fileinfo: 'list',
   // `--header` prints the header alone; without it, every pending change.
   status: (args) => (args.includes('--header') ? 'answer' : 'list'),
   // The machine-readable preview lists what the merge would do; `--merge` merges (its lines read as they arrive), and a
