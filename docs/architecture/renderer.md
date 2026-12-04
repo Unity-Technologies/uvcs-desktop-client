@@ -323,8 +323,8 @@ module beside it, and the `.tsx` only maps the result to JSX (CLAUDE.md "Tests a
   on ("Follow selection"), never for a default state ("Pinned" was unclear), in words someone new to UVCS follows.
 - **What the user picked stays in view**: a value they chose (dates, a filter, a person) is never hidden to fix a
   layout. When it doesn't fit, the layout gives way: the menu widens to it (`Popover`'s `fit` width), the text keeps
-  to one line or is cut with a tooltip. A menu shows the choice even when a chip above it shows it too: the time
-  filter's custom dates stay in its menu, with "Change…" beside them.
+  to one line or is cut with a tooltip. A menu shows the choice even when a chip above it shows it too (lists.md
+  "Time range").
 - **Command log**: under the view past a `SplitPane` splitter, as tall as it was left (`COMMAND_LOG_HEIGHT`,
   remembered across sessions), the view keeping 200px. Its filter (⌘F or / from the log; "Failed" for failures only)
   is a list filter like any other (`commandLogFilterTexts`), kept for the session; each command is numbered by its
