@@ -939,13 +939,14 @@ text, and text typed back to the original's shows no change), and its test fails
 `pierreTyping.test.ts` types into diffs of every kind of text (line breaks, final line breaks, whitespace, empty sides)
 under every method through Pierre's own `TextDocument`, checking after each keystroke that Pierre's diff is
 `lineDiff`'s, that the rows it renders are the ones a render of that diff shows, and that what the editor's text saves
-is the file's (`pierreSessionFixture`, which hands Pierre each change as its editor does). Pierre's editor keeps one
-line break, the file's first, and its diff reads every line with it: under a method that counts line endings, every
-line of a file mixing CRLF and LF that ends with the other one showed as changed, though nothing changed on disk. So
-such a pending file's diff is read-only under those methods, a line above it saying why and what to pick instead
-(`readOnlyReason`, `READ_ONLY_NOTES`, with Open file); under one that ignores EOLs it's typed into, and saved with each
-line's own line break (`diskText`). Comparing it with line endings ignored behind the method shown was tried and
-dropped: a change of line endings, what the method is there to show, went missing from the diff and its notes.
+is the file's (`pierreSessionFixture`, which hands Pierre each change as its editor does). A file mixing CRLF and LF
+is typed into like any other, as code editors do: each line keeps its own line break, a line whose line break changed
+shows as changed under the methods that count line endings and the others don't, and it's saved as it shows
+(`pierreLineBreaks`). Pierre (1.7.2) keeps one line break per document, the file's first, and wrote it on every line:
+under Recognize all, every line ending with the other one showed as changed though nothing changed on disk.
+Showing such a file read-only under those methods, and comparing it with line endings ignored behind the method
+shown, were both tried and dropped: one took typing away from many Unity scripts, the other hid a real change of line
+endings.
 `cm` commands keep their own comparison: merges don't change with it.
 
 ## Line breaks
@@ -953,7 +954,7 @@ dropped: a change of line endings, what the method is there to show, went missin
 Lines end with LF, CRLF or the lone CR of classic Mac files (`lib/lineBreaks`). Pierre and `diff`
 break lines only at LF, so everything they get (diffs, the editors, conflicts, whole versions) shows each lone CR as
 a LF (`shownText`), with the same lines. Everything else keeps the files' own text: the editor's text goes back to
-the file's line breaks as it's typed (`diskText`: kept lines keep theirs, and so does a line typed into, new ones take the file's most common; Pierre's editor writes every line with the file's first line break, so a file mixing CRLF and LF needs it too),
+the file's line breaks as it's typed (`diskText`, `pierreLineBreaks`: kept lines keep theirs, and so does a line typed into, new ones take the file's most common, an undo gives lines back the ones they had),
 discards and merges split lines at all three, and one side of lone CRs against one of LFs still differs under the
 methods that recognize line endings (`crAgainstLf`); a file mixing both can't tell which of its LFs were CRs.
 
@@ -975,7 +976,7 @@ never written back.
 A text with a line longer than `LONGEST_EDITED_LINE` (50,000 characters) isn't typed into in the app
 (`hasLineTooLongToEdit`): Pierre's editor takes time by the square of a wrapped line's length at each keystroke
 (measured: 100,000 characters 0.24 s a key, 300,000 3 s, 700,000 18 s, 2 MB more than three minutes; unwrapped, 700,000
-took 70 ms, but the user may wrap any line). Such a pending file's diff is read-only (`readOnlyReason`), a line above it
+took 70 ms, but the user may wrap any line). Such a pending file's diff is read-only (`typesIntoDiff`), a line above it
 saying why, with Open file, also above the line saying it has no changes to show; the merge page doesn't offer "Edit
 the text in the app" for it (`editInAppUnavailable`, its tooltip saying why). The limit reads the texts as read, not as
 typed: a long line pasted into a file being edited keeps it editable until it's saved, since turning the editor off in
@@ -1198,6 +1199,10 @@ own, checked with these tests and on screen, with Pierre's skills reinstalled fr
   `--diffs-addition-base`, its labels in the gaps across from it (`data-content-buffer`), and its words marked over a
   row's text nodes, which hold its line in order (`rowTextRange`). Checked on screen too.
 - `pierreLineComparison`: typing re-diffs under the comparison method (see Comparison method).
+- `pierreLineBreaks`: a file mixing CRLF and LF keeps each line's own line break while typed into, in Pierre's
+  `TextDocument` (`getText`, `getLineText`) and the edit session it starts (`DiffModel.startEditSession`). Pierre's
+  editor doesn't say which document it made of which text: the viewer hands the text (`textToType`), and a document of
+  the same lines starting with the same line break takes it, the last handed winning (see Comparison method).
 - `pierreSessionEndRefresh`: a diff typed into isn't highlighted again as it goes away (see Editing in the diff).
 - `pierreSearchKeys`: Pierre's editor would open its own search panel from its keymap (`openSearchPanel`,
   `openSearchReplacePanel`), with no option to turn it off; the code takes those keys first and opens the app's search

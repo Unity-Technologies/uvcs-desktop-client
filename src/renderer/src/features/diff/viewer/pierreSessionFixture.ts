@@ -3,6 +3,7 @@ import { TextDocument, type Position } from '@pierre/diffs/edit';
 import { shownText } from '../../../lib/lineBreaks';
 import type { ComparisonMethod } from './comparisonMethod';
 import { lineDiff, lineDiffOptions } from './lineDiff';
+import { installPierreLineBreaks, textToType } from './pierreLineBreaks';
 import { installPierreLineComparison } from './pierreLineComparison';
 import { renderedWordMarks, type RenderedNode, type WordMarks } from './renderedWordMarks';
 import { shownDiff, type DiffSides } from './shownDiff';
@@ -69,6 +70,7 @@ export async function typedIntoPierre(
   { current = modified, sides = BOTH_SIDES, fileName = 'file.ts' }: TypedIntoPierreOptions = {},
 ) {
   installPierreLineComparison();
+  installPierreLineBreaks();
   const parseDiffOptions = lineDiffOptions(original, current, method);
   const options = { parseDiffOptions, theme: 'pierre-light', lineDiffType: 'word', useTokenTransformer: true } as const;
   const component = new FileDiff(options);
@@ -78,7 +80,7 @@ export async function typedIntoPierre(
   await renderer.asyncRender(input);
   renderer.renderDiff(input);
   const diff = renderer.startEditSession(input);
-  const document = new TextDocument(`file:///${fileName}`, shownText(modified));
+  const document = new TextDocument(`file:///${fileName}`, textToType(modified));
   const rowsOf = (shown: DiffHunksRenderer, result: HunksRenderResult): Rows => ({
     deletions: lineRows(shown.renderCodeAST('deletions', result)),
     additions: lineRows(shown.renderCodeAST('additions', result)),
@@ -86,7 +88,8 @@ export async function typedIntoPierre(
   });
   /** Applies an edit as the editor does, with the tokens of the lines it re-tokenized (none: drawn as plain text). */
   const edit = (range: { start: Position; end: Position }, newText: string, tokens?: Map<number, HighlightedToken[]>): void => {
-    const change = document.applyEdits([{ range, newText: document.normalizeEol(newText) }]);
+    // Each edit an undo step of its own, as a separate action of the user's is.
+    const change = document.applyEdits([{ range, newText: document.normalizeEol(newText) }], true, undefined, undefined, true);
     if (change) renderer.applyChange(change, document, tokens);
   };
   const lineRange = (index: number) => ({ start: { line: index, character: 0 }, end: { line: index, character: document.getLineLength(index) } });
@@ -123,6 +126,11 @@ export async function typedIntoPierre(
       let end = 0;
       while (end < was.length - start && end < after.length - start && was[was.length - 1 - end] === after[after.length - 1 - end]) end++;
       edit({ start: document.positionAt(start), end: document.positionAt(was.length - end) }, after.slice(start, after.length - end));
+    },
+    /** Undoes the last edit, as the editor's ⌘Z does. */
+    undo(): void {
+      const undone = document.undo();
+      if (undone) renderer.applyChange(undone[0], document);
     },
     /**
      * Whether the rows Pierre renders for the diff typed into are the rows a renderer of its own shows for the same

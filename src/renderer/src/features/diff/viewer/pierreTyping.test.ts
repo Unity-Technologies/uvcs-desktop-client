@@ -1,7 +1,6 @@
 import { DiffHunksRenderer } from '@pierre/diffs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { diskText, shownText } from '../../../lib/lineBreaks';
-import { readOnlyReason } from './canEditInPlace';
 import { COMPARISON_METHODS } from './comparisonMethod';
 import { hasLineChanges, lineDiff } from './lineDiff';
 import { DIFF_TEST_TEXTS } from './diffTestTexts';
@@ -23,8 +22,6 @@ beforeAll(warmUpPierre);
 describe('typing into a diff', () => {
   for (const [name, [original, modified]] of Object.entries(DIFF_TEST_TEXTS)) {
     for (const { value: method } of COMPARISON_METHODS) {
-      // A file the viewer keeps read-only under this method (lines ending in different ways, line endings counting).
-      if (readOnlyReason({ original, modified }, method, false) !== null) continue;
       // A diff with no lines to show is typed into whole, not as a diff.
       if (!hasLineChanges(lineDiff(original, modified, method))) continue;
 
@@ -69,8 +66,11 @@ describe('typing into a diff', () => {
         await replace('a line deleted', [...start.slice(0, 3), ...start.slice(4)]);
         await replace('two lines pasted', [...start.slice(0, 1), `a();${eol}`, `b();${eol}`, ...start.slice(1)]);
         await replace('the last lines deleted', [...start.slice(0, -2), `end();${eol}`]);
+        const beforeTypedAway = lines;
         await replace('the text typed away', []);
-        await replace('back to how it was', start);
+        lines = beforeTypedAway;
+        session.undo();
+        await compare('the typing away undone');
         expect(problems).toEqual([]);
       });
     }

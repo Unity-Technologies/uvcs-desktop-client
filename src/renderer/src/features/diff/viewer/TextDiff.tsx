@@ -44,6 +44,7 @@ import { isReadyToEdit } from './pierreEditorReady';
 import { installPierreLineComparison } from './pierreLineComparison';
 import { pierreThemeName } from '../../../lib/codeTheme';
 import { pierreDiffOptions, pierreFileOptions } from './pierreOptions';
+import { installPierreLineBreaks, textToType } from './pierreLineBreaks';
 import { installPierreSessionEndRefresh } from './pierreSessionEndRefresh';
 import { caretLineCss, followsLayout, shownDiff, type DiffSides } from './shownDiff';
 import { highlightedLanguage, syntaxHighlighting } from './syntaxHighlighting';
@@ -71,6 +72,8 @@ export type ChangeSteps = Pick<ChangeNavigation, 'regions' | 'count'>;
 installPierreLineComparison();
 // Leaving a diff typed into doesn't highlight it again on the way out.
 installPierreSessionEndRefresh();
+// A file mixing CRLF and LF keeps each line's own line break while typed into.
+installPierreLineBreaks();
 
 /**
  * The texts are the files' own, their lines broken by LF, CRLF or lone CRs. Pierre is given them as shown, lone CRs as
@@ -160,7 +163,7 @@ export function TextDiff({ original, modified, current, diff, diffedText, wholeF
   held.current = { modified, held: shownFrom, current };
   const highlighting = syntaxHighlighting(original, modified, editable);
   const lang = highlightedLanguage(highlighting, fileName);
-  const newFile = useMemo(() => ({ name: fileName, lang, contents: shownText(latest.current.current) }), [fileName, lang, shownFrom, comparisonMethod, wholeFile]);
+  const newFile = useMemo(() => ({ name: fileName, lang, contents: textToType(latest.current.current) }), [fileName, lang, shownFrom, comparisonMethod, wholeFile]);
   const fileDiff = useMemo(
     () => ({ ...shownDiff(latest.current.diff.meta, sides, original, latest.current.current, editable), lang }),
     [fileName, lang, original, shownFrom, comparisonMethod, wholeFile, sides.original, sides.modified, editable],
