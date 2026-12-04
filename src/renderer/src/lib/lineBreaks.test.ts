@@ -105,7 +105,8 @@ describe('diskText', () => {
   it("keeps a mixed file's line breaks as Pierre's editor writes it, every line with the first's", () => {
     const disk = 'a\r\nb\nc\r\nd\n';
     expect(diskText('a\r\nB\r\nc\r\nd\r\n', disk)).toBe('a\r\nB\nc\r\nd\n');
-    expect(diskText('a\r\nb\r\nnew\r\nc\r\nd\r\n', disk)).toBe('a\r\nb\nnew\r\nc\r\nd\n');
+    // A new line takes the most common line break: here CRLF and LF tie at two each, so LF.
+    expect(diskText('a\r\nb\r\nnew\r\nc\r\nd\r\n', disk)).toBe('a\r\nb\nnew\nc\r\nd\n');
     expect(diskText('a\r\nb\r\nc\r\nd\r\n', disk)).toBe(disk);
   });
 
@@ -114,8 +115,8 @@ describe('diskText', () => {
     expect(diskText('a\nb\nc\n', 'a\r\nb\nc')).toBe('a\r\nb\nc\n');
   });
 
-  it('turns lines the editor ended with a LF into the file line break, CRLFs typed stay', () => {
-    expect(diskText('a\nb\r\nc\n', mac('a', 'c'))).toBe('a\rb\r\nc\r');
+  it("gives new lines the file's most common line break, whichever the editor wrote", () => {
+    expect(diskText('a\nb\r\nc\n', mac('a', 'c'))).toBe('a\rb\rc\r');
   });
 });
 

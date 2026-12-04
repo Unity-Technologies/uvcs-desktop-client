@@ -65,8 +65,8 @@ export function mixesLineBreaks(text: string): boolean {
 /**
  * The text to write for `shown`, the file's text as the diff showed it (typed into, lines discarded) when it was
  * `disk`. The lines kept keep their line break from `disk`, and so does a line typed into (a change that puts in as
- * many lines as it takes out); other new lines ending with a LF take the file's most common line break, so a file of
- * lone CRs stays one. Only a file with lone CRs, or one mixing line breaks, needs it: Pierre's editor keeps one line
+ * many lines as it takes out); other new lines take the file's most common line break, so a file of lone CRs stays
+ * one. Only a file with lone CRs, or one mixing line breaks, needs it: Pierre's editor keeps one line
  * break, the file's first, and writes every line with it (`TextDocument.getText`). Any other file is written as shown.
  */
 export function diskText(shown: string, disk: string): string {
@@ -77,7 +77,7 @@ export function diskText(shown: string, disk: string): string {
   const diskKeys = diskLines.map(lineKey);
   const shownKeys = shownLines.map(lineKey);
   const lineBreak = dominantLineBreak(diskLines) ?? '\n';
-  const adopt = (line: string): string => (lineBreakOf(line) === '\n' ? line.slice(0, -1) + lineBreak : line);
+  const adopt = (line: string): string => (lineBreakOf(line) ? withoutLineBreak(line) + lineBreak : line);
   const typedInto = (line: string, own: string): string => (lineBreakOf(line) && lineBreakOf(own) ? withoutLineBreak(line) + lineBreakOf(own) : adopt(line));
 
   let start = 0;
