@@ -27,18 +27,6 @@ export function ignoresLineEndings(method: ComparisonMethod): boolean {
   return method === 'ignoreEol' || method === 'ignoreEolAndWhitespace';
 }
 
-/**
- * The method a diff compares under: the one chosen, but in a diff typed into whose file mixes line breaks (CRLF and
- * LF, as shown: `shownText`), the one that also ignores line endings. Pierre's editor keeps one line break, the file's
- * first, and its diff reads every line with it (`DiffModel.startEditSession`): under a method that recognizes line
- * endings, every line ending with another showed as changed, though nothing changed on disk. The file is saved with
- * each line's own line break all the same (`diskText`).
- */
-export function methodComparedUnder(method: ComparisonMethod, typedInto: boolean, mixesLineBreaks: boolean): ComparisonMethod {
-  if (!typedInto || !mixesLineBreaks || ignoresLineEndings(method)) return method;
-  return method === 'ignoreWhitespace' ? 'ignoreEolAndWhitespace' : 'ignoreEol';
-}
-
 export function comparisonMethodLabel(method: ComparisonMethod): string {
   return COMPARISON_METHODS.find((option) => option.value === method)!.label;
 }

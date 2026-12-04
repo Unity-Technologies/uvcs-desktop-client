@@ -4,7 +4,6 @@ import { createPortal } from 'react-dom';
 import type { Place } from '@shared/domain/place';
 import { openFile } from '../../../components/externalApps/externalAppOperations';
 import { lazyComponent } from '../../../lib/lazyComponent';
-import { mixesLineBreaks, shownText } from '../../../lib/lineBreaks';
 import { hotkey } from '../../../lib/shortcutRegistry';
 import { useShortcut } from '../../../lib/useShortcut';
 import { useTypingPause } from './useTypingPause';
@@ -12,8 +11,7 @@ import { Button } from '../../../ui/Button';
 import { CenteredSpinner } from '../../../ui/Spinner';
 import { absolutePath } from '../../pendingChanges/pendingChangeOperations';
 import { extensionOf } from '../../../lib/text';
-import { editedFileIn, typesIntoDiff } from './canEditInPlace';
-import { methodComparedUnder } from './comparisonMethod';
+import { editedFileIn, READ_ONLY_NOTES, readOnlyReason } from './canEditInPlace';
 import { DiffFrameHostContext, diffContentsKey, type DiffFrameHost } from './diffFrameHost';
 import type { ChangeView } from './changeView';
 import { diffBodyOf, stepsCanCome } from './diffBody';
@@ -122,12 +120,13 @@ export function LoadedFileDiff({ place, contents, fileName, identicalDescription
   const metaModel = isText && modelFound && modelOfMeta(fileName) !== null ? modelBesideMeta(findSibling, { original: contents.original, modified: contents.modified }) : null;
   const metaAsModel = metaModel !== null && (representations.meta ?? 'model') === 'model';
   const wrapsLongLines = useMemo(() => isText && hasLineTooLongToDraw([left.text ?? '', right.text ?? '']), [isText, left.text, right.text]);
-  const editable = useMemo(() => isText && typesIntoDiff(editableInPlace, [left.text ?? '', right.text ?? '']), [isText, editableInPlace, left.text, right.text]);
-  // A workspace file shown read-only all the same says why, with the way to edit it elsewhere.
-  const tooLongToType = isText && editableInPlace && !editable;
-  // Typed into, a file mixing line breaks compares lines whatever line break ends them (`methodComparedUnder`).
-  const comparedUnder = useMemo(() => methodComparedUnder(comparisonMethod, editable, mixesLineBreaks(shownText(right.text ?? ''))), [comparisonMethod, editable, right.text]);
-  const diffs = useLineDiffs({ isText, original: left.text ?? '', saved: right.text, current, comparisonMethod: comparedUnder, fileName });
+  // A workspace file shown read-only all the same (`readOnlyReason`) says why, with the way to edit it elsewhere.
+  const readOnly = useMemo(
+    () => (isText && editableInPlace ? readOnlyReason({ original: left.text ?? '', modified: right.text ?? '' }, comparisonMethod, dirty) : null),
+    [isText, editableInPlace, left.text, right.text, comparisonMethod, dirty],
+  );
+  const editable = isText && editableInPlace && readOnly === null;
+  const diffs = useLineDiffs({ isText, original: left.text ?? '', saved: right.text, current, comparisonMethod, fileName });
   const wholeFile = typedIntoWhole(editable, diffs.saved);
   // Nothing to view differently in an empty or unchanged file that only says so, nor in a .meta shown as its model.
   const viewControls = !metaAsModel && showsLines(presentation, editable);
@@ -204,7 +203,7 @@ export function LoadedFileDiff({ place, contents, fileName, identicalDescription
         diffedText={diffs.diffedText}
         wholeFile={wholeFile}
         fileName={fileName}
-        comparisonMethod={comparedUnder}
+        comparisonMethod={comparisonMethod}
         sides={sides}
         editable={editable}
         editorRef={buffer.editor}
@@ -223,9 +222,9 @@ export function LoadedFileDiff({ place, contents, fileName, identicalDescription
     <MethodHidingNotice method={diffs.hidingMethod} original={left.text ?? ''} modified={right.text ?? ''} onPick={setComparisonMethod} />
   );
   // Above whatever a workspace file shown read-only all the same shows: its diff, or the line saying there's none.
-  const tooLongNotice = tooLongToType && (
+  const readOnlyNotice = readOnly && (
     <DiffNotice tone="info" icon={<PencilOff size={13} />} action={openEditable && <Button size="small" icon={<AppWindow size={13} />} onClick={openEditable}>Open file</Button>}>
-      A line of this file is too long to edit here.
+      {READ_ONLY_NOTES[readOnly]}
     </DiffNotice>
   );
 
@@ -277,7 +276,7 @@ export function LoadedFileDiff({ place, contents, fileName, identicalDescription
       body = (
         <>
           {otherWayNotice}
-          {tooLongNotice}
+          {readOnlyNotice}
           {hidingNotice}
           {textDiff}
         </>
@@ -312,7 +311,7 @@ export function LoadedFileDiff({ place, contents, fileName, identicalDescription
     default:
       body = (
         <>
-          {tooLongNotice}
+          {readOnlyNotice}
           <NothingToDiff
             reason={bodyKind}
             left={left}

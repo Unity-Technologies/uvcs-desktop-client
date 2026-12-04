@@ -940,9 +940,12 @@ text, and text typed back to the original's shows no change), and its test fails
 under every method through Pierre's own `TextDocument`, checking after each keystroke that Pierre's diff is
 `lineDiff`'s, that the rows it renders are the ones a render of that diff shows, and that what the editor's text saves
 is the file's (`pierreSessionFixture`, which hands Pierre each change as its editor does). Pierre's editor keeps one
-line break, the file's first, and its diff reads every line typed into with it: a diff typed into whose file mixes
-CRLF and LF compares lines whatever line break ends them (`methodComparedUnder`; under Recognize all a line ending
-with the other one showed as changed, though nothing changed on disk), and is saved with each line's own (`diskText`).
+line break, the file's first, and its diff reads every line with it: under a method that counts line endings, every
+line of a file mixing CRLF and LF that ends with the other one showed as changed, though nothing changed on disk. So
+such a pending file's diff is read-only under those methods, a line above it saying why and what to pick instead
+(`readOnlyReason`, `READ_ONLY_NOTES`, with Open file); under one that ignores EOLs it's typed into, and saved with each
+line's own line break (`diskText`). Comparing it with line endings ignored behind the method shown was tried and
+dropped: a change of line endings, what the method is there to show, went missing from the diff and its notes.
 `cm` commands keep their own comparison: merges don't change with it.
 
 ## Line breaks
@@ -967,7 +970,7 @@ never written back.
 A text with a line longer than `LONGEST_EDITED_LINE` (50,000 characters) isn't typed into in the app
 (`hasLineTooLongToEdit`): Pierre's editor takes time by the square of a wrapped line's length at each keystroke
 (measured: 100,000 characters 0.24 s a key, 300,000 3 s, 700,000 18 s, 2 MB more than three minutes; unwrapped, 700,000
-took 70 ms, but the user may wrap any line). Such a pending file's diff is read-only (`typesIntoDiff`), a line above it
+took 70 ms, but the user may wrap any line). Such a pending file's diff is read-only (`readOnlyReason`), a line above it
 saying why, with Open file, also above the line saying it has no changes to show; the merge page doesn't offer "Edit
 the text in the app" for it (`editInAppUnavailable`, its tooltip saying why). The limit reads the texts as read, not as
 typed: a long line pasted into a file being edited keeps it editable until it's saved, since turning the editor off in

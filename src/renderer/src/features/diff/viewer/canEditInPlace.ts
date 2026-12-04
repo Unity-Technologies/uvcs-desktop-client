@@ -1,5 +1,7 @@
 import type { ContentSource } from '@shared/domain/content';
 import { workspacePathOf, type Place } from '@shared/domain/place';
+import { mixesLineBreaks, shownText } from '../../../lib/lineBreaks';
+import { ignoresLineEndings, type ComparisonMethod } from './comparisonMethod';
 import { hasLineTooLongToEdit } from './longLines';
 
 /**
@@ -30,10 +32,34 @@ export function editedFileIn(place: Place, original: ContentSource, modified: Co
   return workspacePath !== null && canEditInPlace(original, modified) ? { workspacePath, path: modified.path } : null;
 }
 
+/** Why a diff that can be edited in place is shown read-only all the same. */
+export type ReadOnlyReason = 'lineTooLong' | 'mixedLineBreaks';
+
+/** What a diff shown read-only all the same says, above it, beside Open file. */
+export const READ_ONLY_NOTES: Record<ReadOnlyReason, string> = {
+  lineTooLong: 'A line of this file is too long to edit here.',
+  mixedLineBreaks: 'This file mixes CRLF and LF line endings. To edit it here, choose a comparison method that ignores EOLs.',
+};
+
+interface TypedTexts {
+  original: string;
+  /** The modified text as read, not as typed: the editor never turns off in the middle of an edit. */
+  modified: string;
+}
+
 /**
- * Whether a diff that can be edited in place is typed into: not when a side has a line too long to type into
- * (`hasLineTooLongToEdit`), where Pierre's editor froze the window at the first keystroke (a minified file of 2 MB).
+ * Why a diff that can be edited in place isn't typed into, or null when it is:
+ * - a side has a line too long to type into (`hasLineTooLongToEdit`), where Pierre's editor froze the window at the
+ *   first keystroke (a minified file of 2 MB);
+ * - the file's lines end in different ways (CRLF and LF, as shown: `shownText`) under a method that counts line
+ *   endings. Pierre's editor keeps one line break, the file's first, and its diff reads every line with it
+ *   (`DiffModel.startEditSession`): every line ending with another one showed as changed, though nothing changed on
+ *   disk. Comparing such a file with line endings ignored, behind the method shown, was tried and dropped: a change of
+ *   line endings, what the method is there to show, went missing from the diff and its notes. With unsaved edits the
+ *   file stays typed into whatever the method: the edits are never taken away.
  */
-export function typesIntoDiff(editableInPlace: boolean, texts: readonly string[]): boolean {
-  return editableInPlace && !hasLineTooLongToEdit(texts);
+export function readOnlyReason({ original, modified }: TypedTexts, method: ComparisonMethod, unsaved: boolean): ReadOnlyReason | null {
+  if (hasLineTooLongToEdit([original, modified])) return 'lineTooLong';
+  if (!unsaved && !ignoresLineEndings(method) && mixesLineBreaks(shownText(modified))) return 'mixedLineBreaks';
+  return null;
 }

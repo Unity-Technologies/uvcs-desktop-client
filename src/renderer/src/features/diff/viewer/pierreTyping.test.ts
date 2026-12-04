@@ -1,7 +1,8 @@
 import { DiffHunksRenderer } from '@pierre/diffs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { diskText, mixesLineBreaks, shownText } from '../../../lib/lineBreaks';
-import { COMPARISON_METHODS, methodComparedUnder } from './comparisonMethod';
+import { diskText, shownText } from '../../../lib/lineBreaks';
+import { readOnlyReason } from './canEditInPlace';
+import { COMPARISON_METHODS } from './comparisonMethod';
 import { hasLineChanges, lineDiff } from './lineDiff';
 import { DIFF_TEST_TEXTS } from './diffTestTexts';
 import { changesOf, fileChangesOf, typedIntoPierre, warmUpPierre } from './pierreSessionFixture';
@@ -21,13 +22,13 @@ beforeAll(warmUpPierre);
 
 describe('typing into a diff', () => {
   for (const [name, [original, modified]] of Object.entries(DIFF_TEST_TEXTS)) {
-    for (const { value: chosen } of COMPARISON_METHODS) {
-      // As the viewer compares a diff typed into: a file mixing line breaks, whatever line break ends a line.
-      const method = methodComparedUnder(chosen, true, mixesLineBreaks(shownText(modified)));
+    for (const { value: method } of COMPARISON_METHODS) {
+      // A file the viewer keeps read-only under this method (lines ending in different ways, line endings counting).
+      if (readOnlyReason({ original, modified }, method, false) !== null) continue;
       // A diff with no lines to show is typed into whole, not as a diff.
       if (!hasLineChanges(lineDiff(original, modified, method))) continue;
 
-      it(`keeps Pierre's diff the one lineDiff works out: ${name}, ${chosen}`, async () => {
+      it(`keeps Pierre's diff the one lineDiff works out: ${name}, ${method}`, async () => {
         const session = await typedIntoPierre(original, modified, method);
         let lines = linesOf(modified);
         const problems: string[] = [];
