@@ -14,6 +14,7 @@ import { usePierreOptions } from './usePierreOptions';
 import { useSurfaceVirtualizer } from './useSurfaceVirtualizer';
 import styles from './TextSurface.module.css';
 import { diskText, shownText } from '../../../lib/lineBreaks';
+import { installPierreLineBreaks, textToType } from '../../diff/viewer/pierreLineBreaks';
 
 interface HandEditorProps {
   path: string;
@@ -21,6 +22,9 @@ interface HandEditorProps {
   text: string;
   onChange: (text: string) => void;
 }
+
+// A file mixing CRLF and LF keeps each line's own line break while typed into.
+installPierreLineBreaks();
 
 /** A merge's hand-editing shows one side, the newer one, always typed into. */
 const ONE_TYPED_TEXT = { onlySide: 'additions' as const, typedInto: true };
@@ -37,7 +41,7 @@ export function HandEditor({ path, text, onChange }: HandEditorProps) {
   const pierreOptions = usePierreOptions(initialText);
   const highlighting = syntaxHighlighting(initialText, '', true);
   const options = useMemo(() => ({ ...pierreOptions, tokenizeMaxLength: highlighting === 'off' ? 0 : undefined }), [pierreOptions, highlighting]);
-  const file = useMemo(() => ({ name: path, lang: highlightedLanguage(highlighting, path), contents: shownText(initialText) }), [path, highlighting, initialText]);
+  const file = useMemo(() => ({ name: path, lang: highlightedLanguage(highlighting, path), contents: textToType(initialText) }), [path, highlighting, initialText]);
   const { virtualizer, surfaceRef, setSurface } = useSurfaceVirtualizer();
   const editor = useRef<Editor | null>(null);
   const [createEditor] = useState(() => {
