@@ -188,6 +188,12 @@ export function shelvesCreated(...shelves: { id: number; repository?: string }[]
   return shelves.map(({ id, repository = 'eco@local' }) => `Created shelve sh:${id}@${repository} (mount:'/')`).join('\n') + '\n';
 }
 
+/** What `cm partial shelveset create` run with `args` prints: "Created" alone, unless `--machinereadable` has it name the shelves. */
+export function partialShelvesCreated(args: readonly string[], ...shelves: { id: number; repository?: string }[]): string {
+  if (!args.includes('--machinereadable')) return 'Created\n';
+  return `SHELVE_START\nSHELVE ${shelves.map(({ id, repository = 'eco@local' }) => `sh:${id}@${repository} (mount:'/'),`).join('')}\n`;
+}
+
 /**
  * A record of `cm diff … --repositorypaths --format=DIFF_FORMAT`: `status` is A, C, D or M; paths as `cm` prints them.
  * A C without a `base` is a change of the item's permissions alone (`permissions`, before and after). `date` as

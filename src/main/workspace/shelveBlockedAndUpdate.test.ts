@@ -11,6 +11,7 @@ import {
   diffRecord,
   formatOutput,
   mergePreviewOutput,
+  partialShelvesCreated,
   pendingStatus,
   shelvesCreated,
   statusHeader,
@@ -49,7 +50,7 @@ function blockedWorkspace(workspacePath: string, { pending: changed = ['src/old.
   };
   const createShelve: CmAnswer = async ({ args }) => {
     shelveComment = await readFile(optionValue(args, '-commentsfile=')!, 'utf8');
-    return shelvesCreated({ id: 12 });
+    return args[0] === 'partial' ? partialShelvesCreated(args, { id: 12 }) : shelvesCreated({ id: 12 });
   };
   const fake = fakeCmClient({
     'status --header --xml': statusHeader('/main/task1'),
