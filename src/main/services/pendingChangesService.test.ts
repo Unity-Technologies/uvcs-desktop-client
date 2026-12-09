@@ -389,7 +389,7 @@ describe('shelve', () => {
 
     expect(shelveId).toBe(12);
     expect(commands.filter((command) => command.via === 'execute')).toMatchObject([
-      { via: 'execute', args: ['partial', 'shelveset', 'create', at('src', 'a.cs'), '--applychanged', `-commentsfile=${seen.file}`] },
+      { via: 'execute', args: ['partial', 'shelveset', 'create', at('src', 'a.cs'), '--applychanged', '--machinereadable', `-commentsfile=${seen.file}`] },
     ]);
   });
 

@@ -22,7 +22,7 @@ describe('createVerifiedShelve', () => {
     const shelve = await createVerifiedShelve(fake.cm, workspacePath, [changedFile], 'comment', 'partial', recordingContext().context, ['a.cs']);
 
     expect(shelve).toEqual({ id: 7, repository: 'eco@local' });
-    expect(shelveLine(fake)).toBe(`partial shelveset create ${join(workspacePath, 'a.cs')} --applychanged`);
+    expect(shelveLine(fake)).toBe(`partial shelveset create ${join(workspacePath, 'a.cs')} --applychanged --machinereadable`);
   });
 
   it('shelves every change of a partial workspace when no paths are given', async () => {
@@ -30,7 +30,7 @@ describe('createVerifiedShelve', () => {
 
     await createVerifiedShelve(fake.cm, workspacePath, [changedFile], 'comment', 'partial', recordingContext().context);
 
-    expect(shelveLine(fake)).toBe('partial shelveset create --applychanged');
+    expect(shelveLine(fake)).toBe('partial shelveset create --applychanged --machinereadable');
   });
 
   it('shelves a standard workspace with the regular command, taking the added folders above the paths', async () => {
