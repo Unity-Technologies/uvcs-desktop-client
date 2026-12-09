@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { InstalledCm } from '@shared/domain/cmRuntime';
 import type { OfficialUpdate } from '@shared/domain/officialUpdate';
@@ -60,9 +60,11 @@ interface Setup {
   folder?: string;
   /** tar stops partway: the package is written, then it fails. */
   unpackStops?: boolean;
+  /** The `.pkg`s the zip holds: one, as the installer's does. */
+  packagesInZip?: number;
 }
 
-async function setup({ site = fakeSite(), platform = 'windows', verdict = { trusted: true }, outcome = { kind: 'ended', exitCode: 0 }, versionAfter = '11.0.16.10694', operationRuns = false, discardDeletes = true, folder: earlierFolder, unpackStops = false }: Setup = {}) {
+async function setup({ site = fakeSite(), platform = 'windows', verdict = { trusted: true }, outcome = { kind: 'ended', exitCode: 0 }, versionAfter = '11.0.16.10694', operationRuns = false, discardDeletes = true, folder: earlierFolder, unpackStops = false, packagesInZip = 1 }: Setup = {}) {
   const folder = earlierFolder ?? join(await mkdtemp(join(tmpdir(), 'official-update-')), 'update');
   const calls: string[] = [];
   const states: (OfficialUpdate | null)[] = [];
@@ -71,7 +73,10 @@ async function setup({ site = fakeSite(), platform = 'windows', verdict = { trus
     run: async (installer) => (calls.push(`run ${installer.path} ${installer.version}`), outcome),
     unpack: async (archive, destination) => {
       calls.push(`unpack ${archive}`);
-      await writeFile(join(destination, 'unity-vcs-osx-arm64-11.0.16.10694.pkg'), 'pkg');
+      await writeFile(join(destination, '__MACOSX'), 'metadata');
+      for (let index = 0; index < packagesInZip; index++) {
+        await writeFile(join(destination, index === 0 ? 'unity-vcs-osx-arm64-11.0.16.10694.pkg' : `extra-${index}.pkg`), 'pkg');
+      }
       if (unpackStops) throw new Error('tar exited with 1: truncated input');
     },
     linuxUpdateCommand: async (cmPath) => `sudo apt-get update && sudo apt-get install --only-upgrade plasticscm-cloud # ${cmPath}`,
@@ -185,6 +190,28 @@ describe('OfficialClientUpdate', () => {
       const next = await setup({ site: macSite(), platform: 'macos-arm64', folder: first.folder });
       expect(await next.update.install(MAC_INSTALLED, FLOOR)).toBe(true);
       expect(next.calls[0]).toBe(`unpack ${zipIn(first.folder)}`);
+    });
+
+    it('is unpacked again when that launch stopped before moving its package in', async () => {
+      const first = await setup({ site: macSite(), platform: 'macos-arm64' });
+      await mkdir(`${zipIn(first.folder)}.unpacked`, { recursive: true });
+      const next = await setup({ site: macSite(), platform: 'macos-arm64', folder: first.folder });
+      expect(await next.update.install(MAC_INSTALLED, FLOOR)).toBe(true);
+      expect(next.calls[0]).toBe(`unpack ${zipIn(first.folder)}`);
+    });
+
+    it('leaves only the zip and its package once unpacked', async () => {
+      const { update, folder } = await setup({ site: macSite(), platform: 'macos-arm64' });
+      await update.prepare(MAC_INSTALLED, FLOOR);
+      expect((await readdir(folder)).sort()).toEqual([basename(zipIn(folder)), `${basename(zipIn(folder))}.unpacked`]);
+      expect(await readdir(`${zipIn(folder)}.unpacked`)).toEqual(['unity-vcs-osx-arm64-11.0.16.10694.pkg']);
+    });
+
+    it("isn't run when the zip holds more than one package", async () => {
+      const { update, folder, calls } = await setup({ site: macSite(), platform: 'macos-arm64', packagesInZip: 2 });
+      expect(await update.install(MAC_INSTALLED, FLOOR)).toBe(false);
+      expect(update.state()).toEqual({ kind: 'failed', failure: 'notSigned', version: null, detail: `${zipIn(folder)} holds 2 installer packages, not one` });
+      expect(calls).toEqual([`unpack ${zipIn(folder)}`]);
     });
 
     it('is unpacked again when its package is gone', async () => {
