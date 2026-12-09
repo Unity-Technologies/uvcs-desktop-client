@@ -183,9 +183,9 @@ export function shelvesFound(...shelves: { id: number; comment: string }[]): str
   );
 }
 
-/** What `cm shelveset create` prints for each shelve it made (one per repository: xlinked changes get their own). */
+/** What `cm shelveset create` prints for the shelves it made: one sentence, a shelve a line (xlinked changes get their own). */
 export function shelvesCreated(...shelves: { id: number; repository?: string }[]): string {
-  return shelves.map(({ id, repository = 'eco@local' }) => `Created shelve sh:${id}@${repository} (mount:'/')`).join('\n') + '\n';
+  return `Created shelve ${shelves.map(({ id, repository = 'eco@local' }) => `sh:${id}@${repository} (mount:'/')`).join('\n')}\n`;
 }
 
 /**

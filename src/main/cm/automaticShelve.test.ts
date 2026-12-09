@@ -9,16 +9,30 @@ describe('automaticShelveComment', () => {
 });
 
 describe('parseCreatedShelves', () => {
+  // Real output of `cm shelveset create --all` with changes inside a writable xlink: the sentence holds every shelve,
+  // the xlink's first, each on its own line.
   it('reads every created shelve, one per repository with changes', () => {
     const output = [
       'Uploading file data',
+      'Uploading file data',
       'Confirming checkin operation',
-      'Modified /private/tmp/swx/w1',
-      'Added /private/tmp/swx/w1/new.txt',
-      "Created shelve sh:2@swx@local (mount:'/')",
-      "Created shelve sh:7@lib@acme@cloud (mount:'/lib')",
-    ].join('\n');
+      'Confirming checkin operation',
+      'Modified c:\\Temp\\xl\\README.md',
+      'Modified c:\\Temp\\xl\\Packages\\Engine',
+      "Created shelve sh:2@xl-lib@local (mount:'/Packages/Engine')",
+      "sh:3@xl@local (mount:'/')",
+      '',
+    ].join('\r\n');
     expect(parseCreatedShelves(output)).toEqual([
+      { id: 2, repository: 'xl-lib@local' },
+      { id: 3, repository: 'xl@local' },
+    ]);
+  });
+
+  // `cm` words the sentence in the language it is set to (CreatedShelveNumber).
+  it('reads the shelves in any language', () => {
+    expect(parseCreatedShelves("Modified /w/a.txt\nCreado shelve sh:2@swx@local (mount:'/')\n")).toEqual([{ id: 2, repository: 'swx@local' }]);
+    expect(parseCreatedShelves("シェルブ sh:2@swx@local (mount:'/')\nsh:7@lib@acme@cloud (mount:'/lib') を作成しました\n")).toEqual([
       { id: 2, repository: 'swx@local' },
       { id: 7, repository: 'lib@acme@cloud' },
     ]);
@@ -40,6 +54,6 @@ describe('parseCreatedShelves', () => {
   });
 
   it('finds nothing in other output', () => {
-    expect(parseCreatedShelves('Added /tmp/sh:3.txt\n')).toEqual([]);
+    expect(parseCreatedShelves('Added /tmp/sh:3.txt\nAdded /tmp/sh:4@x\n')).toEqual([]);
   });
 });
