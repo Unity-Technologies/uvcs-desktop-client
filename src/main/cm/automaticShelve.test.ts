@@ -24,6 +24,21 @@ describe('parseCreatedShelves', () => {
     ]);
   });
 
+  // Real output of `cm partial shelveset create --applychanged --machinereadable` on Windows, a second shelve added.
+  it('reads the shelves a partial workspace prints on one line', () => {
+    const output = [
+      'SHELVE_START',
+      'CO c:\\Temp\\psp\\Code\\a.cs',
+      'AD c:\\Temp\\psp\\Code\\sh:3.cs',
+      "SHELVE sh:5@psp@local (mount:'/'),sh:8@lib@acme@cloud (mount:'/lib'),",
+      '',
+    ].join('\r\n');
+    expect(parseCreatedShelves(output)).toEqual([
+      { id: 5, repository: 'psp@local' },
+      { id: 8, repository: 'lib@acme@cloud' },
+    ]);
+  });
+
   it('finds nothing in other output', () => {
     expect(parseCreatedShelves('Added /tmp/sh:3.txt\n')).toEqual([]);
   });
