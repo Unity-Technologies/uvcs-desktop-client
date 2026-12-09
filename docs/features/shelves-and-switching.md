@@ -83,6 +83,11 @@ so far. `cm switch` and `cm setselector` to a changeset download everything and 
 Each refusal ends with the way out: download the whole branch first, which makes the workspace standard
 (partial-workspaces.md, "Making a partial workspace standard").
 
+`cm shelveset create` names the shelves it made in a sentence of `cm`'s language, a shelve a line: "Created shelve
+sh:2@lib@local (mount:'/Packages/Engine')", then "sh:3@game@local (mount:'/')". Changes inside a writable xlink get a
+shelve of their own, which a switch can't bring back yet: it deletes every shelve and says to check them in first
+(`XLINK_CHANGES`). `parseCreatedShelves` finds each shelve by the `(mount:'…')` after it, whatever the language.
+
 A partial workspace refuses `cm shelveset create` ("The workspace is in Gluon format"), so every shelve made in one
 (Shelve in Changes, and the shelves the switch and the update make) uses `cm partial shelveset create --applychanged`
 (`shelveCreateArgs`). It has no `--dependencies`: it takes each path with everything under it. It names the shelves
