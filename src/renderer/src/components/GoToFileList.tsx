@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { CenteredSpinner } from '../ui/Spinner';
 import { ROW_CONTENT, rowActionsShown, showsRowActions } from '../lib/rowMenu';
 import styles from './GoToFileList.module.css';
@@ -24,6 +24,12 @@ interface GoToFileListProps {
 
 /** Go to file's results, a workspace's or a repository's: the highlighted one picked with Enter (`goToFileKey`) or a click. */
 export function GoToFileList({ paths, highlighted, onHighlight, onPick, row, actions, actionsOpenFor, onOpenActions, loading, note }: GoToFileListProps) {
+  const highlightedRow = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    highlightedRow.current?.scrollIntoView({ block: 'nearest' });
+  }, [highlighted]);
+
   return (
     <div className={styles.results}>
       {loading && <CenteredSpinner />}
@@ -34,8 +40,10 @@ export function GoToFileList({ paths, highlighted, onHighlight, onPick, row, act
         <div
           key={path}
           className={styles.resultRow}
+          ref={index === highlighted ? highlightedRow : undefined}
           data-highlighted={index === highlighted}
-          onMouseEnter={() => onHighlight(index)}
+          // A move, not an enter: the list scrolling under a still pointer must not take the highlight from the keys.
+          onMouseMove={() => index !== highlighted && onHighlight(index)}
           {...rowActionsShown(showsActions ? 'highlighted' : null)}
           onContextMenu={
             onOpenActions &&
