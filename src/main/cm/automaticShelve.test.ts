@@ -53,6 +53,14 @@ describe('parseCreatedShelves', () => {
     ]);
   });
 
+  it('reads a repository whose name has spaces', () => {
+    expect(parseCreatedShelves("Created shelve sh:2@my game@local (mount:'/')\n")).toEqual([{ id: 2, repository: 'my game@local' }]);
+    expect(parseCreatedShelves("SHELVE sh:5@my game@local (mount:'/'),sh:8@my lib@local (mount:'/lib'),\n")).toEqual([
+      { id: 5, repository: 'my game@local' },
+      { id: 8, repository: 'my lib@local' },
+    ]);
+  });
+
   it('finds nothing in other output', () => {
     expect(parseCreatedShelves('Added /tmp/sh:3.txt\nAdded /tmp/sh:4@x\n')).toEqual([]);
   });
