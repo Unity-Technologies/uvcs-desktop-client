@@ -355,6 +355,8 @@ export class OfficialClientUpdate {
     const unpackedPackage = join(destination, basename(unpacked[0]!));
     await mkdir(destination);
     await rename(unpacked[0]!, unpackedPackage);
+    // What's left there (the zip's other entries) goes now, or with the next download's `keepOnly`.
+    await rm(unpacking, { recursive: true, force: true }).catch(() => undefined);
     return unpackedPackage;
   }
 
