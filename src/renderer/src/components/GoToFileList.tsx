@@ -24,20 +24,14 @@ interface GoToFileListProps {
 
 /** Go to file's results, a workspace's or a repository's: the highlighted one picked with Enter (`goToFileKey`) or a click. */
 export function GoToFileList({ paths, highlighted, onHighlight, onPick, row, actions, actionsOpenFor, onOpenActions, loading, note }: GoToFileListProps) {
-  const listRef = useRef<HTMLDivElement>(null);
-  /** The pointer moved the highlight: the row is already in view, and scrolling would move it from under the pointer. */
-  const highlightedByPointer = useRef(false);
+  const highlightedRow = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (highlightedByPointer.current) {
-      highlightedByPointer.current = false;
-      return;
-    }
-    listRef.current?.querySelector('[data-highlighted="true"]')?.scrollIntoView({ block: 'nearest' });
+    highlightedRow.current?.scrollIntoView({ block: 'nearest' });
   }, [highlighted]);
 
   return (
-    <div ref={listRef} className={styles.results}>
+    <div className={styles.results}>
       {loading && <CenteredSpinner />}
       {note && <div className={styles.empty}>{note}</div>}
       {paths.map((path, index) => {
@@ -46,11 +40,10 @@ export function GoToFileList({ paths, highlighted, onHighlight, onPick, row, act
         <div
           key={path}
           className={styles.resultRow}
+          ref={index === highlighted ? highlightedRow : undefined}
           data-highlighted={index === highlighted}
-          onMouseEnter={() => {
-            highlightedByPointer.current = index !== highlighted;
-            onHighlight(index);
-          }}
+          // A move, not an enter: the list scrolling under a still pointer must not take the highlight from the keys.
+          onMouseMove={() => index !== highlighted && onHighlight(index)}
           {...rowActionsShown(showsActions ? 'highlighted' : null)}
           onContextMenu={
             onOpenActions &&
