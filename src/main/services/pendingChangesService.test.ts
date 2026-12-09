@@ -382,7 +382,8 @@ describe('shelve', () => {
   });
 
   it('shelves a partial workspace with cm partial, which refuses the regular command', async () => {
-    const { seen, answer } = readingFileOption('-commentsfile=', "Created shelve sh:12@game@local (mount:'/')\n");
+    // A shelved file's name may hold "sh:3" on macOS and Linux: only the shelve line names the shelve.
+    const { seen, answer } = readingFileOption('-commentsfile=', "SHELVE_START\nAD /wk/src/sh:3.cs\nSHELVE sh:12@game@local (mount:'/'),\n");
     const { service, commands } = pendingChanges({ ...PARTIAL, 'partial shelveset create': answer });
 
     const shelveId = await service.shelve(WORKSPACE, ['src/a.cs'], 'Half done', 'op-1');
