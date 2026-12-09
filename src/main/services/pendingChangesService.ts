@@ -11,6 +11,7 @@ import type {
   PendingChangesFilter,
   PendingChangesSnapshot,
 } from '@shared/domain/pendingChanges';
+import type { WorkspaceKind } from '@shared/domain/workspace';
 import { workspacePlace } from '@shared/domain/place';
 import { spec } from '@shared/domain/specs';
 import { checkinArgs } from '../cm/checkinArgs';
@@ -24,6 +25,7 @@ import { readWorkspaceLoad } from '../cm/workspaceStatus';
 import { explainLockedItems } from '../cm/lockedItems';
 import { pendingChangesStatusOptions } from '../cm/pendingChangesStatusOptions';
 import { readCheckinProgress } from '../cm/progress/checkinProgress';
+import { parseCreatedShelves } from '../cm/automaticShelve';
 import { shelveCreateArgs } from '../cm/shelveCreateArgs';
 import { onLinksThemselves } from '../cm/symlinkArgs';
 import { withTempDirectory, withTempFile } from '../files/tempFile';
@@ -145,10 +147,10 @@ export function createPendingChangesService({ cm, operations, revisionCat, heade
         reportProgress('Uploading your changes');
         const kind = await kindOf(workspacePath);
         // `--summaryformat` prints just the shelve, in any language, and nothing else: no stages to follow. `cm partial`
-        // has no such option and prints "Created shelve sh:12@…", which `createdShelveId` reads as well.
+        // has no such option: it names the shelve after the items it shelved (`parseCreatedShelves`).
         const summary = kind === 'partial' ? [] : ['--summaryformat'];
         const args = [...shelveCreateArgs(toAbsolutePaths(workspacePath, paths), commentsFile, kind), ...summary];
-        return createdShelveId(await cm.execute(args, { cwd: workspacePath }));
+        return createdShelveId(await cm.execute(args, { cwd: workspacePath }), kind);
       }),
     );
   }
@@ -198,10 +200,10 @@ export function createPendingChangesService({ cm, operations, revisionCat, heade
 }
 
 /** The shelve `cm shelveset create --summaryformat` (`sh:12@repo@server`) or `cm partial shelveset create` made. */
-function createdShelveId(output: string): number {
-  const created = /sh:(\d+)/.exec(output);
-  if (!created) throw new Error('The shelve finished but no shelve id was reported.');
-  return Number(created[1]);
+function createdShelveId(output: string, kind: WorkspaceKind): number {
+  const created = kind === 'partial' ? parseCreatedShelves(output)[0]?.id : /sh:(\d+)/.exec(output)?.[1];
+  if (created === undefined) throw new Error('The shelve finished but no shelve id was reported.');
+  return Number(created);
 }
 
 /** A file's size and whether its start looks binary (`looksBinary`), reading only that start. */
