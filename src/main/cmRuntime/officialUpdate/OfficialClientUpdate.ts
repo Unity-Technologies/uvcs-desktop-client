@@ -1,6 +1,6 @@
 import { mkdir, readdir, rename, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { meetsCmVersion, type InstalledCm } from '@shared/domain/cmRuntime';
 import type { OfficialUpdate, OfficialUpdateFailure, OfficialUpdateMethod } from '@shared/domain/officialUpdate';
 import { downloadBundle, type Fetch } from '../downloadBundle';
@@ -338,7 +338,8 @@ export class OfficialClientUpdate {
    * The `.pkg` the macOS installer's zip holds, unpacked next to it: exactly one, or it isn't the installer. One an
    * earlier try unpacked is kept as it is: Installer.app, which outlives the app, may still have it open, and a package
    * replaced under it ends the install with "there was no software found to install". It's unpacked into a folder of
-   * its own first and renamed once whole, so a kept one is never an unpack cut short.
+   * its own first and the package moved once whole, so a kept one is never an unpack cut short. The package moves, not
+   * its folder: Windows refuses to rename a folder while a virus scanner reads a file in it.
    */
   private async unpackedPackage(zip: string): Promise<string> {
     const destination = `${zip}.unpacked`;
@@ -349,10 +350,12 @@ export class OfficialClientUpdate {
     await rm(unpacking, { recursive: true, force: true });
     await mkdir(unpacking);
     await this.options.tools.unpack(zip, unpacking);
-    await rename(unpacking, destination);
-    const unpacked = await this.packagesIn(destination);
+    const unpacked = await this.packagesIn(unpacking);
     if (unpacked.length !== 1) throw new OfficialUpdateError('notSigned', `${zip} holds ${unpacked.length} installer packages, not one`);
-    return unpacked[0]!;
+    const unpackedPackage = join(destination, basename(unpacked[0]!));
+    await mkdir(destination);
+    await rename(unpacked[0]!, unpackedPackage);
+    return unpackedPackage;
   }
 
   /** The `.pkg`s in `folder`; none when there's no folder. */
