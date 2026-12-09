@@ -188,9 +188,12 @@ export function shelvesCreated(...shelves: { id: number; repository?: string }[]
   return shelves.map(({ id, repository = 'eco@local' }) => `Created shelve sh:${id}@${repository} (mount:'/')`).join('\n') + '\n';
 }
 
-/** What `cm partial shelveset create` run with `args` prints: "Created" alone, unless `--machinereadable` has it name the shelves. */
+/**
+ * What `cm partial shelveset create` run with `args` prints: the shelves on one line with `--machinereadable`;
+ * without it, a sentence in the language `cm` is set to, Spanish here.
+ */
 export function partialShelvesCreated(args: readonly string[], ...shelves: { id: number; repository?: string }[]): string {
-  if (!args.includes('--machinereadable')) return 'Created\n';
+  if (!args.includes('--machinereadable')) return shelves.map(({ id, repository = 'eco@local' }) => `Creado shelve sh:${id}@${repository} (mount:'/')`).join('\n') + '\n';
   return `SHELVE_START\nSHELVE ${shelves.map(({ id, repository = 'eco@local' }) => `sh:${id}@${repository} (mount:'/'),`).join('')}\n`;
 }
 

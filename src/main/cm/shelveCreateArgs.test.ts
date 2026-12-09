@@ -20,7 +20,7 @@ describe('shelveCreateArgs', () => {
 
   // `cm shelveset create` refuses a partial workspace. `cm partial shelveset create` has no `--all` or `--dependencies`:
   // it takes every change under the paths given, and `--applychanged` adds the files changed but not checked out.
-  // Without `--machinereadable` it prints only "Created", not the shelve it made.
+  // Without `--machinereadable` it names the shelve in a sentence each language words differently.
   it('shelves a partial workspace with cm partial shelveset create', () => {
     expect(shelveCreateArgs([], '/tmp/comment.txt', 'partial')).toEqual([
       'partial',
