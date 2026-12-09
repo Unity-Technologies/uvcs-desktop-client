@@ -27,5 +27,5 @@ export interface CreatedShelve {
  * no item line has, whatever the words around it. Changes inside writable Xlinks get a shelve of their own.
  */
 export function parseCreatedShelves(output: string): CreatedShelve[] {
-  return [...output.matchAll(/(?:^|[\s,])sh:(\d+)@(\S+) \(mount:'/gm)].map((match) => ({ id: Number(match[1]), repository: match[2]! }));
+  return [...output.matchAll(/(?:^|[\s,])sh:(\d+)@(.+?) \(mount:'/gm)].map((match) => ({ id: Number(match[1]), repository: match[2]! }));
 }
