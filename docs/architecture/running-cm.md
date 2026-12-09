@@ -70,7 +70,7 @@ and many people use the same server. Every `cm` command other than local reads (
 
 - **One command for N things**: never run a command per row, file, branch or id in a loop. Read everything a view
   needs in one command that returns N records (one `cm find` per list, one `cm ls` of every conflicting file:
-  `withConflictRepositories`), and a second command only for the few items the first couldn't answer
+  `withConflictRepositories`; one of the folders of every xlink an update moves: `readMovedReadOnlyXlinks`), and a second command only for the few items the first couldn't answer
   (`repositoryPath`). Reads go through `CmClient.query()`, so they reuse a warm `cm shell` instead of starting a
   process; `execute()` is only for long, streamed or cancellable work. The exception is a local read (`LOCAL_COMMANDS`)
   that has no form for N, which runs once per workspace, never per row of a server list: the home screen's `cm wi`

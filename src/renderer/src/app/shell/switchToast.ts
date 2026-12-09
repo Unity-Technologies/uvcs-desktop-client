@@ -12,7 +12,7 @@ import { navigation } from '../navigation/navigationStore';
  * takes that line.
  */
 export function switchToast(result: SwitchResult, targetName: string): OperationSuccess {
-  return endingOf(result, `Switched to ${targetName}`);
+  return toastWithChanges(result, `Switched to ${targetName}`);
 }
 
 /**
@@ -20,11 +20,14 @@ export function switchToast(result: SwitchResult, targetName: string): Operation
  * says all of it is there now, and below it what happened to their changes, as after a switch.
  */
 export function wholeBranchToast(result: SwitchResult, branchName: string): OperationSuccess {
-  return endingOf(result, `Downloaded all of ${branchLabel(branchName)}`);
+  return toastWithChanges(result, `Downloaded all of ${branchLabel(branchName)}`);
 }
 
-/** `title`, what happened to the changes and the private files in the way. */
-function endingOf(result: SwitchResult, title: string): OperationSuccess {
+/**
+ * `title`, what happened to the changes and the private files in the way: after a switch, or an update that set the
+ * changes aside and brought them back (`updateBringingChanges`).
+ */
+export function toastWithChanges(result: SwitchResult, title: string): OperationSuccess {
   const ending = changesEnding(result, title);
   const renamed = renamedPrivatesNote(result.renamedPrivates);
   return renamed ? { ...ending, detail: sentences(ending.detail, renamed) } : ending;

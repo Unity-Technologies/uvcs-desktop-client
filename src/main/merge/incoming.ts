@@ -1,4 +1,5 @@
 import type { Changeset } from '@shared/domain/changeset';
+import type { DiffEntry } from '@shared/domain/diff';
 import {
   EMPTY_CHANGESET,
   hasDownloadedNothing,
@@ -21,10 +22,11 @@ import { queryDiffEntries } from '../cm/diffEntries';
 import { FOUND_CHANGESETS } from '../cm/foundObjects';
 import { equalsCondition, findArgs } from '../cm/findQuery';
 import { layoutReader, recordFormat } from '../cm/formatRecords';
+import { readReadOnlyXlink, xlinkFoldersArgs } from '../cm/readOnlyXlinks';
 import { readWorkspaceLoad } from '../cm/workspaceStatus';
 import { readPendingChanges } from '../workspace/readPendingChanges';
 import { readPartialIncomingItems } from './partialIncoming';
-import { findUpdateBlockers, findUpdateConflicts } from '@shared/updateCollisions';
+import { findReadOnlyXlinkStop, findUpdateBlockers, findUpdateConflicts } from '@shared/updateCollisions';
 
 const NOTHING_INCOMING: NothingIncoming = { branch: null, changesetCount: 0, countCapped: false, authors: [] };
 
@@ -120,7 +122,7 @@ export async function readIncomingChanges(cm: CmClient, workspacePath: string, l
   const { selector, loadedChangeset } = load;
   if (selector.kind === 'branch' && loadedChangeset === null) return readPartialIncomingChanges(cm, workspacePath, selector.name);
   if (selector.kind === 'branch' && loadedChangeset !== null && hasDownloadedNothing({ branch: selector.name, loadedChangeset })) return readNothingDownloadedChanges(cm, workspacePath, selector.name);
-  return changesetIncomingChangesOf(cm, workspacePath, load);
+  return changesetIncomingChangesOf(cm, workspacePath, load, { readsXlinkKinds: true });
 }
 
 /** What Incoming lists for a workspace that has downloaded nothing: no changesets nor files, only its branch head. */
@@ -140,13 +142,19 @@ async function readPartialIncomingChanges(cm: CmClient, workspacePath: string, b
 
 /**
  * What updating a workspace loaded from one changeset brings: what `cm update` merges, and so what an update that
- * resolves conflicts or shelves blocking files works from.
+ * resolves conflicts or shelves blocking files works from. The kinds of the xlinks it moves are Incoming's alone to
+ * read: such an update uses only the conflicts and the blocked files.
  */
 export async function readChangesetIncomingChanges(cm: CmClient, workspacePath: string): Promise<ChangesetIncomingChanges> {
-  return changesetIncomingChangesOf(cm, workspacePath, await readWorkspaceLoad(cm, workspacePath));
+  return changesetIncomingChangesOf(cm, workspacePath, await readWorkspaceLoad(cm, workspacePath), { readsXlinkKinds: false });
 }
 
-async function changesetIncomingChangesOf(cm: CmClient, workspacePath: string, load: WorkspaceLoad): Promise<ChangesetIncomingChanges> {
+async function changesetIncomingChangesOf(
+  cm: CmClient,
+  workspacePath: string,
+  load: WorkspaceLoad,
+  { readsXlinkKinds }: { readsXlinkKinds: boolean },
+): Promise<ChangesetIncomingChanges> {
   const { summary, changesets, moreChangesets } = await readNewestIncomingChangesets(cm, workspacePath, load);
   if (!summary.branch || changesets.length === 0) return { ...summary, changesets, moreChangesets, files: [], conflicts: [], blockedPaths: [] };
 
@@ -155,7 +163,30 @@ async function changesetIncomingChangesOf(cm: CmClient, workspacePath: string, l
     readPendingChanges(cm, workspacePath, ['--controlledchanged', '--changed']),
   ]);
 
-  return { ...summary, changesets, moreChangesets, files, conflicts: findUpdateConflicts(files, local), blockedPaths: findUpdateBlockers(files, local) };
+  const readOnlyXlinks = readsXlinkKinds ? await readMovedReadOnlyXlinks(cm, workspacePath, files) : [];
+  const readOnlyXlinkStop = findReadOnlyXlinkStop(readOnlyXlinks, local);
+  return {
+    ...summary,
+    changesets,
+    moreChangesets,
+    files,
+    conflicts: findUpdateConflicts(files, local),
+    blockedPaths: findUpdateBlockers(files, local),
+    ...(readOnlyXlinks.length > 0 && { readOnlyXlinks }),
+    ...(readOnlyXlinkStop && { readOnlyXlinkStop }),
+  };
+}
+
+/**
+ * The read-only xlinks among those `files` points elsewhere, which stop `cm update` while anything is pending
+ * (`ReadOnlyXlinkStop`). One `cm ls` of their folders, only when the update moves an xlink. A folder that can't be
+ * listed tells nothing: the update's own refusal still explains it (`explainUpdateConflicts`).
+ */
+async function readMovedReadOnlyXlinks(cm: CmClient, workspacePath: string, files: DiffEntry[]): Promise<string[]> {
+  const moved = files.filter((entry) => entry.itemType === 'xlink' && entry.status === 'changed').map((entry) => entry.path);
+  if (moved.length === 0) return [];
+  const readOnly = await cm.queryRecords(xlinkFoldersArgs(workspacePath, moved), readReadOnlyXlink, { cwd: workspacePath }).catch((): string[] => []);
+  return moved.filter((path) => readOnly.includes(path));
 }
 
 /**

@@ -1,5 +1,5 @@
 import { branchLabel } from '../../lib/branchLabels';
-import type { BranchIncoming } from '@shared/domain/incoming';
+import type { BranchIncoming, ReadOnlyXlinkStop } from '@shared/domain/incoming';
 import { pluralize, pluralizeAtLeast } from '../../lib/text';
 
 /** "2 files you changed were", "A file you changed was". */
@@ -11,6 +11,26 @@ function filesYouChanged(count: number): string {
 export function blockedMessage(blockedCount: number, branch: string, pendingMergeCount: number): string {
   const blocked = `${filesYouChanged(blockedCount)} deleted or moved on ${branchLabel(branch)}.`;
   return pendingMergeCount > 0 ? `${blocked} ${pluralize(pendingMergeCount, 'other needs', 'others need')} merging.` : blocked;
+}
+
+/**
+ * The update bar while read-only xlinks the update moves stop it (`ReadOnlyXlinkStop`): what to do, and the way to update
+ * with the changes set aside (`bringTip`, undefined when some are inside those xlinks, which no shelve can hold).
+ */
+export function readOnlyXlinkBar({ xlinks, changesInside }: ReadOnlyXlinkStop, branch: string): { message: string; bringTip?: string } {
+  const name = branchLabel(branch);
+  if (changesInside.length > 0) {
+    const message =
+      changesInside.length === 1
+        ? `A file you changed is in a read-only xlink ${name} moved. Undo it to update: changes there can't be kept.`
+        : `${changesInside.length} files you changed are in read-only xlinks ${name} moved. Undo them to update: changes there can't be kept.`;
+    return { message };
+  }
+  const moved = xlinks.length === 1 ? `the read-only xlink ${xlinks[0]}` : `${xlinks.length} read-only xlinks`;
+  return {
+    message: `${name} moved ${moved}. Updating moves your changes to a shelve and brings them back afterwards.`,
+    bringTip: 'Shelves your changes, updates, then brings them back. A file changed on both sides waits for you to merge it.',
+  };
 }
 
 /** The update bar otherwise: what updating does, or which merges it waits for. */

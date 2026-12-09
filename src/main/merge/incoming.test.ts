@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FOUND_CHANGESETS } from '../cm/foundObjects';
 import { change, changesetsFound, diffRecord, formatOutput, foundLine, pendingStatus, statusHeader } from '../cm/testing/cmOutput';
 import { INCOMING_CHANGESETS_PAGE } from '@shared/domain/incoming';
-import { fakeCmClient } from '../cm/testing/fakeCmClient';
+import { cmFails, fakeCmClient } from '../cm/testing/fakeCmClient';
 import {
   branchHeadArgs,
   incomingChangesetsArgs,
@@ -227,6 +227,85 @@ describe('readChangesetIncomingChanges', () => {
 });
 
 describe('readIncomingChanges', () => {
+  describe('read-only xlinks the update moves', () => {
+    // As in scripts/sandboxes/xlink-conflicts.sh: main moved the read-only xlink Packages/Shaders and the writable
+    // Packages/Engine, whose file changed.
+    const XLINKS_MOVED =
+      diffRecord('C', 'Packages/Engine', { revision: -1, type: 'X' }) +
+      diffRecord('C', 'Packages/Engine/Runtime/Legacy.cs', { base: 14, revision: 30, repository: 'engine@local' }) +
+      diffRecord('C', 'Packages/Shaders', { revision: -1, type: 'X' }) +
+      diffRecord('C', 'Packages/Shaders/Water/Water.shader', { base: 13, revision: 27, repository: 'shaders@local' });
+    const PACKAGES_LISTED = formatOutput(
+      ['Packages', '.'],
+      ['Packages\\Engine', 'Engine -> wxlink -> / 3@engine@local'],
+      ['Packages\\Shaders', 'Shaders -> xlink -> / 3@shaders@local'],
+    );
+    const movingXlinks = (...pending: ReturnType<typeof change>[]) =>
+      fakeCmClient({
+        'status --header --xml': statusHeader('/main', { changeset: 2 }),
+        'find changeset': changesetsFound('/main', { id: 4, owner: 'ana' }),
+        'diff cs:2 cs:4': XLINKS_MOVED,
+        'status --controlledchanged --changed': pendingStatus('/work', ...pending),
+        ls: PACKAGES_LISTED,
+      });
+
+    it('names them, read with one cm ls of their folders, and stops the update while anything is pending', async () => {
+      const { cm, lines } = movingXlinks(change('CH', 'README.md'), change('CH', 'Packages/Shaders/Water/Water.shader'));
+
+      const changes = await readIncomingChanges(cm, '/work');
+
+      expect(changes).toMatchObject({
+        readOnlyXlinks: ['Packages/Shaders'],
+        readOnlyXlinkStop: { xlinks: ['Packages/Shaders'], changesInside: ['Packages/Shaders/Water/Water.shader'] },
+      });
+      expect(lines().filter((line) => line.startsWith('ls'))).toHaveLength(1);
+    });
+
+    it('stops nothing in a workspace with nothing pending', async () => {
+      const { cm } = movingXlinks();
+
+      const changes = await readIncomingChanges(cm, '/work');
+
+      expect(changes).toMatchObject({ readOnlyXlinks: ['Packages/Shaders'] });
+      expect(changes).not.toHaveProperty('readOnlyXlinkStop');
+    });
+
+    it("tells nothing when the folders can't be listed, rather than failing Incoming", async () => {
+      const { cm } = fakeCmClient({
+        'status --header --xml': statusHeader('/main', { changeset: 2 }),
+        'find changeset': changesetsFound('/main', { id: 4, owner: 'ana' }),
+        'diff cs:2 cs:4': XLINKS_MOVED,
+        'status --controlledchanged --changed': pendingStatus('/work', change('CH', 'README.md')),
+        ls: cmFails('Item /work/Packages not found.'),
+      });
+
+      const changes = await readIncomingChanges(cm, '/work');
+
+      expect(changes).not.toHaveProperty('readOnlyXlinks');
+      expect(changes).not.toHaveProperty('readOnlyXlinkStop');
+    });
+
+    it('lists nothing when no xlink moves', async () => {
+      const { cm, lines } = fakeCmClient({
+        'status --header --xml': statusHeader('/main', { changeset: 41 }),
+        'find changeset': changesetsFound('/main', { id: 43, owner: 'ana' }),
+        'diff cs:41 cs:43': diffRecord('C', 'src/a.txt', { base: 10, revision: 20 }),
+        'status --controlledchanged --changed': pendingStatus('/work', change('CH', 'src/a.txt')),
+      });
+
+      await readIncomingChanges(cm, '/work');
+
+      expect(lines().some((line) => line.startsWith('ls'))).toBe(false);
+    });
+
+    it('lists nothing for an update that merges: it uses only the conflicts and the blocked files', async () => {
+      const { cm, lines } = movingXlinks(change('CH', 'README.md'));
+
+      expect(await readChangesetIncomingChanges(cm, '/work')).not.toHaveProperty('readOnlyXlinks');
+      expect(lines().some((line) => line.startsWith('ls'))).toBe(false);
+    });
+  });
+
   it('asks no status header when told where the workspace stands: the shared header already said', async () => {
     const { cm, lines } = fakeCmClient({
       'find changeset': changesetsFound('/main', { id: 43, owner: 'ana' }),

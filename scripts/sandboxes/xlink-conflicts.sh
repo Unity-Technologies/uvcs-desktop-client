@@ -3,9 +3,10 @@
 # (a read-only xlink conflict), a read-only xlink only the branch moved (a change that applies cleanly), and a writable
 # xlink whose repository has conflicts of its own: a file the branch deleted while main changed it, and a read-only
 # xlink inside it that each side pointed elsewhere. Merge /main/feature from the Branches view.
-# A second workspace, left behind on main, has main's read-only xlink change as incoming.
+# A second workspace, left behind on main, has main's read-only xlink change as incoming; a third, behind too, has a
+# local change, which stops the update at that xlink.
 # Usage: scripts/sandboxes/xlink-conflicts.sh [repo-name [workspace-folder]]
-#   → repos xlink-conflicts@local, -shaders, -engine and -fonts, workspaces /tmp/uvcs-xlink-conflicts and -behind
+#   → repos xlink-conflicts@local, -shaders, -engine and -fonts, workspaces /tmp/uvcs-xlink-conflicts, -behind and -behind-changed
 # It deletes and recreates them, so it takes only names: the repositories are always on the local server, the
 # workspaces always folders of /tmp.
 set -euo pipefail
@@ -20,9 +21,10 @@ ENGINE="$NAME-engine@local"
 FONTS="$NAME-fonts@local"
 WK="/tmp/$FOLDER"
 BEHIND_WK="$WK-behind"
+CHANGED_WK="$WK-behind-changed"
 
 for repo in "$REPO" "$SHADERS" "$ENGINE" "$FONTS"; do cm rmrep "$repo" >/dev/null 2>&1 || true; done
-for wk in "$WK" "$BEHIND_WK" "$WK-shaders" "$WK-engine" "$WK-fonts"; do
+for wk in "$WK" "$BEHIND_WK" "$CHANGED_WK" "$WK-shaders" "$WK-engine" "$WK-fonts"; do
   cm wk delete "$wk" >/dev/null 2>&1 || true; rm -rf "$wk"
 done
 
@@ -67,6 +69,9 @@ cm update >/dev/null
 mkdir -p "$BEHIND_WK"
 cm wk create "$(basename "$BEHIND_WK")" "$BEHIND_WK" "$REPO" >/dev/null
 (cd "$BEHIND_WK" && cm update >/dev/null)
+mkdir -p "$CHANGED_WK"
+cm wk create "$(basename "$CHANGED_WK")" "$CHANGED_WK" "$REPO" >/dev/null
+(cd "$CHANGED_WK" && cm update >/dev/null)
 
 cm mkbranch main/feature >/dev/null
 cm switch br:/main/feature >/dev/null
@@ -83,9 +88,12 @@ w Packages/Engine/Runtime/Legacy.cs "public class Legacy { int kept; }"
 xlink -e Packages/Engine/Fonts "lb:v3@$FONTS"
 commit "Main: other shaders and fonts, legacy engine code changed"
 
+w "$CHANGED_WK/README.md" "# Xlink conflicts, changed while behind"
+
 echo "Built $REPO: merge /main/feature into $WK (on /main)."
 echo "  Read-only xlink conflict: Packages/Shaders ($SHADERS lb:v2 incoming, lb:v3 yours)"
 echo "  Read-only xlink change, no conflict: Packages/Water (/Water of $SHADERS, lb:v1 → lb:v2)"
 echo "  Conflicts inside the writable xlink Packages/Engine ($ENGINE): Runtime/Legacy.cs deleted ↔ changed,"
 echo "    and its read-only xlink Fonts ($FONTS lb:v2 incoming, lb:v3 yours)"
 echo "  $BEHIND_WK is behind on /main: its incoming changes hold the Packages/Shaders xlink change."
+echo "  $CHANGED_WK is behind too, with README.md changed: the xlink change stops its update."

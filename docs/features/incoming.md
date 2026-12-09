@@ -70,6 +70,30 @@ workspace had loaded: its text as read, or, for a binary, the file undoing the c
 before updating (`saveBasesKept`; downloaded by `cm cat` only where undoing left no file). A base that can't be saved
 stops the update and puts the local versions back. Sandbox: `scripts/sandboxes/incoming.sh`.
 
+### A read-only xlink the update moves
+
+`cm update` won't point a read-only xlink elsewhere while the workspace has any pending change, colliding or not
+("Read-only Xlinks changes are not currently supported by the Incoming Changes…"). A writable xlink doesn't stop it.
+`cm diff` prints every xlink as `X`, so when the update moves one, the incoming read lists the xlinks' folders once
+(`readMovedReadOnlyXlinks`, `xlinkFoldersArgs`: `cm ls` names an xlink `Name -> xlink -> …` or `… wxlink …`) and keeps
+the read-only ones (`readOnlyXlinks`). With anything pending they stop the update (`ReadOnlyXlinkStop`,
+`findReadOnlyXlinkStop`, worked out again as the local changes change, like the conflicts), and the update bar says so
+before anything is merged (`readOnlyXlinkBar`):
+
+- **Update with my changes** (`updateBringingChanges`) shelves every change, switches the workspace to its own branch's
+  head and merges the shelve back: the switch's bring (docs/features/shelves-and-switching.md), which `cm switch` does
+  on a clean workspace. A file changed on both sides waits in the shelve, and the toast leads to its merge.
+- **Changes inside a read-only xlink it moves** can't be shelved (`cm`: "It is not possible to modify items in a
+  readonly xlink"): the bar asks to undo them, and offers no update.
+
+The listing costs each folder's children (the root's, for an xlink at the top), in one command, read for Incoming
+only: an update that merges reads no kinds. It lists the xlinks as loaded, so their kinds are the workspace's, and it
+reads only xlinks the update points elsewhere (`changed`), not those it adds, deletes or moves. A folder `cm ls` can't
+list fails the whole listing, which then tells nothing; a plain update `cm` refuses for this leads to Incoming in plain words
+(`explainUpdateConflicts`, `updateStoppedByReadOnlyXlinks`). The official clients' Incoming refuses any read-only xlink
+change, pending changes or not; a clean workspace updates here as usual. Sandbox: `scripts/sandboxes/xlink-conflicts.sh`
+(its `-behind-changed` workspace).
+
 ### Files an update couldn't write
 
 `cm` writes every file it can and fails at the end when some couldn't be written (a file another program holds

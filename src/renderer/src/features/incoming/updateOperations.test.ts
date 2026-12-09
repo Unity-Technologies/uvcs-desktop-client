@@ -6,10 +6,11 @@ import { useNavigation } from '../../app/navigation/navigationStore';
 import { useRunningOperationsStore } from '../../app/operations/runningOperationsStore';
 import { pressToastAction, shownToasts, watchRefreshes, whereTheWindowIs, type WorkspaceArea } from '../../testing/operationOutcome';
 import { useSuccessMomentStore } from '../pendingChanges/successMoment';
-import { explainUpdateConflicts, shelveBlockedAndUpdate, showUpdatedMoment, updatePartialToIncoming, updateResolvingConflicts, updateToBranchHead, updateToIncoming } from './updateOperations';
+import { explainUpdateConflicts, shelveBlockedAndUpdate, showUpdatedMoment, updateBringingChanges, updatePartialToIncoming, updateResolvingConflicts, updateToBranchHead, updateToIncoming } from './updateOperations';
 
 const ws = '/ws';
 const CONFLICTS = 'The update operation detected conflicts. Please, run the update from the GUI.';
+const READ_ONLY_XLINKS = 'Read-only Xlinks changes are not currently supported by the Incoming Changes. Please just run a regular merge to get the latest changes.';
 
 const changeset = (id: number, owner: string): Changeset => ({ id, guid: `g${id}`, branch: '/main', comment: '', owner, date: '', parent: id - 1, repository: 'game@local' });
 
@@ -89,6 +90,20 @@ describe('updateToIncoming', () => {
     pressToastAction('Update needs your decision');
     expect(whereTheWindowIs().view).toBe('incoming');
     expect(moment()).toBeUndefined();
+  });
+
+  it("leads to Incoming when it would move a read-only xlink over pending changes, in the app's words", async () => {
+    fakeApi.answer('workspaces.update', () => {
+      throw commandFailure(READ_ONLY_XLINKS);
+    });
+
+    expect(await updateToIncoming(ws, twoIn)).toBe(false);
+
+    expect(shownToasts()).toEqual([
+      { kind: 'error', title: 'Update needs your changes set aside', detail: "The branch moved a read-only xlink, which can't update while you have changes.", action: 'Open Incoming' },
+    ]);
+    pressToastAction('Update needs your changes set aside');
+    expect(whereTheWindowIs().view).toBe('incoming');
   });
 
   it('reports any other failure as one', async () => {
@@ -285,6 +300,39 @@ describe('shelveBlockedAndUpdate', () => {
     expect(await shelveBlockedAndUpdate(ws, twoIn, null)).toBe(true);
 
     expect(shownToasts()).toEqual([{ kind: 'success', title: '1 change shelved in shelve 7 · merge the remaining files to update' }]);
+    expect(moment()).toBeUndefined();
+  });
+});
+
+describe('updateBringingChanges', () => {
+  it("shelves the changes, switches to the branch's head bringing them, and says what came in", async () => {
+    fakeApi.answer('workspaces.switchTo', () => ({ kind: 'brought' }));
+
+    expect(await updateBringingChanges(ws, twoIn)).toBe(true);
+
+    expect(fakeApi.argsOf('workspaces.switchTo')).toEqual([[ws, 'br:/main', expect.any(String), 'bring']]);
+    expect(shownToasts()).toEqual([{ kind: 'success', title: 'Updated to cs:12 · 2 changesets from Ana, Bob', detail: 'Your changes came along.', action: 'View' }]);
+    expect(moment()).toMatchObject({ verb: 'Updated to', changesetId: 12 });
+  });
+
+  it('leads to the merge of the shelve when a file changed on both sides needs a decision', async () => {
+    fakeApi.answer('workspaces.switchTo', () => ({ kind: 'bringPending', shelveId: 9, conflictCount: 1, mergesHere: true }));
+
+    expect(await updateBringingChanges(ws, twoIn)).toBe(true);
+
+    expect(shownToasts()).toEqual([
+      { kind: 'info', title: 'Updated to cs:12 · 2 changesets from Ana, Bob', detail: '1 file needs your decision to bring your changes. They’re safe in shelve 9.', action: 'Resolve now' },
+    ]);
+  });
+
+  it('shows no moment when it fails', async () => {
+    fakeApi.answer('workspaces.switchTo', () => {
+      throw commandFailure('It is not possible to modify items in a readonly xlink.');
+    });
+
+    expect(await updateBringingChanges(ws, twoIn)).toBe(false);
+
+    expect(shownToasts()).toEqual([{ kind: 'error', title: 'Updating workspace failed', detail: 'It is not possible to modify items in a readonly xlink.' }]);
     expect(moment()).toBeUndefined();
   });
 });

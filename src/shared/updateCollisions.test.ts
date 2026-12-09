@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DiffEntry } from './domain/diff';
 import type { PendingChange } from './domain/pendingChanges';
-import { findUpdateBlockers, findUpdateConflicts } from './updateCollisions';
+import { findReadOnlyXlinkStop, findUpdateBlockers, findUpdateConflicts } from './updateCollisions';
 
 function incoming(path: string, status: DiffEntry['status'], itemType: DiffEntry['itemType'] = 'file'): DiffEntry {
   return { path, status, itemType, baseRevisionId: 10, revisionId: 20, repository: 'game@local' };
@@ -55,5 +55,28 @@ describe('findUpdateConflicts', () => {
 
   it('ignores incoming additions and directories', () => {
     expect(findUpdateConflicts([incoming('new.txt', 'added'), incoming('src', 'changed', 'directory')], [local('src', ['changed'])])).toEqual([]);
+  });
+});
+
+describe('findReadOnlyXlinkStop', () => {
+  it('stops the update at the read-only xlinks it moves while anything is pending, naming the changes inside them', () => {
+    const changes = [local('README.md', ['changed']), local('Packages/Shaders/Water.shader', ['changed']), local('Packages/Water/Sea.shader', ['checkedOut'])];
+
+    expect(findReadOnlyXlinkStop(['Packages/Shaders', 'Packages/Water'], changes)).toEqual({
+      xlinks: ['Packages/Shaders', 'Packages/Water'],
+      changesInside: ['Packages/Shaders/Water.shader', 'Packages/Water/Sea.shader'],
+    });
+  });
+
+  it('takes a folder whose name only starts like the xlink, or the xlink itself, as outside it', () => {
+    const changes = [local('Packages/ShadersOld/a.shader', ['changed']), local('Packages/Shaders', ['checkedOut'])];
+
+    expect(findReadOnlyXlinkStop(['Packages/Shaders'], changes)).toEqual({ xlinks: ['Packages/Shaders'], changesInside: [] });
+  });
+
+  it('stops nothing with no read-only xlink moved, or nothing pending', () => {
+    expect(findReadOnlyXlinkStop(undefined, [local('README.md', ['changed'])])).toBeUndefined();
+    expect(findReadOnlyXlinkStop([], [local('README.md', ['changed'])])).toBeUndefined();
+    expect(findReadOnlyXlinkStop(['Packages/Shaders'], [])).toBeUndefined();
   });
 });

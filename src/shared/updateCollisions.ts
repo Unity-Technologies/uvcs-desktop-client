@@ -1,5 +1,5 @@
 import type { DiffEntry } from './domain/diff';
-import type { UpdateConflict } from './domain/incoming';
+import type { ReadOnlyXlinkStop, UpdateConflict } from './domain/incoming';
 import type { ChangeKind, PendingChange, PendingChangesSnapshot } from './domain/pendingChanges';
 
 const LOCAL_CONTENT_CHANGES = new Set(['changed', 'checkedOut', 'replaced']);
@@ -34,6 +34,17 @@ export function findUpdateConflicts(incoming: DiffEntry[], local: PendingChange[
       incomingRevisionId: entry.revisionId,
       repository: entry.repository,
     }));
+}
+
+/**
+ * What stops the update while it moves read-only xlinks (`ReadOnlyXlinkStop`): any pending change does. Undefined when
+ * it moves none or nothing is pending. A change inside one of them can't be shelved (`cm`: "It is not possible to modify
+ * items in a readonly xlink"), so each is named.
+ */
+export function findReadOnlyXlinkStop(readOnlyXlinks: readonly string[] | undefined, local: PendingChange[]): ReadOnlyXlinkStop | undefined {
+  if (!readOnlyXlinks?.length || local.length === 0) return undefined;
+  const changesInside = local.map((change) => change.path).filter((path) => readOnlyXlinks.some((xlink) => path.startsWith(`${xlink}/`)));
+  return { xlinks: [...readOnlyXlinks], changesInside };
 }
 
 /**
