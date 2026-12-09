@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { CenteredSpinner } from '../ui/Spinner';
 import { ROW_CONTENT, rowActionsShown, showsRowActions } from '../lib/rowMenu';
 import styles from './GoToFileList.module.css';
@@ -24,8 +24,20 @@ interface GoToFileListProps {
 
 /** Go to file's results, a workspace's or a repository's: the highlighted one picked with Enter (`goToFileKey`) or a click. */
 export function GoToFileList({ paths, highlighted, onHighlight, onPick, row, actions, actionsOpenFor, onOpenActions, loading, note }: GoToFileListProps) {
+  const listRef = useRef<HTMLDivElement>(null);
+  /** The pointer moved the highlight: the row is already in view, and scrolling would move it from under the pointer. */
+  const highlightedByPointer = useRef(false);
+
+  useEffect(() => {
+    if (highlightedByPointer.current) {
+      highlightedByPointer.current = false;
+      return;
+    }
+    listRef.current?.querySelector('[data-highlighted="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [highlighted]);
+
   return (
-    <div className={styles.results}>
+    <div ref={listRef} className={styles.results}>
       {loading && <CenteredSpinner />}
       {note && <div className={styles.empty}>{note}</div>}
       {paths.map((path, index) => {
@@ -35,7 +47,10 @@ export function GoToFileList({ paths, highlighted, onHighlight, onPick, row, act
           key={path}
           className={styles.resultRow}
           data-highlighted={index === highlighted}
-          onMouseEnter={() => onHighlight(index)}
+          onMouseEnter={() => {
+            highlightedByPointer.current = index !== highlighted;
+            onHighlight(index);
+          }}
           {...rowActionsShown(showsActions ? 'highlighted' : null)}
           onContextMenu={
             onOpenActions &&
