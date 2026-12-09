@@ -230,9 +230,9 @@ Settings' Update link or an app update that needs a newer one ("Updates bring th
    on an update (`installer.nsh`). macOS's zip is unpacked with the system's `tar` (`unpackBundle`) to its one `.pkg`,
    into `<zip>.unpacking`, then moved into `<zip>.unpacked` once whole. The `.pkg` moves, not its folder: Windows,
    where the tests run, refuses to rename a folder while a virus scanner reads a file in it. A later try at the same
-   version, in this launch or the next, keeps that `.pkg` as it is (`OfficialClientUpdate.unpackedPackage`): Installer.app outlives the app and
-   may still have it open, and a package replaced under it ends the install with "there was no software found to
-   install". **Known limit**: a drop (`discard`) or a newer version found meanwhile still deletes it.
+   version, in this launch or the next, keeps that `.pkg` as it is (`OfficialClientUpdate.unpackedPackage`):
+   Installer.app outlives the app and may still have it open, and a package replaced under it ends the install with
+   "there was no software found to install". **Known limit**: a drop (`discard`) or a newer version found meanwhile still deletes it.
 5. **Signature**, checked on the click, right before it runs (no checksum is published; `installerSignature.ts`):
    Windows, `Get-AuthenticodeSignature` through System32's PowerShell (`authenticodeCheck`; its scripts go on
    PowerShell's input, `-Command -`, as one line, so no quote meets Windows' command-line quoting) must say `Valid` and name
