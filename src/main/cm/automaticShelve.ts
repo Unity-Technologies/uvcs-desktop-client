@@ -21,9 +21,11 @@ export interface CreatedShelve {
 }
 
 /**
- * Parses the "Created shelve sh:12@repo@server (mount:'/')" lines of `cm shelveset create`. Changes inside
- * writable Xlinks are shelved in their own repository, one line each.
+ * The shelves `cm shelveset create` or `cm partial shelveset create --machinereadable` made, each named
+ * `sh:12@repo@server (mount:'/')`: a shelve a line in a sentence of `cm`'s language ("Created shelve sh:12@…"), or
+ * all on one line apart by commas ("SHELVE sh:12@…,sh:13@…,"). Each is found by the `(mount:'…')` after it, which
+ * no item line has, whatever the words around it. Changes inside writable Xlinks get a shelve of their own.
  */
 export function parseCreatedShelves(output: string): CreatedShelve[] {
-  return [...output.matchAll(/^Created shelve sh:(\d+)@(\S+)/gm)].map((match) => ({ id: Number(match[1]), repository: match[2]! }));
+  return [...output.matchAll(/(?:^|[\s,])sh:(\d+)@(.+?) \(mount:'/gm)].map((match) => ({ id: Number(match[1]), repository: match[2]! }));
 }

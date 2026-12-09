@@ -183,9 +183,18 @@ export function shelvesFound(...shelves: { id: number; comment: string }[]): str
   );
 }
 
-/** What `cm shelveset create` prints for each shelve it made (one per repository: xlinked changes get their own). */
+/** What `cm shelveset create` prints for the shelves it made: one sentence, a shelve a line (xlinked changes get their own). */
 export function shelvesCreated(...shelves: { id: number; repository?: string }[]): string {
-  return shelves.map(({ id, repository = 'eco@local' }) => `Created shelve sh:${id}@${repository} (mount:'/')`).join('\n') + '\n';
+  return `Created shelve ${shelves.map(({ id, repository = 'eco@local' }) => `sh:${id}@${repository} (mount:'/')`).join('\n')}\n`;
+}
+
+/**
+ * What `cm partial shelveset create` run with `args` prints: the shelves on one line with `--machinereadable`;
+ * without it, a sentence in the language `cm` is set to, Spanish here.
+ */
+export function partialShelvesCreated(args: readonly string[], ...shelves: { id: number; repository?: string }[]): string {
+  if (!args.includes('--machinereadable')) return shelves.map(({ id, repository = 'eco@local' }) => `Creado shelve sh:${id}@${repository} (mount:'/')`).join('\n') + '\n';
+  return `SHELVE_START\nSHELVE ${shelves.map(({ id, repository = 'eco@local' }) => `sh:${id}@${repository} (mount:'/'),`).join('')}\n`;
 }
 
 /**

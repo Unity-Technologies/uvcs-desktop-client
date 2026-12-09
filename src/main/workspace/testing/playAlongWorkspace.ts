@@ -7,6 +7,7 @@ import {
   diffRecord,
   formatOutput,
   mergePreviewOutput,
+  partialShelvesCreated,
   pendingStatus,
   pendingStatusInChangelists,
   shelvesCreated,
@@ -128,14 +129,15 @@ export function playAlongWorkspace(workspacePath: string, scenario: WorkspaceSce
     ]);
   };
 
-  const createShelve = async ({ args }: FakeCmCommand): Promise<string> => {
+  /** The shelves made: a second one in `lib@local` when `fail.shelveSplits`, as changes in a writable xlink are. */
+  const createShelve = ({ args }: FakeCmCommand): { id: number; repository?: string }[] => {
     const comment = readFileSync(optionValue(args, '-commentsfile=')!, 'utf8');
     const targets = args.slice(2).filter((arg) => !arg.startsWith('-')).map(relative);
     const shelved = Object.entries(pending).filter(([path, codes]) => codes !== 'PR' && (targets.length === 0 || shelvesWith(path, codes, targets)) && path !== fail.shelveMisses);
     const id = nextShelveId++;
     const addedContents = Object.fromEntries(shelved.filter(([path, codes]) => isAdded(codes) && existsSync(onDisk(path)) && statSync(onDisk(path)).isFile()).map(([path]) => [path, readFileSync(onDisk(path), 'utf8')]));
     shelves.set(id, { comment, changes: Object.fromEntries(shelved), addedContents });
-    return fail.shelveSplits ? shelvesCreated({ id }, { id: 3, repository: 'lib@local' }) : shelvesCreated({ id });
+    return fail.shelveSplits ? [{ id }, { id: 3, repository: 'lib@local' }] : [{ id }];
   };
 
   const undo = ({ args }: FakeCmCommand): string | CmFailure => {
@@ -238,7 +240,7 @@ export function playAlongWorkspace(workspacePath: string, scenario: WorkspaceSce
       shelvesFound(...[...shelves].filter(([, shelve]) => shelve.comment.startsWith(AUTOMATIC_SHELVE_COMMENT)).map(([id, shelve]) => ({ id, comment: shelve.comment }))),
     // Every `cm status` read of the changes, whatever it asks for.
     status: statusRecords,
-    'shelveset create': createShelve,
+    'shelveset create': (command) => shelvesCreated(...createShelve(command)),
     'shelveset delete': ({ args }) => {
       const id = Number(/^sh:(\d+)@/.exec(args[2]!)![1]);
       shelves.delete(id);
@@ -256,7 +258,7 @@ export function playAlongWorkspace(workspacePath: string, scenario: WorkspaceSce
     'partial switch': (command) => switchTo({ ...command, args: command.args.slice(1) }),
     'partial update': (command) => update({ ...command, args: command.args.slice(1) }),
     // `cm partial shelveset create` shelves as `cm shelveset create` does (`--applychanged` for `--all`).
-    'partial shelveset create': (command) => createShelve({ ...command, args: command.args.slice(1) }),
+    'partial shelveset create': (command) => partialShelvesCreated(command.args, ...createShelve({ ...command, args: command.args.slice(1) })),
     merge: mergeShelve,
     ls: loadedItems,
     'partial shelveset apply': ({ args }) => {

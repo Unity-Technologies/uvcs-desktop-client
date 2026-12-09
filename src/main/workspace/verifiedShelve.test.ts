@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { PendingChange } from '@shared/domain/pendingChanges';
-import { diffRecord, shelvesCreated } from '../cm/testing/cmOutput';
+import { diffRecord, partialShelvesCreated, shelvesCreated } from '../cm/testing/cmOutput';
 import { fakeCmClient } from '../cm/testing/fakeCmClient';
 import { recordingContext } from '../operations/testing/recordingContext';
 import { createVerifiedShelve } from './verifiedShelve';
@@ -17,20 +17,20 @@ function shelveLine(fake: ReturnType<typeof fakeCmClient>): string | undefined {
 
 describe('createVerifiedShelve', () => {
   it('shelves a partial workspace with cm partial, which refuses the regular command', async () => {
-    const fake = fakeCmClient({ 'partial shelveset create': shelvesCreated({ id: 7 }), 'diff sh:7': diffRecord('C', 'a.cs', { base: 3 }) });
+    const fake = fakeCmClient({ 'partial shelveset create': ({ args }) => partialShelvesCreated(args, { id: 7 }), 'diff sh:7': diffRecord('C', 'a.cs', { base: 3 }) });
 
     const shelve = await createVerifiedShelve(fake.cm, workspacePath, [changedFile], 'comment', 'partial', recordingContext().context, ['a.cs']);
 
     expect(shelve).toEqual({ id: 7, repository: 'eco@local' });
-    expect(shelveLine(fake)).toBe(`partial shelveset create ${join(workspacePath, 'a.cs')} --applychanged`);
+    expect(shelveLine(fake)).toBe(`partial shelveset create ${join(workspacePath, 'a.cs')} --applychanged --machinereadable`);
   });
 
   it('shelves every change of a partial workspace when no paths are given', async () => {
-    const fake = fakeCmClient({ 'partial shelveset create': shelvesCreated({ id: 7 }), 'diff sh:7': diffRecord('C', 'a.cs', { base: 3 }) });
+    const fake = fakeCmClient({ 'partial shelveset create': ({ args }) => partialShelvesCreated(args, { id: 7 }), 'diff sh:7': diffRecord('C', 'a.cs', { base: 3 }) });
 
     await createVerifiedShelve(fake.cm, workspacePath, [changedFile], 'comment', 'partial', recordingContext().context);
 
-    expect(shelveLine(fake)).toBe('partial shelveset create --applychanged');
+    expect(shelveLine(fake)).toBe('partial shelveset create --applychanged --machinereadable');
   });
 
   it('shelves a standard workspace with the regular command, taking the added folders above the paths', async () => {
@@ -43,7 +43,7 @@ describe('createVerifiedShelve', () => {
 
   it('deletes the shelve and fails when it lacks a change', async () => {
     const fake = fakeCmClient({
-      'partial shelveset create': shelvesCreated({ id: 7 }),
+      'partial shelveset create': ({ args }) => partialShelvesCreated(args, { id: 7 }),
       'diff sh:7': '',
       'shelveset delete': '',
     });

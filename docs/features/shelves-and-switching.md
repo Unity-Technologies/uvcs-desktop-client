@@ -87,13 +87,21 @@ ends with the way out: download the whole branch first, which makes the workspac
 "Making a partial workspace standard"). That is offered only on a branch, so a workspace on a changeset is told to
 switch to a branch first.
 
+`cm shelveset create` names the shelves it made in a sentence of `cm`'s language, a shelve a line: "Created shelve
+sh:2@lib@local (mount:'/Packages/Engine')", then "sh:3@game@local (mount:'/')". Changes inside a writable xlink get a
+shelve of their own, which a switch can't bring back yet: it deletes every shelve and says to check them in first
+(`XLINK_CHANGES`). `parseCreatedShelves` finds each shelve by the `(mount:'…')` after it, whatever the language.
+
 A partial workspace refuses `cm shelveset create` ("The workspace is in Gluon format"), so every shelve made in one
 (Shelve in Changes, and the shelves the switch and the update make) uses `cm partial shelveset create --applychanged`
-(`shelveCreateArgs`). It has no `--dependencies`: it takes each path with everything under it. Nor can a partial
-workspace merge, so a shelve comes back with `cm partial shelveset apply` (`applyShelveCleanly`), which has no preview
-and waits for the merge tool on a conflict: it runs only on a workspace with no pending changes whose loaded items
-are the revisions the shelve started from (`countEntriesNeedingMerge`). Otherwise the changes stay on the shelve,
-and a switch's toast says to merge it in a standard workspace instead of offering the merge page (`mergesHere` on
+(`shelveCreateArgs`). It has no `--dependencies`: it takes each path with everything under it. It names the shelves
+it made in a sentence of `cm`'s language ("Created shelve …", "Creado shelve …") unless given `--machinereadable`:
+then they follow the items on one line, the same in every language, `SHELVE sh:12@repo@server (mount:'/'),`, one
+more after each comma when xlinked changes get their own (`parseCreatedShelves`). Nor can a partial workspace merge,
+so a shelve comes back with `cm partial shelveset apply` (`applyShelveCleanly`), which has no preview and waits for
+the merge tool on a conflict: it runs only on a workspace with no pending changes whose loaded items are the
+revisions the shelve started from (`countEntriesNeedingMerge`). Otherwise the changes stay on the shelve, and a
+switch's toast says to merge it in a standard workspace instead of offering the merge page (`mergesHere` on
 `bringPending`), which refuses a partial workspace (`conflictRepositories`); so do Apply shelve and restoring left
 changes (`workspaceTakesMerges`).
 
