@@ -21,12 +21,15 @@ export function showsChooseDownloadsButton(kind: WorkspaceKind | undefined): boo
 }
 
 /**
- * What choosing changes for a standard workspace, in the words of the new workspace's "What to download" cards
- * (`downloadCards`); null when the workspace is already partial.
+ * What the dialog says under its title: to a standard workspace, what becoming partial changes, in the words of the new
+ * workspace's "What to download" cards (`downloadCards`); to a partial one, that Remove frees only this computer. Null
+ * while the kind is unknown.
  */
 export function chooseDownloadsNote(kind: WorkspaceKind | undefined): string | null {
-  if (kind !== 'standard') return null;
-  return 'Applying makes this a partial workspace: only the folders you pick are downloaded, each file updates on its own, and merging needs the whole branch.';
+  if (kind === 'standard') {
+    return 'Applying makes this a partial workspace: only what you check stays on this computer, and it can’t merge until you download the whole branch again.';
+  }
+  return kind === 'partial' ? 'What you uncheck is removed from this computer. It stays on the server.' : null;
 }
 
 /** What Files' menu knows of an item when it decides whether to offer choosing what to download on it. */

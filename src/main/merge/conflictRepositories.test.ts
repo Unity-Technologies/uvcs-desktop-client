@@ -32,7 +32,8 @@ const LISTING = recordsOutput(
 describe('noLoadedTreeMessage', () => {
   it('says what to do on a shelve and in a partial workspace, neither of which has one changeset loaded', () => {
     expect(noLoadedTreeMessage({ kind: 'shelve', name: '3' })).toMatch(/shelve.*Switch it to a branch/);
-    expect(noLoadedTreeMessage({ kind: 'branch', name: '/main' })).toMatch(/partial workspace.*standard workspace/);
+    expect(noLoadedTreeMessage({ kind: 'branch', name: '/main' })).toBe("A partial workspace can't take a merge. To merge here, download the whole branch: right-click the workspace at the top of the window.");
+    expect(noLoadedTreeMessage({ kind: 'changeset', name: '12' })).toMatch(/partial workspace.*switch to a branch, then download the whole branch/);
   });
 });
 

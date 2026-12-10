@@ -17,7 +17,7 @@ import { createAutomaticShelve } from './verifiedShelve';
 import { readWorkspaceIdentity } from './workspaceIdentity';
 
 /** A partial workspace loads files with `cm partial`, which this flow doesn't run yet: refused before anything moves. */
-const IN_PARTIAL = 'A partial workspace can’t load an xlink’s files here yet: load them from a standard workspace of the same repository.';
+const IN_PARTIAL = 'A partial workspace can’t load an xlink’s files. Load them in a standard workspace of the same repository.';
 const IN_MERGE = 'A merge in progress keeps its files from loading: check the merge in or undo it, then open the xlink’s folder in Files and choose Load its files on it.';
 
 /** How a checked-in xlink's files loaded: the changes moved aside for it wait in a shelve when they couldn't merge back cleanly. */

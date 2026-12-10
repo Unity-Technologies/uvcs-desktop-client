@@ -108,7 +108,7 @@ function ChooseDownloadsDialog({ workspacePath, initialPath, close }: { workspac
 
   const apply = async (): Promise<void> => {
     setApplying(true);
-    const applied = await applyDownloads(workspacePath, rules);
+    const applied = await applyDownloads(workspacePath, rules, info?.kind);
     setApplying(false);
     if (applied) close();
   };

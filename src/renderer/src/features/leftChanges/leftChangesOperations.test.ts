@@ -76,7 +76,16 @@ describe('restoreLeftChanges', () => {
     expect(shownToasts()).toEqual([]);
   });
 
-  it('says where the shelve can merge when a partial workspace, which takes no merge, conflicts with it', async () => {
+  it('says to switch to a branch first when the partial workspace is on a changeset', async () => {
+    queryClient.setQueryData(workspaceInfoQuery(ws).queryKey, { ...PARTIAL_WORKSPACE, selector: { kind: 'changeset', name: '5' } });
+    restoreAnswers({ kind: 'conflicts', shelveId: 12 });
+
+    await restoreLeftChanges(ws, left(12));
+
+    expect(shownToasts()[0]?.detail).toMatch(/To apply it here, switch to a branch, then download the whole branch: right-click/);
+  });
+
+  it('says how the shelve can merge when a partial workspace, which takes no merge, conflicts with it', async () => {
     queryClient.setQueryData(workspaceInfoQuery(ws).queryKey, PARTIAL_WORKSPACE);
     restoreAnswers({ kind: 'conflicts', shelveId: 12 });
 
@@ -87,7 +96,7 @@ describe('restoreLeftChanges', () => {
       {
         kind: 'info',
         title: 'Your changes weren’t restored',
-        detail: 'They need a merge, which a partial workspace can’t take. They’re safe in shelve 12: apply it in a standard workspace.',
+        detail: 'They need a merge, which a partial workspace can’t take. They’re safe in shelve 12. To apply it here, download the whole branch: right-click the workspace at the top of the window.',
       },
     ]);
   });

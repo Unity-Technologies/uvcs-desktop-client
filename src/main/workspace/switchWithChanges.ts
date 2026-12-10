@@ -1,6 +1,7 @@
 import type { FileNotUpdated } from '@shared/domain/filesNotUpdated';
 import type { PendingChangesSnapshot } from '@shared/domain/pendingChanges';
 import type { WorkspaceKind } from '@shared/domain/workspace';
+import { wholeBranchWayOut } from '@shared/domain/wholeBranchWayOut';
 import type { PartialSwitchDisabledReason, PendingChangesAction, SwitchChangesAction, SwitchResult, SwitchShelveRecord, WholeBranchChangesAction } from '@shared/domain/switchWithChanges';
 import type { CmClient } from '../cm/CmClient';
 import { onLinksThemselves } from '../cm/symlinkArgs';
@@ -30,9 +31,8 @@ const NEEDS_CHOICE = 'The workspace has pending changes. Choose whether to leave
 const ALREADY_WHOLE = 'This workspace already has the whole branch.';
 const CANT_LEAVE_ON_WHOLE_BRANCH = "Changes can't be left on a shelve as the whole branch downloads. Bring them along, or undo them.";
 // `cm partial switch` takes a branch or a changeset of the workspace's repository, and neither a label, a shelve nor
-// anything of another repository (docs/features/shelves-and-switching.md). Each refusal ends with the way out:
-// downloading the whole branch (`downloadWholeBranch`) makes the workspace standard, and the workspace's menu offers
-// it only on a branch (`downloadsWholeBranch`), so a workspace on a changeset is told to switch to a branch first.
+// anything of another repository (docs/features/shelves-and-switching.md). Each refusal ends with the way out
+// (`wholeBranchWayOut`).
 const PARTIAL_REFUSED_TARGET: Record<PartialSwitchDisabledReason, string> = {
   label: 'a label',
   shelve: 'a shelve',
@@ -40,10 +40,7 @@ const PARTIAL_REFUSED_TARGET: Record<PartialSwitchDisabledReason, string> = {
 };
 
 function partialRefusal(reason: PartialSwitchDisabledReason, onBranch: boolean): string {
-  const wayOut = onBranch
-    ? 'download the whole branch first, from the workspace’s menu.'
-    : 'switch to a branch, then download the whole branch from the workspace’s menu.';
-  return `A partial workspace can't switch to ${PARTIAL_REFUSED_TARGET[reason]}. To switch to one, ${wayOut}`;
+  return `A partial workspace can't switch to ${PARTIAL_REFUSED_TARGET[reason]}. ${wholeBranchWayOut('To switch to one', onBranch)}`;
 }
 
 export interface SwitchDependencies extends ShelveFlowDependencies {

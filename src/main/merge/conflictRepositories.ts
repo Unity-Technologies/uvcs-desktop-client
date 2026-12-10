@@ -1,6 +1,7 @@
 import type { FileConflict, MergeOperation, MergePlan } from '@shared/domain/merge';
 import type { WorkspaceSelector } from '@shared/domain/workspace';
 import { spec } from '@shared/domain/specs';
+import { wholeBranchWayOut } from '@shared/domain/wholeBranchWayOut';
 import type { CmClient } from '../cm/CmClient';
 import type { PrintedMergePlan } from '../cm/mergeOutput';
 import { notInTreePaths } from '../cm/missingItem';
@@ -114,7 +115,7 @@ async function loadedTree(cm: CmClient, workspacePath: string): Promise<string> 
 export function noLoadedTreeMessage(selector: WorkspaceSelector): string {
   return selector.kind === 'shelve'
     ? "A workspace on a shelve can't take a merge. Switch it to a branch first."
-    : "A partial workspace can't take a merge. Update it, or merge in a standard workspace.";
+    : `A partial workspace can't take a merge. ${wholeBranchWayOut('To merge here', selector.kind === 'branch')}`;
 }
 
 /** `cm ls` of the conflicting files in `tree`. */

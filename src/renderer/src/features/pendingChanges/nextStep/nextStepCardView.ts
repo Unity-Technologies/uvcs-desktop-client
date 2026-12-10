@@ -98,7 +98,7 @@ function incomingCard(incoming: Extract<CardNextStep, { kind: 'incoming' }>['inc
   const update: NextStepAction = { id: 'update', label: 'Update', tip: 'Bring your workspace up to date', primary: true };
   const on = branchLabel(incoming.branch);
   if ('partial' in incoming) {
-    return { icon: 'incoming', tone: 'accent', title: `${pluralize(incoming.itemCount, 'change')} on ${on}`, detail: 'Update to bring them into your workspace.', people: [], actions: [update], dismissible: false };
+    return { icon: 'incoming', tone: 'accent', title: `${pluralize(incoming.itemCount, 'item')} changed on ${on}`, detail: 'Update to bring them into your workspace.', people: [], actions: [update], dismissible: false };
   }
   if ('nothingDownloaded' in incoming) {
     const download: NextStepAction = { ...update, tip: `Download the latest from ${on}` };

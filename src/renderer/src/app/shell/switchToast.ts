@@ -1,5 +1,6 @@
 import type { RenamedPrivateFile, SwitchResult } from '@shared/domain/switchWithChanges';
 import { spec } from '@shared/domain/specs';
+import { wholeBranchWayOut } from '@shared/domain/wholeBranchWayOut';
 import { branchLabel } from '../../lib/branchLabels';
 import { lastSegment } from '../../lib/paths';
 import { pluralize } from '../../lib/text';
@@ -11,29 +12,32 @@ import { navigation } from '../navigation/navigationStore';
  * private files in the way) below it. Without anything to say about them, the card's own count of what was written
  * takes that line.
  */
-export function switchToast(result: SwitchResult, targetName: string): OperationSuccess {
-  return toastWithChanges(result, `Switched to ${targetName}`);
+export function switchToast(result: SwitchResult, targetName: string, onBranch: boolean): OperationSuccess {
+  return toastWithChanges(result, `Switched to ${targetName}`, onBranch);
 }
 
 /**
  * What to tell the user once a partial workspace downloaded its whole branch (`branchName`, its full name): the title
- * says all of it is there now, and below it what happened to their changes, as after a switch.
+ * says all of it is there now, and below it that the workspace is standard and what happened to their changes, as
+ * after a switch.
  */
 export function wholeBranchToast(result: SwitchResult, branchName: string): OperationSuccess {
-  return toastWithChanges(result, `Downloaded all of ${branchLabel(branchName)}`);
+  const toast = toastWithChanges(result, `Downloaded all of ${branchLabel(branchName)}`, true);
+  return { ...toast, detail: sentences('This is now a standard workspace.', toast.detail) };
 }
 
 /**
  * `title`, what happened to the changes and the private files in the way: after a switch, or an update that set the
- * changes aside and brought them back (`updateBringingChanges`).
+ * changes aside and brought them back (`updateBringingChanges`). `onBranch`: where the workspace is now, for the way out
+ * of a partial one (`wholeBranchWayOut`).
  */
-export function toastWithChanges(result: SwitchResult, title: string): OperationSuccess {
-  const ending = changesEnding(result, title);
+export function toastWithChanges(result: SwitchResult, title: string, onBranch: boolean): OperationSuccess {
+  const ending = changesEnding(result, title, onBranch);
   const renamed = renamedPrivatesNote(result.renamedPrivates);
   return renamed ? { ...ending, detail: sentences(ending.detail, renamed) } : ending;
 }
 
-function changesEnding(result: SwitchResult, title: string): OperationSuccess {
+function changesEnding(result: SwitchResult, title: string, onBranch: boolean): OperationSuccess {
   const restoredCount = 'restored' in result ? result.restored?.count : undefined;
   const restored = restoredCount ? `Restored the ${pluralize(restoredCount, 'change')} you left here.` : undefined;
   const viewChanges = { label: 'View', run: () => navigation.goToView('changes') };
@@ -59,7 +63,7 @@ function changesEnding(result: SwitchResult, title: string): OperationSuccess {
             result.conflictCount > 0
               ? `${pluralize(result.conflictCount, 'file needs', 'files need')} a merge to bring your changes, which a partial workspace can’t take.`
               : 'Your changes weren’t applied yet.',
-            `They’re safe in shelve ${result.shelveId}: merge it in a standard workspace.`,
+            `They’re safe in shelve ${result.shelveId}. ${wholeBranchWayOut('To apply it here', onBranch)}`,
           ),
           action: undefined,
         };

@@ -35,17 +35,18 @@ export function kindForDownloads(current: WorkspaceKind, choice: DownloadChoice)
 
 /**
  * The "What to download" cards, saying when to choose each: they tell new users what the official client told them by
- * shipping a separate app for partial workspaces. Each line says only what `cm` holds to: a partial workspace can't
- * merge (`cm merge` asks to convert it to standard first) and switches only to branches.
+ * shipping a separate app for partial workspaces. The folders card names the kind, which the workspace's chip shows
+ * later. Each line says only what `cm` holds to: a partial workspace can't merge (`cm merge` asks to convert it to
+ * standard first) and doesn't switch to labels or shelves.
  */
 export function downloadCards(form: Pick<NewWorkspaceForm, 'partialAllowed'>): OptionCard<DownloadChoice>[] {
   return [
-    { value: 'branch', title: 'The whole branch', description: 'Every file, at one changeset. Switch and merge freely.' },
+    { value: 'branch', title: 'The whole branch', description: 'Every file on the branch. Switch and merge freely.' },
     {
       value: 'folders',
       title: 'Only the folders I pick',
       description: form.partialAllowed
-        ? 'Less to download; each file updates on its own. Merging needs the whole branch. Pick the folders next, and change them anytime.'
+        ? 'A partial workspace: less to download, and you can update files one at a time. It can’t merge or switch to labels and shelves. Pick the folders next.'
         : 'Not for a new repository: it has nothing to pick yet.',
       disabled: !form.partialAllowed,
     },

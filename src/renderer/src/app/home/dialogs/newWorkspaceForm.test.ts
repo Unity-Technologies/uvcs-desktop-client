@@ -347,9 +347,14 @@ describe('downloadCards', () => {
     ]);
   });
 
-  it('warns, on picking folders, that merging needs the whole branch', () => {
+  it('names picking folders a partial workspace, which the workspace’s chip calls it later', () => {
     const [, folders] = downloadCards({ partialAllowed: true });
-    expect(folders.description).toMatch(/merg/i);
+    expect(folders.description).toMatch(/^A partial workspace/);
+  });
+
+  it('warns, on picking folders, that the workspace can’t merge or switch to labels and shelves', () => {
+    const [, folders] = downloadCards({ partialAllowed: true });
+    expect(folders.description).toContain('It can’t merge or switch to labels and shelves.');
   });
 
   it('greys picking folders for a new repository and says why instead', () => {

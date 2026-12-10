@@ -64,13 +64,17 @@ describe('downloadsWholeBranch', () => {
 describe('chooseDownloadsNote', () => {
   it('tells a standard workspace what becoming partial changes', () => {
     expect(chooseDownloadsNote('standard')).toBe(
-      'Applying makes this a partial workspace: only the folders you pick are downloaded, each file updates on its own, and merging needs the whole branch.',
+      'Applying makes this a partial workspace: only what you check stays on this computer, and it can’t merge until you download the whole branch again.',
     );
   });
 
-  it('says nothing to a partial workspace, already one', () => {
-    expect(chooseDownloadsNote('partial')).toBeNull();
+  it('tells a partial workspace that what it removes stays on the server', () => {
+    expect(chooseDownloadsNote('partial')).toBe('What you uncheck is removed from this computer. It stays on the server.');
+  });
+
+  it('says nothing to another kind, or while the kind is unknown', () => {
     expect(chooseDownloadsNote(undefined)).toBeNull();
+    expect(chooseDownloadsNote('dynamic')).toBeNull();
   });
 });
 

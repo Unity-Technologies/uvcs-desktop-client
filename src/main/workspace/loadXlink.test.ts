@@ -114,7 +114,7 @@ describe('Loading a checked-in xlink’s files', () => {
   it('refuses in a partial workspace before putting anything aside, as its files load with cm partial', async () => {
     const { deps, pending, shelves } = workspaceWith({ pending: EDITED_AND_ADDED });
 
-    await expect(load({ ...deps, kindOf: async () => 'partial' })).rejects.toThrow('A partial workspace can’t load an xlink’s files here');
+    await expect(load({ ...deps, kindOf: async () => 'partial' })).rejects.toThrow('A partial workspace can’t load an xlink’s files. Load them in a standard workspace');
     expect(pending()).toEqual(EDITED_AND_ADDED);
     expect(shelves()).toEqual([]);
   });

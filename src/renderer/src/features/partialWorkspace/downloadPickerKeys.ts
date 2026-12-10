@@ -123,8 +123,8 @@ export function foundKeyAction(pressed: PickerKey, rows: readonly DownloadRow[],
  */
 export const FOUND_KEY_HINTS: readonly KeyHint[] = [
   { keys: ['up', 'down'], label: 'move' },
-  { keys: 'space', label: 'tick' },
-  { keys: 'escape', label: 'all folders' },
+  { keys: 'space', label: 'check' },
+  { keys: 'escape', label: 'show all' },
   { keys: ['left', 'right'], label: 'close or open' },
-  { keys: 'enter', label: 'show in all folders' },
+  { keys: 'enter', label: 'go to it' },
 ];

@@ -80,7 +80,7 @@ describe('applyShelve', () => {
       {
         kind: 'info',
         title: 'Shelve 12 wasn’t applied',
-        detail: 'It needs a merge, which a partial workspace can’t take: apply it in a standard workspace.',
+        detail: 'It needs a merge, which a partial workspace can’t take. To apply it here, download the whole branch: right-click the workspace at the top of the window.',
       },
     ]);
   });

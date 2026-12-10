@@ -37,7 +37,7 @@ describe('nextStepCardOf, what the next step card says', () => {
 
   it("counts a partial workspace's incoming items", () => {
     const partial: Exclude<IncomingSummary, { branch: null }> = { branch: '/main', partial: true, headChangeset: 60, itemCount: 1 };
-    expect(nextStepCardOf({ kind: 'incoming', incoming: partial })).toMatchObject({ title: '1 change on main', actions: [{ id: 'update' }] });
+    expect(nextStepCardOf({ kind: 'incoming', incoming: partial })).toMatchObject({ title: '1 item changed on main', actions: [{ id: 'update' }] });
   });
 
   it('says nothing was downloaded from the branch yet, without counting its whole history', () => {
