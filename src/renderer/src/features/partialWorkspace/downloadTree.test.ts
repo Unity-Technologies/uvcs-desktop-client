@@ -13,7 +13,6 @@ import {
   foldersToReadLoaded,
   revealedDownload,
   rootStatus,
-  rulesSummary,
   type DownloadRow,
 } from './downloadTree';
 
@@ -237,17 +236,6 @@ describe('downloadKey', () => {
 
   it('starts from the first row when nothing is selected yet', () => {
     expect(downloadKey(closed, '', 'ArrowDown')).toEqual({ select: 'Lib' });
-  });
-});
-
-describe('rulesSummary', () => {
-  it('counts what is downloaded and removed', () => {
-    expect(rulesSummary([])).toBe('No changes');
-    expect(rulesSummary([{ path: 'a', load: true }])).toBe('1 item to download');
-    expect(rulesSummary([{ path: 'a', load: true }, { path: 'b', load: true }, { path: 'c', load: false }])).toBe(
-      '2 items to download, 1 to remove',
-    );
-    expect(rulesSummary([{ path: 'c', load: false }, { path: 'd', load: false }])).toBe('2 items to remove');
   });
 });
 

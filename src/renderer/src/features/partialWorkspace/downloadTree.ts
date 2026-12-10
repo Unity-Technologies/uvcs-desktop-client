@@ -1,6 +1,6 @@
 import type { RepositoryTreePoint, TreeItem } from '@shared/domain/explorer';
 import type { ItemType } from '@shared/domain/pendingChanges';
-import type { PartialRule, WorkspaceInfo } from '@shared/domain/workspace';
+import type { WorkspaceInfo } from '@shared/domain/workspace';
 import type { CheckState } from '../../ui/Checkbox';
 import { navigationTarget } from '../../lib/listNavigation';
 import { parentOf } from '../../lib/paths';
@@ -169,20 +169,6 @@ export function downloadKey(rows: readonly DownloadRow[], selected: string, key:
     default:
       return undefined;
   }
-}
-
-/** What Apply will do, in a few words: how many items are downloaded and removed. */
-export function rulesSummary(rules: readonly PartialRule[]): string {
-  const downloads = rules.filter((rule) => rule.load).length;
-  const removals = rules.length - downloads;
-  if (downloads === 0 && removals === 0) return 'No changes';
-  if (downloads === 0) return `${itemCount(removals)} to remove`;
-  const downloading = `${itemCount(downloads)} to download`;
-  return removals === 0 ? downloading : `${downloading}, ${removals} to remove`;
-}
-
-function itemCount(count: number): string {
-  return `${count} ${count === 1 ? 'item' : 'items'}`;
 }
 
 /** What the dialog's body shows: the root still being read, the root unreadable, a repository of nothing, or the tree. */

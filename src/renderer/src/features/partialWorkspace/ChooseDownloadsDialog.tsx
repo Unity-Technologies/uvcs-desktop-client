@@ -17,8 +17,10 @@ import { DownloadPicker } from './DownloadPicker';
 import { initialPicks, withCheckToggled, withExpandToggled, withFoundToggled, withRevealed } from './downloadPicks';
 import { choicesAwaitReads, foldersAddedTo, foldersChoicesNeed, foldersOfResultsSoFar } from './downloadSearch';
 import { downloadRules } from './downloadSelection';
-import { downloadRows, downloadSearchOf, downloadTreeOf, downloadTreePoint, foldersToReadLoaded, rootStatus, rulesSummary } from './downloadTree';
+import { downloadSummary } from './downloadSize';
+import { downloadRows, downloadSearchOf, downloadTreeOf, downloadTreePoint, foldersToReadLoaded, rootStatus } from './downloadTree';
 import { canApply, dataByFolder, downloadTreeReads, rootFailure } from './downloadTreeReads';
+import { useDownloadSize } from './useDownloadSize';
 import { folderRead, useFolderListings } from './useFolderListings';
 import { chooseDownloadsNote } from './workspaceDownloads';
 import styles from './ChooseDownloadsDialog.module.css';
@@ -105,6 +107,7 @@ function ChooseDownloadsDialog({ workspacePath, initialPath, close }: { workspac
   const status = rootStatus(tree, failures);
   const rows = downloadRows(tree, choices, expanded, failures);
   const rules = downloadRules(tree, choices);
+  const downloadSize = useDownloadSize(rules, listings, searchPlace, searchOf?.changeset ?? null);
 
   const apply = async (): Promise<void> => {
     setApplying(true);
@@ -121,7 +124,10 @@ function ChooseDownloadsDialog({ workspacePath, initialPath, close }: { workspac
       onClose={close}
       footer={
         <>
-          <span className={styles.summary}>{rulesSummary(rules)}</span>
+          <span className={styles.summary}>
+            {downloadSummary(rules, downloadSize.size)}
+            {downloadSize.counting && <Spinner size={12} />}
+          </span>
           <Button onClick={close}>Cancel</Button>
           <Button variant="primary" disabled={!canApply(rules, applying, choicesAwaitReads(tree, choices, failures))} onClick={() => void apply()}>
             Apply
