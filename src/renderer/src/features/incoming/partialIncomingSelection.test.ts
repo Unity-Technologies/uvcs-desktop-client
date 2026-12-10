@@ -159,7 +159,7 @@ describe('partialUpdateMessage', () => {
     const sky = item('changed', 'Art/sky.png');
     expect(message([ship, sky], uncheckedOf(sky))).toBe('Updating brings 1 item from task.');
     const hull = item('added', 'Code/Hull.cs');
-    expect(message([hull, ship, sky], uncheckedOf(ship, sky))).toBe('Updating brings 2 items from task. That includes 1 item you unchecked, in a folder it updates.');
+    expect(message([hull, ship, sky], uncheckedOf(ship, sky))).toBe('Updating brings 2 items from task. It also brings 1 item you unchecked, in a folder that updates as a whole.');
   });
 
   it('says a conflict keeps the local version', () => {

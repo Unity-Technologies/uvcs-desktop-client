@@ -199,7 +199,7 @@ export function partialUpdateMessage(branch: string, selection: PartialUpdateSel
   const alongCount = selection.brought.filter((item) => !item.conflict && !partialItemChecked(item, unchecked)).length;
   const pendingCount = merged.filter((item) => isPending(item, merges)).length;
   const brings = bringCount > 0 ? `Updating brings ${pluralize(bringCount, 'item')} from ${branchLabel(branch)}.` : '';
-  const along = alongCount === 0 ? '' : `That includes ${pluralize(alongCount, 'item')} you unchecked, in a folder it updates.`;
+  const along = alongCount === 0 ? '' : `It also brings ${pluralize(alongCount, 'item')} you unchecked, in a folder that updates as a whole.`;
   const merging = merged.length === 0 ? '' : mergesMessage(branch, merged.length, pendingCount);
   const them = keptCount === 1 ? 'it' : 'them';
   const kept = keptCount === 0 ? '' : `${partialConflictNote(keptCount)} until you check ${them} in, shelve ${them} or undo ${them}.`;
