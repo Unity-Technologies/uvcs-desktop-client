@@ -101,7 +101,8 @@ more after each comma when xlinked changes get their own (`parseCreatedShelves`)
 so a shelve comes back with `cm partial shelveset apply` (`applyShelveCleanly`), which has no preview and waits for
 the merge tool on a conflict: it runs only on a workspace with no pending changes whose loaded items are the
 revisions the shelve started from (`countEntriesNeedingMerge`). Otherwise the changes stay on the shelve, and a
-switch's toast says to merge it in a standard workspace instead of offering the merge page (`mergesHere` on
+switch's toast says to download the whole branch first, or apply it in a standard workspace, instead of offering the
+merge page (`mergesHere` on
 `bringPending`), which refuses a partial workspace (`conflictRepositories`); so do Apply shelve and restoring left
 changes (`workspaceTakesMerges`).
 

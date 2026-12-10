@@ -18,7 +18,8 @@ I pick** (partial). The choice is folded under a line that names what's chosen (
 the whole branch and a newcomer's first dialog should ask only which repository and where. Each card says when to choose it (`downloadCards` in `newWorkspaceForm.ts`), since the app has one
 window for both kinds where the official client had a separate app for partial workspaces: the whole branch switches
 and merges freely; picked folders download less and update file by file, but `cm` refuses to merge into a partial
-workspace and switches it only to branches of its repository. Opened, the cards show before a repository is named too; picking
+workspace and switches it only to branches and changesets of its repository. The folders card calls itself a partial
+workspace, the name the workspace's chip and every later message use. Opened, the cards show before a repository is named too; picking
 folders is greyed for a new repository, which holds nothing to pick (`partialAllowed`). The kind chosen stays partial
 meanwhile (`kindChosen`): the dialog shows the whole branch, and naming an existing repository brings the folders back
 without the user picking them again. Choosing a card sets the kind
@@ -195,13 +196,17 @@ runs, and refreshes what an update refreshes. Every `cm partial` command is a wr
 (`changesWorkspace`), so it runs in a `cm shell` of its own that reads it from its input (`processCommand`): a choice of
 thousands of items is still one command, past the command-line limit, rather than several that could stop halfway.
 
+In a partial workspace the dialog says under its title that what's unchecked leaves this computer and stays on the
+server (`chooseDownloadsNote`), since a red Remove pill could read as a delete from the repository. Apply's toast says
+the downloads changed, or, on a standard workspace, that it is partial now (`applyDownloads`).
+
 ## Making a standard workspace partial
 
 `cm` has no command to convert a workspace: the first `cm partial configure` run in a standard workspace makes it
 partial. So a standard workspace is offered **Choose what to download…** too, but only on a branch
 (`choosesDownloads`), the only place the app makes one partial, and a dynamic one downloads files as they're opened.
 The dialog says what applying changes, in the words of the Create workspace dialog's cards (`chooseDownloadsNote`,
-its description): only the folders picked download, each file updates on its own, and merging needs the whole branch.
+its description): only what's checked stays on this computer, and it can't merge until it downloads the whole branch.
 Nothing changes until Apply; Cancel leaves the workspace standard. The tree starts with everything checked, since a
 standard workspace holds the whole branch, so the user unchecks what to remove.
 
@@ -216,7 +221,10 @@ picks the update command, refreshes as after any update (`isAffectedByCheckinOrU
 another repository, and merge. It's offered on a partial workspace on a branch (`downloadsWholeBranch`): the current
 workspace pill's menu (`currentWorkspaceMenu`, the `downloadWholeBranch` action) and the command palette
 (`useWorkspaceCommands`, `workspace.downloadWholeBranch`). A switch the partial workspace refuses says to download the
-whole branch first (`partialRefusal` in `switchWithChanges.ts`), so the way back is named where it's needed.
+whole branch first, and where: a right-click on the workspace at the top of the window opens the menu that offers it
+(`partialRefusal` in `switchWithChanges.ts`). A merge, an Apply shelve or a restore of left changes it refuses says
+to download the whole branch first too, or to use a standard workspace (`noLoadedTreeMessage`, "Merges"), so the way
+back is named where it's needed.
 
 `cm` has no command to convert a workspace back, and `cm update` refuses a partial workspace with checkouts: a standard
 `cm switch` to the branch the workspace is on downloads everything it holds and makes it standard
@@ -230,7 +238,8 @@ shelved changes back as the standard workspace it now is.
 It asks first (`askWholeBranchDownload`, its words in `wholeBranchDownload.ts`): it names the branch and says
 everything on it downloads, with no size estimate, which would cost a server read of the whole tree. With pending
 changes it asks what happens to them (`wholeBranchCards`: bring them along, or undo them, `UNDO_CHANGES_DESCRIPTION`).
-The toast says the whole branch is on disk and what happened to the changes (`wholeBranchToast`). The service forgets
+The toast says the whole branch is on disk, that the workspace is standard now, and what happened to the changes
+(`wholeBranchToast`). The service forgets
 the kind it read and tells every window the kind changed (`downloadWholeBranchOf`, `workspaceKindChanged`), also when
 the switch failed: `cm` may have converted the workspace before failing.
 
