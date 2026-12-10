@@ -16,9 +16,10 @@ dialog never shows.
   module runs `handleUnexpectedErrors` listens to `uncaughtException` and `unhandledRejection` (a listener of the app's
   own is what keeps Electron's dialog away, and Node from ending the process on a rejection). Each one is logged to the
   console with its stack, secrets hidden (`textForLog`), and, once per message, written to the log file ("The log
-  file") and sent to every window (`unexpectedError`). `ignoreStdioErrors` goes first: launched from a terminal that
-  later closes, every console write fails with `EIO`, which would raise `uncaughtException` again from the handler's own
-  `console.error`, forever at 100% CPU; the log file is the record, so the console's errors are dropped. The app keeps
+  file") and sent to every window (`unexpectedError`). `ignoreStdioErrors` goes first (`ignoreStdioErrors.test.ts`): when
+  the app was started from a terminal that later closes, every console write fails with `EIO`, and without a listener on
+  `process.stdout` and `process.stderr` each failure became another `uncaughtException`, whose handler's own
+  `console.error` failed again, forever. The log file is the record, so these console failures are ignored. The app keeps
   running. Node warns that state may be inconsistent after an uncaught exception, but here the state that matters lives
   in `cm`, the disk and the settings file (written whole, `replaceFileSync`), and quitting would lose what the windows
   hold (unsaved edits, running operations) for no gain. Code that runs from callbacks, where no promise catches a throw,

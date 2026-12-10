@@ -67,7 +67,8 @@ describe('ignoreStdioErrors', () => {
 
 describe("main's stdio guard", () => {
   it('is installed before the handler that logs to the console', () => {
-    const installer = readFileSync(join(__dirname, 'installUnexpectedErrorHandlers.ts'), 'utf8');
+    // Comments dropped: the order that counts is the code's.
+    const installer = readFileSync(join(__dirname, 'installUnexpectedErrorHandlers.ts'), 'utf8').replace(/^\s*\/\/.*$/gm, '');
     const guard = installer.indexOf('ignoreStdioErrors([process.stdout, process.stderr])');
     const handler = installer.indexOf('handleUnexpectedErrors(');
     expect(guard).toBeGreaterThan(-1);
