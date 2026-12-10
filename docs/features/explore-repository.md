@@ -62,7 +62,9 @@ what it found in its tree, and sums the sizes it holds to say how much Apply dow
 
 `cm` filters no tree by name, so the changeset's whole tree is listed once (`RepositoryPathSearch`), on the first
 keystroke (`listsTreeNow`, `prepareRepositoryPaths`): a tree the user only browses never costs the server that
-listing, and the listing's seconds pass while the rest of the query is typed.
+listing, and the listing's seconds pass while the rest of the query is typed. Choose what to download also starts
+it on the first folder picked, to count the files that pick downloads (`RepositoryPathSearch.sizeOf`). Each file is
+written to the tree's file as `f<size> <path>`, a folder as `d<path>`, an xlink as `x<path>` (`listedPathLine`).
 
 - **One `cm ls / -R --tree=cs:<head>@<repository> --format={type}␟{path}␟{name}␟{size}␞`** (`repositoryPathsArgs`), in a process of
   its own (`executeRecords`): cancellable, and it never holds a pooled shell for its seconds. Its records are read as

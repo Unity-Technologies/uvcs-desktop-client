@@ -121,10 +121,12 @@ Its decisions are pure and tested:
 The summary says how many files Apply downloads and their size ("31,832 files (6.7 GB) to download, 2 to remove"),
 so a pick that would fill the disk shows before Apply. Picks of files alone are summed from the folder listings
 already read, which hold each file's size (`sizeFromListings`): no read. A folder or an xlink holds files no listing
-read, so their count comes from the whole tree's listing, the one the search reads (`useDownloadSize`,
-`explorer.sizeOfRepositoryPaths`, `RepositoryPathSearch.sizeOf`): one `cm ls -R` per changeset, shared with the
-search, then a read of its file each time the picks stay put a moment (`useSettledValue`). Until it's told, the
-summary counts the items picked, a spinner beside it; if the listing fails, it stays that way.
+read, so their count comes from the whole tree's listing, the one the search reads (`readsTreeSize`,
+`useDownloadSize`, `explorer.sizeOfRepositoryPaths`, `RepositoryPathSearch.sizeOf`). The first folder picked
+starts it: one `cm ls -R` per changeset, shared with the search, as Gluon lists its tree. After that, each set of
+picks that stays put a moment (`useSettledValue`) is summed from the listing's file on disk, never the server.
+Until the count is in, the summary counts the items picked and says it's counting files; if the listing fails, it
+keeps the item count.
 
 An xlink is downloaded whole, like a file: its own repository's folders aren't chosen here. The tree's listing for
 the search (`cm ls -R`) walks into xlinks and lists each as a folder; its `{name}` tells it apart (`parseXlinkName`,
