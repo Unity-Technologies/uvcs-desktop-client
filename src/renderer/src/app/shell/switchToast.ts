@@ -17,10 +17,12 @@ export function switchToast(result: SwitchResult, targetName: string): Operation
 
 /**
  * What to tell the user once a partial workspace downloaded its whole branch (`branchName`, its full name): the title
- * says all of it is there now, and below it what happened to their changes, as after a switch.
+ * says all of it is there now, and below it that the workspace is standard and what happened to their changes, as
+ * after a switch.
  */
 export function wholeBranchToast(result: SwitchResult, branchName: string): OperationSuccess {
-  return toastWithChanges(result, `Downloaded all of ${branchLabel(branchName)}`);
+  const toast = toastWithChanges(result, `Downloaded all of ${branchLabel(branchName)}`);
+  return { ...toast, detail: sentences('This is now a standard workspace.', toast.detail) };
 }
 
 /**

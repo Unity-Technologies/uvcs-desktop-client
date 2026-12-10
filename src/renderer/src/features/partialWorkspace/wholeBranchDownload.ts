@@ -43,7 +43,7 @@ export function wholeBranchCancellable(confirmation: WholeBranchConfirmation): b
 
 /** What the confirmation says the download does, for the branch's name (`branchLabel`). */
 export function wholeBranchMessage(branchName: string): string {
-  return `Every file on ${branchName} downloads, and this becomes a standard workspace: it can switch to changesets, labels and shelves, and merge.`;
+  return `Every file on ${branchName} downloads, and this becomes a standard workspace. It can then merge, and switch to labels, shelves and other repositories.`;
 }
 
 export interface WholeBranchCard {

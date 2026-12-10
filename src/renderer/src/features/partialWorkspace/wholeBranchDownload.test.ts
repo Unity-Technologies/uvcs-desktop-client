@@ -79,7 +79,7 @@ describe('wholeBranchButton', () => {
 describe('wholeBranchMessage', () => {
   it('says what downloads and what the workspace can then do', () => {
     expect(wholeBranchMessage('main/t1')).toBe(
-      'Every file on main/t1 downloads, and this becomes a standard workspace: it can switch to changesets, labels and shelves, and merge.',
+      'Every file on main/t1 downloads, and this becomes a standard workspace. It can then merge, and switch to labels, shelves and other repositories.',
     );
   });
 });

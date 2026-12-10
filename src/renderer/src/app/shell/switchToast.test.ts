@@ -73,9 +73,19 @@ describe('switchToast', () => {
 });
 
 describe('wholeBranchToast', () => {
-  it('says the whole branch is now on disk, with what happened to the changes below', () => {
-    expect(words(wholeBranchToast({ kind: 'switched' }, '/main/task'))).toEqual({ kind: 'success', title: 'Downloaded all of task', detail: undefined, action: undefined });
-    expect(words(wholeBranchToast({ kind: 'brought' }, '/main'))).toEqual({ kind: 'success', title: 'Downloaded all of main', detail: 'Your changes came along.', action: 'View' });
-    expect(wholeBranchToast({ kind: 'discarded', count: 2 }, '/main').detail).toBe('Undid 2 changes.');
+  it('says the whole branch is now on disk and the workspace standard, with what happened to the changes below', () => {
+    expect(words(wholeBranchToast({ kind: 'switched' }, '/main/task'))).toEqual({
+      kind: 'success',
+      title: 'Downloaded all of task',
+      detail: 'This is now a standard workspace.',
+      action: undefined,
+    });
+    expect(words(wholeBranchToast({ kind: 'brought' }, '/main'))).toEqual({
+      kind: 'success',
+      title: 'Downloaded all of main',
+      detail: 'This is now a standard workspace. Your changes came along.',
+      action: 'View',
+    });
+    expect(wholeBranchToast({ kind: 'discarded', count: 2 }, '/main').detail).toBe('This is now a standard workspace. Undid 2 changes.');
   });
 });
