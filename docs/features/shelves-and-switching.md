@@ -83,9 +83,8 @@ rest, rather than stopping. `cm partial switch` takes a branch or a changeset of
 updates only what the workspace loads (its `--configure` takes only a branch, which the app never passes). So
 `switchWithChanges` refuses any other target before touching anything (`partialSwitchDisabledReason`, one reason per
 kind of target, each worded by `partialRefusal`): a label, a shelve, or anything of another repository. Each refusal
-ends with the way out: download the whole branch first, which makes the workspace standard (partial-workspaces.md,
-"Making a partial workspace standard"). That is offered only on a branch, so a workspace on a changeset is told to
-switch to a branch first.
+ends with the way out, `wholeBranchWayOut`: download the whole branch, which makes the workspace standard
+(partial-workspaces.md, "Making a partial workspace standard").
 
 `cm shelveset create` names the shelves it made in a sentence of `cm`'s language, a shelve a line: "Created shelve
 sh:2@lib@local (mount:'/Packages/Engine')", then "sh:3@game@local (mount:'/')". Changes inside a writable xlink get a
@@ -101,8 +100,7 @@ more after each comma when xlinked changes get their own (`parseCreatedShelves`)
 so a shelve comes back with `cm partial shelveset apply` (`applyShelveCleanly`), which has no preview and waits for
 the merge tool on a conflict: it runs only on a workspace with no pending changes whose loaded items are the
 revisions the shelve started from (`countEntriesNeedingMerge`). Otherwise the changes stay on the shelve, and a
-switch's toast says to download the whole branch first, or apply it in a standard workspace, instead of offering the
-merge page (`mergesHere` on
+switch's toast says how to apply it here (`wholeBranchWayOut`) instead of offering the merge page (`mergesHere` on
 `bringPending`), which refuses a partial workspace (`conflictRepositories`); so do Apply shelve and restoring left
 changes (`workspaceTakesMerges`).
 

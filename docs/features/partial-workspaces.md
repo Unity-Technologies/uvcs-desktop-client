@@ -166,7 +166,7 @@ field and the tree below it, the whole one or the one a search shows (`downloadP
 - in the search field, every key types, Space too, as names hold spaces ("Continuous Delivery"), and no row is active,
   so only the field looks focused; Enter does nothing; ↓ (or Tab) goes into the tree, onto its first row unless one
   is active, which shows the tree's focus;
-- in either tree, ↑ and ↓ move, Space ticks or unticks the active row, → and ← open and close folders, ↑ on the first
+- in either tree, ↑ and ↓ move, Space checks or unchecks the active row, → and ← open and close folders, ↑ on the first
   row goes back to the field with no row active, and typing a letter goes back to the field with that letter added;
 - in the tree a search shows, Enter shows the active row in the whole tree, and Esc goes back to the search field,
   empty, the whole tree showing as it was left.
@@ -220,11 +220,12 @@ picks the update command, refreshes as after any update (`isAffectedByCheckinOrU
 **Download the whole branch…** makes a partial workspace standard, so it can switch to a label, a shelve or
 another repository, and merge. It's offered on a partial workspace on a branch (`downloadsWholeBranch`): the current
 workspace pill's menu (`currentWorkspaceMenu`, the `downloadWholeBranch` action) and the command palette
-(`useWorkspaceCommands`, `workspace.downloadWholeBranch`). A switch the partial workspace refuses says to download the
-whole branch first, and where: a right-click on the workspace at the top of the window opens the menu that offers it
-(`partialRefusal` in `switchWithChanges.ts`). A merge, an Apply shelve or a restore of left changes it refuses says
-to download the whole branch first too, or to use a standard workspace (`noLoadedTreeMessage`, "Merges"), so the way
-back is named where it's needed.
+(`useWorkspaceCommands`, `workspace.downloadWholeBranch`). Whatever a partial workspace refuses (a switch, a merge,
+an Apply shelve, a restore of left changes) ends with the same way out, `wholeBranchWayOut`: download the whole
+branch, with a right-click on the workspace at the top of the window, which opens the menu that offers it. Off a
+branch, it says to switch to a branch first. The main process words it from the workspace's selector
+(`partialRefusal`, `noLoadedTreeMessage`); the renderer from the target of the switch (`toastWithChanges`'s
+`onBranch`) or the workspace info last read (`partialWorkspaceWayOut`).
 
 `cm` has no command to convert a workspace back, and `cm update` refuses a partial workspace with checkouts: a standard
 `cm switch` to the branch the workspace is on downloads everything it holds and makes it standard
@@ -266,7 +267,7 @@ workspace's own. Files offers no New xlink… (`newXlinkDirectoryOf`): `cm parti
 whatever it points to, even downloaded first, and `cm checkin` refuses a partial workspace; an xlink already checked
 in, and downloaded, is edited and checked in there as anywhere. It downloads an xlink whole, as a file, when Choose
 what to download… picks it, so Files offers no Load its files on an xlink there (`unloadedXlinkOf`). A switch to a label or a shelve stays offered and
-says to download the whole branch first ("Making a partial workspace standard").
+says to download the whole branch ("Making a partial workspace standard").
 
 ## Staying partial
 
