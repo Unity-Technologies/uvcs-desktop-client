@@ -1,4 +1,7 @@
 import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Writable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { handleUnexpectedErrors } from './unexpectedErrors';
 import { ignoreStdioErrors } from './ignoreStdioErrors';
@@ -43,5 +46,31 @@ describe('ignoreStdioErrors', () => {
     process.emit('uncaughtException', new Error('something broke'));
 
     expect(terminal.writes()).toBe(1);
+  });
+
+  it("lets a real stream's failed write pass without throwing, and leaves the stream open", async () => {
+    const terminal = new Writable({
+      autoDestroy: false,
+      write: (_chunk, _encoding, done) => done(Object.assign(new Error('write EIO'), { code: 'EIO' })),
+    });
+    ignoreStdioErrors([terminal]);
+    const failures: Error[] = [];
+    terminal.on('error', (error) => failures.push(error));
+
+    terminal.write('a line');
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(failures.map((error) => error.message)).toEqual(['write EIO']);
+    expect(terminal.destroyed).toBe(false);
+  });
+});
+
+describe("main's stdio guard", () => {
+  it('is installed before the handler that logs to the console', () => {
+    const installer = readFileSync(join(__dirname, 'installUnexpectedErrorHandlers.ts'), 'utf8');
+    const guard = installer.indexOf('ignoreStdioErrors([process.stdout, process.stderr])');
+    const handler = installer.indexOf('handleUnexpectedErrors(');
+    expect(guard).toBeGreaterThan(-1);
+    expect(guard).toBeLessThan(handler);
   });
 });
