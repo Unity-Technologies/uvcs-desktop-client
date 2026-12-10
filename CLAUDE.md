@@ -91,7 +91,7 @@ Before adding or changing a `cm` call, answer these (the why and the numbers: do
    never on a timer (the incoming check is the one exception). Immutable results use `IMMUTABLE_QUERY`, heavy lists
    that rarely change `SLOW_CHANGING_QUERY`, equivalent filters share one query key (`compactFilter`).
 5. **How is it read?** A list, anything that grows with the repository or the workspace, is read as it arrives
-   (`queryRecords`, `queryXmlElements`), never as one string; `query()` and `execute()` take only a small answer or an
+   (`queryRecords`, `queryLines`), never as one string; `query()` and `execute()` take only a small answer or an
    operation, whose ends they keep. Each command says which in `COMMAND_OUTPUTS` (ARCHITECTURE.md "Parsing `cm`
    output": "No list is one string").
 6. **What does it refresh?** An operation declares what it `affects` (`refreshScopes.ts`); reads refresh nothing.
