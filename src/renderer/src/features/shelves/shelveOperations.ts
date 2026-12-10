@@ -9,6 +9,7 @@ import { runOperation, runVoidAction } from '../../app/operations/runOperation';
 import { isAffectedByShelveApplied, isAffectedByShelveComment, isAffectedByShelveDeletion, isAffectedByShelvingAway } from '../../app/refresh/refreshScopes';
 import { askForComment } from '../../components/EditCommentDialog';
 import { workspaceTakesMerges } from '../../components/workspaceTakesMerges';
+import { partialWorkspaceWayOut } from '../../components/partialWorkspaceWayOut';
 import { pluralize } from '../../lib/text';
 import { confirm } from '../../ui/dialog/confirm';
 import { toast } from '../../ui/toast/toastStore';
@@ -37,7 +38,7 @@ export async function applyShelve(workspacePath: string, shelveId: number, delet
       return true;
     case 'conflicts':
       if (!workspaceTakesMerges(workspacePath)) {
-        toast.info(`Shelve ${shelveId} wasn’t applied`, 'It needs a merge, which a partial workspace can’t take. Download the whole branch first, or apply it in a standard workspace.');
+        toast.info(`Shelve ${shelveId} wasn’t applied`, `It needs a merge, which a partial workspace can’t take. ${partialWorkspaceWayOut(workspacePath, 'To apply it here')}`);
         return false;
       }
       navigation.openPage({ kind: 'merge', request: { kind: 'merge', sourceSpec: spec.shelve(shelveId), ...(deleteShelve && { deleteShelve }) } });

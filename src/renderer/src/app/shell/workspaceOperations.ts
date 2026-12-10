@@ -70,7 +70,7 @@ export async function switchWorkspace(
     run: (operationId) => api.workspaces.switchTo(workspacePath, targetSpec, operationId, action),
     // Once changes are shelved, stopping halfway would leave them in limbo.
     cancellable: !action,
-    success: (switched) => switchToast(switched, displayName),
+    success: (switched) => switchToast(switched, displayName, targetSpec.startsWith('br:')),
   });
   await offerFilesNotUpdated(workspacePath, result?.notUpdated);
   return Boolean(result);

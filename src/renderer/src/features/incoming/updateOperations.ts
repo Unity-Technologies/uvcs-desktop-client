@@ -153,7 +153,7 @@ export async function updateBringingChanges(workspacePath: string, incoming: Bra
     // Once changes are shelved, stopping halfway would leave them in limbo.
     cancellable: false,
     run: (operationId) => api.workspaces.switchTo(workspacePath, spec.branch(incoming.branch), operationId, 'bring'),
-    success: (brought) => toastWithChanges(brought, updatedMessage(incoming)),
+    success: (brought) => toastWithChanges(brought, updatedMessage(incoming), true),
   });
   if (!result) return false;
   showUpdatedMoment(workspacePath, incoming);
