@@ -1,5 +1,5 @@
 import type { Place, RepositoryPlace } from '../domain/place';
-import type { DeletedItemRestore, FoundPath, ItemDetails, ItemMove, PathMatching, RepositoryTreePoint, RestoreOutcome, RevisionType, TreeItem } from '../domain/explorer';
+import type { DeletedItemRestore, FilesSize, FoundPath, ItemDetails, ItemMove, PathMatching, RepositoryTreePoint, RestoreOutcome, RevisionType, TreeItem } from '../domain/explorer';
 
 export interface ExplorerApi {
   /** Children of a workspace directory (`''` is the root), including private items. */
@@ -21,6 +21,11 @@ export interface ExplorerApi {
   prepareRepositoryPaths(place: RepositoryPlace, changesetId: number): Promise<void>;
   /** Stops a search of `findRepositoryPaths`: a newer query replaced it, or its dialog closed. Its tree is kept. */
   stopFindingRepositoryPaths(searchId: string): Promise<void>;
+  /**
+   * How many files are at or below `paths` in a repository's tree at a changeset, and their bytes: what a folder
+   * chooser's picks download. Read from the tree `findRepositoryPaths` lists, listing it first when no search did.
+   */
+  sizeOfRepositoryPaths(place: RepositoryPlace, changesetId: number, paths: string[]): Promise<FilesSize>;
   /** Every path in the workspace, private ones included, for quick "go to file" searches. Read from disk, not `cm`. */
   listAllPaths(workspacePath: string): Promise<{ path: string; isDirectory: boolean }[]>;
   details(workspacePath: string, path: string): Promise<ItemDetails>;

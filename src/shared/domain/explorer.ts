@@ -129,6 +129,12 @@ export interface FoundPath {
   xlink?: true;
 }
 
+/** The files at or below some paths of a repository's tree, how many and their bytes: what downloading them brings. */
+export interface FilesSize {
+  files: number;
+  bytes: number;
+}
+
 /**
  * How a search of a repository's paths matches: `best`, Go to file's, ranks the paths by how well their letters match
  * and keeps the best few; `words`, a folder chooser's, keeps the paths that hold every word as list filters do

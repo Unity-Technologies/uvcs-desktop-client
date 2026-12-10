@@ -2,14 +2,15 @@
 // a file"). `cm` filters no tree by name, so the first search of a changeset lists its whole tree once
 // (`repositoryPathsArgs`) and keeps it as a file of the session's (`SessionFolder`); every later search of it reads
 // that file, never the server. Nothing holds the tree in memory: each item is written down and matched as it arrives,
-// and a search keeps only its best results (`BestPaths`).
+// and a search keeps only its best results (`BestPaths`). The same file tells how much a folder chooser's picks
+// download (`sizeOf`): the files below them and their sizes.
 
 import { createHash } from 'node:crypto';
 import { closeSync, createReadStream, openSync, rmSync, writeSync } from 'node:fs';
 import { rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import type { FoundPath, FoundPathsSource, PathMatching } from '@shared/domain/explorer';
+import type { FilesSize, FoundPath, FoundPathsSource, PathMatching } from '@shared/domain/explorer';
 import type { RepositoryPlace } from '@shared/domain/place';
 import { cmPlace } from '../cm/cmPlace';
 import type { CmClient } from '../cm/CmClient';
@@ -103,6 +104,22 @@ export class RepositoryPathSearch {
     if (tree.file === null) tree.listing ??= this.startListing(place, changesetId, tree);
   }
 
+  /**
+   * How many files are at or below `paths` in the changeset's tree, and their bytes: what downloading them brings. Read
+   * from the tree's file, the same a search reads, listed from the server first when no search did.
+   */
+  async sizeOf(place: RepositoryPlace, changesetId: number, paths: readonly string[]): Promise<FilesSize> {
+    const tree = this.treeOf(place, changesetId);
+    try {
+      return await sizeInFile(tree.file ?? (await (tree.listing ??= this.startListing(place, changesetId, tree))), new Set(paths));
+    } catch (error) {
+      if (!isMissingFile(error) || tree.file === null) throw error;
+      // The tree's file went (the OS cleared its temp folder): list it again.
+      this.forgetTree(tree);
+      return this.sizeOf(place, changesetId, paths);
+    }
+  }
+
   /** Lets a repository's trees go: its last window left it (`onRepositoryLeft`). A listing under way stops. */
   forget(repository: string): void {
     for (const tree of [...this.trees.values()]) if (tree.repository === repository) this.forgetTree(tree);
@@ -159,7 +176,7 @@ export class RepositoryPathSearch {
       for await (const line of lines) {
         // Stopped, or the matches kept are all it keeps (`WordMatchedPaths`): the rest of the file can't change them.
         if (signal?.aborted || best.done) break;
-        const item = readListedPathLine(line);
+        const item = readListedPathLine(line)?.item;
         if (!item) continue;
         best.offer(item);
         if (++sinceUpdate < ITEMS_PER_UPDATE || !best.changed) continue;
@@ -199,11 +216,11 @@ export class RepositoryPathSearch {
       await this.cm.executeRecords(
         repositoryPathsArgs(at.spec(`cs:${changesetId}`)),
         (fields) => {
-          const item = readListedPath(fields);
-          if (!item) return undefined;
-          into.write(listedPathLine(item));
+          const listed = readListedPath(fields);
+          if (!listed) return undefined;
+          into.write(listedPathLine(listed));
           tree.listed++;
-          for (const listener of tree.listeners) listener(item);
+          for (const listener of tree.listeners) listener(listed.item);
           // Nothing is kept: the item is in the file, and in the searches' best results when it is one of them.
           return undefined;
         },
@@ -248,6 +265,30 @@ export class RepositoryPathSearch {
 
 function treeKey(repository: string, changesetId: number): string {
   return `${repository}#${changesetId}`;
+}
+
+/** Counts the files of a tree's file at or below any of `roots`, and adds up their sizes. */
+async function sizeInFile(file: string, roots: ReadonlySet<string>): Promise<FilesSize> {
+  const lines = createInterface({ input: createReadStream(file, { encoding: 'utf8' }), crlfDelay: Infinity });
+  const size = { files: 0, bytes: 0 };
+  try {
+    for await (const line of lines) {
+      const listed = readListedPathLine(line);
+      if (!listed || listed.item.isDirectory || !isAtOrBelowAny(listed.item.path, roots)) continue;
+      size.files++;
+      size.bytes += listed.size;
+    }
+  } finally {
+    lines.close();
+  }
+  return size;
+}
+
+function isAtOrBelowAny(path: string, roots: ReadonlySet<string>): boolean {
+  for (let at = path; ; at = at.slice(0, at.lastIndexOf('/'))) {
+    if (roots.has(at)) return true;
+    if (!at.includes('/')) return false;
+  }
 }
 
 function isMissingFile(error: unknown): boolean {

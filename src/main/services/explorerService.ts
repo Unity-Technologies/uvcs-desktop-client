@@ -126,6 +126,7 @@ export function createExplorerService({ cm, operations, workspaceCopies, headers
     findRepositoryPaths,
     prepareRepositoryPaths: async (place, changesetId) => repositoryPaths.prepare(place, changesetId),
     stopFindingRepositoryPaths: async (searchId) => pathSearches.get(searchId)?.abort(),
+    sizeOfRepositoryPaths: async (place, changesetId, paths) => repositoryPaths.sizeOf(place, changesetId, paths),
     listAllPaths: listWorkspacePaths,
     details,
     addRecursive,
