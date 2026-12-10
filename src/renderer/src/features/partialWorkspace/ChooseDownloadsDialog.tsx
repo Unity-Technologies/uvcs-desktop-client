@@ -124,10 +124,7 @@ function ChooseDownloadsDialog({ workspacePath, initialPath, close }: { workspac
       onClose={close}
       footer={
         <>
-          <span className={styles.summary}>
-            {downloadSummary(rules, downloadSize.size)}
-            {downloadSize.counting && <Spinner size={12} />}
-          </span>
+          <span className={styles.summary}>{downloadSummary(rules, downloadSize)}</span>
           <Button onClick={close}>Cancel</Button>
           <Button variant="primary" disabled={!canApply(rules, applying, choicesAwaitReads(tree, choices, failures))} onClick={() => void apply()}>
             Apply

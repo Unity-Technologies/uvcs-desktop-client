@@ -30,7 +30,7 @@ export const readListedPath: ReadRecord<ListedPath> = ([type, path, name = '', s
   // `cm ls` lists an xlink as a folder (`dir`) of the tree, named after its target, and walks into it.
   const isDirectory = type === 'dir';
   if (isDirectory) return { item: parseXlinkName(name) ? { path: relative, isDirectory, xlink: true } : { path: relative, isDirectory }, size: 0 };
-  return { item: { path: relative, isDirectory }, size: Math.max(0, integerValue(size)) };
+  return { item: { path: relative, isDirectory }, size: sizeValue(size) };
 };
 
 /**
@@ -56,5 +56,10 @@ export function readListedPathLine(line: string): ListedPath | undefined {
 function readFileLine(line: string): ListedPath | undefined {
   const space = line.indexOf(' ');
   if (space < 0 || space === line.length - 1) return undefined;
-  return { item: { path: line.slice(space + 1), isDirectory: false }, size: Math.max(0, integerValue(line.slice(1, space))) };
+  return { item: { path: line.slice(space + 1), isDirectory: false }, size: sizeValue(line.slice(1, space)) };
+}
+
+/** A file's size as `cm` prints it; one it can't read counts as empty. */
+function sizeValue(value: string): number {
+  return Math.max(0, integerValue(value));
 }

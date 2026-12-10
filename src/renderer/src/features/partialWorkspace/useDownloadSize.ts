@@ -6,7 +6,7 @@ import { api } from '../../api/client';
 import { queryKeys } from '../../api/queryKeys';
 import { IMMUTABLE_QUERY } from '../../app/queryClient';
 import { useSettledValue } from '../../lib/useSettled';
-import { downloadedPaths, downloadSizeOf, sizeFromListings, type DownloadSize } from './downloadSize';
+import { downloadedPaths, downloadSizeOf, readsTreeSize, sizeFromListings, type DownloadSize } from './downloadSize';
 
 /**
  * The size of what Apply downloads from the tree at `changeset`: summed from the folder listings when it downloads
@@ -22,7 +22,7 @@ export function useDownloadSize(
   const fromListings = sizeFromListings(paths, listings);
   const key = paths.join('\n');
   const settled = useSettledValue(paths, key);
-  const reads = fromListings === null && changeset !== null && paths.length > 0;
+  const reads = readsTreeSize(paths, fromListings, changeset);
   const read = useQuery({
     queryKey: queryKeys.inPlace(place, 'filesSize', changeset, settled),
     queryFn: () => api.explorer.sizeOfRepositoryPaths(place, changeset!, settled),
@@ -30,5 +30,6 @@ export function useDownloadSize(
     staleTime: Infinity,
     meta: IMMUTABLE_QUERY,
   });
+  // `settled` holds the paths of the last key that stayed put: the read is of the picks now only when they match.
   return downloadSizeOf(fromListings, reads ? { current: settled.join('\n') === key, data: read.data, failed: read.isError } : null);
 }

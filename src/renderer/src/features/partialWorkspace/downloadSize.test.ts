@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { TreeItem } from '@shared/domain/explorer';
+import type { FilesSize, TreeItem } from '@shared/domain/explorer';
 import type { ItemType } from '@shared/domain/pendingChanges';
-import { downloadedPaths, downloadSizeOf, downloadSummary, sizeFromListings, type SizeRead } from './downloadSize';
+import { downloadedPaths, downloadSizeOf, downloadSummary, readsTreeSize, sizeFromListings, type DownloadSize, type SizeRead } from './downloadSize';
 
 function item(path: string, itemType: ItemType, size = 0): TreeItem {
   return {
@@ -53,6 +53,18 @@ describe('sizeFromListings', () => {
   });
 });
 
+describe('readsTreeSize', () => {
+  it('reads the whole tree for a folder or an xlink, once there is a tree', () => {
+    expect(readsTreeSize(['Assets'], null, 12)).toBe(true);
+    expect(readsTreeSize(['Assets'], null, null)).toBe(false);
+  });
+
+  it('never reads it for files the listings sum, or when nothing is downloaded', () => {
+    expect(readsTreeSize(['readme.md'], { files: 1, bytes: 10 }, 12)).toBe(false);
+    expect(readsTreeSize([], null, 12)).toBe(false);
+  });
+});
+
 describe('downloadSizeOf', () => {
   const read = (overrides: Partial<SizeRead>): SizeRead => ({ current: true, data: undefined, failed: false, ...overrides });
 
@@ -77,23 +89,29 @@ describe('downloadSizeOf', () => {
 });
 
 describe('downloadSummary', () => {
+  const told = (size: FilesSize): DownloadSize => ({ size, counting: false });
+  const untold: DownloadSize = { size: undefined, counting: false };
   const download = { path: 'a', load: true };
   const removal = { path: 'c', load: false };
 
   it('says the files Apply downloads and their size once told', () => {
-    expect(downloadSummary([download], { files: 31_832, bytes: 7_226_000_000 })).toBe('31,832 files (6.7 GB) to download');
-    expect(downloadSummary([download], { files: 1, bytes: 2048 })).toBe('1 file (2.0 KB) to download');
-    expect(downloadSummary([download, removal], { files: 4, bytes: 100 })).toBe('4 files (100 B) to download, 1 to remove');
+    expect(downloadSummary([download], told({ files: 31_832, bytes: 7_226_000_000 }))).toBe('31,832 files (6.7 GB) to download');
+    expect(downloadSummary([download], told({ files: 1, bytes: 2048 }))).toBe('1 file (2.0 KB) to download');
+    expect(downloadSummary([download, removal], told({ files: 4, bytes: 100 }))).toBe('4 files (100 B) to download, 1 to remove');
   });
 
   it('counts the items Apply downloads until the size is told, or when they hold no file', () => {
-    expect(downloadSummary([download], undefined)).toBe('1 item to download');
-    expect(downloadSummary([download, { path: 'b', load: true }, removal], undefined)).toBe('2 items to download, 1 to remove');
-    expect(downloadSummary([download], { files: 0, bytes: 0 })).toBe('1 item to download');
+    expect(downloadSummary([download], untold)).toBe('1 item to download');
+    expect(downloadSummary([download, { path: 'b', load: true }, removal], untold)).toBe('2 items to download, 1 to remove');
+    expect(downloadSummary([download], told({ files: 0, bytes: 0 }))).toBe('1 item to download');
+  });
+
+  it('says while it counts the files', () => {
+    expect(downloadSummary([download, removal], { size: undefined, counting: true })).toBe('1 item to download, 1 to remove (counting files…)');
   });
 
   it('says what Apply removes alone, or that nothing changes', () => {
-    expect(downloadSummary([removal, { path: 'd', load: false }], { files: 0, bytes: 0 })).toBe('2 items to remove');
-    expect(downloadSummary([], undefined)).toBe('No changes');
+    expect(downloadSummary([removal, { path: 'd', load: false }], told({ files: 0, bytes: 0 }))).toBe('2 items to remove');
+    expect(downloadSummary([], untold)).toBe('No changes');
   });
 });
