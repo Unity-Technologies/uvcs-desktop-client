@@ -57,13 +57,16 @@ the tree on it (`browseOpening`, the tree remounted by `reveals`). ⌘P (Ctrl+P 
 (`goToFile`'s keys) and the palette's "Go to file…" bring the keyboard to the field, greyed until the changeset to search
 is known. Enter picks only results that answer what is typed (`repositoryFileSearchKey`). Files searches the head of the branch it shows, Browse
 repository the changeset it shows. Choose what to download reads the same listing but matches whole words and shows
-what it found in its tree (docs/features/partial-workspaces.md "Choosing what to download").
+what it found in its tree, and sums the sizes it holds to say how much Apply downloads (docs/features/partial-workspaces.md
+"Choosing what to download").
 
 `cm` filters no tree by name, so the changeset's whole tree is listed once (`RepositoryPathSearch`), on the first
 keystroke (`listsTreeNow`, `prepareRepositoryPaths`): a tree the user only browses never costs the server that
-listing, and the listing's seconds pass while the rest of the query is typed.
+listing, and the listing's seconds pass while the rest of the query is typed. Choose what to download also starts
+it on the first folder picked, to count the files that pick downloads (`RepositoryPathSearch.sizeOf`). Each file is
+written to the tree's file as `f<size> <path>`, a folder as `d<path>`, an xlink as `x<path>` (`listedPathLine`).
 
-- **One `cm ls / -R --tree=cs:<head>@<repository> --format={type}␟{path}␞`** (`repositoryPathsArgs`), in a process of
+- **One `cm ls / -R --tree=cs:<head>@<repository> --format={type}␟{path}␟{name}␟{size}␞`** (`repositoryPathsArgs`), in a process of
   its own (`executeRecords`): cancellable, and it never holds a pooled shell for its seconds. Its records are read as
   they arrive, each written to a file of the session's (`SessionFolder`, `uvcs-trees-<pid>-…`) and offered to the
   searches waiting, and nothing is kept: a search keeps its best 60 alone (`BestPaths`, ranked as the renderer's lists

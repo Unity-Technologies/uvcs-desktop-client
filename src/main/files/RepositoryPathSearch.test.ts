@@ -32,15 +32,15 @@ vi.mock('node:readline', async (importOriginal) => {
 
 const GAME = repositoryPlace('game@local');
 
-/** `cm ls / -R --tree=… --format={type}␟{path}␟{name}␞` as cm prints it: the root, then every item. */
+/** `cm ls / -R --tree=… --format={type}␟{path}␟{name}␟{size}␞` as cm prints it: the root, then every item. */
 const TREE = formatOutput(
-  ['dir', '/'],
-  ['dir', '/Assets'],
-  ['txt', '/Assets/Player.cs'],
-  ['txt', '/Assets/PlayerController.cs'],
-  ['dir', '/Assets/Players'],
-  ['bin', '/Assets/Enemy.png'],
-  ['txt', '/README.md'],
+  ['dir', '/', '.', '0'],
+  ['dir', '/Assets', 'Assets', '0'],
+  ['txt', '/Assets/Player.cs', 'Player.cs', '100'],
+  ['txt', '/Assets/PlayerController.cs', 'PlayerController.cs', '200'],
+  ['dir', '/Assets/Players', 'Players', '0'],
+  ['bin', '/Assets/Enemy.png', 'Enemy.png', '4000'],
+  ['txt', '/README.md', 'README.md', '10'],
 );
 
 async function setUp(answer: CmAnswer = TREE) {
@@ -61,7 +61,7 @@ describe('finding a file in a repository explored without a workspace', () => {
     expect(paths(await search.search(GAME, 12, 'player', { limit: 10 }))).toEqual(['Assets/Players', 'Assets/Player.cs', 'Assets/PlayerController.cs']);
 
     expect(fake.commands.map(({ via, args, options }) => ({ via, args, outsideWorkspaces: options.outsideWorkspaces }))).toEqual([
-      { via: 'execute', args: ['ls', '/', '-R', '--tree=cs:12@game@local', '--format={type}\u001f{path}\u001f{name}\u001e'], outsideWorkspaces: true },
+      { via: 'execute', args: ['ls', '/', '-R', '--tree=cs:12@game@local', '--format={type}\u001f{path}\u001f{name}\u001f{size}\u001e'], outsideWorkspaces: true },
     ]);
     expect(fake.commands[0]!.readsRecords).toBe(true);
   });
@@ -102,7 +102,7 @@ describe('finding a file in a repository explored without a workspace', () => {
     const [file] = await treeFiles();
     expect(file).toMatch(/-12\.paths$/);
     const folder = (await readdir(tempFolder))[0]!;
-    expect(await readFile(join(tempFolder, folder, file!), 'utf8')).toBe('dAssets\nfAssets/Player.cs\nfAssets/PlayerController.cs\ndAssets/Players\nfAssets/Enemy.png\nfREADME.md\n');
+    expect(await readFile(join(tempFolder, folder, file!), 'utf8')).toBe('dAssets\nf100 Assets/Player.cs\nf200 Assets/PlayerController.cs\ndAssets/Players\nf4000 Assets/Enemy.png\nf10 README.md\n');
   });
 
   it('lists the tree ahead of the first search, once, which then joins that listing', async () => {
@@ -243,5 +243,67 @@ describe('finding a file in a repository explored without a workspace', () => {
 
     search.dispose();
     expect((await readdir(tempFolder)).filter((name) => existsSync(join(tempFolder, name)))).toEqual([]);
+  });
+});
+
+describe('the size of what a folder chooser downloads', () => {
+  it('counts the files at or below each path and adds up their sizes, never a folder named alike', async () => {
+    const { search } = await setUp(
+      formatOutput(
+        ['dir', '/', '.', '0'],
+        ['dir', '/Assets', 'Assets', '0'],
+        ['txt', '/Assets/Player.cs', 'Player.cs', '100'],
+        ['dir', '/Assets/Art', 'Art', '0'],
+        ['bin', '/Assets/Art/Hero.png', 'Hero.png', '5000'],
+        ['dir', '/AssetsOld', 'AssetsOld', '0'],
+        ['txt', '/AssetsOld/Legacy.cs', 'Legacy.cs', '70'],
+        ['txt', '/README.md', 'README.md', '10'],
+      ),
+    );
+
+    expect(await search.sizeOf(GAME, 12, ['Assets', 'README.md'])).toEqual({ files: 3, bytes: 5110 });
+    expect(await search.sizeOf(GAME, 12, ['Assets/Art'])).toEqual({ files: 1, bytes: 5000 });
+    expect(await search.sizeOf(GAME, 12, [])).toEqual({ files: 0, bytes: 0 });
+  });
+
+  it("counts an xlink's files, which the listing walks into", async () => {
+    const { search } = await setUp(
+      formatOutput(
+        ['dir', '/', '.', '0'],
+        ['dir', '/Packages/Engine', 'Engine -> xlink -> / 1@lib@local', '0'],
+        ['txt', '/Packages/Engine/Physics.cs', 'Physics.cs', '300'],
+      ),
+    );
+
+    expect(await search.sizeOf(GAME, 12, ['Packages/Engine'])).toEqual({ files: 1, bytes: 300 });
+  });
+
+  it('lists the tree once for the searches and the sizes asked of it', async () => {
+    const { fake, search } = await setUp();
+
+    expect(await search.sizeOf(GAME, 12, ['Assets'])).toEqual({ files: 3, bytes: 4300 });
+    expect(paths(await search.search(GAME, 12, 'readme', { limit: 10 }))).toEqual(['README.md']);
+    expect(await search.sizeOf(GAME, 12, ['README.md'])).toEqual({ files: 1, bytes: 10 });
+
+    expect(fake.commands).toHaveLength(1);
+  });
+
+  it('fails as the listing does, and lists it again the next time', async () => {
+    let calls = 0;
+    const { fake, search } = await setUp(() => (++calls === 1 ? cmFails('connection lost') : TREE));
+
+    await expect(search.sizeOf(GAME, 12, ['Assets'])).rejects.toThrow();
+    expect(await search.sizeOf(GAME, 12, ['Assets'])).toEqual({ files: 3, bytes: 4300 });
+    expect(fake.commands).toHaveLength(2);
+  });
+
+  it('lists again a tree whose file went', async () => {
+    const { fake, search, tempFolder, treeFiles } = await setUp();
+    await search.sizeOf(GAME, 12, ['Assets']);
+    const folder = (await readdir(tempFolder))[0]!;
+    await rm(join(tempFolder, folder, (await treeFiles())[0]!));
+
+    expect(await search.sizeOf(GAME, 12, ['README.md'])).toEqual({ files: 1, bytes: 10 });
+    expect(fake.commands).toHaveLength(2);
   });
 });

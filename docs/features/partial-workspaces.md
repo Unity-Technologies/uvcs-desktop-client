@@ -109,13 +109,24 @@ Its decisions are pure and tested:
   load a folder that holds anything already. The root is never removed, only its items.
 - `downloadTree.ts`: the rows shown (`downloadRows`; each folder lists folders and xlinks first, then files, by name,
   as Files does: `downloadTreeOf`, `sortItems`), what Apply does to each (`downloadChangeOf`) and how a row shows
-  it (`downloadChangeMarker`), the keys (`downloadKey`, a desktop tree's), the body's state (`rootStatus`) and the
-  summary beside Apply (`rulesSummary`). Only what Apply changes stands out: checkboxes and names look as any other, and
+  it (`downloadChangeMarker`), the keys (`downloadKey`, a desktop tree's) and the body's state (`rootStatus`). Only
+  what Apply changes stands out: checkboxes and names look as any other, and
   an item it downloads has a green Download pill at the row's end, one it removes a red Remove pill
   (`downloadChangeMarker`), so the change reads without its color too. What it keeps, leaves out or changes in part (a
   mixed folder) has none.
 - `downloadTreeReads.ts`: what the folder reads give the tree (`downloadTreeReads`: the listings, what's loaded, the
   folders that failed to read) and when Apply can run (`canApply`).
+- `downloadSize.ts`: the summary beside Apply (`downloadSummary`) and the size it shows (`downloadSizeOf`).
+
+The summary says how many files Apply downloads and their size ("31,832 files (6.7 GB) to download, 2 to remove"),
+so a pick that would fill the disk shows before Apply. Picks of files alone are summed from the folder listings
+already read, which hold each file's size (`sizeFromListings`): no read. A folder or an xlink holds files no listing
+read, so their count comes from the whole tree's listing, the one the search reads (`readsTreeSize`,
+`useDownloadSize`, `explorer.sizeOfRepositoryPaths`, `RepositoryPathSearch.sizeOf`). The first folder picked
+starts it: one `cm ls -R` per changeset, shared with the search, as Gluon lists its tree. After that, each set of
+picks that stays put a moment (`useSettledValue`) is summed from the listing's file on disk, never the server.
+Until the count is in, the summary counts the items picked and says it's counting files; if the listing fails, it
+keeps the item count.
 
 An xlink is downloaded whole, like a file: its own repository's folders aren't chosen here. The tree's listing for
 the search (`cm ls -R`) walks into xlinks and lists each as a folder; its `{name}` tells it apart (`parseXlinkName`,
