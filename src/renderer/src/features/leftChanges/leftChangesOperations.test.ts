@@ -87,7 +87,7 @@ describe('restoreLeftChanges', () => {
       {
         kind: 'info',
         title: 'Your changes weren’t restored',
-        detail: 'They need a merge, which a partial workspace can’t take. They’re safe in shelve 12: apply it in a standard workspace.',
+        detail: 'They need a merge, which a partial workspace can’t take. They’re safe in shelve 12. Download the whole branch first, or apply it in a standard workspace.',
       },
     ]);
   });

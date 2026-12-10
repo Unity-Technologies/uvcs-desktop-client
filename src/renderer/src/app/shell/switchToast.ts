@@ -61,7 +61,7 @@ function changesEnding(result: SwitchResult, title: string): OperationSuccess {
             result.conflictCount > 0
               ? `${pluralize(result.conflictCount, 'file needs', 'files need')} a merge to bring your changes, which a partial workspace can’t take.`
               : 'Your changes weren’t applied yet.',
-            `They’re safe in shelve ${result.shelveId}: merge it in a standard workspace.`,
+            `They’re safe in shelve ${result.shelveId}. Download the whole branch first, or apply it in a standard workspace.`,
           ),
           action: undefined,
         };

@@ -32,7 +32,7 @@ const LISTING = recordsOutput(
 describe('noLoadedTreeMessage', () => {
   it('says what to do on a shelve and in a partial workspace, neither of which has one changeset loaded', () => {
     expect(noLoadedTreeMessage({ kind: 'shelve', name: '3' })).toMatch(/shelve.*Switch it to a branch/);
-    expect(noLoadedTreeMessage({ kind: 'branch', name: '/main' })).toMatch(/partial workspace.*standard workspace/);
+    expect(noLoadedTreeMessage({ kind: 'branch', name: '/main' })).toMatch(/partial workspace.*Download the whole branch first/);
   });
 });
 

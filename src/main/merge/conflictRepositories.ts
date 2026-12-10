@@ -114,7 +114,7 @@ async function loadedTree(cm: CmClient, workspacePath: string): Promise<string> 
 export function noLoadedTreeMessage(selector: WorkspaceSelector): string {
   return selector.kind === 'shelve'
     ? "A workspace on a shelve can't take a merge. Switch it to a branch first."
-    : "A partial workspace can't take a merge. Update it, or merge in a standard workspace.";
+    : "A partial workspace can't take a merge. Download the whole branch first, or merge in a standard workspace.";
 }
 
 /** `cm ls` of the conflicting files in `tree`. */

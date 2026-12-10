@@ -39,7 +39,7 @@ export async function restoreLeftChanges(workspacePath: string, left: LeftChange
       if (!workspaceTakesMerges(workspacePath)) {
         toast.info(
           'Your changes weren’t restored',
-          `They need a merge, which a partial workspace can’t take. They’re safe in shelve ${result.shelveId}: apply it in a standard workspace.`,
+          `They need a merge, which a partial workspace can’t take. They’re safe in shelve ${result.shelveId}. Download the whole branch first, or apply it in a standard workspace.`,
         );
         break;
       }

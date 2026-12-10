@@ -49,7 +49,7 @@ describe('switchToast', () => {
     expect(words(switchToast({ kind: 'bringPending', conflictCount: 2, shelveId: 5, mergesHere: false }, '/main/task'))).toEqual({
       kind: 'info',
       title: 'Switched to /main/task',
-      detail: '2 files need a merge to bring your changes, which a partial workspace can’t take. They’re safe in shelve 5: merge it in a standard workspace.',
+      detail: '2 files need a merge to bring your changes, which a partial workspace can’t take. They’re safe in shelve 5. Download the whole branch first, or apply it in a standard workspace.',
       action: undefined,
     });
   });
