@@ -240,9 +240,9 @@ It asks first (`askWholeBranchDownload`, its words in `wholeBranchDownload.ts`):
 everything on it downloads, with no size estimate, which would cost a server read of the whole tree. With pending
 changes it asks what happens to them (`wholeBranchCards`: bring them along, or undo them, `UNDO_CHANGES_DESCRIPTION`).
 The toast says the whole branch is on disk, that the workspace is standard now, and what happened to the changes
-(`wholeBranchToast`). The service forgets
-the kind it read and tells every window the kind changed (`downloadWholeBranchOf`, `workspaceKindChanged`), also when
-the switch failed: `cm` may have converted the workspace before failing.
+(`wholeBranchToast`). The service forgets the kind it read and tells every window the kind changed
+(`downloadWholeBranchOf`, `workspaceKindChanged`), also when the switch failed: `cm` may have converted the workspace
+before failing.
 
 ## Merges
 
