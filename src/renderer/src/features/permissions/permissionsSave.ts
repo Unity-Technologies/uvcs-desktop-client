@@ -25,3 +25,8 @@ export function permissionsSaveButton({ changeCount, saving, createsGroup, group
   if (createsGroup && groupBranchCount === 0) return { enabled: false, label, disabledReason: 'Name the branches of the new group first' };
   return { enabled: true, label, disabledReason: undefined };
 }
+
+/** The button that dismisses the dialog: it cancels edits not saved yet, or closes it once a save left none. */
+export function permissionsDismissLabel(changeCount: number): 'Cancel' | 'Close' {
+  return changeCount === 0 ? 'Close' : 'Cancel';
+}

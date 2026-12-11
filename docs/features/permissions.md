@@ -102,7 +102,9 @@ Specs: `permissionSpec` (`repserver:local`, `rep:game@local`, `br:/main@game@loc
   choice outlined (dashed) beside the new one, so "was → now" reads at a glance and picking it back undoes the edit
   (`savedChoices`; a change of overrides alone keeps the choice and shows only in the footer); an edited member's
   status starts with "Edited" (`memberStatus`). No other mark: dots and bars were tried and read as noise. The footer
-  counts the edits and lists them in words with an undo each (`changeLines`); Save says how many. Saving asks first when it removes an entry, denies
+  counts the edits and lists them in words with an undo each (`changeLines`); Save says how many. **Saving keeps the
+  dialog open** on the permissions as the server has them now, with no edits left, so several changes can be made one
+  after another; Cancel then reads Close (`permissionsDismissLabel`). Saving asks first when it removes an entry, denies
   "Change permissions" or gives the object away (`needsConfirmation`); closing with unsaved edits asks to discard
   them.
 - **Keyboard first**: the members list and the grid are one Tab stop each; ↑ ↓ move, ← → step through the choices,

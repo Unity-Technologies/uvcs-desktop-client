@@ -20,7 +20,7 @@ import { PathScope } from './PathScope';
 import { PermissionsEditor } from './PermissionsEditor';
 import { useMemberNames, usePermissions } from './permissionsQueries';
 import { changeCount, draftChanges, EMPTY_DRAFT, setOwner, undoMember, type PermissionsDraft } from './permissionsDraft';
-import { permissionsSaveButton } from './permissionsSave';
+import { permissionsDismissLabel, permissionsSaveButton } from './permissionsSave';
 import { describeTarget } from './permissionTargets';
 import { savePermissions } from './savePermissions';
 import styles from './PermissionsDialog.module.css';
@@ -60,11 +60,16 @@ function PermissionsDialog({ target: opened, place, onClose }: PermissionsDialog
     then();
   };
 
+  const clearEdits = (): void => {
+    setDraft(EMPTY_DRAFT);
+    setNewBranches('');
+    setReviewing(false);
+  };
+
   const show = (next: PermissionTarget): void =>
     void leaving(() => {
       setTarget(next);
-      setDraft(EMPTY_DRAFT);
-      setNewBranches('');
+      clearEdits();
     });
 
   const save = async (): Promise<void> => {
@@ -72,7 +77,9 @@ function PermissionsDialog({ target: opened, place, onClose }: PermissionsDialog
     setSaving(true);
     const saved = await savePermissions({ target, permissions, changes, branches: isNewGroup ? branches : undefined, place });
     setSaving(false);
-    if (saved) onClose();
+    // The dialog stays open on the permissions as the server has them now (`savePermissions` resolves once they're
+    // read again), so several changes can be made one after another.
+    if (saved) clearEdits();
   };
 
   const changeGroupBranches = async (): Promise<void> => {
@@ -128,7 +135,7 @@ function PermissionsDialog({ target: opened, place, onClose }: PermissionsDialog
               </Button>
             )}
           </span>
-          <Button onClick={() => void leaving(onClose)}>Cancel</Button>
+          <Button onClick={() => void leaving(onClose)}>{permissionsDismissLabel(count)}</Button>
           <Button variant="primary" disabled={!canSave} loading={saving} data-tip={saveButton.disabledReason} data-tip-shortcut={hotkey('savePermissions')} onClick={() => void save()}>
             {saveButton.label}
           </Button>
