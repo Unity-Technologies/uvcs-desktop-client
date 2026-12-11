@@ -1,10 +1,12 @@
 import { commandFailure, fakeApi } from '../../testing/fakeWindow';
+import { QueryObserver } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../ui/dialog/confirm', () => import('../../testing/fakeDialogs'));
 
 import { workspacePlace } from '@shared/domain/place';
 import { NO_BITS, type ObjectPermissions, type PermissionChanges } from '@shared/domain/permissions';
+import { api } from '../../api/client';
 import { queryKeys } from '../../api/queryKeys';
 import { queryClient } from '../../app/queryClient';
 import { answerConfirms, askedDialogs } from '../../testing/fakeDialogs';
@@ -45,6 +47,21 @@ describe('saving permissions', () => {
     expect(shownToasts()).toEqual([{ kind: 'success', title: 'Permission change saved' }]);
     expect(reread()).toBe(true);
     expect(refreshed()).toEqual([]);
+  });
+
+  it('resolves once the permissions shown are read again, so the dialog stays open on what the server has now', async () => {
+    const now: ObjectPermissions = { ...read, acl: { ...read.acl, entries: [...read.acl.entries, { member: 'Developers', bits: { ...NO_BITS, allowed: ['ci'] } }] } };
+    fakeApi.answer('permissions.apply', () => undefined);
+    fakeApi.answer('permissions.read', () => now);
+    const key = queryKeys.permissions('local', 'br:/main/task@game@local');
+    queryClient.setQueryData(key, read);
+    const shown = new QueryObserver(queryClient, { queryKey: key, queryFn: () => api.permissions.read(branch) });
+    const unsubscribe = shown.subscribe(() => undefined);
+
+    await savePermissions({ target: branch, permissions: read, changes: draftChanges(read, setOwnState(read, EMPTY_DRAFT, developers, ['ci'], 'allow')) });
+
+    expect(queryClient.getQueryData(key)).toEqual(now);
+    unsubscribe();
   });
 
   it('refreshes the lists showing the owner when the object gets another', async () => {
