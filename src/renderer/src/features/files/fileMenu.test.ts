@@ -73,8 +73,10 @@ describe('fileMenu: Choose what to download', () => {
     expect(chooseDownloadsIn(menuOf([item('new.c')], pending))).toBeUndefined();
   });
 
-  it("is not offered on another repository's item", () => {
-    expect(chooseDownloadsIn(menuOf([item('lib/x.c', 'file', 'thirdparty@local')]))).toBeUndefined();
+  it("opens the dialog on an xlinked repository's item, which it opens the xlink to", () => {
+    const entry = chooseDownloadsIn(menuOf([item('lib/x.c', 'file', 'thirdparty@local')]));
+    entry!.run();
+    expect(opened).toEqual([[ws, 'lib/x.c']]);
   });
 
   it.each([
