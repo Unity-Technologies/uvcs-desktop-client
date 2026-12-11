@@ -28,16 +28,22 @@ describe('WordMatchedPaths', () => {
     expect(matched.changed).toBe(false);
   });
 
-  it('stands an xlink for what it finds below it, once: an xlink is downloaded whole', () => {
+  it('keeps what it finds below an xlink, naming the xlinks above it, outermost first', () => {
     const matched = new WordMatchedPaths('shader', 10);
     for (const item of [
       { path: 'Packages/Engine', isDirectory: true, xlink: true as const },
+      { path: 'Packages/Engine/Shaders', isDirectory: true, xlink: true as const },
       file('Packages/Engine/Shaders/Water.shader'),
-      file('Packages/Engine/Shaders/Lava.shader'),
+      file('Packages/Engineering.shader'),
       file('Assets/Sky.shader'),
     ]) matched.offer(item);
 
-    expect(matched.take()).toEqual([{ path: 'Packages/Engine', isDirectory: true, xlink: true }, file('Assets/Sky.shader')]);
+    expect(matched.take()).toEqual([
+      { path: 'Packages/Engine/Shaders', isDirectory: true, xlink: true, xlinksAbove: ['Packages/Engine'] },
+      { ...file('Packages/Engine/Shaders/Water.shader'), xlinksAbove: ['Packages/Engine', 'Packages/Engine/Shaders'] },
+      file('Packages/Engineering.shader'),
+      file('Assets/Sky.shader'),
+    ]);
   });
 
   it('matches nothing for a blank query', () => {

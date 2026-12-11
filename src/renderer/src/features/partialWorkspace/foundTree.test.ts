@@ -52,22 +52,23 @@ describe('foundTreeOf', () => {
     expect(rows.map((row) => row.path)).toEqual(['algorithms', 'algorithms/Algorithms in a Nutshell.pdf']);
   });
 
-  it('shows a found xlink as an item downloaded whole, never a folder to open', () => {
+  it('shows a found xlink as a folder, drawn as an xlink', () => {
     const rows = foundTreeOf({ current: true, query: 'engine', found: [{ path: 'Packages/Engine', isDirectory: true, xlink: true }], tree, choices: none, failures: new Map(), collapsed: new Set() }).rows;
     expect(rows.map((row) => [row.path, row.isDirectory, row.iconType, row.expandable])).toEqual([
       ['Packages', true, 'directory', true],
-      ['Packages/Engine', false, 'xlink', false],
+      ['Packages/Engine', true, 'xlink', false],
     ]);
   });
 
-  it('keeps an xlink that stands for what the search found inside it, though its own name holds no word', () => {
-    const rows = foundTreeOf({ current: true, query: 'shader', found: [{ path: 'Packages/Engine', isDirectory: true, xlink: true }], tree, choices: none, failures: new Map(), collapsed: new Set() }).rows;
-    expect(rows.map((row) => row.path)).toEqual(['Packages', 'Packages/Engine']);
-  });
-
-  it('drops such an xlink while the results answer an older query: it may stand for nothing the words typed now find', () => {
-    const rows = foundTreeOf({ current: false, query: 'shader z', found: [{ path: 'Packages/Engine', isDirectory: true, xlink: true }], tree, choices: none, failures: new Map(), collapsed: new Set() }).rows;
-    expect(rows).toEqual([]);
+  it('shows what was found inside an xlink below it, the xlink drawn as one', () => {
+    const water = { path: 'Packages/Engine/Shaders/Water.shader', isDirectory: false, xlinksAbove: ['Packages/Engine'] };
+    const rows = foundTreeOf({ current: true, query: 'shader', found: [water], tree, choices: none, failures: new Map(), collapsed: new Set() }).rows;
+    expect(rows.map((row) => [row.path, row.iconType, row.expanded])).toEqual([
+      ['Packages', 'directory', true],
+      ['Packages/Engine', 'xlink', true],
+      ['Packages/Engine/Shaders', 'directory', true],
+      ['Packages/Engine/Shaders/Water.shader', 'file', false],
+    ]);
   });
 
   it('shows a folder found with what was found inside it below it, open', () => {
