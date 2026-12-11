@@ -233,6 +233,19 @@ describe('creating a partial workspace', () => {
     expect(commands[1]).toMatchObject({ args: ['partial', 'configure', '+/Code', '+/Audio/engine.wav'], options: { cwd: path } });
   });
 
+  it("reports what cm partial configure downloads as the operation's progress", async () => {
+    const path = await emptyFolder();
+    const { service, progress } = workspaces({
+      'workspace create': '',
+      'partial configure': 'Updated 2 MB of 8 MB (1 of 4 files to download / 1 of 4 operations to apply) - /Code/Ship.cs\n',
+      'workspace list': formatOutput(['game', path, 'g1']),
+    });
+
+    await service.createPartial(request(path), 'op-1');
+
+    expect(progress.at(-1)).toMatchObject({ stage: 'downloading', current: 1, total: 4, currentItem: '/Code/Ship.cs' });
+  });
+
   it('removes the workspace, and the folder it made, when the download fails, so creating it again works', async () => {
     const path = await emptyFolder();
     const { service, lines } = workspaces({
