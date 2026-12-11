@@ -73,6 +73,12 @@ describe('fileMenu: Choose what to download', () => {
     expect(chooseDownloadsIn(menuOf([item('new.c')], pending))).toBeUndefined();
   });
 
+  it('opens the dialog on an xlink', () => {
+    const xlink = { ...item('lib', 'directory', 'thirdparty@local'), xlink: { writable: true, path: '/', changeset: 4, repository: 'thirdparty', server: 'local' } };
+    chooseDownloadsIn(menuOf([xlink]))!.run();
+    expect(opened).toEqual([[ws, 'lib']]);
+  });
+
   it("opens the dialog on an xlinked repository's item, which it opens the xlink to", () => {
     const entry = chooseDownloadsIn(menuOf([item('lib/x.c', 'file', 'thirdparty@local')]));
     entry!.run();

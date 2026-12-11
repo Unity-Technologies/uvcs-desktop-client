@@ -46,6 +46,19 @@ describe('WordMatchedPaths', () => {
     ]);
   });
 
+  it('names an xlink above a match though its own name holds no word, and once full still knows the xlinks', () => {
+    const matched = new WordMatchedPaths('water', 1);
+    for (const item of [
+      { path: 'Lib', isDirectory: true, xlink: true as const },
+      file('Lib/water.png'),
+      { path: 'Engine', isDirectory: true, xlink: true as const },
+      file('Engine/water.shader'),
+    ]) matched.offer(item);
+
+    expect(matched.take()).toEqual([{ ...file('Lib/water.png'), xlinksAbove: ['Lib'] }]);
+    expect(matched.done).toBe(true);
+  });
+
   it('matches nothing for a blank query', () => {
     const matched = new WordMatchedPaths('  ', 5);
     expect(matched.offer(file('README.md'))).toBe(false);
