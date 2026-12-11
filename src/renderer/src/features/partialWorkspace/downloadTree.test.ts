@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TreeItem } from '@shared/domain/explorer';
 import type { ItemType } from '@shared/domain/pendingChanges';
 import type { WorkspaceSelector } from '@shared/domain/workspace';
-import { toggled } from './downloadSelection';
+import { downloadRules, toggled } from './downloadSelection';
 import {
   downloadChangeMarker,
   downloadKey,
@@ -66,23 +66,37 @@ describe('downloadTreeOf', () => {
     ]);
   });
 
-  it('takes folders as folders and everything else, xlinks included, as items downloaded whole', () => {
+  it('takes folders and xlinks as folders to open, and everything else as items downloaded whole', () => {
     const tree = downloadTreeOf(listings, new Map([['', []]]));
     expect(tree.items.get('')).toEqual([
       { path: 'Assets', isDirectory: true, iconType: 'directory' },
-      { path: 'Lib', isDirectory: false, iconType: 'xlink' },
+      { path: 'Lib', isDirectory: true, iconType: 'xlink' },
       { path: 'readme.md', isDirectory: false, iconType: 'file' },
     ]);
     expect(tree.loadedIn.get('')).toEqual([]);
   });
 
-  it('takes a folder `cm ls` lists with an xlink target as an xlink, downloaded whole', () => {
+  it('takes a folder `cm ls` lists with an xlink target as an xlink to open', () => {
     const xlinked: TreeItem = {
       ...item('Lib', 'directory'),
       xlink: { writable: false, path: '/', changeset: 12, repository: 'lib', server: 'local' },
     };
     const tree = downloadTreeOf(new Map([['', [xlinked]]]), new Map([['', []]]));
-    expect(tree.items.get('')).toEqual([{ path: 'Lib', isDirectory: false, iconType: 'xlink' }]);
+    expect(tree.items.get('')).toEqual([{ path: 'Lib', isDirectory: true, iconType: 'xlink' }]);
+  });
+
+  it('opens an xlink to the items of its repository, and downloads one picked inside it by its path', () => {
+    const withLib = new Map([...listings, ['Lib', [item('Lib/Runtime', 'directory'), item('Lib/Physics.cs', 'file')]]]);
+    const tree = downloadTreeOf(withLib, new Map([['', ['Lib']], ['Lib', ['Lib/Runtime']]]));
+    const choices = toggled('Lib/Physics.cs', tree, new Map());
+    expect(summary(downloadRows(tree, choices, new Set(['Lib']), new Map()))).toEqual([
+      'Assets [ ] +',
+      'Lib [x] -',
+      '  Runtime [x] +',
+      '  Physics.cs [x]',
+      'readme.md [ ]',
+    ]);
+    expect(downloadRules(tree, choices)).toEqual([{ path: 'Lib/Physics.cs', load: true }]);
   });
 });
 
@@ -111,7 +125,7 @@ describe('downloadRows', () => {
   it('shows the root’s items, closed, unticked when nothing is loaded', () => {
     expect(summary(downloadRows(nothingLoaded, new Map(), new Set(), new Map()))).toEqual([
       'Assets [ ] +',
-      'Lib [ ]',
+      'Lib [ ] +',
       'readme.md [ ]',
     ]);
   });
@@ -150,7 +164,7 @@ describe('downloadRows', () => {
       'Assets [~] -',
       '  Textures [ ] +',
       '  hero.fbx [x]',
-      'Lib [ ]',
+      'Lib [ ] +',
       'readme.md [ ]',
     ]);
   });

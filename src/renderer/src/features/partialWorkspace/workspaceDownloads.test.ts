@@ -79,30 +79,20 @@ describe('chooseDownloadsNote', () => {
 });
 
 describe('choosesDownloadsFor', () => {
-  const item = { isPrivate: false, added: false, repository: 'game@local' };
-  const inWorkspace = { underXlink: false, workspaceRepository: 'game@local' };
+  const item = { isPrivate: false, added: false };
 
-  it('offers it on a checked-in item of a partial workspace', () => {
-    expect(choosesDownloadsFor(item, inWorkspace, 'partial')).toBe(true);
+  it('offers it on a checked-in item of a partial workspace, an xlink or an item under one too', () => {
+    expect(choosesDownloadsFor(item, 'partial')).toBe(true);
   });
 
   it('never in a standard workspace, where it would make it partial: that stays in its menu and the palette', () => {
-    expect(choosesDownloadsFor(item, inWorkspace, 'standard')).toBe(false);
-    expect(choosesDownloadsFor(item, inWorkspace, 'dynamic')).toBe(false);
-    expect(choosesDownloadsFor(item, inWorkspace, undefined)).toBe(false);
+    expect(choosesDownloadsFor(item, 'standard')).toBe(false);
+    expect(choosesDownloadsFor(item, 'dynamic')).toBe(false);
+    expect(choosesDownloadsFor(item, undefined)).toBe(false);
   });
 
   it('not on a private or added item, which the server tree the dialog shows does not hold', () => {
-    expect(choosesDownloadsFor({ ...item, isPrivate: true }, inWorkspace, 'partial')).toBe(false);
-    expect(choosesDownloadsFor({ ...item, added: true }, inWorkspace, 'partial')).toBe(false);
-  });
-
-  it('not under an xlink, or on an item of another repository: an xlink downloads whole', () => {
-    expect(choosesDownloadsFor(item, { ...inWorkspace, underXlink: true }, 'partial')).toBe(false);
-    expect(choosesDownloadsFor({ ...item, repository: 'engine@local' }, inWorkspace, 'partial')).toBe(false);
-  });
-
-  it('offers it before the repositories are known', () => {
-    expect(choosesDownloadsFor({ isPrivate: false, added: false }, { underXlink: false, workspaceRepository: undefined }, 'partial')).toBe(true);
+    expect(choosesDownloadsFor({ ...item, isPrivate: true }, 'partial')).toBe(false);
+    expect(choosesDownloadsFor({ ...item, added: true }, 'partial')).toBe(false);
   });
 });
