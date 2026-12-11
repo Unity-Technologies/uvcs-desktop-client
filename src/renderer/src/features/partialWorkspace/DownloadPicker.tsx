@@ -65,7 +65,7 @@ export function DownloadPicker(props: DownloadPickerProps) {
   const foundView = foundTreeViewFor(keptFoundView, query);
   const found = foundTreeOf({
     query,
-    found: search.rows.map(({ path, itemType, xlink, xlinksAbove }) => ({ path, isDirectory: itemType === 'directory', xlink, xlinksAbove })),
+    found: search.rows.map(({ path, itemType, xlink, xlinksAbove }) => ({ path, isDirectory: itemType === 'directory', ...(xlink && { xlink }), ...(xlinksAbove && { xlinksAbove }) })),
     tree,
     choices,
     failures,
