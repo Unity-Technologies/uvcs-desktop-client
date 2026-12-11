@@ -135,7 +135,8 @@ it as any folder, refusing to load one it holds part of, so `downloadRules` comp
 repository can't be read shows its folder as one that couldn't be read. The tree lists a writable xlink at the
 changeset it stores, as `cm ls --tree` resolves it, while `cm partial configure` follows its branch expansion rules
 to their branch's head (seen with cm 11.0.16.10784): where the two differ, an item listed may not be the one
-downloaded. The tree's listing for the search (`cm ls -R`) walks into xlinks and lists each as a folder; its `{name}`
+downloaded. No `cm` command lists a tree through those rules, and `cm xlink --show` prints an xlink's rules
+only once the workspace holds part of it, one xlink a call, so the tree doesn't use it. The tree's listing for the search (`cm ls -R`) walks into xlinks and lists each as a folder; its `{name}`
 tells it apart (`parseXlinkName`, `FoundPath.xlink`), and a match below one names the xlinks above it
 (`FoundPath.xlinksAbove`, `WordMatchedPaths`), so the search's tree draws them as xlinks.
 
