@@ -125,8 +125,10 @@ export interface RestoreOutcome {
 export interface FoundPath {
   path: string;
   isDirectory: boolean;
-  /** An xlink, which `cm` lists as a folder and walks into: a folder chooser downloads it whole. */
+  /** An xlink, which `cm` lists as a folder and walks into. */
   xlink?: true;
+  /** The xlinks above it, outermost first, so a tree built from its path draws them as xlinks (`WordMatchedPaths`). */
+  xlinksAbove?: string[];
 }
 
 /** The files at or below some paths of a repository's tree, how many and their bytes: what downloading them brings. */
