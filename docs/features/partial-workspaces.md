@@ -132,10 +132,12 @@ An xlink opens like a folder, as Gluon's tree does: its items are picked one by 
 lists the xlinked repository's items under it, the workspace's `cm ls` lists what of it is loaded, and `cm partial
 configure` takes paths through it (`+/Packages/Engine/Runtime/Physics.cs`), loading the xlink with it. `cm` treats
 it as any folder, refusing to load one it holds part of, so `downloadRules` completes it item by item. An xlink whose
-repository can't be read shows its folder as one that couldn't be read. The tree's listing for the search (`cm ls
--R`) walks into xlinks and lists each as a folder; its `{name}` tells it apart (`parseXlinkName`,
-`FoundPath.xlink`), and a match below one names the xlinks above it (`FoundPath.xlinksAbove`, `WordMatchedPaths`),
-so the search's tree draws them as xlinks.
+repository can't be read shows its folder as one that couldn't be read. The tree lists a writable xlink at the
+changeset it stores, as `cm ls --tree` resolves it, while `cm partial configure` follows its branch expansion rules
+to their branch's head (seen with cm 11.0.16.10784): where the two differ, an item listed may not be the one
+downloaded. The tree's listing for the search (`cm ls -R`) walks into xlinks and lists each as a folder; its `{name}`
+tells it apart (`parseXlinkName`, `FoundPath.xlink`), and a match below one names the xlinks above it
+(`FoundPath.xlinksAbove`, `WordMatchedPaths`), so the search's tree draws them as xlinks.
 
 The tree and its search are `DownloadPicker` (with `DownloadTreeView`), which the New workspace dialog's folder page
 shares; what the user did there (open folders, the row selected, what's ticked) is one value, `DownloadPicks`, changed
@@ -282,8 +284,8 @@ label first, as a repository with no workspace does (`newLabel`, `labelsWorkspac
 workspace's own. Files offers no New xlink… (`newXlinkDirectoryOf`): `cm partial checkin` refuses a new xlink,
 whatever it points to, even downloaded first, and `cm checkin` refuses a partial workspace; an xlink already checked
 in, and downloaded, is edited and checked in there as anywhere. Choose what to download… picks what of an xlink it
-downloads, so Files offers no Load its files on an xlink there (`unloadedXlinkOf`). A switch to a label or a shelve stays offered and
-says to download the whole branch ("Making a partial workspace standard").
+downloads, so Files offers no Load its files on an xlink there (`unloadedXlinkOf`). A switch to a label or a shelve
+stays offered and says to download the whole branch ("Making a partial workspace standard").
 
 ## Staying partial
 
