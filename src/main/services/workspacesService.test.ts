@@ -4,12 +4,14 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { WebContents } from 'electron';
+import type { OperationProgress } from '@shared/domain/operation';
 import { loadedItemsArgs } from '../cm/loadedItems';
 import { statusRecordsArgs } from '../cm/pendingChangesRecords';
 import { change, formatOutput, machineReadableStatusHeader, pendingStatus, statusHeader, UNITY_ORGANIZATION } from '../cm/testing/cmOutput';
 import { cmFails, fakeCmClient, runsUntilCancelled, type CmAnswer } from '../cm/testing/fakeCmClient';
 import { fileUpdateCommand, updateCommand } from '../cm/updateArgs';
 import { runForCaller } from '../ipc/caller';
+import { OperationTracker } from '../operations/OperationTracker';
 import { memorySettings } from '../settings/testing/memorySettings';
 import type { WorkspaceWatchers } from '../watch/WorkspaceWatchers';
 import type { WorkspaceWindows } from '../window/WorkspaceWindows';
@@ -27,11 +29,14 @@ const STATUS_HEADER = statusHeader('/main/task1', { changeset: 12, repository: '
 function workspaces(answers: Record<string, CmAnswer>, watchers?: Partial<WorkspaceWatchers>, windows?: Partial<WorkspaceWindows>) {
   const fake = fakeCmClient(answers);
   const headers = new WorkspaceHeaders(cmHeaderReaders(fake.cm));
-  const context = serviceContext(fake.cm, { headers, settings: memorySettings(), watchers: watchers as WorkspaceWatchers, windows: { workspaceShown: () => undefined, ...windows } as WorkspaceWindows });
+  /** The progress the service's operations reported. */
+  const progress: OperationProgress[] = [];
+  const operations = new OperationTracker((_id, report) => progress.push(report), () => undefined);
+  const context = serviceContext(fake.cm, { operations, headers, settings: memorySettings(), watchers: watchers as WorkspaceWatchers, windows: { workspaceShown: () => undefined, ...windows } as WorkspaceWindows });
   /** The workspaces the service said changed kind (`tellKindChanged`). */
   const kindChanges: string[] = [];
   const service = createWorkspacesService(context, {} as SwitchContext, (workspacePath) => kindChanges.push(workspacePath));
-  return { ...fake, operations: context.operations, service, kindChanges };
+  return { ...fake, operations, progress, service, kindChanges };
 }
 
 const WORKSPACE_NAMES = { getworkspacefrompath: formatOutput(['game', 'a0411612', 'regular', 'static']) };
@@ -225,7 +230,20 @@ describe('creating a partial workspace', () => {
       { via: 'query', args: ['workspace', 'list'] },
     ]);
     expect(commands[0]!.args).toEqual(['workspace', 'create', 'game', path, 'game@local']);
-    expect(commands[1]).toMatchObject({ args: ['partial', 'configure', '+/Code', '+/Audio/engine.wav', '--silent'], options: { cwd: path } });
+    expect(commands[1]).toMatchObject({ args: ['partial', 'configure', '+/Code', '+/Audio/engine.wav'], options: { cwd: path } });
+  });
+
+  it("reports what cm partial configure downloads as the operation's progress", async () => {
+    const path = await emptyFolder();
+    const { service, progress } = workspaces({
+      'workspace create': '',
+      'partial configure': 'Updated 2 MB of 8 MB (1 of 4 files to download / 1 of 4 operations to apply) - /Code/Ship.cs\n',
+      'workspace list': formatOutput(['game', path, 'g1']),
+    });
+
+    await service.createPartial(request(path), 'op-1');
+
+    expect(progress.at(-1)).toMatchObject({ stage: 'downloading', current: 1, total: 4, currentItem: '/Code/Ship.cs' });
   });
 
   it('removes the workspace, and the folder it made, when the download fails, so creating it again works', async () => {
@@ -412,7 +430,18 @@ describe('a partial workspace', () => {
 
     await service.configurePartial(WORKSPACE, [{ path: 'Assets', load: true }, { path: 'Docs', load: false }], 'op-1');
 
-    expect(commands.filter((command) => command.via === 'execute')).toMatchObject([{ via: 'execute', args: ['partial', 'configure', '+/Assets', '-/Docs', '--silent'], options: { cwd: WORKSPACE } }]);
+    expect(commands.filter((command) => command.via === 'execute')).toMatchObject([{ via: 'execute', args: ['partial', 'configure', '+/Assets', '-/Docs'], options: { cwd: WORKSPACE } }]);
+  });
+
+  it('reports what cm partial configure downloads as the operation\'s progress', async () => {
+    const { service, progress } = workspaces({
+      'partial configure': 'Unity VCS is updating your workspace. Wait a moment, please...\nUpdated 2 MB of 8 MB (1 of 4 files to download / 1 of 4 operations to apply) - /Assets/rock.png\n',
+      ...PARTIAL_WORKSPACE_NAMES,
+    });
+
+    await service.configurePartial(WORKSPACE, [{ path: 'Assets', load: true }], 'op-1');
+
+    expect(progress.at(-1)).toMatchObject({ stage: 'downloading', current: 1, total: 4, currentItem: '/Assets/rock.png' });
   });
 
   it('keeps its kind: no window is told it changed', async () => {
@@ -447,7 +476,7 @@ describe('a standard workspace choosing what to download', () => {
 
     await service.configurePartial(WORKSPACE, [{ path: 'Assets', load: true }], 'op-1');
 
-    expect(commands.filter((command) => command.via === 'execute')).toMatchObject([{ args: ['partial', 'configure', '+/Assets', '--silent'] }]);
+    expect(commands.filter((command) => command.via === 'execute')).toMatchObject([{ args: ['partial', 'configure', '+/Assets'] }]);
     expect(kindChanges).toEqual([WORKSPACE]);
   });
 

@@ -50,8 +50,9 @@ standard workspace partial"), and a partial one standard again by downloading th
 workspace standard").
 
 Create workspace runs `workspaces.createPartial` as one operation with its progress card and Cancel
-(`createPartialWorkspace`): `cm workspace create`, in a pooled shell, then one `cm partial configure +/<path> …
---silent` in the new workspace, through `execute()` since it downloads (`partialConfigureArgs`, every rule a download).
+(`createPartialWorkspace`): `cm workspace create`, in a pooled shell, then one `cm partial configure +/<path> …` in
+the new workspace, through `execute()` since it downloads (`partialConfigureCommand`, every rule a download), its
+progress card showing what is downloaded.
 The first `cm partial configure` of a regular workspace makes it partial, so no other command marks it. Then the
 workspace list is read, as after any create: three commands in all. The dialog stays open meanwhile, its button
 waiting, and the workspace opens only once its files are there. Its Cancel and Esc are off while it creates
@@ -207,8 +208,10 @@ the dialog keeps its size whatever it shows. A workspace on a shelve has no sear
 
 ## Applying
 
-Apply runs one `cm partial configure +/<path> -/<path> … --silent` in the workspace (`partialConfigureArgs`,
+Apply runs one `cm partial configure +/<path> -/<path> …` in the workspace (`partialConfigureCommand`,
 `workspaces.configurePartial`, `applyDownloads`). `cm` downloads and deletes as it configures, so no update follows.
+It prints the same line every second as `cm partial update`, so its toast shows the files and bytes downloaded
+(`readPartialUpdateProgress`); `--silent` would leave that line out.
 One rule `cm` refuses (a path not found, something already loaded or not) fails the whole command and nothing changes.
 It runs as an update (`operations.run`, `execute()`): it blocks other updates and switches of the workspace while it
 runs, and refreshes what an update refreshes. Every `cm partial` command is a write of the workspace
