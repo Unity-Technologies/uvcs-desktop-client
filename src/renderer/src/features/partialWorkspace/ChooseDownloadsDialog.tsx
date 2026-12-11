@@ -46,7 +46,6 @@ function ChooseDownloadsDialog({ workspacePath, initialPath, close }: { workspac
   const place = useMemo(() => workspacePlace(workspacePath), [workspacePath]);
   const [picks, setPicks] = useState(() => initialPicks(initialPath));
   const { expanded, choices } = picks;
-  const [applying, setApplying] = useState(false);
   const [query, setQuery] = useState('');
 
   // The search finds an item anywhere in the tree, as Files' search does, listing the whole tree only once the user types.
@@ -109,11 +108,10 @@ function ChooseDownloadsDialog({ workspacePath, initialPath, close }: { workspac
   const rules = downloadRules(tree, choices);
   const downloadSize = useDownloadSize(rules, listings, searchPlace, searchOf?.changeset ?? null);
 
-  const apply = async (): Promise<void> => {
-    setApplying(true);
-    const applied = await applyDownloads(workspacePath, rules, info?.kind);
-    setApplying(false);
-    if (applied) close();
+  // The progress card shows the download and stops it, so the dialog doesn't wait for it.
+  const apply = (): void => {
+    close();
+    void applyDownloads(workspacePath, rules, info?.kind);
   };
 
   return (
@@ -126,7 +124,7 @@ function ChooseDownloadsDialog({ workspacePath, initialPath, close }: { workspac
         <>
           <span className={styles.summary}>{downloadSummary(rules, downloadSize)}</span>
           <Button onClick={close}>Cancel</Button>
-          <Button variant="primary" disabled={!canApply(rules, applying, choicesAwaitReads(tree, choices, failures))} onClick={() => void apply()}>
+          <Button variant="primary" disabled={!canApply(rules, choicesAwaitReads(tree, choices, failures))} onClick={apply}>
             Apply
           </Button>
         </>
