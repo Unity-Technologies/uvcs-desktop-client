@@ -9,7 +9,7 @@ import type { SwitchResult, WholeBranchChangesAction } from '@shared/domain/swit
 import type { PartialRule, WorkspaceInfo, WorkspaceKind, WorkspaceSummary } from '@shared/domain/workspace';
 import { recordFormat } from '../cm/formatRecords';
 import { loadedItemsArgs, readLoadedItem } from '../cm/loadedItems';
-import { partialConfigureArgs } from '../cm/partialWorkspace';
+import { partialConfigureCommand } from '../cm/partialWorkspace';
 import { fileUpdateCommand, partialUpdateCommands, switchCommand, updateCommand, type ProgressingCommand } from '../cm/updateArgs';
 import { readWorkingObjectComment } from '../cm/workingObjectComment';
 import { readWorkspaceGlance } from '../cm/workspaceGlance';
@@ -23,6 +23,7 @@ import { locateInWorkspace } from '../links/locateInWorkspace';
 import { CmError } from '../cm/CmError';
 import { checkNewWorkspaceFolder } from '../files/newWorkspaceFolder';
 import { callerId } from '../ipc/caller';
+import type { OperationContext } from '../operations/OperationTracker';
 import { kindDependencies } from '../workspace/shelveFlowDependencies';
 import { readTrayRuns } from '../system/uvcsTray';
 import { runUpdating } from '../workspace/runUpdating';
@@ -80,15 +81,15 @@ export function createWorkspacesService(
    * nothing downloaded, whose name and folder block creating it again: it goes.
    */
   function createPartial(request: CreatePartialWorkspaceRequest, operationId: string): Promise<WorkspaceSummary> {
-    return operations.run(operationId, async ({ signal }) => {
+    return operations.run(operationId, async (context) => {
       // A partial workspace of nothing would be a regular one with nothing downloaded: never created.
       if (request.downloads.length === 0) throw new Error('Pick at least one folder or file to download.');
       await createRegistered(request.path, () => cm.query(workspaceCreateArgs(request)));
       try {
         // Stopped while the workspace was being created: nothing is downloaded.
-        if (signal.aborted) throw new Error('Creating the workspace was stopped.');
+        if (context.signal.aborted) throw new Error('Creating the workspace was stopped.');
         const rules = request.downloads.map((path) => ({ path, load: true }));
-        await cm.execute(partialConfigureArgs(rules), { cwd: request.path, signal });
+        await configureLoads(request.path, rules, context);
       } catch (error) {
         await discardNew(request.path).catch(() => undefined);
         throw error;
@@ -183,11 +184,13 @@ export function createWorkspacesService(
 
   /** The first `cm partial configure` on a standard workspace makes it partial. */
   function configurePartial(workspacePath: string, rules: PartialRule[], operationId: string): Promise<void> {
-    return operations.run(operationId, ({ signal }) =>
-      changingKind(workspacePath, 'standard', async () => {
-        await cm.execute(partialConfigureArgs(rules), { cwd: workspacePath, signal });
-      }),
-    );
+    return operations.run(operationId, (context) => changingKind(workspacePath, 'standard', () => configureLoads(workspacePath, rules, context)));
+  }
+
+  /** Runs `cm partial configure` in the workspace, reporting what it downloads as the operation's progress. */
+  async function configureLoads(workspacePath: string, rules: PartialRule[], { signal, progressOf }: OperationContext): Promise<void> {
+    const { args, readProgress } = partialConfigureCommand(rules);
+    await cm.execute(args, { cwd: workspacePath, signal, onOutputLine: progressOf(readProgress) });
   }
 
   /** A standard switch to its own branch makes a partial workspace standard. */

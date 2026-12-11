@@ -42,7 +42,7 @@ describe('processCommand', () => {
       ['sync', 'game@local', 'git', 'https://example.com/game.git'],
       ['push', 'br:/main@game@local', 'game@cloud'],
       ['partial', 'update', '--dontmerge'],
-      ['partial', 'configure', '+/src', '-/art', '--silent'],
+      ['partial', 'configure', '+/src', '-/art'],
     ];
     for (const platform of ['darwin', 'linux', 'win32'] as const) {
       for (const args of operations) {
