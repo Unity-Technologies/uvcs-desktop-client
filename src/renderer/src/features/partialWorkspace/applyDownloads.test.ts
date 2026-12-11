@@ -1,5 +1,6 @@
 import { commandFailure, fakeApi } from '../../testing/fakeWindow';
 import { afterEach, describe, expect, it } from 'vitest';
+import { useRunningOperationsStore } from '../../app/operations/runningOperationsStore';
 import { queryClient } from '../../app/queryClient';
 import { shownToasts, watchRefreshes } from '../../testing/operationOutcome';
 import { applyDownloads } from './applyDownloads';
@@ -17,7 +18,7 @@ describe('applyDownloads', () => {
       { path: 'readme.md', load: false },
     ];
 
-    await expect(applyDownloads(ws, rules, 'partial')).resolves.toBe(true);
+    await applyDownloads(ws, rules, 'partial');
 
     expect(fakeApi.argsOf('workspaces.configurePartial').map((args) => args.slice(0, 2))).toEqual([[ws, rules]]);
     expect(refreshed()).toContain('pendingChanges');
@@ -28,7 +29,7 @@ describe('applyDownloads', () => {
   it('tells a standard workspace it is partial now', async () => {
     fakeApi.answer('workspaces.configurePartial', () => undefined);
 
-    await expect(applyDownloads(ws, [{ path: 'Assets', load: false }], 'standard')).resolves.toBe(true);
+    await applyDownloads(ws, [{ path: 'Assets', load: false }], 'standard');
 
     expect(shownToasts()).toContainEqual({ kind: 'success', title: 'This is now a partial workspace' });
   });
@@ -38,8 +39,19 @@ describe('applyDownloads', () => {
       throw commandFailure('The item /Assets is not found');
     });
 
-    await expect(applyDownloads(ws, [{ path: 'Assets', load: true }], 'partial')).resolves.toBe(false);
+    await applyDownloads(ws, [{ path: 'Assets', load: true }], 'partial');
 
     expect(shownToasts().map((toast) => toast.kind)).toContain('error');
+  });
+
+  it('never starts while an update or a switch runs on the workspace, and says so, so the dialog keeps the picks', () => {
+    useRunningOperationsStore.getState().start({ id: 'other', workspacePath: ws, kind: 'switch', title: 'Switching to /main/task' });
+    try {
+      expect(applyDownloads(ws, [{ path: 'Assets', load: true }], 'partial')).toBeNull();
+      expect(fakeApi.methods()).toEqual([]);
+      expect(shownToasts()).toEqual([expect.objectContaining({ kind: 'info', title: 'Switching to /main/task is still running' })]);
+    } finally {
+      useRunningOperationsStore.getState().finish('other');
+    }
   });
 });

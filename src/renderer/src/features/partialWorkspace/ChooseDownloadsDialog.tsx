@@ -110,8 +110,7 @@ function ChooseDownloadsDialog({ workspacePath, initialPath, close }: { workspac
 
   // The progress card shows the download and stops it, so the dialog doesn't wait for it.
   const apply = (): void => {
-    close();
-    void applyDownloads(workspacePath, rules, info?.kind);
+    if (applyDownloads(workspacePath, rules, info?.kind)) close();
   };
 
   return (

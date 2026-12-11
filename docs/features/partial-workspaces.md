@@ -220,8 +220,10 @@ server (`chooseDownloadsNote`), since a red Remove pill could read as a delete f
 the downloads changed, or, on a standard workspace, that it is partial now (`applyDownloads`).
 
 The dialog closes as Apply is clicked: the progress card shows the download and stops it, and a download of
-gigabytes would otherwise hold the window for minutes. If `cm` refuses the choice, the error says why and the picks
-are gone; opening the dialog again shows the workspace as it is, since a refused choice changes nothing.
+gigabytes would otherwise hold the window for minutes. When an update or a switch already runs on the workspace,
+Apply says so and the dialog stays open with the picks (`applyDownloads` returns null, `refuseWhileBusy`). If `cm`
+refuses the choice, the error says why and the picks are gone; opening the dialog again shows the workspace as it is,
+since a refused choice changes nothing.
 
 ## Making a standard workspace partial
 
