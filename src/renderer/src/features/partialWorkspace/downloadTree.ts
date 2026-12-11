@@ -12,9 +12,8 @@ const ROOT = '';
 
 /**
  * The tree the dialog decides on, from the repository's listings and what the workspace has loaded, folder by folder.
- * An xlink, which `cm ls` may list as a folder with a target, is downloaded whole, like a file: its own repository's
- * folders aren't chosen here. Each folder lists its items as Files does (`sortItems`): folders and xlinks first, then
- * files, by name.
+ * An xlink opens like a folder: `cm ls --tree` lists its repository's items under it, and `cm partial configure` takes
+ * their paths. Each folder lists its items as Files does (`sortItems`): folders and xlinks first, then files, by name.
  */
 export function downloadTreeOf(
   listings: ReadonlyMap<string, readonly TreeItem[]>,
@@ -26,7 +25,7 @@ export function downloadTreeOf(
       folder,
       sortItems(children).map((child) => {
         const iconType = iconTypeOf(child);
-        return { path: child.path, isDirectory: iconType === 'directory', iconType };
+        return { path: child.path, isDirectory: iconType === 'directory' || iconType === 'xlink', iconType };
       }),
     );
   }

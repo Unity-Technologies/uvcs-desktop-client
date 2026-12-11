@@ -37,25 +37,16 @@ export interface DownloadsItem {
   isPrivate: boolean;
   /** Added and not checked in yet: the server's tree, which the dialog shows, doesn't hold it. */
   added: boolean;
-  /** The item's repository, `name@server`, when the listing gives it. */
-  repository?: string;
 }
 
 /**
  * Whether Files' menu offers Choose what to download on an item: only in a partial workspace, as Files' header button
  * (`showsChooseDownloadsButton`): in a standard one it would make the workspace partial, a rare step kept in the
- * workspace pill's menu and the palette. Only on an item of the workspace's own repository that the server's tree
- * holds: not a private or added item, which the dialog's tree doesn't show, nor one under an xlink: an xlink downloads
- * whole, and its folders aren't chosen.
+ * workspace pill's menu and the palette. Only on an item the server's tree holds, an xlink's included: not a private
+ * or added item, which the dialog's tree doesn't show.
  */
-export function choosesDownloadsFor(
-  item: DownloadsItem,
-  where: { underXlink: boolean; workspaceRepository: string | undefined },
-  kind: WorkspaceKind | undefined,
-): boolean {
-  if (kind !== 'partial') return false;
-  if (item.isPrivate || item.added || where.underXlink) return false;
-  return !(where.workspaceRepository && item.repository && item.repository !== where.workspaceRepository);
+export function choosesDownloadsFor(item: DownloadsItem, kind: WorkspaceKind | undefined): boolean {
+  return kind === 'partial' && !item.isPrivate && !item.added;
 }
 
 /** Whether a workspace may download its whole branch, which makes it standard: a partial one, once its branch is known. */
