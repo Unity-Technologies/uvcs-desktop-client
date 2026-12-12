@@ -1,9 +1,9 @@
 {
   "package": "@pierre/diffs",
-  "version": "1.6.2",
-  "source": "https://github.com/pierrecomputer/pierre/tree/diffs-v1.6.2/skills/diffs",
-  "commit": "9cb6e068780ac24904d5328ce2843cdc770a6cf0",
-  "installedWith": "npx skills add https://github.com/pierrecomputer/pierre/tree/diffs-v1.6.2/skills --skill diffs --skill highlights -a claude-code --copy -y, then the folders renamed to pierre-diffs and pierre-highlights and skills-lock.json removed",
+  "version": "1.7.2",
+  "source": "https://github.com/pierrecomputer/pierre/tree/diffs-v1.7.2/skills/diffs",
+  "commit": "d2090b7b59fcc3babf49dea0fe3120b73323c5df",
+  "installedWith": "npx skills add https://github.com/pierrecomputer/pierre/tree/diffs-v1.7.2/skills --skill diffs --skill highlights -a claude-code --copy -y, then the folders renamed to pierre-diffs and pierre-highlights and skills-lock.json removed",
   "localChanges": [
     "Folder and SKILL.md name: pierre-diffs instead of diffs, so the skill reads as Pierre's beside the app's own diff code",
     "SKILL.md: the link to the highlights skill points to ../pierre-highlights/SKILL.md",

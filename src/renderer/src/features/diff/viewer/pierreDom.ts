@@ -1,3 +1,4 @@
+import type { LineExpansion } from '@pierre/diffs';
 import type { RowUnderPointer } from './lineActions';
 import type { ChangedLine, DiffSide } from './changeBlocks';
 import type { TextPosition, TextSpan } from './textSpans';
@@ -176,6 +177,22 @@ export function rowTextRange(row: Element, start: number, end: number): Range | 
     offset += length;
   }
   return null;
+}
+
+/**
+ * What shows `row`'s line whole when Pierre cut it before character `end`: a read-only line past
+ * `tokenizeMaxLineLength` (1,000 characters) shows its start and a "Show full line" button (`data-expand-line`), which
+ * names the line on each side it expands (an unchanged line in a unified diff is both), as `FileDiff.expandLine` takes
+ * them. Null when the row shows its line up to `end`. The button holds only an icon: the row's text is what it shows.
+ */
+export function cutLineExpansion(row: Element, end: number): LineExpansion | null {
+  const button = row.querySelector('[data-expand-line]');
+  if (!button || (row.textContent ?? '').length >= end) return null;
+  const lineNumber = (name: string): number | undefined => {
+    const value = button.getAttribute(name);
+    return value === null ? undefined : Number(value);
+  };
+  return { additionLineNumber: lineNumber('data-addition-line-number'), deletionLineNumber: lineNumber('data-deletion-line-number') };
 }
 
 /**

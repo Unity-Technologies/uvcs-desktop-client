@@ -44,8 +44,7 @@ import { isReadyToEdit } from './pierreEditorReady';
 import { installPierreLineComparison } from './pierreLineComparison';
 import { pierreThemeName } from '../../../lib/codeTheme';
 import { pierreDiffOptions, pierreFileOptions } from './pierreOptions';
-import { installPierrePlainTextRender } from './pierrePlainTextRender';
-import { installPierrePlainTextWordDiffs } from './pierrePlainTextWordDiffs';
+import { installPierreLineBreaks, rememberLineBreaks, textToType } from './pierreLineBreaks';
 import { installPierreSessionEndRefresh } from './pierreSessionEndRefresh';
 import { caretLineCss, followsLayout, shownDiff, type DiffSides } from './shownDiff';
 import { highlightedLanguage, syntaxHighlighting } from './syntaxHighlighting';
@@ -61,7 +60,6 @@ import { usePierreEditor } from './usePierreEditor';
 import { POINTER_FOCUS_ATTRIBUTE, usePointerFocusMark } from './usePointerFocusMark';
 import { useShadowStyle } from './useShadowStyle';
 import { useSyntaxHighlighter } from './useSyntaxHighlighter';
-import { useWordMarksRefresh } from './useWordMarksRefresh';
 import styles from './TextDiff.module.css';
 
 const BOTH_SIDES: DiffSides = { original: true, modified: true };
@@ -72,12 +70,10 @@ export type ChangeSteps = Pick<ChangeNavigation, 'regions' | 'count'>;
 
 // Typing re-diffs the text in Pierre: under the comparison method, like the diff it starts from.
 installPierreLineComparison();
-// A diff shown as plain text renders once, not again for every few rows scrolled into view.
-installPierrePlainTextRender();
-// A diff shown as plain text marks the words that changed, however long the file.
-installPierrePlainTextWordDiffs();
 // Leaving a diff typed into doesn't highlight it again on the way out.
 installPierreSessionEndRefresh();
+// A file mixing CRLF and LF keeps each line's own line break while typed into.
+installPierreLineBreaks();
 
 /**
  * The texts are the files' own, their lines broken by LF, CRLF or lone CRs. Pierre is given them as shown, lone CRs as
@@ -167,9 +163,14 @@ export function TextDiff({ original, modified, current, diff, diffedText, wholeF
   held.current = { modified, held: shownFrom, current };
   const highlighting = syntaxHighlighting(original, modified, editable);
   const lang = highlightedLanguage(highlighting, fileName);
-  const newFile = useMemo(() => ({ name: fileName, lang, contents: shownText(latest.current.current) }), [fileName, lang, shownFrom, comparisonMethod, wholeFile]);
+  const newFile = useMemo(() => ({ name: fileName, lang, contents: textToType(latest.current.current) }), [fileName, lang, shownFrom, comparisonMethod, wholeFile]);
   const fileDiff = useMemo(
-    () => ({ ...shownDiff(latest.current.diff.meta, sides, original, latest.current.current, editable), lang }),
+    () => {
+      const shown = shownDiff(latest.current.diff.meta, sides, original, latest.current.current, editable);
+      // The editor's document is made of the diff's lines: their line breaks remembered too (`pierreLineBreaks`).
+      rememberLineBreaks(shown.additionLines.join(''));
+      return { ...shown, lang };
+    },
     [fileName, lang, original, shownFrom, comparisonMethod, wholeFile, sides.original, sides.modified, editable],
   );
   // A diff highlighted in the workers gets the editor once it's highlighted in the editor's markup, or at once when
@@ -177,7 +178,7 @@ export function TextDiff({ original, modified, current, diff, diffedText, wholeF
   const [readyToEdit, setReadyToEdit] = useState<unknown>(null);
   const edit = attachesEditor({ editable, highlighting, readyFor: readyToEdit, shown: fileDiff });
   const attachNow = useCallback(() => setReadyToEdit(fileDiff), [fileDiff]);
-  const { editor, fileDiff: shownFileDiff, createEditor, focusAt, typeWhileAttaching } = usePierreEditor(editorRef, container, { attached: edit, attach: attachNow });
+  const { editor, createEditor, focusAt, typeWhileAttaching } = usePierreEditor(editorRef, container, { attached: edit, attach: attachNow });
   const shownRef = useRef(fileDiff);
   shownRef.current = fileDiff;
   // The diff Pierre rendered, to unfold the region holding a line before scrolling to it.
@@ -204,8 +205,6 @@ export function TextDiff({ original, modified, current, diff, diffedText, wholeF
     return scrollToAnnotationRow(element, line, virtualizer);
   };
   const parseDiffOptions = diff.options;
-  // Pierre marks no words in the lines typed into, nor drops the original's old marks, until the file is saved.
-  useWordMarksRefresh({ fileDiff: shownFileDiff, containerRef: container, current, shown: fileDiff });
   const canHighlight = useSyntaxHighlighter(pierreThemeName(theme), fileName);
   // What the place adds under the lines (a review's comments), each row's line unfolded once rendered.
   const { annotations, revealRows } = useDiffAnnotations({ containerRef: container, renderedDiff, hunks: diff.meta.hunks, shown: canHighlight, scrollTo: scrollToShownRow });
@@ -264,6 +263,7 @@ export function TextDiff({ original, modified, current, diff, diffedText, wholeF
     typedInto: codeSides.typedInto,
     editor,
     scrollTo: scrollToShownLine,
+    showLineWhole: (expansion) => renderedDiff.current?.expandLine(expansion),
   });
   // The line Find in files opened the file at: its matches marked, as the list marked them.
   useFoundLineMarks(container, findSeed, (side) => (side === 'deletions' ? original : current));

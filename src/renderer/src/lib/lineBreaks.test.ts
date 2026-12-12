@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crAgainstLf, diskText, dominantLineBreak, endsWithLineBreak, hasLoneCr, lineBreakOf, shownText, splitLines } from './lineBreaks';
+import { crAgainstLf, diskText, dominantLineBreak, endsWithLineBreak, hasLoneCr, lineBreakOf, mixesLineBreaks, shownText, splitLines } from './lineBreaks';
 
 const mac = (...lines: string[]) => lines.map((line) => `${line}\r`).join('');
 const unix = (...lines: string[]) => lines.map((line) => `${line}\n`).join('');
@@ -66,6 +66,20 @@ describe('line breaks of lines', () => {
   });
 });
 
+describe('mixesLineBreaks', () => {
+  it('tells a text ending its lines with more than one kind of line break', () => {
+    expect(mixesLineBreaks('a\r\nb\n')).toBe(true);
+    expect(mixesLineBreaks('a\rb\r\n')).toBe(true);
+    expect(mixesLineBreaks('a\r\nb\r\nc')).toBe(false);
+    expect(mixesLineBreaks('')).toBe(false);
+    expect(mixesLineBreaks('\na\r\n')).toBe(true);
+    expect(mixesLineBreaks('a\r\n\n')).toBe(true);
+    expect(mixesLineBreaks('a\rb\n')).toBe(true);
+    expect(mixesLineBreaks('a\rb\r')).toBe(false);
+    expect(mixesLineBreaks(unix('a', 'b'))).toBe(false);
+  });
+});
+
 describe('diskText', () => {
   it('writes texts without lone CRs as shown', () => {
     expect(diskText(unix('a', 'X'), unix('a', 'b'))).toBe(unix('a', 'X'));
@@ -88,13 +102,37 @@ describe('diskText', () => {
     expect(diskText('a\r\nb\nnew\nc\nd\r\ne\nf\n', MIXED)).toBe('a\r\nb\nnew\nc\rd\r\ne\nf\r');
   });
 
-  it('keeps lines apart that edits in two places leave in between', () => {
+  it('keeps lines apart that edits in two places leave in between, each line typed into its own line break', () => {
     const disk = 'a\rb\nc\rd\re\rf\n';
-    expect(diskText('A\nb\nc\nd\ne\nF\n', disk)).toBe('A\rb\nc\rd\re\rF\r');
+    expect(diskText('A\nb\nc\nd\ne\nF\n', disk)).toBe('A\rb\nc\rd\re\rF\n');
   });
 
-  it('turns lines the editor ended with a LF into the file line break, CRLFs typed stay', () => {
-    expect(diskText('a\nb\r\nc\n', mac('a', 'c'))).toBe('a\rb\r\nc\r');
+  it("keeps a mixed file's line breaks as Pierre's editor writes it, every line with the first's", () => {
+    const disk = 'a\r\nb\nc\r\nd\n';
+    expect(diskText('a\r\nB\r\nc\r\nd\r\n', disk)).toBe('a\r\nB\nc\r\nd\n');
+    // A new line takes the most common line break: here CRLF and LF tie at two each, so LF.
+    expect(diskText('a\r\nb\r\nnew\r\nc\r\nd\r\n', disk)).toBe('a\r\nb\nnew\nc\r\nd\n');
+    expect(diskText('a\r\nb\r\nc\r\nd\r\n', disk)).toBe(disk);
+  });
+
+  it("gives a line split in two its line break at the end of its second part, as an editor's Enter leaves it", () => {
+    const disk = 'a\r\nb\nc\r\nd\r\n';
+    expect(diskText('a\r\nbX\r\nnew\r\nc\r\nd\r\n', disk)).toBe('a\r\nbX\r\nnew\nc\r\nd\r\n');
+  });
+
+  it('gives two lines joined in one the second line break, as deleting the first one leaves it', () => {
+    const disk = 'a\r\nb\nc\r\nd\r\n';
+    expect(diskText('a\r\nbc\r\nd\r\n', disk)).toBe('a\r\nbc\r\nd\r\n');
+    expect(diskText('a\r\nbX\r\nd\r\n', 'a\r\nb\r\nc\nd\r\n')).toBe('a\r\nbX\nd\r\n');
+  });
+
+  it('keeps a final line break added or taken away', () => {
+    expect(diskText('a\r\nb\r\nc', 'a\r\nb\nc\n')).toBe('a\r\nb\nc');
+    expect(diskText('a\nb\nc\n', 'a\r\nb\nc')).toBe('a\r\nb\nc\n');
+  });
+
+  it("gives new lines the file's most common line break, whichever the editor wrote", () => {
+    expect(diskText('a\nb\r\nc\n', mac('a', 'c'))).toBe('a\rb\rc\r');
   });
 });
 

@@ -9,7 +9,7 @@ const SEARCH_COMMANDS: Record<'find' | 'replace', { registryId: ShortcutId; comm
 };
 
 /**
- * The keys of Pierre's editor (1.6.2) that differ from its own (`dist/editor/command.js`): Replace on the registry's key,
+ * The keys of Pierre's editor (1.7.2) that differ from its own (`dist/editor/command.js`): Replace on the registry's key,
  * Ctrl+H off macOS, where Ctrl+Alt+F is AltGr+F on European layouts. Pierre checks these before its own (its
  * Ctrl+Alt+F stays), so `searchKeyMode` reads the registry's keys and Pierre's alike as the keys that open a search.
  */
