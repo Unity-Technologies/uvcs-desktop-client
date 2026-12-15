@@ -100,7 +100,7 @@ export interface AppSettings {
   homeAccount: string;
   /**
    * The organizations the home sidebar lists first, under Favorites, by server (`acme@unity`, `acme@cloud`), changed
-   * one at a time by the main process (`withFavoriteOrganization`). It changes nothing in `cm`.
+   * one at a time by the main process (`withFavoriteServer`). It changes nothing in `cm`.
    */
   favoriteOrganizations: string[];
   /**

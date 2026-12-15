@@ -50,14 +50,14 @@ describe('repositoryMenu', () => {
 
 describe('organizationMenu', () => {
   it('adds an organization to the favorites, or takes a favorite out', async () => {
-    fakeApi.answer('settings.setFavoriteOrganization', async () => DEFAULT_SETTINGS);
+    fakeApi.answer('settings.setFavoriteServer', async () => DEFAULT_SETTINGS);
 
     await entry(organizationMenu('acme@unity', false), 'favorite')!.run();
     await entry(organizationMenu('acme@unity', true), 'unfavorite')!.run();
 
     expect(fakeApi.calls()).toEqual([
-      { method: 'settings.setFavoriteOrganization', args: ['acme@unity', true] },
-      { method: 'settings.setFavoriteOrganization', args: ['acme@unity', false] },
+      { method: 'settings.setFavoriteServer', args: ['acme@unity', true] },
+      { method: 'settings.setFavoriteServer', args: ['acme@unity', false] },
     ]);
   });
 

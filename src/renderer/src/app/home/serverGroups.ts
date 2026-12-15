@@ -1,4 +1,4 @@
-import { isFavoriteOrganization } from '@shared/domain/favoriteOrganizations';
+import { isFavoriteServer } from '@shared/domain/favoriteOrganizations';
 import { serverKind, type ServerKind } from '@shared/domain/organizations';
 import type { ServerProfile } from '@shared/domain/repository';
 import { describeServer } from '../../lib/servers';
@@ -37,7 +37,7 @@ interface ServerGroupOptions {
  */
 export function serverGroups(servers: readonly ServerProfile[], { favorites = [] }: ServerGroupOptions = {}): ServerGroup[] {
   const shown = [...servers].sort(byPlace);
-  const isFavorite = (profile: ServerProfile): boolean => isFavoriteOrganization(favorites, profile.server) && canBeFavorite(profile.server);
+  const isFavorite = (profile: ServerProfile): boolean => isFavoriteServer(favorites, profile.server) && canBeFavorite(profile.server);
   const groups = [
     { label: 'Favorites', servers: shown.filter(isFavorite) },
     ...GROUPS.map(({ label, kinds }) => ({ label, servers: shown.filter((profile) => !isFavorite(profile) && kinds.includes(serverKind(profile.server))) })),

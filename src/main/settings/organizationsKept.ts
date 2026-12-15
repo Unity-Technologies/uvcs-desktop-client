@@ -6,7 +6,7 @@
 // longer answers its id are the other organizations listed read, and the one with that id takes what its former name
 // kept (ARCHITECTURE.md "Settings survive renames").
 
-import { isFavoriteOrganization, withFavoriteOrganization } from '@shared/domain/favoriteOrganizations';
+import { isFavoriteServer, withFavoriteServer } from '@shared/domain/favoriteOrganizations';
 import { isUnityOrganization } from '@shared/domain/organizations';
 import { serverKey } from '@shared/domain/repository';
 import { serverSettingsOf, type ServerSettingsByKey } from '@shared/domain/scopedSettings';
@@ -50,8 +50,8 @@ export function organizationsFollowed(kept: OrganizationsKept, ids: ReadonlyMap<
     if (formerKey !== undefined) {
       const { [formerKey]: former, ...others } = serverSettings;
       serverSettings = { ...others, [key]: { ...former, ...serverSettings[key], organizationId } };
-      if (isFavoriteOrganization(favoriteOrganizations, formerKey)) {
-        favoriteOrganizations = withFavoriteOrganization(withFavoriteOrganization(favoriteOrganizations, formerKey, false), server, true);
+      if (isFavoriteServer(favoriteOrganizations, formerKey)) {
+        favoriteOrganizations = withFavoriteServer(withFavoriteServer(favoriteOrganizations, formerKey, false), server, true);
       }
       changed = true;
     } else if (serverSettings[key]?.organizationId === undefined && keepsSomething({ favoriteOrganizations, serverSettings }, server)) {
@@ -81,5 +81,5 @@ function unrecorded(kept: OrganizationsKept, listed: readonly string[]): string[
 /** Whether the organization keeps anything: a favorite or a setting, its recorded id aside. */
 function keepsSomething(kept: OrganizationsKept, server: string): boolean {
   const { organizationId: _id, ...settings } = serverSettingsOf(kept.serverSettings, server);
-  return isFavoriteOrganization(kept.favoriteOrganizations, server) || Object.keys(settings).length > 0;
+  return isFavoriteServer(kept.favoriteOrganizations, server) || Object.keys(settings).length > 0;
 }

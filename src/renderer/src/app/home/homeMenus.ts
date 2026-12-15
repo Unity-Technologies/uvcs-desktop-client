@@ -10,7 +10,7 @@ import { menuAction } from '../../components/menuWords';
 import { describeServer } from '../../lib/servers';
 import { openRepositoryPathPermissions, openRepositoryPermissions, openServerPermissions } from '../../features/permissions/openPermissions';
 import { repositoryLinkTo } from '../links/linkTo';
-import { forgetRecentWorkspace, setFavoriteOrganization } from '../settings/useSettings';
+import { forgetRecentWorkspace, setFavoriteServer } from '../settings/useSettings';
 import { exploreRepository } from '../workspace/exploreRepository';
 import type { OpenWorkspaceIn } from '../workspace/workspaceWindowChoice';
 import { deleteRepository, removeWorkspace, renameRepository, renameWorkspace, restoreRepository } from './homeOperations';
@@ -62,8 +62,8 @@ export function organizationMenu(server: string, favorite: boolean): MenuEntry[]
   return groupedMenu([
     copySubmenu('Organization', { name: describeServer(server).label, link: formatLink({ kind: 'server', server }) }),
     favorite
-      ? menuAction('unfavorite', () => void setFavoriteOrganization(server, false))
-      : menuAction('favorite', () => void setFavoriteOrganization(server, true)),
+      ? menuAction('unfavorite', () => void setFavoriteServer(server, false))
+      : menuAction('favorite', () => void setFavoriteServer(server, true)),
     menuAction('serverPermissions', () => openServerPermissions(server)),
   ]);
 }

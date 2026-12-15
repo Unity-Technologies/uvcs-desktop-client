@@ -1,4 +1,4 @@
-import { isFavoriteOrganization } from '@shared/domain/favoriteOrganizations';
+import { isFavoriteServer } from '@shared/domain/favoriteOrganizations';
 import { serverKind } from '@shared/domain/organizations';
 import type { ServerProfile } from '@shared/domain/repository';
 import { serverGroups } from '../app/home/serverGroups';
@@ -30,7 +30,7 @@ export function serverChoices(servers: readonly ServerProfile[], favorites: read
     .flatMap((group) => group.servers)
     .map(({ server }) => {
       const kind = kindOf(server);
-      const favorite = isFavoriteOrganization(favorites, server);
+      const favorite = isFavoriteServer(favorites, server);
       return { server, label: describeServer(server).label, detail: favorite ? `Favorite · ${kind}` : kind, favorite };
     });
 }

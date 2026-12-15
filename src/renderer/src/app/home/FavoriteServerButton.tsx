@@ -1,11 +1,11 @@
 import { Star } from 'lucide-react';
-import { isFavoriteOrganization } from '@shared/domain/favoriteOrganizations';
+import { isFavoriteServer } from '@shared/domain/favoriteOrganizations';
 import { describeServer } from '../../lib/servers';
 import { IconButton } from '../../ui/IconButton';
-import { setFavoriteOrganization, useSettings } from '../settings/useSettings';
+import { setFavoriteServer, useSettings } from '../settings/useSettings';
 import { canBeFavorite, favoriteButtonLabel } from './serverGroups';
 
-interface FavoriteOrganizationButtonProps {
+interface FavoriteServerButtonProps {
   server: string;
   /** Small, on a sidebar row; the header's size otherwise. */
   size?: 'small';
@@ -16,8 +16,8 @@ interface FavoriteOrganizationButtonProps {
  * The star that adds an organization to the favorites the home sidebar lists first, filled once it is one, which takes
  * it out again: in the organization's header, and on its sidebar row.
  */
-export function FavoriteOrganizationButton({ server, size, className }: FavoriteOrganizationButtonProps) {
-  const favorite = isFavoriteOrganization(useSettings().favoriteOrganizations, server);
+export function FavoriteServerButton({ server, size, className }: FavoriteServerButtonProps) {
+  const favorite = isFavoriteServer(useSettings().favoriteOrganizations, server);
   if (!canBeFavorite(server)) return null;
   return (
     <IconButton
@@ -26,7 +26,7 @@ export function FavoriteOrganizationButton({ server, size, className }: Favorite
       icon={<Star size={size ? 13 : 14} fill={favorite ? 'currentColor' : 'none'} />}
       // Named, as a sidebar holds one star per organization.
       label={favoriteButtonLabel(describeServer(server).label, favorite)}
-      onClick={() => void setFavoriteOrganization(server, !favorite)}
+      onClick={() => void setFavoriteServer(server, !favorite)}
     />
   );
 }

@@ -17,7 +17,7 @@ import { accountSwitchCommands } from './accountSwitcherMenu';
 import { homeServersOf } from './homeAccount';
 import { showHomeAccount } from './homeAccountStore';
 import { isSameSection, WELCOME, type HomeSection } from './homeSection';
-import { OrganizationEntry } from './OrganizationEntry';
+import { ServerEntry } from './ServerEntry';
 import { OrganizationFilter } from './OrganizationFilter';
 import { noOrganizationMatches, sidebarFilter, typedFilterFor, type TypedFilter } from './sidebarFilter';
 import { canBeFavorite, filterableServers, organizationTexts, serverEntryDetail, serverGroups, serversFound } from './serverGroups';
@@ -60,7 +60,7 @@ export function HomeSidebar({ section, onSelect }: HomeSidebarProps) {
     if (!canBeFavorite(server)) return entry;
     // Marked by the filter, which looks only at organizations' names (this computer and the servers are never marked).
     const element = <HighlightQuery query={organizationQuery}>{entry.element}</HighlightQuery>;
-    return { ...entry, element: <OrganizationEntry server={server}>{element}</OrganizationEntry> };
+    return { ...entry, element: <ServerEntry server={server}>{element}</ServerEntry> };
   };
   const servers = useMemo(() => homeServersOf(accounts, shown), [accounts, shown]);
   const filter = sidebarFilter({ servers, reading, rail, account, typed });

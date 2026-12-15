@@ -74,9 +74,9 @@ export async function forgetRecentWorkspace(workspacePath: string): Promise<void
 }
 
 /** Adds an organization to the favorites the home sidebar lists first, or removes it. A store that can't save it says so. */
-export async function setFavoriteOrganization(server: string, favorite: boolean): Promise<void> {
+export async function setFavoriteServer(server: string, favorite: boolean): Promise<void> {
   try {
-    queryClient.setQueryData(queryKeys.settings, await api.settings.setFavoriteOrganization(server, favorite));
+    queryClient.setQueryData(queryKeys.settings, await api.settings.setFavoriteServer(server, favorite));
   } catch (error) {
     toast.error("Couldn't save the settings", error);
   }

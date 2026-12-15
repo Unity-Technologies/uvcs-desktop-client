@@ -14,7 +14,7 @@ export interface SettingsApi {
    */
   rememberRecentComment(repository: RepositoryGuid, comment: string): Promise<AppSettings>;
   /** Adds an organization (its server, `acme@unity`) to the favorites, or removes it: changed in one place, as above. */
-  setFavoriteOrganization(server: string, favorite: boolean): Promise<AppSettings>;
+  setFavoriteServer(server: string, favorite: boolean): Promise<AppSettings>;
   /** Changes one repository's settings (by its GUID), keeping every other repository's: changed in one place, as above. */
   updateRepositorySettings(repository: RepositoryGuid, changes: ScopedSettingsChange<RepositorySettings>): Promise<AppSettings>;
   /** Changes one server's settings, keeping every other server's: changed in one place, as above. */
