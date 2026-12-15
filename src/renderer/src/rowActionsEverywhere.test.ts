@@ -48,7 +48,7 @@ const appSources = filesUnder(__dirname, isAppSource)
  * Where a "…" icon may be drawn apart from the two buttons that are the "…": a sidebar item named More, which opens a
  * list of views and is no object's actions; a merge conflict's status while it is read or applied, a status icon.
  */
-const ICON_NOT_A_MENU = ['SidebarNav.tsx', 'ConflictStatusChip.tsx'];
+const ICON_NOT_A_MENU = ['OverflowingNavGroups.tsx', 'ConflictStatusChip.tsx'];
 
 /**
  * One "…" in every list, card and header (docs/architecture/lists.md "Row actions"): a row's is `RowActionsButton`,

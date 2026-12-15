@@ -1,5 +1,7 @@
 import { Settings } from 'lucide-react';
-import { NavFooter, NavGroups, NavItem, Sidebar as SidebarColumn, type NavSection } from '../../ui/nav/SidebarNav';
+import { NavGroups } from '../../ui/nav/NavGroups';
+import type { NavSection } from '../../ui/nav/navSection';
+import { NavFooter, NavItem, Sidebar as SidebarColumn } from '../../ui/nav/SidebarNav';
 import { showsMerge } from '../navigation/mergeInProgress';
 import { useNavigation } from '../navigation/navigationStore';
 import { sidebarGroups } from '../navigation/sidebarGroups';

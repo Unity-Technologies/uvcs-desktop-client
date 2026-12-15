@@ -1,5 +1,6 @@
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { NavItem, useInRail } from '../../ui/nav/SidebarNav';
+import { useInRail } from '../../ui/nav/railContext';
+import { NavItem } from '../../ui/nav/SidebarNav';
 import { toggleSidebar } from './sidebarStore';
 import { hotkey } from '../../lib/shortcutRegistry';
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { isFavoriteServer } from '@shared/domain/favoriteServers';
 import { ActionContextMenu } from '../../ui/menu/ActionContextMenu';
-import { useInRail } from '../../ui/nav/SidebarNav';
+import { useInRail } from '../../ui/nav/railContext';
 import { useSettings } from '../settings/useSettings';
 import { FavoriteServerButton } from './FavoriteServerButton';
 import { serverMenu } from './homeMenus';

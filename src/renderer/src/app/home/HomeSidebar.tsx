@@ -4,7 +4,9 @@ import type { ServerProfile } from '@shared/domain/repository';
 import { ServerIcon } from '../../components/ServerIcon';
 import { useListFilter } from '../../lib/listFilter/useListFilter';
 import { describeServer } from '../../lib/servers';
-import { NavFooter, NavGroups, NavItem, Sidebar, type NavSection, type NavSectionItem } from '../../ui/nav/SidebarNav';
+import { NavGroups } from '../../ui/nav/NavGroups';
+import type { NavSection, NavSectionItem } from '../../ui/nav/navSection';
+import { NavFooter, NavItem, Sidebar } from '../../ui/nav/SidebarNav';
 import { HighlightQuery } from '../../ui/Highlight';
 import { CenteredSpinner } from '../../ui/Spinner';
 import { useCommands } from '../commands/commandStore';
@@ -79,19 +81,20 @@ export function HomeSidebar({ section, onSelect }: HomeSidebarProps) {
     ],
   };
 
+  // Expanded, the servers scroll under these, which stay in place (`navFit`); on the rail these show first and More
+  // holds what doesn't fit.
+  const fixedSections: NavSection[] = [
+    {
+      label: 'Workspaces',
+      items: [item(WELCOME, <House size={15} />, 'Home'), item({ kind: 'all' }, <Layers size={15} />, 'All workspaces', { railLabel: 'All' })],
+    },
+    ...(filter.shows ? [filterSection] : []),
+  ];
+
   return (
     <Sidebar width={232} rail={rail}>
       {shown && <AccountSwitcher accounts={accounts} shown={shown} />}
-      <NavGroups
-        sections={[
-          {
-            label: 'Workspaces',
-            items: [item(WELCOME, <House size={15} />, 'Home'), item({ kind: 'all' }, <Layers size={15} />, 'All workspaces', { railLabel: 'All' })],
-          },
-          ...(filter.shows ? [filterSection] : []),
-          ...serverSections,
-        ]}
-      />
+      <NavGroups sections={[...fixedSections, ...serverSections]} scrollsFrom={fixedSections.length} />
 
       <NavFooter>
         <NavItem icon={<Settings size={15} />} label="Settings" onClick={openSettingsDialog} />

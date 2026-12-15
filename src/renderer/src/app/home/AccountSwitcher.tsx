@@ -2,7 +2,7 @@ import { ChevronsUpDown } from 'lucide-react';
 import type { UserAccount } from '@shared/domain/account';
 import { Avatar } from '../../ui/Avatar';
 import { ActionDropdownMenu } from '../../ui/menu/ActionDropdownMenu';
-import { useInRail } from '../../ui/nav/SidebarNav';
+import { useInRail } from '../../ui/nav/railContext';
 import { openSettingsDialogAt } from '../settings/SettingsDialog';
 import { accountSwitcherMenu } from './accountSwitcherMenu';
 import { showHomeAccount } from './homeAccountStore';
