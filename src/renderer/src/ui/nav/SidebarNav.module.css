@@ -30,8 +30,15 @@
   flex-direction: column;
   gap: var(--space-5);
   min-height: 0;
+  /* Its ends fade, so a list cut by the column's edge reads as one that goes on: the fade sits over padding as tall as
+     it, pulled back by the margins, so nothing fades once scrolled to either end. */
+  --scroll-fade: var(--space-4);
+
+  margin-block: calc(-1 * var(--scroll-fade));
+  padding-block: var(--scroll-fade);
   overflow-y: auto;
   overscroll-behavior: contain;
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--scroll-fade), #000 calc(100% - var(--scroll-fade)), transparent);
 }
 
 /* An item, title or group moved into More stays laid out at the column's width, out of sight, to be measured again. */
