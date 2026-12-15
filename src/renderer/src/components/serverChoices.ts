@@ -11,7 +11,7 @@ export interface ServerChoice {
   label: string;
   /** What kind of server it is ("Unity organization"), after "Favorite" for one the user marked. */
   detail: string;
-  /** An organization the user marked as a favorite (`AppSettings.favoriteOrganizations`). */
+  /** A server the user marked as a favorite (`AppSettings.favoriteOrganizations`). */
   favorite: boolean;
 }
 
@@ -21,7 +21,7 @@ function kindOf(server: string): string {
 }
 
 /**
- * The servers a picker offers, as the home sidebar orders them (`serverGroups`): the favorite organizations, the Unity
+ * The servers a picker offers, as the home sidebar orders them (`serverGroups`): the favorites, the Unity
  * organizations, the cloud organizations, then this computer and the servers. Each row names its kind under its name,
  * since the groups' headings don't show in one list.
  */
@@ -51,7 +51,7 @@ export function serverTrigger(server: string): PickTrigger {
 /**
  * The server a new workspace or repository starts on: the one the window is at (the workspace it shows or left, the
  * repository explored, the organization the home screen shows) when the user is signed in to it, else their first
- * favorite organization, else their only organization or server, else this computer, else the first listed. A
+ * favorite, else their only organization or server, else this computer, else the first listed. A
  * developer's first workspace is on their organization, so this computer comes late. None until the servers are read:
  * listing a guess's repositories would be a command thrown away a moment later.
  */

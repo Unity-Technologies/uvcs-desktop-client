@@ -1,4 +1,4 @@
-// The organizations a user marked as favorites, kept by their server (`acme@unity`, `acme@cloud`) in the app's own
+// The servers a user marked as favorites (`acme@unity`, `acme@cloud`, `local`, `build:8087`), kept in the app's own
 // settings (`AppSettings.favoriteOrganizations`). The home sidebar lists them first, so someone in dozens of
 // organizations keeps the ones they use in sight (docs/features/accounts.md "Home").
 

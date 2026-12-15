@@ -22,7 +22,7 @@ import type { PendingChange } from '@shared/domain/pendingChanges';
 import type { Shelve } from '@shared/domain/shelve';
 import type { WorkspaceInfo } from '@shared/domain/workspace';
 import { branchResult, changesetResult, codeReviewResult, labelResult, shelveResult, type ResultContext } from '../app/commands/objectResults';
-import { deletedRepositoryMenu, missingWorkspaceMenu, organizationMenu, repositoryMenu, workspaceMenu } from '../app/home/homeMenus';
+import { deletedRepositoryMenu, missingWorkspaceMenu, organizationMenu, repositoryMenu, serverMenu, workspaceMenu } from '../app/home/homeMenus';
 import { currentWorkspaceMenu } from '../app/shell/currentWorkspaceMenu';
 import { attributeTypeMenu } from '../features/attributes/attributeTypeMenu';
 import { graphMenu } from '../features/branchExplorer/graphMenu';
@@ -257,6 +257,8 @@ const MENUS: Record<string, () => MenuEntry[]> = {
   deletedRepository: () => deletedRepositoryMenu({ id: '8', name: 'game', server: 'local', owner: '', spec: 'd1e2f3a4@local', deleted: true }),
   organization: () => organizationMenu('acme@unity', false),
   favoriteOrganization: () => organizationMenu('acme@unity', true),
+  thisComputer: () => serverMenu('local', false),
+  favoriteServer: () => serverMenu('build:8087', true),
   currentWorkspace: () => currentWorkspaceMenu(ws, { name: 'game', kind: 'partial' }),
   graphChangeset: () => graphMenu({ kind: 'changeset', id: 5 }, graphContext),
   graphBranch: () => graphMenu({ kind: 'branch', lane }, graphContext),

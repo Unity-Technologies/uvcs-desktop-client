@@ -1,5 +1,5 @@
 import type { ServerProfile } from '@shared/domain/repository';
-import { canBeFavorite, showsOrganizationFilter, type ServerGroup } from './serverGroups';
+import { isOrganization, showsOrganizationFilter, type ServerGroup } from './serverGroups';
 
 /** What was typed in the sidebar's organization filter, and for which account (its `UserAccount.id`). */
 export interface TypedFilter {
@@ -36,5 +36,5 @@ export function typedFilterFor(typed: TypedFilter, account: string): TypedFilter
 
 /** Whether the filter left no organization: the sidebar says so under it. */
 export function noOrganizationMatches(groups: readonly ServerGroup[]): boolean {
-  return !groups.some((group) => group.servers.some((profile) => canBeFavorite(profile.server)));
+  return !groups.some((group) => group.servers.some((profile) => isOrganization(profile.server)));
 }

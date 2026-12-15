@@ -3,7 +3,7 @@ import { isFavoriteServer } from '@shared/domain/favoriteOrganizations';
 import { describeServer } from '../../lib/servers';
 import { IconButton } from '../../ui/IconButton';
 import { setFavoriteServer, useSettings } from '../settings/useSettings';
-import { canBeFavorite, favoriteButtonLabel } from './serverGroups';
+import { favoriteButtonLabel } from './serverGroups';
 
 interface FavoriteServerButtonProps {
   server: string;
@@ -13,18 +13,17 @@ interface FavoriteServerButtonProps {
 }
 
 /**
- * The star that adds an organization to the favorites the home sidebar lists first, filled once it is one, which takes
- * it out again: in the organization's header, and on its sidebar row.
+ * The star that adds a server (an organization, this computer or a server) to the favorites the home sidebar lists
+ * first, filled once it is one, which takes it out again: in the server's header, and on its sidebar row.
  */
 export function FavoriteServerButton({ server, size, className }: FavoriteServerButtonProps) {
   const favorite = isFavoriteServer(useSettings().favoriteOrganizations, server);
-  if (!canBeFavorite(server)) return null;
   return (
     <IconButton
       size={size}
       className={className}
       icon={<Star size={size ? 13 : 14} fill={favorite ? 'currentColor' : 'none'} />}
-      // Named, as a sidebar holds one star per organization.
+      // Named, as a sidebar holds one star per server.
       label={favoriteButtonLabel(describeServer(server).label, favorite)}
       onClick={() => void setFavoriteServer(server, !favorite)}
     />

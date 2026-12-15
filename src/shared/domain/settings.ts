@@ -99,8 +99,9 @@ export interface AppSettings {
    */
   homeAccount: string;
   /**
-   * The organizations the home sidebar lists first, under Favorites, by server (`acme@unity`, `acme@cloud`), changed
-   * one at a time by the main process (`withFavoriteServer`). It changes nothing in `cm`.
+   * The servers the home sidebar lists first, under Favorites (`acme@unity`, `acme@cloud`, `local`, `build:8087`),
+   * changed one at a time by the main process (`withFavoriteServer`). It changes nothing in `cm`. Named when only
+   * organizations could be favorites; the name stays, as the settings file keeps it.
    */
   favoriteOrganizations: string[];
   /**
