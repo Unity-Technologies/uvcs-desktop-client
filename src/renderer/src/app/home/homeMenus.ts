@@ -56,12 +56,17 @@ export function deletedRepositoryMenu(repository: RepositorySummary): MenuEntry[
 }
 
 /**
- * A server's menu in the home sidebar: an organization's (`organizationMenu`); this computer's or a server's adds it to
- * the favorites listed first or takes it out.
+ * A server's menu in the home sidebar: an organization's (`organizationMenu`); this computer's or a server's copies a
+ * server's name and link (not this computer's, which no other computer could open), adds it to the favorites listed
+ * first or takes it out, and opens who may do what on it.
  */
 export function serverMenu(server: string, favorite: boolean): MenuEntry[] {
   if (isOrganization(server)) return organizationMenu(server, favorite);
-  return groupedMenu([favoriteToggle(server, favorite)]);
+  return groupedMenu([
+    server !== 'local' && copySubmenu('Server', { name: describeServer(server).label, link: formatLink({ kind: 'server', server }) }),
+    favoriteToggle(server, favorite),
+    menuAction('serverPermissions', () => openServerPermissions(server)),
+  ]);
 }
 
 /**

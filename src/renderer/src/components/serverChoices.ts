@@ -51,8 +51,9 @@ export function serverTrigger(server: string): PickTrigger {
 /**
  * The server a new workspace or repository starts on: the one the window is at (the workspace it shows or left, the
  * repository explored, the organization the home screen shows) when the user is signed in to it, else their first
- * favorite, else their only organization or server, else this computer, else the first listed. A
- * developer's first workspace is on their organization, so this computer comes late. None until the servers are read:
+ * favorite (this computer too, when the user starred it), else their only organization or server, else this
+ * computer, else the first listed. A developer's first workspace is on their organization, so with no favorite this
+ * computer comes late. None until the servers are read:
  * listing a guess's repositories would be a command thrown away a moment later.
  */
 export function startingServer(choices: readonly ServerChoice[], atHand: string | undefined): string | undefined {

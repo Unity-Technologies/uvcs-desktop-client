@@ -75,7 +75,7 @@ export class SettingsStore {
     return this.update(withRecentComment(this.settings, repository, comment));
   }
 
-  /** Adds an organization to the favorites, or removes it. */
+  /** Adds a server to the favorites, or removes it. */
   setFavoriteServer(server: string, favorite: boolean): AppSettings {
     const favoriteOrganizations = withFavoriteServer(this.settings.favoriteOrganizations, server, favorite);
     return this.update({ favoriteOrganizations, serverSettings: withoutIdAlone({ favoriteOrganizations, serverSettings: this.settings.serverSettings }, server) });
