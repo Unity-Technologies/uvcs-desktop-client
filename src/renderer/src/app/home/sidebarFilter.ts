@@ -1,7 +1,7 @@
 import type { ServerProfile } from '@shared/domain/repository';
 import { showsOrganizationFilter, type ServerGroup } from './serverGroups';
 
-/** What was typed in the sidebar's organization filter, and for which account (its `UserAccount.id`). */
+/** What was typed in the sidebar's filter, and for which account (its `UserAccount.id`). */
 export interface TypedFilter {
   account: string;
   text: string;
@@ -20,7 +20,7 @@ interface SidebarFilterInput {
 }
 
 /**
- * Whether the sidebar shows its organization filter, and the text it filters by: shown only to someone with many
+ * Whether the sidebar shows its filter, and the text it filters by: shown only to someone with many
  * organizations (`showsOrganizationFilter`), once they're read and while the sidebar is open; folded, nothing is
  * filtered. Text typed for another account doesn't apply.
  */
