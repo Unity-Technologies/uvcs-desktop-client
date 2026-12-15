@@ -181,7 +181,7 @@ module beside it, and the `.tsx` only maps the result to JSX (CLAUDE.md "Tests a
   may take two lines) whenever the sidebar's size or entries change, the ones in More kept laid out out of sight for
   that. The home sidebar, expanded, scrolls its servers instead, which grow with the user's organizations: the groups
   from `scrollsFrom` on scroll under those before it (Home, All workspaces, the filter), keeping the selected entry in
-  view (`navFit`, `ScrollingNavGroups`). A list reached only through More, where the wheel did nothing, read as cut off.
+  view (`navFit`, `ScrollingNavGroups`). It draws no scrollbar: its ends fade where there's more to scroll to. A list reached only through More, where the wheel did nothing, read as cut off.
   There is no Annotate page: "Annotate" outside the Files view opens the file's history annotated (`annotatedHistory`).
 - **Actions**: menus and the command palette share the `Action`/`MenuEntry` model (`lib/actions.ts`). Register palette commands (and their shortcuts) with `useCommands`.
 - **Prefixes**: one vocabulary for what a prefix names, wherever it's typed (`KIND_PREFIXES`, `lib/kindPrefixes.ts`):

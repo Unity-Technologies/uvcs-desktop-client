@@ -47,6 +47,9 @@
   scroll-padding-block: var(--scroll-fade);
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* No scrollbar: drawn whenever the list overflows, it took the eye from the names. The fades say there's more, and
+     the wheel, a trackpad and the keyboard scroll it. */
+  scrollbar-width: none;
   mask-image: linear-gradient(to bottom, transparent, #000 var(--scroll-fade), #000 calc(100% - var(--scroll-fade)), transparent);
 }
 

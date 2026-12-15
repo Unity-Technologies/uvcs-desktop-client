@@ -67,7 +67,8 @@ there are two or more (`accountSwitchCommands`), on the home screen only.
   (`typedFilterFor`); folded, the sidebar shows none and filters nothing (`sidebarFilter`). It shows by count, not by
   whether the servers overflow, which depends on the window's height: a filter that came and went on a resize would look broken.
 - **The servers scroll** while the sidebar is expanded, under Home, All workspaces and the filter, which stay in place
-  (`NavGroups`' `scrollsFrom`, docs/architecture/renderer.md); folded, the rail lists what fits and the rest under More.
+  (`NavGroups`' `scrollsFrom`, docs/architecture/renderer.md), with no scrollbar: the list's ends fade where there's
+  more; folded, the rail lists what fits and the rest under More.
 - **Picking an account only shows it** (`showHomeAccount`): it changes nothing in `cm`, and is remembered in the app's
   own settings, never `cm`'s. Repositories of the account left give way to the welcome (`sectionAfterSwitch`, by the same `accountOfServer`:
   the repositories of an organization the account holds by any of its names stay). The
