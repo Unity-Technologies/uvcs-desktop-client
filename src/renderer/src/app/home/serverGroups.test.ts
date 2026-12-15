@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { ServerProfile } from '@shared/domain/repository';
 import { filteredNow } from '../../testing/filteredNow';
 import {
-  canBeFavorite,
   favoriteButtonLabel,
+  isOrganization,
   filterableServers,
   ORGANIZATION_FILTER_MIN,
   organizationTexts,
@@ -59,8 +59,16 @@ describe('serverGroups with favorites', () => {
     ]);
   });
 
-  it("ignores a favorite the account doesn't hold, and a server, which can't be one", () => {
-    expect(listed(serverGroups(servers, { favorites: ['other@unity', 'build:8087'] }))[0]).toEqual(['Unity organizations', ['snakes-org@unity', 'unity@unity']]);
+  it("ignores a favorite the account doesn't hold", () => {
+    expect(listed(serverGroups(servers, { favorites: ['other@unity'] }))[0]).toEqual(['Unity organizations', ['snakes-org@unity', 'unity@unity']]);
+  });
+
+  it('lists this computer and a server among the favorites, this computer first', () => {
+    expect(listed(serverGroups(servers, { favorites: ['build:8087', 'unity@unity', 'local'] }))).toEqual([
+      ['Favorites', ['local', 'build:8087', 'unity@unity']],
+      ['Unity organizations', ['snakes-org@unity']],
+      ['Cloud organizations', ['codice@cloud', 'data@cloud']],
+    ]);
   });
 
   it('matches a favorite whatever its case', () => {
@@ -126,9 +134,9 @@ describe('showsOrganizationFilter', () => {
   });
 });
 
-describe('canBeFavorite', () => {
-  it('takes organizations, not this computer or a server', () => {
-    expect(['acme@unity', 'acme@cloud', 'local', 'build:8087'].map(canBeFavorite)).toEqual([true, true, false, false]);
+describe('isOrganization', () => {
+  it('takes Unity and cloud organizations, not this computer or a server', () => {
+    expect(['acme@unity', 'acme@cloud', 'local', 'build:8087'].map(isOrganization)).toEqual([true, true, false, false]);
   });
 });
 

@@ -8,7 +8,7 @@ import type { WorkspaceSummary } from '@shared/domain/workspace';
 import { isSubmenu, type Action, type MenuEntry } from '../../lib/actions';
 import { hotkey } from '../../lib/shortcutRegistry';
 import { DEFAULT_SETTINGS } from '@shared/domain/settings';
-import { missingWorkspaceMenu, organizationMenu, repositoryMenu, workspaceMenu } from './homeMenus';
+import { missingWorkspaceMenu, organizationMenu, repositoryMenu, serverMenu, workspaceMenu } from './homeMenus';
 
 const game: WorkspaceSummary = { name: 'game', path: '/wk/game', guid: 'guid-game' };
 
@@ -64,5 +64,24 @@ describe('organizationMenu', () => {
   it('offers only the one that applies', () => {
     expect(entry(organizationMenu('acme@unity', false), 'unfavorite')).toBeUndefined();
     expect(entry(organizationMenu('acme@unity', true), 'favorite')).toBeUndefined();
+  });
+});
+
+describe('serverMenu', () => {
+  it('adds this computer or a server to the favorites, or takes it out', async () => {
+    fakeApi.answer('settings.setFavoriteServer', async () => DEFAULT_SETTINGS);
+
+    await entry(serverMenu('local', false), 'favorite')!.run();
+    await entry(serverMenu('build:8087', true), 'unfavorite')!.run();
+
+    expect(fakeApi.calls()).toEqual([
+      { method: 'settings.setFavoriteServer', args: ['local', true] },
+      { method: 'settings.setFavoriteServer', args: ['build:8087', false] },
+    ]);
+  });
+
+  it("gives an organization the organization's menu", () => {
+    expect(entry(serverMenu('acme@unity', false), 'serverPermissions')).toBeDefined();
+    expect(entry(serverMenu('local', false), 'serverPermissions')).toBeUndefined();
   });
 });
