@@ -2,6 +2,7 @@ import * as Popover from '@radix-ui/react-popover';
 import { MoreHorizontal } from 'lucide-react';
 import { createContext, useContext, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { Highlight } from '../Highlight';
+import { activeItemKey, navFit } from './navFit';
 import { shownItemCount, type NavLayout } from './navOverflow';
 import { navBadgeText, type NavBadge } from './navBadgeText';
 import { navItemTip } from './navItemTip';
@@ -107,13 +108,71 @@ export interface NavSectionItem {
   active?: boolean;
 }
 
+interface NavGroupsProps {
+  sections: NavSection[];
+  /**
+   * The first group that scrolls while the sidebar is expanded, those before it staying in place: for groups that grow
+   * with the user's data (the home sidebar's servers). Left out, nothing scrolls.
+   */
+  scrollsFrom?: number;
+}
+
+/**
+ * The sidebar's groups, fitted to its height (`navFit`): from `scrollsFrom` on they scroll while it's expanded;
+ * otherwise, and always on the rail, as many items show as fit and a More item lists the rest (`OverflowingNavGroups`).
+ */
+export function NavGroups({ sections, scrollsFrom }: NavGroupsProps) {
+  const fit = navFit({ rail: useInRail(), scrollsFrom, sectionCount: sections.length });
+  if (fit.kind === 'more') return <OverflowingNavGroups sections={sections} />;
+  return <ScrollingNavGroups fixed={sections.slice(0, fit.fixed)} scrolling={sections.slice(fit.fixed)} />;
+}
+
+/**
+ * Groups that stay in place, then groups that scroll under them, keeping the selected item in view as the selection
+ * changes (a link may open an organization far down the list). Where it's scrolled to is the window's alone, never kept.
+ */
+function ScrollingNavGroups({ fixed, scrolling }: { fixed: NavSection[]; scrolling: NavSection[] }) {
+  const scrollingRef = useRef<HTMLDivElement>(null);
+  const activeKey = activeItemKey(scrolling);
+  useLayoutEffect(() => {
+    if (activeKey !== undefined) scrollingRef.current?.querySelector('[data-nav-active]')?.scrollIntoView({ block: 'nearest' });
+  }, [activeKey]);
+
+  return (
+    <div className={styles.groups}>
+      {fixed.map((section, index) => (
+        <PlainNavGroup key={section.label ?? index} section={section} />
+      ))}
+      <div ref={scrollingRef} className={styles.scrollingGroups}>
+        {scrolling.map((section, index) => (
+          <PlainNavGroup key={section.label ?? index} section={section} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A group with every item shown: its title, then its items. */
+function PlainNavGroup({ section }: { section: NavSection }) {
+  return (
+    <div className={styles.group}>
+      {section.label && <div className={styles.groupLabel}>{section.label}</div>}
+      {section.items.map((item) => (
+        <div key={item.key} data-nav-active={item.active || undefined}>
+          {item.element}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /**
  * The sidebar's groups, as many of their items as fit and a More item after them listing the rest in a popover
  * (`shownItemCount`): no scrollbar, which the rail couldn't show, and nothing out of sight. It measures its items as
  * they are (a tile's label may take two lines) whenever its size changes; the items it moves into More stay laid out,
  * out of sight, so they're measured too.
  */
-export function NavGroups({ sections }: { sections: NavSection[] }) {
+function OverflowingNavGroups({ sections }: { sections: NavSection[] }) {
   const rail = useInRail();
   const containerRef = useRef<HTMLDivElement>(null);
   const total = sections.reduce((count, section) => count + section.items.length, 0);

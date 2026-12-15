@@ -64,8 +64,10 @@ there are two or more (`accountSwitchCommands`), on the home screen only.
   (`showsOrganizationFilter`, `ORGANIZATION_FILTER_MIN`), a search field above them keeps the
   organizations whose name holds every word typed, and marks them, by every list's rule (docs/architecture/lists.md "Filters"); this computer and the servers, few, always show. Most people have one to
   three organizations and never see it. Picking another account empties it, and going back finds it empty
-  (`typedFilterFor`); folded, the sidebar shows none and filters nothing (`sidebarFilter`). It shows by count, not when More appears,
-  which depends on the window's height: a filter that came and went on a resize would look broken.
+  (`typedFilterFor`); folded, the sidebar shows none and filters nothing (`sidebarFilter`). It shows by count, not by
+  whether the servers overflow, which depends on the window's height: a filter that came and went on a resize would look broken.
+- **The servers scroll** while the sidebar is expanded, under Home, All workspaces and the filter, which stay in place
+  (`NavGroups`' `scrollsFrom`, docs/architecture/renderer.md); folded, the rail lists what fits and the rest under More.
 - **Picking an account only shows it** (`showHomeAccount`): it changes nothing in `cm`, and is remembered in the app's
   own settings, never `cm`'s. Repositories of the account left give way to the welcome (`sectionAfterSwitch`, by the same `accountOfServer`:
   the repositories of an organization the account holds by any of its names stay). The
