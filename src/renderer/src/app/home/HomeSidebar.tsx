@@ -82,7 +82,8 @@ export function HomeSidebar({ section, onSelect }: HomeSidebarProps) {
     ],
   };
 
-  // Expanded, the servers scroll under these, which stay in place (`navFit`); folded, they all share the rail's More.
+  // Expanded, the servers scroll under these, which stay in place (`navFit`); on the rail these show first and More
+  // holds what doesn't fit.
   const fixedSections: NavSection[] = [
     {
       label: 'Workspaces',

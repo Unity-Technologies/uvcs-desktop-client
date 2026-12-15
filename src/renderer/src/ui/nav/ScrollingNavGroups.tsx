@@ -16,7 +16,7 @@ export function ScrollingNavGroups({ fixed, scrolling }: { fixed: NavSection[]; 
   }, [activeKey]);
 
   return (
-    <div className={styles.groups}>
+    <div className={styles.groups} data-scrolls>
       {fixed.map((section, index) => (
         <PlainNavGroup key={section.label ?? index} section={section} />
       ))}

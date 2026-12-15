@@ -18,8 +18,14 @@
   flex-direction: column;
   gap: var(--space-5);
   min-height: 0;
-  /* What doesn't fit goes into More (`NavGroups`): nothing scrolls. */
+  /* What doesn't fit goes into More (`OverflowingNavGroups`), or scrolls in `.scrollingGroups`: the groups never scroll. */
   overflow: hidden;
+}
+
+/* Holding a scrolling list, nothing may scroll the groups themselves: `scrollIntoView` on an entry of the list scrolled
+   them too, and Home and All workspaces moved up out of sight. */
+.groups[data-scrolls] {
+  overflow: clip;
 }
 
 /* The groups that scroll under those in place (`ScrollingNavGroups`), spaced as the groups are. Its rows draw their
@@ -31,11 +37,14 @@
   gap: var(--space-5);
   min-height: 0;
   /* Its ends fade, so a list cut by the column's edge reads as one that goes on: the fade sits over padding as tall as
-     it, pulled back by the margins, so nothing fades once scrolled to either end. */
+     it, so nothing fades once scrolled to either end, and an entry scrolled into view stops clear of it
+     (`scroll-padding-block`). The top's is pulled back into the gap above; the bottom's stays inside the groups,
+     which clip what passes them. */
   --scroll-fade: var(--space-4);
 
-  margin-block: calc(-1 * var(--scroll-fade));
+  margin-top: calc(-1 * var(--scroll-fade));
   padding-block: var(--scroll-fade);
+  scroll-padding-block: var(--scroll-fade);
   overflow-y: auto;
   overscroll-behavior: contain;
   mask-image: linear-gradient(to bottom, transparent, #000 var(--scroll-fade), #000 calc(100% - var(--scroll-fade)), transparent);

@@ -18,7 +18,7 @@ interface NavFitInput {
  */
 export function navFit({ rail, scrollsFrom, sectionCount }: NavFitInput): NavFit {
   if (rail || scrollsFrom === undefined || scrollsFrom >= sectionCount) return { kind: 'more' };
-  return { kind: 'scroll', fixed: Math.max(0, scrollsFrom) };
+  return { kind: 'scroll', fixed: scrollsFrom };
 }
 
 /** The key of the selected item among the groups, which a scrolling sidebar keeps in view. */
