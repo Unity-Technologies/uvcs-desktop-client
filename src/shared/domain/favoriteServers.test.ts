@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { isFavoriteServer, withFavoriteServer } from './favoriteOrganizations';
+import { isFavoriteServer, withFavoriteServer } from './favoriteServers';
 
-describe('favorite organizations', () => {
+describe('favorite servers', () => {
   it('adds an organization once, and removes it', () => {
     const added = withFavoriteServer(withFavoriteServer([], 'acme@unity', true), 'acme@unity', true);
     expect(added).toEqual(['acme@unity']);

@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, renameSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { withFavoriteServer } from '@shared/domain/favoriteOrganizations';
+import { withFavoriteServer } from '@shared/domain/favoriteServers';
 import { storedGravatarChoice } from '@shared/domain/gravatarChoice';
 import { storedCmChoice } from '@shared/domain/storedCmChoice';
 import { withRecentComment, withRecentCommentsKeptByGuid } from '@shared/domain/recentComments';

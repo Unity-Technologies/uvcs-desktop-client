@@ -1,5 +1,5 @@
 import { Star } from 'lucide-react';
-import { isFavoriteServer } from '@shared/domain/favoriteOrganizations';
+import { isFavoriteServer } from '@shared/domain/favoriteServers';
 import { describeServer } from '../../lib/servers';
 import { IconButton } from '../../ui/IconButton';
 import { setFavoriteServer, useSettings } from '../settings/useSettings';

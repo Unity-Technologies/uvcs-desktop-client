@@ -1,4 +1,4 @@
-import { isFavoriteServer } from '@shared/domain/favoriteOrganizations';
+import { isFavoriteServer } from '@shared/domain/favoriteServers';
 import { serverKind, type ServerKind } from '@shared/domain/organizations';
 import type { ServerProfile } from '@shared/domain/repository';
 import { describeServer } from '../../lib/servers';

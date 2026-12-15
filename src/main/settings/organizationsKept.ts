@@ -6,7 +6,7 @@
 // longer answers its id are the other organizations listed read, and the one with that id takes what its former name
 // kept (ARCHITECTURE.md "Settings survive renames").
 
-import { isFavoriteServer, withFavoriteServer } from '@shared/domain/favoriteOrganizations';
+import { isFavoriteServer, withFavoriteServer } from '@shared/domain/favoriteServers';
 import { isUnityOrganization } from '@shared/domain/organizations';
 import { serverKey } from '@shared/domain/repository';
 import { serverSettingsOf, type ServerSettingsByKey } from '@shared/domain/scopedSettings';

@@ -82,7 +82,7 @@ describe('SettingsStore recent comments', () => {
   });
 });
 
-describe('SettingsStore favorite organizations', () => {
+describe('SettingsStore favorite servers', () => {
   it('keeps every window’s favorites when they change one after another', () => {
     const { settings, filePath } = store();
     settings.setFavoriteServer('acme@unity', true);
