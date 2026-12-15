@@ -288,7 +288,7 @@ belong to it and aren't workspace windows: `features/page-windows.md`.
   and opens without an Update: its files download as they're first opened.
   The dialog starts on the server the window is at (`serverAtHand`: the repository explored, the workspace shown, the
   organization the home screen shows, else the workspace the window left), when the user is signed in to it; else on
-  the first favorite organization, the only organization or server, then this computer (`startingServer`). It reads no
+  the first favorite (this computer too, once starred), the only organization or server, then this computer (`startingServer`). It reads no
   repositories until the servers are read: a guess's list would be a command thrown away.
   The New workspace dialog can create its repository too: its Repository field lists the server's repositories, and
   the list's last row offers to create the name searched for when none has it (`repositoryChoices`: lists.md "Big lists

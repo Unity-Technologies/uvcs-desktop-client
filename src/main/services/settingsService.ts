@@ -30,7 +30,7 @@ export function createSettingsService({ settings, organizationRenames, repositor
     rememberRecentWorkspace: async (workspacePath) => settings.rememberRecentWorkspace(workspacePath),
     forgetRecentWorkspace: async (workspacePath) => settings.forgetRecentWorkspace(workspacePath),
     rememberRecentComment: async (repository, comment) => settings.rememberRecentComment(repository, comment),
-    setFavoriteOrganization: async (server, favorite) => followed(server, settings.setFavoriteOrganization(server, favorite)),
+    setFavoriteServer: async (server, favorite) => followed(server, settings.setFavoriteServer(server, favorite)),
     updateRepositorySettings: async (repository, changes) => settings.updateRepositorySettings(repository, changes),
     updateServerSettings: async (server, changes) => followed(server, settings.updateServerSettings(server, changes)),
     addWindowSettings: async (kept) => addWindowSettings(kept),

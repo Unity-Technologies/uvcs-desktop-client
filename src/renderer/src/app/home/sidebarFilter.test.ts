@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { noOrganizationMatches, sidebarFilter, typedFilterFor } from './sidebarFilter';
-import { serverGroups, serversFound } from './serverGroups';
+import { noServerMatches, sidebarFilter, typedFilterFor } from './sidebarFilter';
+import { serverGroups } from './serverGroups';
 
 const profile = (server: string) => ({ server, user: 'ana', workingMode: 'SSOWorkingMode' });
 const many = Array.from({ length: 10 }, (_, index) => profile(`org${index}@cloud`));
@@ -35,11 +35,10 @@ describe('typedFilterFor', () => {
   });
 });
 
-describe('noOrganizationMatches', () => {
-  it('says so when the filter leaves no organization, even with this computer still listed', () => {
-    const acme = profile('acme@unity');
-    const servers = [profile('local'), acme];
-    expect(noOrganizationMatches(serverGroups(serversFound(servers, [])))).toBe(true);
-    expect(noOrganizationMatches(serverGroups(serversFound(servers, [acme])))).toBe(false);
+describe('noServerMatches', () => {
+  it('says so when the filter leaves nothing listed, this computer included', () => {
+    expect(noServerMatches(serverGroups([]))).toBe(true);
+    expect(noServerMatches(serverGroups([profile('local')]))).toBe(false);
+    expect(noServerMatches(serverGroups([profile('acme@unity')]))).toBe(false);
   });
 });

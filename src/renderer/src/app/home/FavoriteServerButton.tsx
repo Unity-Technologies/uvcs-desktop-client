@@ -1,0 +1,32 @@
+import { Star } from 'lucide-react';
+import { isFavoriteServer } from '@shared/domain/favoriteServers';
+import { describeServer } from '../../lib/servers';
+import { IconButton } from '../../ui/IconButton';
+import { setFavoriteServer, useSettings } from '../settings/useSettings';
+import { favoriteButtonLabel } from './serverGroups';
+
+interface FavoriteServerButtonProps {
+  server: string;
+  /** Small, on a sidebar row; the header's size otherwise. */
+  size?: 'small';
+  className?: string;
+}
+
+/**
+ * The star that adds a server (an organization, this computer or a server) to the favorites the home sidebar lists
+ * first, filled once it is one, which takes it out again: in the server's header, and on its sidebar row.
+ */
+export function FavoriteServerButton({ server, size, className }: FavoriteServerButtonProps) {
+  const favorite = isFavoriteServer(useSettings().favoriteOrganizations, server);
+  return (
+    <IconButton
+      size={size}
+      className={className}
+      icon={<Star size={size ? 13 : 14} fill={favorite ? 'currentColor' : 'none'} />}
+      // Named, as a sidebar holds one star per server.
+      label={favoriteButtonLabel(describeServer(server).label, favorite)}
+      onClick={() => void setFavoriteServer(server, !favorite)}
+    />
+  );
+}
+

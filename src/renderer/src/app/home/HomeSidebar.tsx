@@ -17,10 +17,10 @@ import { accountSwitchCommands } from './accountSwitcherMenu';
 import { homeServersOf } from './homeAccount';
 import { showHomeAccount } from './homeAccountStore';
 import { isSameSection, WELCOME, type HomeSection } from './homeSection';
-import { OrganizationEntry } from './OrganizationEntry';
+import { ServerEntry } from './ServerEntry';
 import { OrganizationFilter } from './OrganizationFilter';
-import { noOrganizationMatches, sidebarFilter, typedFilterFor, type TypedFilter } from './sidebarFilter';
-import { canBeFavorite, filterableServers, organizationTexts, serverEntryDetail, serverGroups, serversFound } from './serverGroups';
+import { noServerMatches, sidebarFilter, typedFilterFor, type TypedFilter } from './sidebarFilter';
+import { serverEntryDetail, serverGroups, serverTexts } from './serverGroups';
 import { useHomeAccount } from './useHomeAccount';
 import { ServerMonogram } from './ServerMonogram';
 
@@ -57,16 +57,14 @@ export function HomeSidebar({ section, onSelect }: HomeSidebarProps) {
     const icon = rail && server !== 'local' ? <ServerMonogram label={label} /> : <ServerIcon server={server} />;
     const railLabel = server === 'local' ? 'Local' : undefined;
     const entry = item({ kind: 'server', server }, icon, label, { railLabel, detail: serverEntryDetail(profile, rail) });
-    if (!canBeFavorite(server)) return entry;
-    // Marked by the filter, which looks only at organizations' names (this computer and the servers are never marked).
-    const element = <HighlightQuery query={organizationQuery}>{entry.element}</HighlightQuery>;
-    return { ...entry, element: <OrganizationEntry server={server}>{element}</OrganizationEntry> };
+    // Marked by the filter, which looks at the name shown (`serverTexts`).
+    const element = <HighlightQuery query={serverQuery}>{entry.element}</HighlightQuery>;
+    return { ...entry, element: <ServerEntry server={server}>{element}</ServerEntry> };
   };
   const servers = useMemo(() => homeServersOf(accounts, shown), [accounts, shown]);
   const filter = sidebarFilter({ servers, reading, rail, account, typed });
-  const organizations = useMemo(() => filterableServers(servers), [servers]);
-  const { shown: organizationsFound, shownQuery: organizationQuery } = useListFilter(organizations, organizationTexts, filter.text);
-  const groups = serverGroups(serversFound(servers, organizationsFound), { favorites: favoriteOrganizations });
+  const { shown: serversShown, shownQuery: serverQuery } = useListFilter(servers, serverTexts, filter.text);
+  const groups = serverGroups(serversShown, { favorites: favoriteOrganizations });
   const serverSections: NavSection[] = reading
     ? [{ label: 'Servers', items: [{ key: 'loading', element: <CenteredSpinner /> }] }]
     : groups.map((group) => ({ label: group.label, items: group.servers.map(serverItem) }));
@@ -75,7 +73,7 @@ export function HomeSidebar({ section, onSelect }: HomeSidebarProps) {
       {
         key: 'filter',
         element: (
-          <OrganizationFilter value={filter.text} onChange={(text) => setTyped({ account, text })} noMatches={noOrganizationMatches(groups)} />
+          <OrganizationFilter value={filter.text} onChange={(text) => setTyped({ account, text })} noMatches={noServerMatches(groups)} />
         ),
       },
     ],
