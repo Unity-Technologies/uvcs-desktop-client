@@ -38,19 +38,21 @@
   min-height: 0;
   /* Its ends fade, so a list cut by the column's edge reads as one that goes on: the fade sits over padding as tall as
      it, so nothing fades once scrolled to either end, and an entry scrolled into view stops clear of it
-     (`scroll-padding-block`). The top's is pulled back into the gap above; the bottom's stays inside the groups,
-     which clip what passes them. */
-  --scroll-fade: var(--space-4);
+     (`scroll-padding-block`). The top's is pulled back into the gap above, so no taller than it; the bottom's stays
+     inside the groups, which clip what passes them, and is taller: with no scrollbar, a row fading out at the bottom
+     is what says the list goes on. */
+  --scroll-fade-top: var(--space-4);
+  --scroll-fade-bottom: var(--space-8);
 
-  margin-top: calc(-1 * var(--scroll-fade));
-  padding-block: var(--scroll-fade);
-  scroll-padding-block: var(--scroll-fade);
+  margin-top: calc(-1 * var(--scroll-fade-top));
+  padding-block: var(--scroll-fade-top) var(--scroll-fade-bottom);
+  scroll-padding-block: var(--scroll-fade-top) var(--scroll-fade-bottom);
   overflow-y: auto;
   overscroll-behavior: contain;
   /* No scrollbar: drawn whenever the list overflows, it took the eye from the names. The fades say there's more, and
      the wheel, a trackpad and the keyboard scroll it. */
   scrollbar-width: none;
-  mask-image: linear-gradient(to bottom, transparent, #000 var(--scroll-fade), #000 calc(100% - var(--scroll-fade)), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--scroll-fade-top), #000 calc(100% - var(--scroll-fade-bottom)), transparent);
 }
 
 /* An item, title or group moved into More stays laid out at the column's width, out of sight, to be measured again. */
