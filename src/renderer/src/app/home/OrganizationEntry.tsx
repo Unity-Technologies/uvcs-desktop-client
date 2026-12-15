@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { isFavoriteOrganization } from '@shared/domain/favoriteOrganizations';
 import { ActionContextMenu } from '../../ui/menu/ActionContextMenu';
-import { useInRail } from '../../ui/nav/SidebarNav';
+import { useInRail } from '../../ui/nav/railContext';
 import { useSettings } from '../settings/useSettings';
 import { FavoriteOrganizationButton } from './FavoriteOrganizationButton';
 import { organizationMenu } from './homeMenus';

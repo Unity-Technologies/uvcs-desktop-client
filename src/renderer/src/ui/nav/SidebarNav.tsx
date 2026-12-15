@@ -85,5 +85,3 @@ export function NavFooter({ children }: { children: ReactNode }) {
   return <div className={styles.footer}>{children}</div>;
 }
 
-export { useInRail } from './railContext';
-export type { NavSection, NavSectionItem } from './navSection';
