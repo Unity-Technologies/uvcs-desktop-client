@@ -53,19 +53,23 @@ there are two or more (`accountSwitchCommands`), on the home screen only.
 - **What it lists** (`homeServersOf`): this computer, the shown account's organizations, and every server's account,
   a server's entry showing its user (`serverEntryDetail`), as a server is an account of its own.
 - **Favorites** (`AppSettings.favoriteOrganizations`, by server): someone in dozens of organizations keeps the ones
-  they use in sight. A star on an organization's row (on hover or keyboard focus, as long as the sidebar isn't folded),
-  its right-click menu (`organizationMenu`, which also copies its name and link) and the star in its page's header (`FavoriteOrganizationButton`) add it or take it out.
+  they use in sight, and anyone can keep this computer or a server there too. A star on a server's row (on hover or
+  keyboard focus, as long as the sidebar isn't folded), its right-click menu (`serverMenu`; an organization's,
+  `organizationMenu`, also copies its name and link) and the star in its page's header (`FavoriteServerButton`) add it
+  or take it out.
   The sidebar lists the favorites first, under Favorites, and only there (`serverGroups`); every group stays by name, as
   a list that orders itself by use moves under the user's hand. The main process changes the list
-  (`withFavoriteOrganization`), so two windows don't overwrite each other's; it changes nothing in `cm`. A favorite
+  (`withFavoriteServer`), so two windows don't overwrite each other's; it changes nothing in `cm`. A favorite
   stays one when the organization's owners rename it: it records the organization's id and follows it to its new name
   (`OrganizationRenames`, ARCHITECTURE.md "Settings survive renames").
 - **The filter** (`OrganizationFilter`): from ten organizations, Unity and cloud ones together
-  (`showsOrganizationFilter`, `ORGANIZATION_FILTER_MIN`), a search field above them keeps the
-  organizations whose name holds every word typed, and marks them, by every list's rule (docs/architecture/lists.md "Filters"); this computer and the servers, few, always show. Most people have one to
-  three organizations and never see it. Picking another account empties it, and going back finds it empty
-  (`typedFilterFor`); folded, the sidebar shows none and filters nothing (`sidebarFilter`). It shows by count, not by
-  whether the servers overflow, which depends on the window's height: a filter that came and went on a resize would look broken.
+  (`showsOrganizationFilter`, `ORGANIZATION_FILTER_MIN`), a search field above them keeps every server whose name
+  holds every word typed (`serverTexts`: organizations, this computer and servers alike), and marks it, by every list's
+  rule (docs/architecture/lists.md "Filters"). It keeps the name "Filter organizations", as they're nearly all it
+  lists. Most people have one to three organizations and never see it. Picking another account empties it, and going
+  back finds it empty (`typedFilterFor`); folded, the sidebar shows none and filters nothing (`sidebarFilter`). It
+  shows by count, not by whether the servers overflow, which depends on the window's height: a filter that came and
+  went on a resize would look broken.
 - **The servers scroll** while the sidebar is expanded, under Home, All workspaces and the filter, which stay in place
   (`NavGroups`' `scrollsFrom`, docs/architecture/renderer.md), with no scrollbar: the list's ends fade where there's
   more; folded, the rail lists what fits and the rest under More.

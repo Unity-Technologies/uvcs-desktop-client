@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, renameSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { withFavoriteOrganization } from '@shared/domain/favoriteOrganizations';
+import { withFavoriteServer } from '@shared/domain/favoriteServers';
 import { storedGravatarChoice } from '@shared/domain/gravatarChoice';
 import { storedCmChoice } from '@shared/domain/storedCmChoice';
 import { withRecentComment, withRecentCommentsKeptByGuid } from '@shared/domain/recentComments';
@@ -75,9 +75,9 @@ export class SettingsStore {
     return this.update(withRecentComment(this.settings, repository, comment));
   }
 
-  /** Adds an organization to the favorites, or removes it. */
-  setFavoriteOrganization(server: string, favorite: boolean): AppSettings {
-    const favoriteOrganizations = withFavoriteOrganization(this.settings.favoriteOrganizations, server, favorite);
+  /** Adds a server to the favorites, or removes it. */
+  setFavoriteServer(server: string, favorite: boolean): AppSettings {
+    const favoriteOrganizations = withFavoriteServer(this.settings.favoriteOrganizations, server, favorite);
     return this.update({ favoriteOrganizations, serverSettings: withoutIdAlone({ favoriteOrganizations, serverSettings: this.settings.serverSettings }, server) });
   }
 

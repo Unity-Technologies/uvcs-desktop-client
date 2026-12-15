@@ -82,12 +82,12 @@ describe('SettingsStore recent comments', () => {
   });
 });
 
-describe('SettingsStore favorite organizations', () => {
+describe('SettingsStore favorite servers', () => {
   it('keeps every window’s favorites when they change one after another', () => {
     const { settings, filePath } = store();
-    settings.setFavoriteOrganization('acme@unity', true);
-    settings.setFavoriteOrganization('games@cloud', true);
-    settings.setFavoriteOrganization('acme@unity', false);
+    settings.setFavoriteServer('acme@unity', true);
+    settings.setFavoriteServer('games@cloud', true);
+    settings.setFavoriteServer('acme@unity', false);
 
     expect(settings.get().favoriteOrganizations).toEqual(['games@cloud']);
     expect(JSON.parse(readFileSync(filePath, 'utf8')).favoriteOrganizations).toEqual(['games@cloud']);
@@ -210,7 +210,7 @@ describe('SettingsStore repository and server settings', () => {
     settings.update({ favoriteOrganizations: ['beta@unity'], serverSettings: { 'acme@unity': { homeProject: 'Racing', organizationId: acme }, 'beta@unity': { organizationId: acme } } });
 
     settings.updateServerSettings('acme@unity', { homeProject: null });
-    settings.setFavoriteOrganization('beta@unity', false);
+    settings.setFavoriteServer('beta@unity', false);
 
     expect(settings.get().serverSettings).toEqual({});
   });

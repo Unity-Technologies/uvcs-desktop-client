@@ -22,7 +22,7 @@ describe('an organization that starts keeping something', () => {
   it('has its id recorded when it becomes a favorite, so the favorite follows it through a rename', async () => {
     const { service, followed } = settingsService();
 
-    expect((await service.setFavoriteOrganization('acme@unity', true)).favoriteOrganizations).toEqual(['acme@unity']);
+    expect((await service.setFavoriteServer('acme@unity', true)).favoriteOrganizations).toEqual(['acme@unity']);
     expect(followed).toEqual([['acme@unity']]);
   });
 

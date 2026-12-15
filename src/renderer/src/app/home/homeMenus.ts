@@ -2,15 +2,16 @@ import { formatLink } from '@shared/links/formatLink';
 import type { RepositorySummary } from '@shared/domain/repository';
 import type { WorkspaceSummary } from '@shared/domain/workspace';
 import type { MenuEntry } from '../../lib/actions';
-import { groupedMenu } from '../../lib/menuGroups';
+import { groupedMenu, type GroupedEntry } from '../../lib/menuGroups';
 import { hotkey } from '../../lib/shortcutRegistry';
 import { copySubmenu } from '../../components/copyMenu';
 import { openOnDiskEntries } from '../../components/externalApps/openWithMenu';
 import { menuAction } from '../../components/menuWords';
 import { describeServer } from '../../lib/servers';
+import { isOrganization } from './serverGroups';
 import { openRepositoryPathPermissions, openRepositoryPermissions, openServerPermissions } from '../../features/permissions/openPermissions';
 import { repositoryLinkTo } from '../links/linkTo';
-import { forgetRecentWorkspace, setFavoriteOrganization } from '../settings/useSettings';
+import { forgetRecentWorkspace, setFavoriteServer } from '../settings/useSettings';
 import { exploreRepository } from '../workspace/exploreRepository';
 import type { OpenWorkspaceIn } from '../workspace/workspaceWindowChoice';
 import { deleteRepository, removeWorkspace, renameRepository, renameWorkspace, restoreRepository } from './homeOperations';
@@ -55,15 +56,31 @@ export function deletedRepositoryMenu(repository: RepositorySummary): MenuEntry[
 }
 
 /**
+ * A server's menu in the home sidebar: an organization's (`organizationMenu`); this computer's or a server's copies a
+ * server's name and link (not this computer's, which no other computer could open), adds it to the favorites listed
+ * first or takes it out, and opens who may do what on it.
+ */
+export function serverMenu(server: string, favorite: boolean): MenuEntry[] {
+  if (isOrganization(server)) return organizationMenu(server, favorite);
+  return groupedMenu([
+    server !== 'local' && copySubmenu('Server', { name: describeServer(server).label, link: formatLink({ kind: 'server', server }) }),
+    favoriteToggle(server, favorite),
+    menuAction('serverPermissions', () => openServerPermissions(server)),
+  ]);
+}
+
+/**
  * An organization's menu in the home sidebar: adding it to the favorites listed first or taking it out, copying its
  * name and link, and who may do what on it.
  */
 export function organizationMenu(server: string, favorite: boolean): MenuEntry[] {
   return groupedMenu([
     copySubmenu('Organization', { name: describeServer(server).label, link: formatLink({ kind: 'server', server }) }),
-    favorite
-      ? menuAction('unfavorite', () => void setFavoriteOrganization(server, false))
-      : menuAction('favorite', () => void setFavoriteOrganization(server, true)),
+    favoriteToggle(server, favorite),
     menuAction('serverPermissions', () => openServerPermissions(server)),
   ]);
+}
+
+function favoriteToggle(server: string, favorite: boolean): GroupedEntry {
+  return favorite ? menuAction('unfavorite', () => void setFavoriteServer(server, false)) : menuAction('favorite', () => void setFavoriteServer(server, true));
 }

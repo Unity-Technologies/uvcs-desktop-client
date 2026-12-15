@@ -1,7 +1,7 @@
 import type { ServerProfile } from '@shared/domain/repository';
-import { canBeFavorite, showsOrganizationFilter, type ServerGroup } from './serverGroups';
+import { showsOrganizationFilter, type ServerGroup } from './serverGroups';
 
-/** What was typed in the sidebar's organization filter, and for which account (its `UserAccount.id`). */
+/** What was typed in the sidebar's filter, and for which account (its `UserAccount.id`). */
 export interface TypedFilter {
   account: string;
   text: string;
@@ -20,7 +20,7 @@ interface SidebarFilterInput {
 }
 
 /**
- * Whether the sidebar shows its organization filter, and the text it filters by: shown only to someone with many
+ * Whether the sidebar shows its filter, and the text it filters by: shown only to someone with many
  * organizations (`showsOrganizationFilter`), once they're read and while the sidebar is open; folded, nothing is
  * filtered. Text typed for another account doesn't apply.
  */
@@ -34,7 +34,7 @@ export function typedFilterFor(typed: TypedFilter, account: string): TypedFilter
   return typed.account === account ? typed : { account, text: '' };
 }
 
-/** Whether the filter left no organization: the sidebar says so under it. */
-export function noOrganizationMatches(groups: readonly ServerGroup[]): boolean {
-  return !groups.some((group) => group.servers.some((profile) => canBeFavorite(profile.server)));
+/** Whether the filter left nothing listed: the sidebar says so under it. */
+export function noServerMatches(groups: readonly ServerGroup[]): boolean {
+  return groups.length === 0;
 }

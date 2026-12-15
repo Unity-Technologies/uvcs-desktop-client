@@ -2,14 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { ServerProfile } from '@shared/domain/repository';
 import { filteredNow } from '../../testing/filteredNow';
 import {
-  canBeFavorite,
   favoriteButtonLabel,
-  filterableServers,
+  isOrganization,
   ORGANIZATION_FILTER_MIN,
-  organizationTexts,
   serverEntryDetail,
   serverGroups,
-  serversFound,
+  serverTexts,
   showsOrganizationFilter,
 } from './serverGroups';
 
@@ -59,8 +57,16 @@ describe('serverGroups with favorites', () => {
     ]);
   });
 
-  it("ignores a favorite the account doesn't hold, and a server, which can't be one", () => {
-    expect(listed(serverGroups(servers, { favorites: ['other@unity', 'build:8087'] }))[0]).toEqual(['Unity organizations', ['snakes-org@unity', 'unity@unity']]);
+  it("ignores a favorite the account doesn't hold", () => {
+    expect(listed(serverGroups(servers, { favorites: ['other@unity'] }))[0]).toEqual(['Unity organizations', ['snakes-org@unity', 'unity@unity']]);
+  });
+
+  it('lists this computer and a server among the favorites, this computer first', () => {
+    expect(listed(serverGroups(servers, { favorites: ['build:8087', 'unity@unity', 'local'] }))).toEqual([
+      ['Favorites', ['local', 'build:8087', 'unity@unity']],
+      ['Unity organizations', ['snakes-org@unity']],
+      ['Cloud organizations', ['codice@cloud', 'data@cloud']],
+    ]);
   });
 
   it('matches a favorite whatever its case', () => {
@@ -68,10 +74,9 @@ describe('serverGroups with favorites', () => {
   });
 });
 
-/** The sidebar's groups as it filters them: its organizations through the list filter, the other servers always. */
+/** The sidebar's groups as it filters them: every server through the list filter. */
 function filteredGroups(servers: readonly ServerProfile[], { favorites = [], filter }: { favorites?: string[]; filter: string }) {
-  const found = filteredNow(filterableServers(servers), organizationTexts, { query: filter });
-  return serverGroups(serversFound(servers, found), { favorites });
+  return serverGroups(filteredNow(servers, serverTexts, { query: filter }), { favorites });
 }
 
 describe('serverGroups with a filter', () => {
@@ -81,7 +86,6 @@ describe('serverGroups with a filter', () => {
     expect(filteredGroups(servers, { filter: 'CORE' }).map(({ label, servers: inGroup }) => [label, inGroup.map((entry) => entry.server)])).toEqual([
       ['Unity organizations', ['Core-Tools@unity']],
       ['Cloud organizations', ['core_int_gcp_westeu@cloud', 'core_prod_az_eastus@cloud']],
-      ['Servers', ['local']],
     ]);
   });
 
@@ -90,20 +94,19 @@ describe('serverGroups with a filter', () => {
   });
 
   it('matches the name shown, not the kind after it', () => {
-    expect(filteredGroups(servers, { filter: 'cloud' }).map((group) => group.label)).toEqual(['Servers']);
+    expect(filteredGroups(servers, { filter: 'cloud' })).toEqual([]);
   });
 
-  it('keeps this computer and the servers, which it never filters', () => {
-    expect(filteredGroups([...servers, profile('build:8087')], { filter: 'zzz' }).map(({ servers: inGroup }) => inGroup.map((entry) => entry.server))).toEqual([
-      ['local', 'build:8087'],
-    ]);
+  it('filters this computer and the servers by the name shown too', () => {
+    const withServer = [...servers, profile('build:8087')];
+    expect(filteredGroups(withServer, { filter: 'computer' })).toEqual([{ label: 'Servers', servers: [profile('local')] }]);
+    expect(filteredGroups(withServer, { filter: '8087' })).toEqual([{ label: 'Servers', servers: [profile('build:8087')] }]);
   });
 
   it('filters the favorites too', () => {
     const groups = filteredGroups(servers, { favorites: ['codice@cloud', 'core_prod_az_eastus@cloud'], filter: 'prod' });
     expect(groups.map(({ label, servers: inGroup }) => [label, inGroup.map((entry) => entry.server)])).toEqual([
       ['Favorites', ['core_prod_az_eastus@cloud']],
-      ['Servers', ['local']],
     ]);
   });
 
@@ -126,9 +129,9 @@ describe('showsOrganizationFilter', () => {
   });
 });
 
-describe('canBeFavorite', () => {
-  it('takes organizations, not this computer or a server', () => {
-    expect(['acme@unity', 'acme@cloud', 'local', 'build:8087'].map(canBeFavorite)).toEqual([true, true, false, false]);
+describe('isOrganization', () => {
+  it('takes Unity and cloud organizations, not this computer or a server', () => {
+    expect(['acme@unity', 'acme@cloud', 'local', 'build:8087'].map(isOrganization)).toEqual([true, true, false, false]);
   });
 });
 
