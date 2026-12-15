@@ -27,6 +27,16 @@ describe('serverChoices', () => {
       ['local', 'Local server', false],
     ]);
   });
+
+  it('puts a favorite this computer or server first too, this computer first', () => {
+    const choices = serverChoices(profiles('alpha@unity', 'local', 'build:8087'), ['build:8087', 'local']);
+
+    expect(choices.map(({ server, detail, favorite }) => [server, detail, favorite])).toEqual([
+      ['local', 'Favorite · Local server', true],
+      ['build:8087', 'Favorite · Server', true],
+      ['alpha@unity', 'Unity organization', false],
+    ]);
+  });
 });
 
 describe("a server picker's search", () => {
@@ -74,6 +84,10 @@ describe('startingServer', () => {
 
     expect(startingServer(choices, undefined)).toBe('beta@unity');
     expect(startingServer(choices, 'gone@unity')).toBe('beta@unity');
+  });
+
+  it('starts on a favorite this computer, which the user chose to keep at hand', () => {
+    expect(startingServer(serverChoices(profiles('local', 'acme@unity', 'beta@unity'), ['acme@unity', 'local']), undefined)).toBe('local');
   });
 
   it("starts on the user's only organization rather than this computer", () => {

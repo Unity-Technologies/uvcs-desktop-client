@@ -81,7 +81,17 @@ describe('serverMenu', () => {
   });
 
   it("gives an organization the organization's menu", () => {
-    expect(entry(serverMenu('acme@unity', false), 'serverPermissions')).toBeDefined();
-    expect(entry(serverMenu('local', false), 'serverPermissions')).toBeUndefined();
+    expect(serverMenu('acme@unity', false).length).toBe(organizationMenu('acme@unity', false).length);
+  });
+
+  it("copies a server's name and link, but not this computer's, which no other computer could open", () => {
+    const copyOf = (menu: MenuEntry[]) => menu.find((item) => typeof item === 'object' && isSubmenu(item));
+    expect(copyOf(serverMenu('build:8087', false))).toBeDefined();
+    expect(copyOf(serverMenu('local', false))).toBeUndefined();
+  });
+
+  it('opens the permissions of this computer or a server', () => {
+    expect(entry(serverMenu('local', false), 'serverPermissions')).toBeDefined();
+    expect(entry(serverMenu('build:8087', false), 'serverPermissions')).toBeDefined();
   });
 });

@@ -725,6 +725,7 @@ describe('Copy', () => {
 
   it('copies an organization as its name and link', async () => {
     expect(await copiedBy(organizationMenu('acme@unity', false))).toEqual(['Organization name: acme', 'Organization link: uvcs://acme.unity']);
+    expect(await copiedBy(serverMenu('build:8087', false))).toEqual(['Server name: build:8087', 'Server link: uvcs://build:8087']);
   });
 
   it('copies a changeset as its number, spec, full spec, comment and GUID', async () => {
