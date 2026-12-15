@@ -15,7 +15,7 @@ const GROUPS: { label: string; kinds: readonly ServerKind[] }[] = [
   { label: 'Servers', kinds: ['local', 'server'] },
 ];
 
-/** The organizations, of which some people have dozens: the kinds the sidebar's filter looks through. */
+/** The organizations, of which some people have dozens: the kinds that make the sidebar offer its filter. */
 const ORGANIZATION_KINDS: readonly ServerKind[] = ['unityOrganization', 'cloudOrganization'];
 
 /**
@@ -45,7 +45,7 @@ export function serverGroups(servers: readonly ServerProfile[], { favorites = []
   return groups.filter((group) => group.servers.length > 0);
 }
 
-/** Whether the server is an organization, Unity or cloud: what the sidebar's filter looks through and counts. */
+/** Whether the server is an organization, Unity or cloud: what the sidebar counts to offer its filter. */
 export function isOrganization(server: string): boolean {
   return ORGANIZATION_KINDS.includes(serverKind(server));
 }
@@ -60,20 +60,12 @@ export function favoriteButtonLabel(name: string, favorite: boolean): string {
   return favorite ? `Remove ${name} from favorites` : `Add ${name} to favorites`;
 }
 
-/** The servers the sidebar's filter looks through: the organizations. This computer and the servers, few, always show. */
-export function filterableServers(servers: readonly ServerProfile[]): ServerProfile[] {
-  return servers.filter((profile) => isOrganization(profile.server));
-}
-
-/** What the sidebar's filter looks through in an organization: the name shown, which `HighlightQuery` marks. */
-export function organizationTexts(profile: ServerProfile): string[] {
+/**
+ * What the sidebar's filter looks through in a server: the name shown ("acme", "This computer", "build:8087"), which
+ * `HighlightQuery` marks. It looks through every server the sidebar lists, as they're all one list to the user.
+ */
+export function serverTexts(profile: ServerProfile): string[] {
   return [describeServer(profile.server).label];
-}
-
-/** The servers the sidebar lists, in their order: the organizations its filter found (`organizationTexts`), and every other server. */
-export function serversFound(servers: readonly ServerProfile[], organizationsFound: readonly ServerProfile[]): ServerProfile[] {
-  const found = new Set(organizationsFound);
-  return servers.filter((profile) => !isOrganization(profile.server) || found.has(profile));
 }
 
 /**

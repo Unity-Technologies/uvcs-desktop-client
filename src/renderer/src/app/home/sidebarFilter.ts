@@ -1,5 +1,5 @@
 import type { ServerProfile } from '@shared/domain/repository';
-import { isOrganization, showsOrganizationFilter, type ServerGroup } from './serverGroups';
+import { showsOrganizationFilter, type ServerGroup } from './serverGroups';
 
 /** What was typed in the sidebar's organization filter, and for which account (its `UserAccount.id`). */
 export interface TypedFilter {
@@ -34,7 +34,7 @@ export function typedFilterFor(typed: TypedFilter, account: string): TypedFilter
   return typed.account === account ? typed : { account, text: '' };
 }
 
-/** Whether the filter left no organization: the sidebar says so under it. */
-export function noOrganizationMatches(groups: readonly ServerGroup[]): boolean {
-  return !groups.some((group) => group.servers.some((profile) => isOrganization(profile.server)));
+/** Whether the filter left nothing listed: the sidebar says so under it. */
+export function noServerMatches(groups: readonly ServerGroup[]): boolean {
+  return groups.length === 0;
 }

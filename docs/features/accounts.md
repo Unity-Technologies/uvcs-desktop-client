@@ -64,8 +64,10 @@ there are two or more (`accountSwitchCommands`), on the home screen only.
   (`OrganizationRenames`, ARCHITECTURE.md "Settings survive renames").
 - **The filter** (`OrganizationFilter`): from ten organizations, Unity and cloud ones together
   (`showsOrganizationFilter`, `ORGANIZATION_FILTER_MIN`), a search field above them keeps the
-  organizations whose name holds every word typed, and marks them, by every list's rule (docs/architecture/lists.md "Filters"); this computer and the servers, few, always show. Most people have one to
-  three organizations and never see it. Picking another account empties it, and going back finds it empty
+  servers whose name holds every word typed, and marks them, by every list's rule (docs/architecture/lists.md
+  "Filters"): the organizations, this computer and the servers alike (`serverTexts`), as they're one list to the user,
+  so a favorite server or this computer is found as an organization is. It keeps the name "Filter organizations", as
+  they're nearly all it lists. Most people have one to three organizations and never see it. Picking another account empties it, and going back finds it empty
   (`typedFilterFor`); folded, the sidebar shows none and filters nothing (`sidebarFilter`). It shows by count, not when More appears,
   which depends on the window's height: a filter that came and went on a resize would look broken.
 - **Picking an account only shows it** (`showHomeAccount`): it changes nothing in `cm`, and is remembered in the app's
