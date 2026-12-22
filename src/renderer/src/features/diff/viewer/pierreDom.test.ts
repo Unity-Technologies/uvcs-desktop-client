@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { changedLineType, editorHasFocusIn, typedOutsideCode, lineRowSelector, numberCellSelector, pageTextSelection, rowUnderPointer, sideLineRowSelector } from './pierreDom';
+import { changedLineType, cutLineExpansion, editorHasFocusIn, typedOutsideCode, lineRowSelector, numberCellSelector, pageTextSelection, rowUnderPointer, sideLineRowSelector } from './pierreDom';
 
 describe('pierreDom', () => {
   it('names a changed line by its type in Pierre’s rows', () => {
@@ -65,11 +65,17 @@ class FakeElement extends FakeNode {
     for (let element: FakeElement | null = this; element; element = element.parentElement) if (names.some((name) => element!.hasAttribute(name))) return element;
     return null;
   }
-  querySelector(tag: string): FakeElement | null {
+  /** The text of its nodes, in order, as the DOM's. */
+  get textContent(): string {
+    return this.children.map((child) => (child instanceof FakeText || child instanceof FakeElement ? child.textContent : '')).join('');
+  }
+  /** A tag name, or one attribute (`[data-expand-line]`). */
+  querySelector(selector: string): FakeElement | null {
+    const attribute = selector.startsWith('[') ? selector.slice(1, -1) : null;
     for (const child of this.children) {
       if (!(child instanceof FakeElement)) continue;
-      if (child.tagName === tag) return child;
-      const found = child.querySelector(tag);
+      if (attribute === null ? child.tagName === selector : child.hasAttribute(attribute)) return child;
+      const found = child.querySelector(selector);
       if (found) return found;
     }
     return null;
@@ -286,5 +292,28 @@ describe('rowUnderPointer', () => {
     new FakeElement('DIV', {}, [suggested]);
     const nested = pathFrom(suggested.children[0] as FakeElement, new FakeElement('diffs-container'), new FakeElement('FIGURE'), new FakeElement('SLOT'), new FakeElement('DIV', { 'data-line-annotation': '0,1' }), new FakeElement('diffs-container'));
     expect(rowUnderPointer(nested)).toBeNull();
+  });
+});
+
+describe('cutLineExpansion', () => {
+  // A row as Pierre cuts a long read-only line (`LineCuts`): the start of its text in its token spans, then a button
+  // holding an icon, which names the line on each side it shows whole.
+  const cutRow = (shown: string, numbers: Record<string, string>) =>
+    new FakeElement('div', { 'data-line': '5' }, [new FakeElement('span', {}, [shown]), new FakeElement('button', { 'data-expand-line': '', ...numbers }, [new FakeElement('svg')])]);
+
+  it("names the line to show whole when a match ends past the cut, on each side Pierre's button names", () => {
+    const row = cutRow('x'.repeat(1_000), { 'data-addition-line-number': '7', 'data-deletion-line-number': '5' });
+    expect(cutLineExpansion(row as unknown as Element, 1_004)).toEqual({ additionLineNumber: 7, deletionLineNumber: 5 });
+  });
+
+  it('names one side for a changed line', () => {
+    const row = cutRow('x'.repeat(1_000), { 'data-deletion-line-number': '5' });
+    expect(cutLineExpansion(row as unknown as Element, 1_001)).toEqual({ additionLineNumber: undefined, deletionLineNumber: 5 });
+  });
+
+  it('names none for a match within what the cut row shows, nor for a row shown whole', () => {
+    expect(cutLineExpansion(cutRow('x'.repeat(1_000), { 'data-addition-line-number': '7' }) as unknown as Element, 1_000)).toBeNull();
+    const whole = new FakeElement('div', { 'data-line': '5' }, [new FakeElement('span', {}, ['x'.repeat(3_000)])]);
+    expect(cutLineExpansion(whole as unknown as Element, 2_999)).toBeNull();
   });
 });
