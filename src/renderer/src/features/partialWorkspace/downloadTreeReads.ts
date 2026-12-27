@@ -50,9 +50,9 @@ export function rootFailure(failures: ReadonlyMap<string, string>): string | und
 }
 
 /**
- * Apply runs only when the choices change something, not while it's already running, and not while a choice waits
- * for the folders above it to be read (`choicesAwaitReads`), when the rules would leave it out.
+ * Apply runs only when the choices change something, and not while a choice waits for the folders above it to be read
+ * (`choicesAwaitReads`), when the rules would leave it out.
  */
-export function canApply(rules: readonly PartialRule[], applying: boolean, awaitingReads: boolean): boolean {
-  return rules.length > 0 && !applying && !awaitingReads;
+export function canApply(rules: readonly PartialRule[], awaitingReads: boolean): boolean {
+  return rules.length > 0 && !awaitingReads;
 }

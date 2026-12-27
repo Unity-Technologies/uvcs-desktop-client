@@ -222,6 +222,12 @@ In a partial workspace the dialog says under its title that what's unchecked lea
 server (`chooseDownloadsNote`), since a red Remove pill could read as a delete from the repository. Apply's toast says
 the downloads changed, or, on a standard workspace, that it is partial now (`applyDownloads`).
 
+The dialog closes as Apply is clicked: the progress card shows the download and stops it, and a download of
+gigabytes would otherwise hold the window for minutes. When an update or a switch already runs on the workspace,
+Apply says so and the dialog stays open with the picks (`applyDownloads` returns null, `refuseWhileBusy`). If `cm`
+refuses the choice, the error says why and the picks are gone; opening the dialog again shows the workspace as it is,
+since a refused choice changes nothing.
+
 ## Making a standard workspace partial
 
 `cm` has no command to convert a workspace: the first `cm partial configure` run in a standard workspace makes it
